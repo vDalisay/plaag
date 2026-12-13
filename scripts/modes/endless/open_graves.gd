@@ -70,15 +70,15 @@ func tick(delta: float) -> void:
 		var g := graves[i]
 		g.t += delta / TIME
 		var t := float(g.t)
-		var girth: float = arms.titan.girth() if arms.form == "foundry" else 1.0
-		var radius: float = (WIDE + (0.4 * girth if arms.form == "foundry" else 0.0)) * arms.reach()
+		var girth: float = arms.forms.foundry.girth() if arms.forms.has("foundry") else 1.0
+		var radius: float = (WIDE + (0.4 * girth if arms.forms.has("foundry") else 0.0)) * arms.reach()
 		if t > 0.18 and t < STRIKE:
 			_claw(g.at, radius * 1.2, delta)
 		if t >= STRIKE and not g.shut:
 			g.shut = true
 			_strike(g, radius, girth)
 		elif g.shut and g.repeat_toll >= 0:
-			if arms.titan.toll >= g.repeat_toll:
+			if arms.forms.foundry.toll >= g.repeat_toll:
 				g.repeat_toll = -1
 				_strike(g, radius, girth)
 			else:
@@ -108,7 +108,7 @@ func _claw(at: Vector3, span: float, delta: float) -> void:
 
 func _strike(g: Dictionary, radius: float, girth: float) -> void:
 	var struck: int = arms._sweep(g.at, radius, g.power, "grave", g.depth, 3.0)
-	if arms.form == "foundry":
+	if arms.forms.has("foundry"):
 		arms.winding = minf(8, arms.winding + 1)
 	arms.burst(g.at, 1.0, 5 if int(g.depth) == 0 else 3, false)
 	arms.thud(g.at, radius * 0.5, struck, 0.14 + 0.03 * girth)

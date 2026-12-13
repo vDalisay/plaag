@@ -5,11 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_crow_call"
+source = "Great Crow"
+ring = 3
 title = "The Murder Dives"
 text = "Choose once. Four explosive divers or eight full-strength crows. Both change the Great Crow’s dive."
-source = "Great Crow"
-tier = 2
 prerequisite = "crow_call"
 upgrade_hook = "crow_call_evolved"
-only_from = "flight"
 archetype = "Carrion"

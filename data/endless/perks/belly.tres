@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = "belly"
 source = "Maw King"
+ring = 2
 title = "Second Stomach"
 text = "Gain four health. Each rat devoured restores another half hit."
-tier = 1
 archetype = "Glutton"
 effects = {"belly": 1, "lead_health": 4}

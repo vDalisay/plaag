@@ -498,7 +498,7 @@ func _try_batter(house: House, at: Vector3, radius: float) -> bool:
 	if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
 		return false
 	houses += 1
-	crowd.effects.arms.titan.fell(house)
+	crowd.effects.arms.houses.fell(house)
 	return true
 
 

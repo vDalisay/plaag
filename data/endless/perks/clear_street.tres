@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "clear_street"
 source = "Colony"
+ring = 0
 title = "Clear Street"
 text = "After two seconds without Surge, a Bite or a wound, run 12% faster per stack."
-tier = 1
 archetype = "General"
 max_stacks = 3
 effects = {"quiet_bonus": 0.12}

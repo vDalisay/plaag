@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_bubo"
+source = "Great Bubo"
+ring = 3
 title = "Black Orchard"
 text = "Death bursts linger for three ticks and spread another metre per tick."
-source = "Great Bubo"
-tier = 2
 prerequisite = "bubo"
 upgrade_hook = "orchard"
 archetype = "Contagion"

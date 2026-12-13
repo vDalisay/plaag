@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "fleas"
 source = "Great Bubo"
+ring = 1
+parked = true
 title = "Fleas"
 text = "Each second, Fleas can Bite within 2 m for 6 Infection (15% chance)."
 archetype = "Contagion"

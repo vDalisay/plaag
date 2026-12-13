@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "cloud"
 source = "Plague Ship"
+ring = 1
+parked = true
 title = "House Clouds"
 text = "Fallen houses give 10 Infection per stack each second for 12 s within 6 m."
-tier = 1
 archetype = "Contagion"
 max_stacks = 4
 effects = {"cloud": 1}

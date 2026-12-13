@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "maturing"
 source = "Colony"
+ring = 0
 title = "Hungry Pups"
 text = "Pups Mature 2 s sooner."
 archetype = "Brood"

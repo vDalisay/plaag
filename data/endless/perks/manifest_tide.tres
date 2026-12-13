@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manifest_tide"
+source = "Living Tide"
+ring = 4
+title = "The Living Tide"
+text = "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
+archetype = "Brood"

@@ -27,7 +27,7 @@ const NAMES := ["plain", "bloater", "bearer", "brute", "runner"]
 const PERKS := ["", "bloaters", "plague_bearers", "sewer_brutes", "runners"]
 const KEYS := ["", "breed_bloater", "breed_bearer", "breed_brute", "breed_runner"]
 const SHARE := 0.15
-const MOST := 7
+const MOST := 5
 
 ## What each is, as multiples of the plain Adult (the sim's BreedStats, PLAIN
 ## first): its run, the blows it takes, its Bite, its drawn size, the room it

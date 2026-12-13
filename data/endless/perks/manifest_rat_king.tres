@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manifest_rat_king"
+source = "Rat King"
+ring = 4
+title = "The Rat King"
+text = "The Giants knot their tails into the Rat King. Each birth that feeds them makes him greater. Surge sends him charging."
+archetype = "Brood"

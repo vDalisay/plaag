@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "march"
 source = "Black Mother"
+ring = 1
 title = "Dark Young"
 text = "One of the Black Mother's young lurches behind the Lead Rat and Bites passers-by for 24 Infection per stack."
 archetype = "Carrion"

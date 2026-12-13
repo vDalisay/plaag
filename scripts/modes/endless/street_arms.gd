@@ -1,7 +1,7 @@
 extends Node
 ## The street weapons: what they hit, what that sets off, and the budgets that
-## bound both. The Abomination they become has its own body (titan.gd), and the
-## births past the Colony's limit run as giants (giants.gd).
+## bound both. Each Abomination has its own body (titan.gd). A Rat King Perk
+## lets births beyond the threshold feed Giants (giants.gd).
 
 const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 const Titan := preload("res://scripts/modes/endless/titan.gd")
@@ -32,10 +32,11 @@ var effects: Node
 var scene: Node
 var lead: Node3D
 var figures: Figures
-var titan := Titan.new()
+## In Manifest order. Each Titan owns its own controller, growth and timers.
+var forms: Dictionary[String, Titan] = {}
+var houses := preload("res://scripts/modes/endless/street_houses.gd").new()
 var giants := Giants.new()
 var glutton: RefCounted
-var form := ""
 var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
 var graves: Graves
 var pox: Pox
@@ -115,11 +116,11 @@ func setup(owner_effects: Node) -> void:
 	pox = Pox.new(self)
 	sickness = Sickness.new(self)
 	murder = Murder.new(self)
-	add_child(titan)
+	add_child(houses)
 	add_child(giants)
 	press.scene = scene
 	scene.director.round_ended.connect(func(_reason): press.release())
-	titan.setup(self)
+	houses.setup(self)
 	giants.setup(self)
 
 func gain(key: String) -> void:
@@ -134,20 +135,35 @@ func gain(key: String) -> void:
 	calamities.gain(key)
 
 func overflow(count := 1) -> void:
+	if not scene.sources.count.has("Rat King") or scene._restoring:
+		return
 	active = true
 	giants.feed(count * (2 if effects.amount("knot") else 1))
 
-func transform_into(key: String) -> void:
+
+func manifest(key: String) -> void:
+	if forms.has(key) or forms.size() >= scene.Abominations.MAX_FORMS:
+		return
 	active = true
 	if key == "maw" and not glutton:
 		gain("pounce")
 	if key == "tide":
 		press.release()
-	form = key
-	mortar_left = 0.0
-	runner_left = 0.0
-	beat_left = 0.0
-	titan.awaken(key)
+	if key == "rat_king":
+		giants.knot()
+	var body := Titan.new()
+	add_child(body)
+	body.setup(self)
+	forms[key] = body
+	body.awaken(key)
+
+
+func growth() -> Dictionary:
+	var result := {}
+	for key in forms:
+		result[key] = forms[key].snapshot()
+	return result
+
 
 func tier() -> int:
 	return scene.chain.tier
@@ -204,13 +220,14 @@ func on_bite(target: Node3D, chunk: float) -> void:
 		enqueue("repeat", target.global_position, chunk * pow(2.0, effects.amount("overbite") - 1), depth + 1, target.get_instance_id())
 
 func on_death(pos: Vector3) -> void:
-	titan.on_death(pos)
+	for key in forms:
+		forms[key].on_death(pos)
 	pox.on_death(pos)
 	sickness.on_death(pos)
-	if form == "danse" and cause == "dancer":
+	if forms.has("danse") and cause == "dancer":
 		effects.birth(2, pos)
 		burst(pos, 0.8, 3, false)
-	elif form == "tide" and cause == "tide_break":
+	elif forms.has("tide") and cause == "tide_break":
 		effects.birth(1, pos)
 	if depth >= DEPTH:
 		return
@@ -226,7 +243,7 @@ func _index() -> void:
 			near.append(person)
 			if near.size() == TARGET_CAP:
 				break
-	if form != "":
+	if not forms.is_empty():
 		for person: Node3D in get_tree().get_nodes_in_group("indoors"):
 			if near.size() >= TARGET_CAP:
 				break
@@ -289,8 +306,8 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	if inf.is_dead():
 		return
 	hits += 1
-	if kind == "dancer" and form == "clock":
-		power *= titan.twelfth(target.global_position)
+	if kind == "dancer" and forms.has("clock"):
+		power *= forms.clock.twelfth(target.global_position)
 	depth = generation
 	peak_depth = maxi(peak_depth, depth)
 	proc_hits += int(depth > 0)
@@ -323,8 +340,8 @@ func _launch(kind: String, start: Vector3, power: float, gen: int, exclude := 0)
 	if flights.size() >= FLIGHT_CAP or launches >= LAUNCH_BUDGET:
 		dropped += 1
 		return
-	var span := 24.0 if form != "" else 14.0
-	var target := any(start, span) if form != "" else _nearest(start, span, exclude)
+	var span := 24.0 if not forms.is_empty() else 14.0
+	var target := any(start, span) if not forms.is_empty() else _nearest(start, span, exclude)
 	var dest: Vector3 = target.global_position if target else start + scene._colony.heading.rotated(Vector3.UP, randf_range(-0.8, 0.8)) * 9.0
 	dest.y = 0.0
 	launches += 1
@@ -438,7 +455,7 @@ func _roll_tick(f: Dictionary, delta: float) -> bool:
 	var pos: Vector3 = f.start.lerp(f.end, f.t)
 	var dir: Vector3 = (f.end - f.start).normalized()
 	if figures:
-		titan.draw_wheel(pos, dir, f.size, float(f.t) * f.time * 13.0 / f.size)
+		figures.draw_wheel(pos, dir, f.size, float(f.t) * f.time * 13.0 / f.size)
 	if f.bite <= 0.0:
 		f.bite = 0.08
 		_sweep(pos, f.size + 0.5, f.power, "lash", f.depth, 9.0)
@@ -537,7 +554,9 @@ func _process(delta: float) -> void:
 	if index_left <= 0:
 		_index()
 		index_left = 0.12
-	# Giants run from the first birth too many, weapons or none.
+	# Have the Rat King ready for his first charge, even with no Giants yet.
+	if figures and scene.sources.count.has("Rat King"):
+		giants.prepare()
 	if not active and giants.mass <= 0:
 		return
 	var started := Time.get_ticks_usec()
@@ -560,33 +579,32 @@ func _process(delta: float) -> void:
 		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
 		deep.start(lead.position, clock)
 	_drain()
-	if "pairs" in scene and scene.pairs:
-		scene.pairs.resolve()
 	_flight_tick(delta)
 	graves.tick(delta)
 	murder.tick(delta)
-	if form != "":
-		titan.tick(delta, strike)
+	# All forms see the same Surge. Each replaces only its own base weapon.
+	for key in forms:
+		forms[key].tick(delta, strike)
 	if glutton:
 		glutton.tick(delta)
 	pox.tick(delta)
 	sickness.tick(delta)
 	if strike or figures:
-		if effects.amount("lash") and not form in ["rat_wheel", "foundry", "clock"]:
+		if effects.amount("lash") and not forms.has("rat_wheel") and not forms.has("foundry") and not forms.has("clock"):
 			_flails(strike)
-		if effects.amount("march") and not form in ["danse", "clock"]:
+		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
 			_procession(strike)
 	giants.tick(delta, strike)
 	cows.tick(delta)
 	if effects.amount("deep"):
-		if form != "drowned":
+		if not forms.has("drowned"):
 			well.tick(delta)
 		grabs.tick(delta)
-	if effects.amount("press") and form != "tide":
+	if effects.amount("press") and not forms.has("tide"):
 		press.tick(delta)
 	calamities.tick(delta)
 	mortar_left -= delta
-	if effects.amount("mortar") and mortar_left <= 0 and not form in ["hellmouth", "foundry"]:
+	if effects.amount("mortar") and mortar_left <= 0 and not forms.has("hellmouth") and not forms.has("foundry"):
 		mortar_left = 2.4 * haste()
 		for i in 1 + tier() / 2 + more():
 			graves.dig(lead.position, 14.0, effects.amount("mortar") * 32 * scale_damage())

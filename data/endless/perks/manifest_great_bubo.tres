@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manifest_great_bubo"
+source = "Great Bubo"
+ring = 4
+title = "The Great Bubo"
+text = "A mother sore beats under the cobbles. Every beat splits what is ripe, and every burst seeds two more. Boils split the roofs, and the sick swell and burst."
+archetype = "Contagion"

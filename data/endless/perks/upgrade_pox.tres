@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_pox"
+source = "Great Bubo"
+ring = 3
 title = "Confluent Pox"
 text = "The sores run together. A burst sets off every swollen sore its veins reach."
-source = "Great Bubo"
-tier = 2
 prerequisite = "pox"
 upgrade_hook = "pox_evolved"
 archetype = "Contagion"

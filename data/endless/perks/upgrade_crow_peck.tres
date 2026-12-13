@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_crow_peck"
+source = "Great Crow"
+ring = 3
 title = "The Star's Eyes"
 text = "Blinded targets take 65% more Infection from dives. Blindness lasts an extra second."
-source = "Great Crow"
-tier = 2
 prerequisite = "crow_peck"
 upgrade_hook = "crow_peck_evolved"
 archetype = "Contagion"

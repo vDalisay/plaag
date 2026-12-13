@@ -58,7 +58,7 @@ func reach_for(who: Node3D, root: Vector3, power: float, girth: float, kind: Str
 		limb.lifted = true
 		# Clear of the heads of whoever stands round it.
 		limb.length = maxf(7.4 + girth * 4.0, root.distance_to(who.global_position) + 5.0)
-	var reach_limit: float = 6.0 if not wet and arms.form != "drowned" and arms.effects.amount("deep") == 3 else arms.well.reach()
+	var reach_limit: float = 6.0 if not wet and not arms.forms.has("drowned") and arms.effects.amount("deep") == 3 else arms.well.reach()
 	var g := {"limit": reach_limit, "limb": limb, "who": null, "root": Vector3(root.x, 0.0, root.z), "at": who.global_position, "t": 0.0, "drawing": -1, "power": power,
 		"size": 0.95 + girth * 0.9, "girth": girth, "kind": kind, "wet": wet, "side": 1.0 if randf() < 0.5 else -1.0, "held": false}
 	if who is Person and can_lift(who):

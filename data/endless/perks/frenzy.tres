@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "frenzy"
 source = "Hellmouth"
+ring = 1
+parked = true
 title = "Ravenous Frenzy"
 text = "Finishing a Corpse speeds Bites for 3 s per stack."
-tier = 1
 archetype = "Carrion"
 max_stacks = 5
 effects = {"frenzy": 1}

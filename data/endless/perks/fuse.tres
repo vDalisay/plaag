@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "fuse"
 source = "Hellmouth"
+ring = 1
+parked = true
 title = "Short Fuse"
 text = "Gain three Pups. Pups mature 3 s sooner. Every fourth birth fires a charging Pup."
-tier = 1
 archetype = "Brood"
 max_stacks = 1
 effects = {"fuse":1,"pups_now":3,"pup_maturity":-3}

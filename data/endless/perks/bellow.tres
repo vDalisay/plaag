@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = "bellow"
 source = "Maw King"
+ring = 2
 title = "Royal Belch"
 text = "His roar throws the Crowd off its feet."
-tier = 1
 archetype = "Glutton"
 effects = {"bellow": 1}

@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "flung"
 source = "Hellmouth"
+ring = 1
+parked = true
 title = "Rain of Bodies"
 text = "Bodies thrown by a blow Bite where they land."
 archetype = "Carrion"

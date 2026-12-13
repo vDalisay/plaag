@@ -11,10 +11,7 @@ extends RefCounted
 
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
-## Base-set Abominations (open from the start).
-const BASE_ABOMINATIONS: Array[String] = ["rat_wheel", "maw", "great_bubo", "tide", "drowned", "foundry", "great_crow"]
-## Locked Abominations (the Black Mother first in the Nest's Ossuary).
-const LOCKED_ABOMINATIONS: Array[String] = ["danse", "hellmouth", "clock", "ship"]
+const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 ## Base-set Movement moves (open from the start).
 const BASE_MOVES: Array[String] = ["scurry", "swing", "leap"]
 ## Locked Movement moves.
@@ -26,10 +23,6 @@ const LOCKED_RARES: Array[String] = ["glass", "rib", "knot", "tally"]
 
 ## Item id -> Nest upgrade id that opens it.
 const LOCKS := {
-	"danse": "unlock_danse",
-	"hellmouth": "unlock_hellmouth",
-	"clock": "unlock_clock",
-	"ship": "unlock_ship",
 	"burrow": "unlock_burrow",
 	"rooftop": "unlock_rooftop",
 	"swap": "unlock_swap",
@@ -49,6 +42,8 @@ static var all_open := false
 
 ## Whether `id` (a Perk, Movement move, Abomination form, or Find) may appear or wake.
 static func open(id: String) -> bool:
+	if Abominations.FORMS.has(id):
+		return id in Abominations.OFFERED.values()
 	if not LOCKS.has(id):
 		return true
 	if all_open:

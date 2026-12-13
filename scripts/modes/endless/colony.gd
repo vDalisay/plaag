@@ -4,15 +4,15 @@ const ColonyCut := preload("res://scripts/modes/endless/colony_cut.gd")
 
 ## Followers the Colony can hold. Births past it feed the giants alone.
 const FOLLOWER_LIMIT := 1400
-## From this many followers on, every birth feeds the giants as well.
+## With a Rat King Perk, births from this many followers also feed Giants.
 const GIANTS_FROM := 320
+var giants_from := GIANTS_FROM
 ## Births the street sees in a second. A broken build still grows minute by minute.
 const BIRTHS_PER_SECOND := 14.0
 const LITTER := 60.0
 signal overflow_birth(count: int)
 signal corpse_finished(at: Vector3)
 signal fourth_pup_born(at: Vector3)
-signal pup_born(id: int, at: Vector3)
 
 var _litter := LITTER
 
@@ -197,12 +197,12 @@ func _spawn_start() -> void:
 	start_adults = clampi(start_adults, 0, room)
 	start_pups = clampi(start_pups, 0, room - start_adults)
 	super()
-	if requested > GIANTS_FROM:
-		overflow_birth.emit(requested - GIANTS_FROM)
+	if requested > giants_from:
+		overflow_birth.emit(requested - giants_from)
 
 func _overflow() -> bool:
 	var followers := sim.rat_count()
-	if followers >= GIANTS_FROM:
+	if followers >= giants_from:
 		overflow_birth.emit(1)
 	return followers >= FOLLOWER_LIMIT
 
@@ -217,8 +217,6 @@ func spawn_pup(pos: Vector3) -> int:
 		return -1
 	_litter -= 1.0
 	var id := super(pos)
-	if id >= 0:
-		pup_born.emit(id, pos)
 	if id >= 0 and births % 4 == 0:
 		fourth_pup_born.emit(pos)
 	return id

@@ -123,13 +123,13 @@ func street_laps() -> void:
 		print("Street film includes synchronous captures. Discard its timings.")
 	var loaded := "--late-build" in OS.get_cmdline_user_args()
 	if loaded:
-		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "wake", "bell", "lash", "lash", "lash", "sinew", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
+		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "wake", "bell", "lash", "sinew", "upgrade_lash", "manifest_rat_wheel", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
 			game.grant_perk(id)
 		for id in game._colony.sim.rat_ids():
 			if id % 4 == 0:
 				game._colony.sim.set_rat_breed(id, game.effects.breeds.BLOATER)
-		test.check(game.abomination == "rat_wheel", "Late build formed the Rat Wheel")
-		print("LAP_BUILD ", game.evolved, " form=", game.abomination, " pinned=", Run.pinned)
+		test.check(game.forms.has("rat_wheel"), "Late build formed the Rat Wheel")
+		print("LAP_BUILD ", game.stacks, " forms=", game.forms, " pinned=", Run.pinned)
 		await frames(120)
 	var view := game.get_viewport().get_viewport_rid()
 	game.profile_frames = true
@@ -513,7 +513,7 @@ func quest_tour() -> void:
 		test.check(game.requests.size() == waiting and not game.picker.visible and rites.taken[kind] == before, kind + " walk away without payment or hand")
 		# Make the next attempt independent of the interrupted one.
 		if s.sent:
-			street(s, Vector3.BACK * 29)
+			street(s, Vector3.BACK * (3.0 * rites.radius(s) + 5.0))
 			for tick in 960:
 				if not s.sent:
 					break
@@ -526,7 +526,7 @@ func quest_tour() -> void:
 				await frames(126)
 				test.check(s.band != null and s.total == 18, "18 keepers after two seconds")
 				await test.capture_frame("landmark_keepers")
-				street(s, Vector3.BACK * 29)
+				street(s, Vector3.BACK * (3.0 * rites.radius(s) + 5.0))
 				await frames(3)
 			"bonfire":
 				await frames(64)
@@ -659,7 +659,12 @@ func quest_tour() -> void:
 			return
 		var picked: PerkDef = game.picker.offers[0]
 		if kind == "gallows":
-			test.check(picked.rarity_name() == rites.rarity(s), "Gallows pays earned rarity")
+			var earned: int = rites.gallows_tier(s)
+			var best := 0
+			for perk: PerkDef in game.perks.values():
+				if perk.tier <= earned and perk.only_from == "" and not perk.cursed and game.open_perk(perk):
+					best = maxi(best, perk.tier)
+			test.check(picked.tier == best, "Gallows pays the highest open Ring earned")
 		game.picker.select(picked.id)
 		await test.wait_seconds(1.0)
 		test.check(rites.taken[kind] == before + 1 and (game.burnt.has(picked.id) if kind == "bonfire" else game.stacks.has(picked.id)), kind + " pays exactly once")
@@ -714,10 +719,11 @@ func payment() -> void:
 	await test.wait_seconds(1.0)
 	test.check(game.perk_order.size() == seen + quantity and not prizes.active(), "Grant the whole prize once")
 	print("TRADE price=", price, " bursts=", breeds.bursts - before, " chest_fee=", fee, " pieces=", quantity)
-	# A deliberately chosen partner makes the paid recipe stack valuable.
-	game.grant_perk("gnaw")
+	# Open purple with one missing base.
+	game.grant_perk("teeth")
+	game.grant_perk("sinew")
 	var losses: int = game._colony.losses
-	game.rites.prizes.earned("Landmark", "Frenzy", [game.perks.swift], lead.position)
+	game.rites.prizes.earned("Landmark", "Rat Wheel", [game.perks.swift], lead.position)
 	var premium: PerkDef = game.picker.offers.back()
 	await test.wait_seconds(0.9)
 	await test.capture_frame("landmark_premium")
@@ -725,7 +731,7 @@ func payment() -> void:
 	game.picker.select(premium.id)
 	await test.wait_seconds(1.0)
 	test.check(game._colony.losses - losses == prizes.cost(premium.tier), "Only the displayed premium is debited")
-	test.check(game.effects.amount("drum") > 0 and int(game.stacks.get("wave", 0)) == 2, "Two offered stacks finish Drumbeat immediately")
+	test.check(premium.ring == 3 and game.stacks.has(premium.prerequisite) and game.effects.amount(premium.upgrade_hook) == 1, "Paid purple includes its base and applies once")
 	hp = lead.max_health  # The Chest may itself have granted health.
 	game.current_offer = "Blight 2"
 	game.rerolls = 1

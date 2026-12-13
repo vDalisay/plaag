@@ -321,7 +321,7 @@ func _finish(won: bool) -> void:
 		"kind": which, "build": build, "won": won,
 		"rats": COUNT[which] if rats < 0 else rats,
 		"seconds": snappedf(elapsed, 0.1), "losses": game._colony.losses - lost,
-		"lead_wounds": lead_wounds, "felled": game.effects.arms.titan.felled,
+		"lead_wounds": lead_wounds, "felled": game.effects.arms.houses.felled,
 		"ward_seconds": snappedf(raid.ward_seconds, 0.1),
 		"ward_percent": snappedf(100.0 * raid.ward_seconds / maxf(elapsed, 0.01), 0.1),
 		"safe": [raid.reachable_checks, raid.checks], "max_walk": snappedf(raid.max_walk, 0.1),

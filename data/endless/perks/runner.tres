@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "runner"
-source = "Hellmouth"
+source = "Pale Rider"
+ring = 1
 title = "Powder Pups"
 text = "Send a Pup charging through the street every 2 s. Impact Bites for 36 Infection per stack."
 archetype = "Brood"

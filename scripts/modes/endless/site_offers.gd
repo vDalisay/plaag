@@ -1,6 +1,6 @@
 extends RefCounted
 ## Site transactions. The picker owns presentation. The Run remains the only
-## place that applies Perks, wakes Evolutions and records acquisition order.
+## place that applies Perks, manifests Abominations and records acquisition order.
 const Forsaking := preload("res://scripts/modes/endless/forsaking.gd")
 const BASE := [2, 4, 8, 16]
 const INCREASE := [1, 2, 3, 5]
@@ -70,7 +70,7 @@ func _legal(perk: PerkDef, held: Dictionary) -> bool:
 
 
 func _put(held: Dictionary, p: PerkDef) -> void:
-	held[p.id] = int(held.get(p.id, 0)) + 1
+	game.sources.put(held, p)
 
 
 func _safe(hand: Array, from_tier: int) -> void:
@@ -84,14 +84,21 @@ func _safe(hand: Array, from_tier: int) -> void:
 
 
 func gallows(tier: int) -> Array:
+	# A high count can come before any legendary opens. Pay the best
+	# available band earned, keeping the usual three choices where possible.
+	var options: Array = game.shuffled(func(p: PerkDef) -> bool: return p.tier <= tier, "", 1.0, true)
+	var best := -1
+	for row: Array in options:
+		if not row[1].cursed:
+			best = maxi(best, row[1].tier)
 	var hand := []
-	for row: Array in game.shuffled(func(p: PerkDef) -> bool: return p.tier == tier):
-		if not row[1].parents.is_empty() and hand.any(func(q: PerkDef) -> bool: return not q.parents.is_empty()):
+	for row: Array in options:
+		var perk: PerkDef = row[1]
+		if perk.tier != best or not game.sources.fits(perk, hand):
 			continue
-		hand.append(row[1])
+		hand.append(perk)
 		if hand.size() == 3:
 			break
-	_safe(hand, tier)
 	return hand
 
 
@@ -107,9 +114,9 @@ func earned(label: String, archetype: String, hand: Array, position: Vector3) ->
 	var best := -1
 	for row: Array in game.shuffled(func(p: PerkDef) -> bool: return not p.cursed and not hand.has(p), family, game.OWN):
 		var p: PerkDef = row[1]
-		if not p.parents.is_empty() and hand.any(func(q: PerkDef) -> bool: return not q.parents.is_empty()):
+		if not game.sources.fits(p, hand):
 			continue
-		var score := 4 if p.upgrade_hook != "" or not p.parents.is_empty() else 0
+		var score := 4 if p.ring >= 3 else 0
 		if game.sources.count.has(p.source):
 			score = maxi(score, 3)
 		if game.stacks.has(p.id):
@@ -135,7 +142,7 @@ func earned(label: String, archetype: String, hand: Array, position: Vector3) ->
 		var copies := [next]
 		var held: Dictionary = game.stacks.duplicate()
 		_put(held, next)
-		if _legal(next, held):
+		if not game.sources.temptation(next, game.patrons) and _legal(next, held):
 			copies.append(next)
 		_choices[next.id] = copies
 		_prices[next.id] = cost(next.tier)
@@ -145,6 +152,13 @@ func earned(label: String, archetype: String, hand: Array, position: Vector3) ->
 		_clear()
 		return
 	_show(hand, terms)
+
+
+func trophy(perk: PerkDef) -> void:
+	source = "trophy"
+	title = "Trophy"
+	_choices[perk.id] = [perk]
+	_show([perk], {"free": true})
 
 
 func discovery(kind: String, key: String, label: String, archetype: String, position: Vector3) -> bool:
@@ -181,15 +195,19 @@ func _roll(dice: RandomNumberGenerator, old := []) -> Array:
 	for i in (1 if chance < 80 else 2):
 		var options := []
 		for p: PerkDef in game.perks.values():
-			if p.cursed or not _legal(p, held):
+			if p.cursed or p.id == game.sources.FORK or not _legal(p, held):
 				continue
 			if i == 0 and not old.is_empty() and old.has(p):
 				continue
-			if i == 1 and (p == result[0] or (not result[0].parents.is_empty() and not p.parents.is_empty())):
+			if i == 1 and (p == result[0] or not game.sources.fits(p, result)):
+				continue
+			# A Chest claims both cards at once. The second must carry
+			# the same terms when it lands as when it was printed.
+			if i == 1 and game.sources.oath(result[0], game.patrons) and p.ring > 0 and p.source != result[0].source and not game.patrons.has(p.source):
 				continue
 			options.append(p)
 		var picked: PerkDef
-		if i == 1 and chance >= 90 and _legal(result[0], held):
+		if i == 1 and chance >= 90 and _legal(result[0], held) and not game.sources.temptation(result[0], game.patrons):
 			picked = result[0]
 		elif not options.is_empty():
 			picked = options[dice.randi_range(0, options.size() - 1)]
@@ -212,8 +230,7 @@ func _chest_hand() -> void:
 	if _fee:
 		terms.reroll_label = "Roll again"
 		terms.no_reroll = available() < _fee
-		var risk: String = game.sources.at_risk()
-		terms.reroll_cost = "Random  ·  " + reroll_quote(_fee) + ("  ·  " + risk if risk != "" else "")
+		terms.reroll_cost = "Random  ·  " + reroll_quote(_fee)
 	_show(hand, terms)
 
 
@@ -275,7 +292,8 @@ func trade_options(archetype: String, id: String, held: Dictionary, seed_value: 
 	pool.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for row: Array in pool.slice(0, 3):
 		var p: PerkDef = row[1]
-		hand.append(p)
+		if game.sources.fits(p, hand):
+			hand.append(p)
 	return hand
 
 
@@ -361,8 +379,10 @@ func commit(id: String) -> void:
 		game.rites._done(_site)
 		game.lean.pull(family, game.RITE_PULL)
 	for p: PerkDef in bundle:
-		if source != "chest":
-			game.sources.choose(p)
+		if source == "trophy":
+			game.lean.pull(p.source, game.RITE_PULL)
+		if p.id == game.sources.FORK:
+			game.crow_branch = game.picker.crow_branch
 		game.grant_perk(p.id)
 	_clear()
 

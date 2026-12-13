@@ -259,7 +259,7 @@ func setup(owner_scene: Node) -> void:
 
 ## The Lead Rat and its Adults are something to be afraid of.
 func bold() -> bool:
-	return colony.adult_count >= BOLD or scene.abomination != ""
+	return colony.adult_count >= BOLD or not scene.forms.is_empty()
 
 
 func elapsed() -> float:

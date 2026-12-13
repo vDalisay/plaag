@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "knot"
-source = "Plague Ship"
+source = "Rat King"
+ring = 2
 title = "Knotted Tails"
-text = "Every birth past 320 followers feeds the giants twice."
-tier = 2
+text = "Every birth that feeds the Giants counts twice."
 archetype = "Brood"
 max_stacks = 1
 effects = {"knot": 1}

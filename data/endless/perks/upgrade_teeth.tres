@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_teeth"
+source = "Rat Wheel"
+ring = 3
 title = "Jawbreaker"
 text = "Each Adult raised by Tide of Teeth strikes everything within 7 m for 80 Infection."
-source = "Rat Wheel"
-tier = 2
 prerequisite = "teeth"
 upgrade_hook = "jaw"
 archetype = "Frenzy"

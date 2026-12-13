@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "locusts"
-source = "Drowned God"
+source = "Colony"
+ring = 0
 title = "Locusts"
 text = "Every 30 s a cloud of locusts eats along the Crowd for 14 s, 72 Infection a second. It strips roofs and Bites whoever is under them."
-tier = 3
 archetype = "General"
 cursed = false
 max_stacks = 2

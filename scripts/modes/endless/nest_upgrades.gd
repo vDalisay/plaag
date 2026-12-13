@@ -36,28 +36,24 @@ const UPGRADES := {
 	"reroll": ["heap", "Reroll", "Another hand can be thrown back.", ["+1 reroll", "+2 rerolls", "+3 rerolls"]],
 	"banish": ["heap", "Banish", "An offered Perk is burnt for the Run.", ["+1 banish", "+2 banishes", "+3 banishes"]],
 	"skip": ["heap", "Skip", "Another hand can be passed by.", ["+1 skip", "+2 skips", "+3 skips"]],
-	"luck": ["heap", "Luck", "Rare Perks turn up more often.", ["+10% luck", "+20% luck", "+30% luck"]],
+	"luck": ["heap", "Luck", "Higher Rings turn up more often. Lowers your Patrons' chance of Wrath.", ["+10% luck", "+20% luck", "+30% luck"]],
 	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand", "+2 Perks per hand"]],
 	"grasp": ["heap", "Grasp", "Choose one from a wider Blight hand.", ["+1 Blight option", "+2 Blight options"]],
 	"lock": ["heap", "Lock", "Hold one offered Perk for the next hand.", ["Lock 1 Perk"]],
-	"lean": ["heap", "Starting Lean", "Favour one unlocked Abomination from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
+	"lean": ["heap", "Starting Lean", "Lean towards one Abomination from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],
 	"revival": ["ossuary", "Revival", "The Lead Rat rises once from death.", ["Once, at half its wounds"]],
-	"unlock_danse": ["ossuary", "The Black Mother", "Her herd may wake in a Run.", ["Unlocks Abomination"]],
-	"unlock_hellmouth": ["ossuary", "The Hellmouth", "The street's jaw may wake in a Run.", ["Unlocks Abomination"]],
-	"unlock_clock": ["ossuary", "The Ossuary Clock", "The bone dial may wake in a Run.", ["Unlocks Abomination"]],
-	"unlock_ship": ["ossuary", "The Plague Ship", "The galley may wake in a Run.", ["Unlocks Abomination"]],
 	"unlock_burrow": ["throne", "Burrow", "Tunnel beneath the street, untouchable.", ["Unlocks move"]],
 	"unlock_rooftop": ["throne", "Rooftop Run", "Race over roofs beyond every blow.", ["Unlocks move"]],
 	"unlock_swap": ["throne", "Swap", "Trade places with your farthest follower.", ["Unlocks move"]],
-	"unlock_bloaters": ["larder", "Bloaters", "Adds Bloaters to the Perk pool.", ["Unlocks Breed"]],
+	"unlock_bloaters": ["larder", "Bloaters", "Unlocks Bloaters for when the Pale Rider arrives.", ["Unlocks Breed"]],
 	"unlock_plague_bearers": ["larder", "Plague-bearers", "Adds Plague-bearers to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_sewer_brutes": ["brood", "Sewer Brutes", "Adds Sewer Brutes to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_runners": ["brood", "Runners", "Adds Runners to the Perk pool.", ["Unlocks Breed"]],
-	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the Legendary Perk pool.", ["Unlocks Legendary Perk"]],
-	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the Rare Perk pool.", ["Unlocks Rare Perk"]],
-	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the Rare Perk pool.", ["Unlocks Cursed Perk"]],
-	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the Legendary Perk pool.", ["Unlocks Cursed Perk"]],
+	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the Colony Perks.", ["Unlocks Colony Perk"]],
+	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the Rat King's blue Ring.", ["Unlocks blue Perk"]],
+	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the Colony Perks.", ["Unlocks Cursed Perk"]],
+	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the Colony Perks.", ["Unlocks Cursed Perk"]],
 }
 ## What one rank adds (boost()). Recovery counts seconds instead (recovery_every()).
 const STEP := {
@@ -69,7 +65,6 @@ const STEP := {
 	"start_rats": 2.0, "first_hand": 10.0,
 	"running_feed": 1.0, "fetch": 8.0, "rage_auto": 1.0,
 	"wide_hand": 1.0, "grasp": 1.0, "lock": 1.0, "lean": 0.25,
-	"unlock_danse": 1.0, "unlock_hellmouth": 1.0, "unlock_clock": 1.0, "unlock_ship": 1.0,
 	"unlock_burrow": 1.0, "unlock_rooftop": 1.0, "unlock_swap": 1.0,
 	"unlock_bloaters": 1.0, "unlock_plague_bearers": 1.0, "unlock_sewer_brutes": 1.0, "unlock_runners": 1.0,
 	"unlock_tally": 1.0, "unlock_knot": 1.0, "unlock_rib": 1.0, "unlock_glass": 1.0,
@@ -88,7 +83,6 @@ const PRICE := {
 	"reroll": [400, 25.0], "banish": [5000, 20.0], "skip": [3000, 20.0], "luck": [8000, 20.0],
 	"wide_hand": [600, 6.0], "grasp": [1500, 6.0], "lock": [800, 1.0], "lean": [500, 18.0],
 	"curse": [1600, 8.0], "revival": [5000000, 1.0],
-	"unlock_danse": [400, 1.0], "unlock_hellmouth": [800, 1.0], "unlock_clock": [1500, 1.0], "unlock_ship": [2500, 1.0],
 	"unlock_burrow": [250, 1.0], "unlock_rooftop": [350, 1.0], "unlock_swap": [450, 1.0],
 	"unlock_bloaters": [250, 1.0], "unlock_plague_bearers": [350, 1.0], "unlock_sewer_brutes": [300, 1.0], "unlock_runners": [300, 1.0],
 	"unlock_tally": [600, 1.0], "unlock_knot": [1200, 1.0], "unlock_rib": [500, 1.0], "unlock_glass": [700, 1.0],
@@ -109,8 +103,7 @@ const PARENTS := {
 	"reroll": "", "banish": "reroll", "luck": "banish",
 	"unlock_rib": "banish", "skip": "unlock_rib",
 	"wide_hand": "reroll", "grasp": "wide_hand", "unlock_glass": "wide_hand", "lock": "unlock_glass", "lean": "lock",
-	"unlock_danse": "", "curse": "unlock_danse", "unlock_hellmouth": "unlock_danse", "unlock_clock": "unlock_hellmouth",
-	"unlock_ship": "unlock_clock", "revival": "unlock_ship",
+	"curse": "", "revival": "curse",
 }
 
 ## The old Nest, for the one refund migrate() pays: each old id's price per rank.
@@ -129,22 +122,23 @@ const OLD_TO_NEW := {
 }
 ## Marks a save whose old Nest has been turned into boosts.
 const MIGRATED := "nest_stats"
-## Archetypes the Starting Lean upgrade can favour (matches lean.gd).
-const ARCHETYPES: Array[String] = ["Rat Wheel", "Great Crow", "Great Bubo", "Maw King", "Living Tide", "Drowned God", "Bell Foundry", "Black Mother", "Hellmouth", "Ossuary Clock", "Plague Ship"]
+## Saves keep the old key. An absent god gives no Starting Lean.
+const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+static var ARCHETYPES: Array = Abominations.OFFERED.keys()
+
 
 static func choices_open() -> Array[String]:
-	var result := ARCHETYPES.slice(0, 7)
-	for i in 4:
-		if rank(["unlock_danse", "unlock_hellmouth", "unlock_clock", "unlock_ship"][i]) > 0:
-			result.append(ARCHETYPES[i + 7])
-	return result
-## Key in Run.mode_progress holding the chosen Starting Lean Archetype ("" = none).
+	var choices: Array[String] = []
+	choices.assign(ARCHETYPES)
+	return choices
+
+
 const LEAN_KEY := "lean_archetype"
 
 
 ## Ranks a probe or check run is given on top of the save (probe_ranks()).
 static var forced := {}
-## Archetype forced by --nest-lean=<Archetype> (probe_ranks()).
+## Abomination forced by --nest-lean=<Abomination> (probe_ranks()).
 static var forced_lean := ""
 ## The last chamber bought this session; the Nest opens centred on it when still held.
 static var last_bought := ""
@@ -241,7 +235,7 @@ static func buy(id: String) -> bool:
 	return true
 
 
-## The Archetype favoured by Starting Lean for this Run, or "" at rank 0 / off.
+## The Abomination chosen for Starting Lean for this Run, or "" at rank 0 / off.
 static func chosen_lean() -> String:
 	if rank("lean") <= 0:
 		return ""
@@ -266,7 +260,7 @@ static func set_lean(archetype: String) -> void:
 	run.call("save_run")
 
 
-## Cycles the chosen Starting Lean Archetype through ARCHETYPES and "" (off).
+## Cycles the chosen Abomination through ARCHETYPES and "" (off).
 static func cycle_lean(step := 1) -> String:
 	var choices: Array[String] = [""]
 	choices.append_array(choices_open())
@@ -351,7 +345,7 @@ static func migrate() -> void:
 
 
 ## Probe and check runs: the ranks --nest= names (full: every rank), else none.
-## --nest-lean=<Archetype> chooses the Starting Lean Archetype for the probe.
+## --nest-lean=<Abomination> chooses the Starting Lean for the probe.
 static func probe_ranks(args: PackedStringArray) -> void:
 	var given := ""
 	forced_lean = ""

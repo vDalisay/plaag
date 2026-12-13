@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "muster"
 source = "Living Tide"
+ring = 1
+parked = true
 title = "Muster"
 text = "12 Pups at once. Every Blight brings one Pup more for every 40 rats you have."
-tier = 1
 archetype = "Brood"
 max_stacks = 3
 effects = {"muster": 1, "pups_now": 12}

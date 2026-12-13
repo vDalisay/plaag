@@ -3,7 +3,6 @@ extends RefCounted
 ## its own arithmetic may be given up; whatever arrived at once (Pups, Adults)
 ## stays, and weapons, Evolutions' halves and curses cannot be handed back.
 
-const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 ## Keys that change the Colony or the street for good.
 const FIXED := ["glass", "fragile", "miasma_unlocked", "feed_on_touch", "colony_feed", "pup_shelter", "contagion", "fleas",
 	"flea_radius", "flea_chance", "piper", "pup_maturity", "choice", "knot", "king"]
@@ -14,7 +13,7 @@ static func givable(scene: Node) -> Array:
 	var out := []
 	for id: String in scene.stacks:
 		var perk: PerkDef = scene.perks.get(id)
-		if perk == null or perk.cursed or perk.custom_hook != "" or perk.id == "cannibal" or not perk.parents.is_empty() or perk.upgrade_hook != "":
+		if perk == null or perk.cursed or perk.custom_hook != "" or perk.id == "cannibal" or perk.ring == 4 or perk.upgrade_hook != "":
 			continue
 		if perk.effects.keys().any(func(key: String) -> bool: return key in FIXED):
 			continue
@@ -27,6 +26,10 @@ static func give_up(scene: Node, id: String) -> void:
 	var index: int = scene.perk_order.rfind(id)
 	if index >= 0:
 		scene.perk_order.remove_at(index)
+	if scene.temptations.has(id):
+		scene.temptations[id] -= 1
+		if scene.temptations[id] == 0:
+			scene.temptations.erase(id)
 	var left := int(scene.stacks[id]) - 1
 	if left > 0:
 		scene.stacks[id] = left

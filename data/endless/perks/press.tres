@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "press"
 source = "Living Tide"
+ring = 1
 title = "The Press"
 text = "Every 3.3 s a rank of your own rats rushes ahead, Bites for 26 Infection per stack and runs home. It is wider for every rat you have."
 archetype = "Brood"

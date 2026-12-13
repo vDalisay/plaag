@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "bloaters"
-source = "Hellmouth"
+source = "Pale Rider"
+ring = 2
 title = "Bloaters"
 text = "Bloaters take 15% of births per stack. A Bloater bursts when it dies, for 24 Infection within 3 m."
-tier = 1
 archetype = "Carrion"
 max_stacks = 7
 effects = {"breed_bloater": 1}

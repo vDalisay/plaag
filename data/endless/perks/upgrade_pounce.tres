@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_pounce"
+source = "Maw King"
+ring = 3
 title = "Kingfall"
 text = "He leaps farther, and the street goes on breaking outward."
-source = "Maw King"
-tier = 2
 prerequisite = "pounce"
 upgrade_hook = "pounce_evolved"
 archetype = "Glutton"

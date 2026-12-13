@@ -43,13 +43,13 @@ func tick(delta: float) -> void:
 
 
 func reach() -> float:
-	return FULL_REACH if arms.form == "drowned" or arms.effects.amount("deep") >= 4 else WATER_REACH
+	return FULL_REACH if arms.forms.has("drowned") or arms.effects.amount("deep") >= 4 else WATER_REACH
 
 
 ## Open holes keep their original root and obey the same limits if the Lead Rat runs on.
 func _take(near: Vector3, span: float, more: int, out_of := Vector3.INF, was_wet := false) -> void:
 	var waters := PackedVector3Array([out_of]) if out_of.is_finite() else _sources(near)
-	var street: float = FULL_REACH if arms.form == "drowned" or arms.effects.amount("deep") >= 4 else 6.0 if arms.effects.amount("deep") >= 3 else 0.0
+	var street: float = FULL_REACH if arms.forms.has("drowned") or arms.effects.amount("deep") >= 4 else 6.0 if arms.effects.amount("deep") >= 3 else 0.0
 	if waters.is_empty() and street == 0.0:
 		return
 	var lead: Vector3 = arms.lead.position

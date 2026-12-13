@@ -35,15 +35,15 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 			if out.woke <= 0.0:
 				missed += 1
 				continue
-			var own: bool = policy == "follow" or form == out.form
+			var own: bool = policy == "follow" or form == out.first_form
 			on_time += int(own and out.woke <= 420)
 			wrong += int(not own)
-			seen[out.form] = int(seen.get(out.form, 0)) + 1
+			seen[out.first_form] = int(seen.get(out.first_form, 0)) + 1
 			if not own:
 				continue
 			wakes.append(out.woke)
 			if policy == "force":
-				if game.lean.liked.has(game.sources.NAMES[game.sources.FORMS.find(form)]):
+				if game.lean.liked.has(game.Abominations.OFFERED.find_key(form)):
 					leaned.append(out.woke)
 				else:
 					starved.append(out.woke)
@@ -62,13 +62,10 @@ func _five(list: Array) -> String:
 
 func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	game.stacks.clear()
-	game.sources.active_pairs.clear()
 	game.burnt.clear()
-	game.abomination = ""
-	game.sources.pursuit.clear()
-	game.sources.last = ""
+	game.patrons.clear()
+	game.missed_legendary.clear()
 	game.sources.count.clear()
-	game.sources.distinct.clear()
 	game.lean.roll(game.perks, seed_)
 	game.draft_dice.seed = seed_
 	game.hands = 0
@@ -77,7 +74,7 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	bot.plan.clear()
 	if policy == "force":
 		bot.plan.assign(game.sources.sample(form))
-	var out := {"evolved": 0.0, "woke": 0.0, "form": ""}
+	var out := {"evolved": 0.0, "woke": 0.0, "first_form": ""}
 	var banked := 0
 	var level := 0
 	var next_hand: float = game.FIRST_HAND
@@ -163,22 +160,19 @@ func _pick(picks: int, out: Dictionary, t: int) -> void:
 		if hand.is_empty():
 			return
 		hand.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return bot._pick_score(a) > bot._pick_score(b))
-		_take(hand.pop_front(), out, t, true)
+		_take(hand.pop_front(), out, t)
 
 
-func _take(perk: PerkDef, out: Dictionary, t: int, from_hand := false) -> void:
+func _take(perk: PerkDef, out: Dictionary, t: int) -> void:
 	if out.woke > 0.0 or not game.open_perk(perk):
 		return
-	var id := perk.id
-	if from_hand:
-		game.sources.choose(perk)
-	game.stacks[id] = int(game.stacks.get(id, 0)) + 1
-	var tally: Dictionary = game.sources.totals(game.stacks)
-	game.sources.count = tally.n
-	game.sources.distinct = tally.kinds
+	game.sources.put(game.stacks, perk)
+	game.sources.count = game.sources.totals(game.stacks)
+	game.lean.take(perk)
+	if game.sources.oath(perk, game.patrons):
+		game.patrons.append(perk.source)
 	if out.evolved == 0.0 and perk.upgrade_hook != "":
 		out.evolved = float(t)
-	var form: String = game.sources.winner(perk.source)
-	if form != "":
+	if perk.ring == 4:
 		out.woke = float(t)
-		out.form = form
+		out.first_form = game.Abominations.OFFERED[perk.source]

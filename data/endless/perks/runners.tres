@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "runners"
 source = "Living Tide"
+ring = 2
 title = "Runners"
 text = "Runners take 15% of births per stack. They run fast, dart at people near the Lead Rat and drag them down, but Bite at half strength."
-tier = 1
 archetype = "Frenzy"
 max_stacks = 7
 effects = {"breed_runner": 1}

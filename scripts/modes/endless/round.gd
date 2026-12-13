@@ -1,6 +1,7 @@
 extends "res://scripts/town/chunk_round.gd"
 
 signal awakened(kind: String, title: String, text: String)
+signal patron_in_wrath(patron: String)
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const FirstNight := preload("res://scripts/modes/endless/first_night/first_night.gd")
@@ -28,14 +29,18 @@ var pits_ground := false
 ## Built of the Countryside's own streets (field_chunk.gd): fields, hedges, the road.
 var field_ground := false
 var abbey_ground := false
-## Exact acquisition order of Perks so Walk on replays the held build before restoring its winner.
+## Exact acquisition order of Perks so Walk on replays the held build before restoring the Manifest forms.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
 var _restoring := false
 var sources := preload("res://scripts/modes/endless/sources.gd").new()
-var pairs := preload("res://scripts/modes/endless/pair_powers.gd").new()
 var crow_branch := ""
-var abomination := ""
+var patrons: Array[String] = []
+var wrath: Array[String] = []
+var temptations := {}       # levels taken as Temptations still held, by Perk
+var missed_legendary := {}  # hands since each open legendary was shown
+var forms: Array:
+	get: return effects.arms.forms.keys()
 var awakened_at := -1.0
 var next_feel := 0
 var arrival_pending := false
@@ -111,7 +116,7 @@ var perks := {}
 var recipes := {}
 var stacks := {}
 var requests: Array[String] = []
-## Earned Blight levels wait for the next hand. Several can be taken together.
+## Earned Blight levels wait for their own hands.
 var banked := 0
 var hands := 0
 const FIRST_HAND := 45.0
@@ -316,7 +321,6 @@ func _ready() -> void:
 	var t_arms := Time.get_ticks_msec()
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
-	pairs.setup(self)
 	var arms_ms := Time.get_ticks_msec() - t_arms
 	LoadingScreen.pump()
 	var t_lead := Time.get_ticks_msec()
@@ -887,7 +891,6 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
-	pairs.tick(delta)
 	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
 	if director.elapsed >= escort_at and first_night == null and not get_tree().has_group("archangel"):
@@ -998,31 +1001,18 @@ func landmark_fell(cell: Vector2i) -> void:
 		_stain(chunks[cell], true)
 
 
-const LANDMARK_PULL := 1.30
 const RITE_PULL := 1.12
 
 func offer_weight(perk: PerkDef) -> float:
-	var weight := lean.of(perk.source)
-	if not perk.parents.is_empty():
-		# Normalise the pool as more pairs open, keeping ordinary Perks common.
-		weight = minf(1.0, 3.0 / maxf(1.0, sources.eligible_pairs))
-		if sources.eligible_pairs >= 3 and perk.parents.has(sources.last):
-			weight *= 1.25
-	elif stacks.has(perk.id):
-		weight *= 1.3
-	elif sources.count.has(perk.source):
-		weight *= 1.15
-	return weight
+	return lean.perk_weight(perk.source)
 
 
 func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
-	if not Arsenal.open(perk.id) or burnt.has(perk.id) or not sources.accepts(perk, held):
+	if burnt.has(perk.id) or not sources.accepts(perk, held):
 		return false
-	if perk.max_stacks > 0 and int(held.get(perk.id, 0)) >= perk.max_stacks:
+	if int(held.get(perk.id, 0)) >= perk.max_stacks:
 		return false
 	if held.has("glass") and perk.effects.size() == 1 and perk.effects.has("lead_health"):
-		return false
-	if perk.prerequisite != "" and not held.has(perk.prerequisite):
 		return false
 	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return held.has(id)):
 		return false
@@ -1032,10 +1022,12 @@ func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
 # Exponential keys give weighted draws without replacement. A marked site only
 # changes the first two draws. The untouched keys order the remaining cards.
 const OWN := 1.25
-func shuffled(allowed: Callable, favour := "", by := 1.0) -> Array:
+func shuffled(allowed: Callable, favour := "", by := 1.0, flight := false) -> Array:
 	var options := []
 	for perk: PerkDef in perks.values():
-		if perk.only_from != "" or not open_perk(perk) or not allowed.call(perk):
+		if perk.only_from != "" or (perk.id == sources.FORK and not flight):
+			continue
+		if not open_perk(perk) or not allowed.call(perk):
 			continue
 		options.append([pow(draft_dice.randf(), 1.0 / offer_weight(perk)), perk])
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -1053,19 +1045,7 @@ func shuffled(allowed: Callable, favour := "", by := 1.0) -> Array:
 
 
 func marked_hand(source: String, width := 3) -> Array:
-	var hand := []
-	var paired := false
-	var cursed := false
-	for option: Array in shuffled(func(_p: PerkDef) -> bool: return true, source, OWN):
-		var p: PerkDef = option[1]
-		if (paired and not p.parents.is_empty()) or (cursed and p.cursed):
-			continue
-		hand.append(p)
-		paired = paired or not p.parents.is_empty()
-		cursed = cursed or p.cursed
-		if hand.size() >= width:
-			break
-	return hand
+	return _hand(shuffled(_free, source, OWN, true), width, false, false)
 
 
 func _free(p: PerkDef) -> bool:
@@ -1077,51 +1057,51 @@ func deal() -> Array:
 		return marked_hand(offer_about)
 	var blight := current_offer.begins_with("Blight")
 	var opening := current_offer == "Blight 1"
-	var options := shuffled(func(p: PerkDef) -> bool:
-		return p.rare != blight and _free(p) and (not opening or (p.source != "Colony" and not p.cursed)))
-	var priority := []
+	var options := shuffled(func(p: PerkDef) -> bool: return _free(p) and (not opening or not p.cursed), "", 1.0, true)
 	var width := mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if blight else 0)) + (rank_of("grasp") if blight else 0)
-	if blight:
-		if locked_perk != "" and perks.has(locked_perk) and open_perk(perks[locked_perk]) and _free(perks[locked_perk]):
-			priority.append(perks[locked_perk])
-		var fork: PerkDef = perks[sources.FORK]
-		if open_perk(fork) and _free(fork) and not priority.has(fork):
-			priority.append(fork)
-		if not opening and hands > 0 and hands % 3 == 0:
-			for family in sources.pursuit:
-				if not sources.count.has(family):
-					continue
-				if priority.any(func(p: PerkDef) -> bool: return p.source == family):
-					break
-				var next := options.find_custom(func(row: Array) -> bool: return row[1].source == family and not row[1].cursed)
-				if next >= 0:
-					priority.append(options[next][1])
-					break
-		if not opening and priority.size() < width - 1:
-			var legendary := draft_dice.randf() < 0.01
-			if legendary or draft_dice.randf() < 0.18 + Nest.boost("luck"):
-				var tier := PerkDef.Tier.LEGENDARY if legendary else PerkDef.Tier.RARE
-				var high := shuffled(func(p: PerkDef) -> bool: return p.tier == tier and not p.cursed and _free(p))
-				if high.size():
-					priority.append(high[0][1])
-	var hand := []
-	var seen := {}
-	var curse := false
-	var pair := false
-	for i in range(priority.size() - 1, -1, -1):
-		options.push_front([1.0, priority[i]])
+	var hand := _hand(options, width, blight, opening)
+	if hand.size() <= hand_picks:
+		hand = hand.filter(func(p: PerkDef) -> bool: return not p.cursed)
+	return hand
+
+
+func _hand(options: Array, width: int, blight: bool, opening: bool) -> Array:
+	var priority := []
+	var due := []
+	var high: PerkDef
+	var colony: PerkDef
 	for row: Array in options:
 		var p: PerkDef = row[1]
-		if hand.has(p) or (opening and seen.has(p.source)) or (curse and p.cursed) or (pair and not p.parents.is_empty()):
+		if blight and p.id == locked_perk:
+			priority.append(p)
+		if p.ring == 4:
+			missed_legendary[p.id] = int(missed_legendary.get(p.id, 0)) + 1
+			if missed_legendary[p.id] >= 2:
+				due.append(p)
+		if sources.count.has(p.source) and (not high or p.ring > high.ring):
+			high = p
+		if opening and p.ring == 0 and not colony:
+			colony = p
+	# The longest-waiting legendary gets first refusal if several gods
+	# compete for the single Temptation slot.
+	due.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return missed_legendary[a.id] > missed_legendary[b.id])
+	priority.append_array(due)
+	if colony:
+		priority.append(colony)
+	if blight and high and draft_dice.randf() < 0.18 + Nest.boost("luck"):
+		priority.append(high)
+	for row: Array in options:
+		priority.append(row[1])
+	var hand := []
+	var seen := {}
+	for p: PerkDef in priority:
+		if hand.has(p) or (opening and seen.has(p.source)) or not sources.fits(p, hand):
 			continue
 		hand.append(p)
 		seen[p.source] = true
-		curse = curse or p.cursed
-		pair = pair or not p.parents.is_empty()
+		missed_legendary.erase(p.id)
 		if hand.size() >= width:
 			break
-	if curse and hand.size() <= hand_picks:
-		hand = hand.filter(func(p: PerkDef) -> bool: return not p.cursed)
 	return hand
 
 
@@ -1131,6 +1111,9 @@ func _offer() -> void:
 	picker.burns = 0 if rites.owns(current_offer) else banishes
 	picker.can_lock = not rites.owns(current_offer) and rank_of("lock") > 0 and current_offer.begins_with("Blight")
 	picker.locked_id = locked_perk if picker.can_lock else ""
+	if current_offer == "Trophy":
+		grant_trophy(offer_about)
+		return
 	if rites.owns(current_offer):
 		rites.offer(current_offer, offer_about)
 		return
@@ -1174,6 +1157,9 @@ func _reroll() -> void:
 		_offer()
 
 func _chosen(id: String, from_hand := false) -> void:
+	if id == sources.FORK and from_hand:
+		if picker.crow_branch not in ["burst", "sky"]:
+			return
 	if rites.prizes.active():
 		rites.prizes.commit(id)
 		return
@@ -1184,63 +1170,101 @@ func _chosen(id: String, from_hand := false) -> void:
 			skips -= 1
 			director.bones += 2
 	else:
-		if id == sources.FORK:
-			if picker.crow_branch not in ["burst", "sky"]:
-				return
-			crow_branch = picker.crow_branch
-		if from_hand:
-			sources.choose(perks[id])
 		if id == locked_perk:
 			locked_perk = ""
+		if from_hand and id == sources.FORK:
+			crow_branch = picker.crow_branch
 		grant_perk(id)
+
+
+## An early Exterminator still wears a Trophy before purple opens.
+func trophy_pool() -> Array:
+	var pool := shuffled(func(p: PerkDef) -> bool: return not p.cursed)
+	var high := pool.filter(func(row: Array) -> bool: return row[1].rare)
+	return high if high.size() else pool
+
 
 func grant_trophy(id: String, _from_boss := false) -> void:
 	if id == sources.FORK or not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
 		$HUD.show_bones_drop(3)
 		return
+	var perk: PerkDef = perks[id]
+	# Walking over a Trophy must not silently swear an oath or risk Wrath.
+	if sources.oath(perk, patrons) or sources.temptation(perk, patrons):
+		if picker.visible or rites.prizes.active() or awakening.playing() or church.holds_page():
+			requests.append("Trophy:" + id)
+		else:
+			rites.prizes.trophy(perk)
+		return
 	grant_perk(id)
-	lean.pull(perks[id].source, RITE_PULL)
-	$HUD.show_perk_drop(perks[id], int(stacks.get(id, 1)), recipes, perks, stacks)
+	lean.pull(perk.source, RITE_PULL)
+	$HUD.show_perk_drop(perk, int(stacks.get(id, 1)), recipes, perks, stacks)
+
 
 func grant_perk(id: String) -> void:
-	if id == sources.FORK and crow_branch == "":
+	var p: PerkDef = perks.get(id)
+	if not p or int(stacks.get(id, 0)) >= p.max_stacks or (id == sources.FORK and crow_branch == ""):
 		return
-	stacks[id] = int(stacks.get(id, 0)) + 1
-	perk_order.append(id)
-	var perk = perks[id]
-	effects.apply(perk.effects)
-	if perk.custom_hook != "":
-		effects.call(perk.custom_hook, int(stacks[id]))
+	if not _restoring:
+		if p.ring == 4 and not sources.can_manifest(p, stacks):
+			return
+		if sources.temptation(p, patrons):
+			_tempt(p)
+		elif sources.oath(p, patrons):
+			patrons.append(p.source)
+		lean.take(p)
+		for base in sources.brings(p, stacks):
+			_apply_level(base)
+	_apply_level(p)
 	sources.refresh()
-	if _restoring:
-		return
-	var form := sources.winner(perk.source)
-	if form != "":
-		abomination = form
-		awakened_at = director.elapsed
-		effects.arms.transform_into(form)
-		var entry: Array = Abominations.FORMS[form]
-		awakened.emit("Abomination", entry[0], entry[1])
-		_arrival(true)
-		_awaken_plate(form, entry[0])
+	if not _restoring and p.ring == 4:
+		_manifest(Abominations.OFFERED[p.source])
+
+
+func _apply_level(p: PerkDef) -> void:
+	stacks[p.id] = int(stacks.get(p.id, 0)) + 1
+	perk_order.append(p.id)
+	effects.apply(p.effects)
+	if p.custom_hook != "":
+		effects.call(p.custom_hook, int(stacks[p.id]))
+
+
+func _tempt(p: PerkDef) -> void:
+	var chance := sources.wrath_chance(p)
+	temptations[p.id] = int(temptations.get(p.id, 0)) + 1
+	for patron in patrons:
+		if not wrath.has(patron) and draft_dice.randf() < chance:
+			wrath.append(patron)
+			patron_in_wrath.emit(patron)
+			$HUD.toast("The " + patron + " turns on you")
+
+
+func _manifest(form: String) -> void:
+	effects.arms.manifest(form)
+	awakened_at = director.elapsed
+	var entry: Array = Abominations.FORMS[form]
+	awakened.emit("Abomination", entry[0], entry[1])
+	_arrival(true)
+	_awaken_plate(form, entry[0])
+
 
 ## The block that comes down over the street. A check or a headless run has no page.
 func _awaken_plate(key: String, title: String) -> void:
 	if DisplayServer.get_name() == "headless" or get_tree().get_first_node_in_group("endless_flow_check"):
 		return
-	# The Rat King can knot while a hand is already coming up: the hand goes first.
 	waking += 1
-	while picker.visible or announce.playing() or church.holds_page():
+	# Two legendary Perks may come from the same hand.
+	await get_tree().process_frame
+	while picker.visible or awakening.playing() or announce.playing() or church.holds_page():
 		await get_tree().process_frame
 		if director.has_ended():
 			waking -= 1
 			return
-	# Nothing comes up over the Lead Rat's death, not even in the frame it dies.
-	(func() -> void:
-		waking -= 1
-		if not director.has_ended():
-			awakening.play(key, title)).call_deferred()
+	waking -= 1
+	if not director.has_ended():
+		awakening.play(key, title)
+
 
 ## The street is there again, and something stands in it.
 func _woke() -> void:
@@ -1286,17 +1310,6 @@ func evolve_abomination(stage: int) -> void:
 
 func _kept_in_view() -> Array[Vector3]:
 	return effects.arms.giants.in_view()
-
-## The giants knotted their tails.
-func crown_rat_king() -> void:
-	if _restoring:
-		return
-	awakened.emit("Rat King", "The Rat King", "")
-	_awaken_plate("rat_king", "The Rat King")
-	GameFeel.hitstop(get_tree(), 0.10, 0.12, 2, GameFeel.Stop.AWAKENING)
-	GameFeel.shake_camera(get_tree(), 0.45)
-	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 12.0)
-
 
 ## Snapshots everything that carries into the next Area on Walk on:
 ## the Colony, Perks, Evolutions, Abominations, Bones, Death Toll and run time.
@@ -1353,7 +1366,9 @@ func snapshot_run() -> Dictionary:
 		"ink_drain": ink_drain,
 		"perk_order": order_out,
 		"crow_branch": crow_branch,
-		"winner": abomination, "pursuit": sources.pursuit.duplicate(),
+		"patrons": patrons.duplicate(), "wrath": wrath.duplicate(),
+		"temptations": temptations.duplicate(), "missed_legendary": missed_legendary.duplicate(),
+		"forms": effects.arms.growth(),
 		"awakened_at": awakened_at,
 		"movement_held": rites.movement.held,
 		"movement_offered": rites.movement.offered,
@@ -1362,13 +1377,7 @@ func snapshot_run() -> Dictionary:
 			"spared": lean.spared,
 			"rolled": lean.rolled.duplicate(),
 			"pulled": lean.pulled.duplicate(),
-		},
-		"titan": {
-			"kills": effects.arms.titan.kills,
-			"stage": effects.arms.titan.stage,
-			"since": effects.arms.titan.since,
-			"midnight_count": effects.arms.titan.midnight_count,
-			"girth": effects.arms.titan._girth,
+			"taken": lean.taken.duplicate(),
 		},
 		"giants_mass": effects.arms.giants.mass,
 		"arms_fury": effects.arms.fury,
@@ -1453,6 +1462,7 @@ func _restore_run(data: Dictionary) -> void:
 	var lean_data: Variant = data.get("lean", {})
 	if lean_data is Dictionary:
 		var ld: Dictionary = lean_data as Dictionary
+		lean.taken = ld.get("taken", {}).duplicate()
 		if ld.has("liked") and ld["liked"] is Array:
 			lean.liked.assign(ld["liked"])
 		if ld.has("spared"):
@@ -1487,20 +1497,16 @@ func _restore_run(data: Dictionary) -> void:
 			if perks.has(pid):
 				grant_perk(pid)
 
-	sources.pursuit.assign(data.get("pursuit", []))
-	sources.last = sources.pursuit.front() if sources.pursuit.size() else ""
-	abomination = str(data.get("winner", ""))
-	if abomination != "":
-		effects.arms.transform_into(abomination)
+	patrons.assign(data.get("patrons", []))
+	wrath.assign(data.get("wrath", []))
+	temptations = data.get("temptations", {}).duplicate()
+	missed_legendary = data.get("missed_legendary", {}).duplicate()
 	awakened_at = float(data.get("awakened_at", awakened_at))
-	var titan_var: Variant = data.get("titan", {})
-	if abomination != "" and titan_var is Dictionary:
-		var td: Dictionary = titan_var as Dictionary
-		effects.arms.titan.kills = int(td.get("kills", 0))
-		effects.arms.titan.stage = int(td.get("stage", 0))
-		effects.arms.titan.since = float(td.get("since", 0.0))
-		effects.arms.titan.midnight_count = int(td.get("midnight_count", 0))
-		effects.arms.titan._girth = float(td.get("girth", 1.0))
+	var carried_forms: Dictionary = data.get("forms", {})
+	for key: String in carried_forms:
+		if key in Abominations.forms() and stacks.has("manifest_" + key):
+			effects.arms.manifest(key)
+			effects.arms.forms[key].restore(carried_forms[key])
 
 	var giant_mass: int = int(data.get("giants_mass", 0))
 	if giant_mass > 0:
@@ -1582,7 +1588,7 @@ func _restore_run(data: Dictionary) -> void:
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
-	if abomination != "" and not sending_escort:
+	if not forms.is_empty() and not sending_escort:
 		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
 	if rites.dress_boss(boss) != "":
@@ -1696,7 +1702,7 @@ func _add_reinforcement(chunk: Chunk) -> void:
 		if houses.size():
 			person.start_indoors(houses[dice.randi() % houses.size()])
 			person._inside_left = dice.randf_range(0.3, 2.5)
-	if abomination != "":
+	if not forms.is_empty():
 		person.get_node("Visual").scale *= 1.25
 		person.walk_speed *= 1.22
 		person.get_node("Infection").gain_multiplier *= 0.60
@@ -1706,13 +1712,13 @@ func _add_reinforcement(chunk: Chunk) -> void:
 func _add_wanderer() -> void:
 	if first_night != null:
 		return   # the First Night's people are its own (docs/adr/0013)
-	if not fallen.has(active.coordinate) and not effects.arms.titan.was_felled(active, active._houses[0].house):
+	if not fallen.has(active.coordinate) and not effects.arms.houses.was_felled(active, active._houses[0].house):
 		super()
 
 func _spawn_resident(scene: PackedScene, container: Node3D, house: House, seed_value: int, region := Rect2()) -> void:
 	if first_night != null:
 		return
-	if active and (fallen.has(active.coordinate) or effects.arms.titan.was_felled(active, house)):
+	if active and (fallen.has(active.coordinate) or effects.arms.houses.was_felled(active, house)):
 		return
 	super(scene, container, house, seed_value, region)
 
@@ -1733,7 +1739,7 @@ func _stain(chunk: Chunk, first: bool) -> void:
 func _bring_down(chunk: Chunk) -> void:
 	for lot in chunk._houses:
 		if lot.house and is_instance_valid(lot.house):
-			effects.arms.titan.break_house(lot.house, true)
+			effects.arms.houses.break_house(lot.house, true)
 	if DisplayServer.get_name() == "headless":
 		return
 	GameFeel.shake_camera(get_tree(), 0.5)
@@ -1767,7 +1773,7 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.district_title = "Endless"
 	info.area_id = area_id
 	info.area_name = str(area_def.get("name", Areas.name_of(area_id)))
-	result.stats.merge({"area_id": area_id, "area_name": info.area_name, "abomination": abomination, "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
+	result.stats.merge({"area_id": area_id, "area_name": info.area_name, "forms": forms, "patrons": patrons.duplicate(), "wrath": wrath.duplicate(), "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
 	info.dead_label = "Death Toll"
 	info.rows.append({"label": "Longest Chain", "value": chain.longest})
@@ -1791,10 +1797,14 @@ func _fill_perk_summary() -> void:
 		list.add_theme_font_size_override("normal_font_size", 16)
 		list.focus_mode = Control.FOCUS_ALL
 		var names := PackedStringArray()
-		if abomination != "":
-			names.append(Abominations.FORMS[abomination][0])
+		if not patrons.is_empty():
+			names.append("Patrons  ·  The " + " and The ".join(patrons))
+		for key: String in forms:
+			names.append("Manifest  ·  " + Abominations.FORMS[key][0])
 		for id in stacks:
 			var perk: PerkDef = perks[id]
+			if perk.ring == 4:
+				continue
 			names.append("%s ×%d%s" % [perk.title, stacks[id], "" if sources.active(id) else " (dormant)"])
 		list.text = " · ".join(names) if names.size() else "—"
 		row.add_child(list)

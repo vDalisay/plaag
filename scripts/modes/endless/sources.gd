@@ -1,92 +1,166 @@
 extends RefCounted
-## Only the inventory counts. A built-in weapon or a suspended upgrade is never a parent.
+## Rings, oaths and prerequisites all read the same inventory, including the
+## prospective inventory used by a Chest or a Rat Altar.
 const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
-const NAMES := ["Rat Wheel", "Great Crow", "Great Bubo", "Maw King", "Living Tide", "Drowned God", "Bell Foundry", "Black Mother", "Hellmouth", "Ossuary Clock", "Plague Ship"]
-const FORMS := ["rat_wheel", "great_crow", "great_bubo", "maw", "tide", "drowned", "foundry", "danse", "hellmouth", "clock", "ship"]
-const SIGNATURES := ["lash", "crow_call", "pox", "pounce", "press", "deep", "mortar", "march", "runner", "tally", "wake"]
+const Abominations := preload("res://scripts/modes/endless/abominations.gd")
+const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
+const SIGNATURES := {
+	"Rat Wheel": "lash", "Great Crow": "crow_call", "Great Bubo": "pox",
+	"Maw King": "pounce", "Living Tide": "press", "Drowned God": "deep",
+	"Black Mother": "march", "Rat King": "crown",
+}
 const FORK := "upgrade_crow_call"
-const GOAL := 4
+const WRATH := [0.0, 0.05, 0.10, 0.15, 0.25]
 
 var game: Node
-var active_pairs := {}
 var upgrades := {}
-var last := ""
-var pursuit: Array[String] = []
 var count := {}
-var distinct := {}
-var eligible_pairs := 0
+var rings := {}
 
 
 static func mark(source: String) -> String:
-	var index := NAMES.find(source)
-	return SIGNATURES[index] if index >= 0 else ""
-
-
-static func unlocked(source: String) -> bool:
-	var index := NAMES.find(source)
-	return index < 0 or Arsenal.open(FORMS[index])
+	return SIGNATURES.get(source, "")
 
 
 func setup(round_node: Node) -> void:
 	game = round_node
 	for p: PerkDef in game.perks.values():
+		if p.parked or p.ring == 0:
+			continue
+		rings.get_or_add(p.source, {}).get_or_add(p.ring, []).append(p)
 		if p.upgrade_hook != "":
 			p.set_meta("existing_emblem", p.prerequisite)
-		elif not p.parents.is_empty():
-			p.set_meta("existing_emblem", mark(p.parents[0]))
+		elif p.ring == 4:
+			p.set_meta("existing_emblem", mark(p.source))
+		elif p.id == "giants_table":
+			p.set_meta("existing_emblem", "sewer_brutes")
 
 
-func owns_signature() -> bool:
-	var i := FORMS.find(game.abomination)
-	return i >= 0 and game.stacks.has(SIGNATURES[i])
+func owns_signature(form: String) -> bool:
+	var family: Variant = Abominations.OFFERED.find_key(form)
+	return family != null and game.stacks.has(mark(family))
 
 
 func active(id: String) -> bool:
-	return active_pairs.has(id) or upgrades.has(id) or (game.stacks.has(id) and game.perks[id].parents.is_empty() and game.perks[id].upgrade_hook == "")
-
-
-func choose(p: PerkDef) -> void:
-	if NAMES.has(p.source):
-		last = p.source
-		pursuit.erase(last)
-		pursuit.push_front(last)
+	return game.stacks.has(id) and (game.perks[id].upgrade_hook == "" or upgrades.has(id))
 
 
 func totals(held: Dictionary) -> Dictionary:
 	var n := {}
-	var kinds := {}
 	for id: String in held:
 		var p: PerkDef = game.perks.get(id)
-		if not p or not NAMES.has(p.source) or held[id] <= 0:
-			continue
-		if p.upgrade_hook != "" and not held.has(p.prerequisite):
-			continue
-		n[p.source] = int(n.get(p.source, 0)) + int(held[id])
-		kinds[p.source] = int(kinds.get(p.source, 0)) + 1
-	return {"n": n, "kinds": kinds}
+		if p and p.ring > 0 and held[id] > 0:
+			n[p.source] = int(n.get(p.source, 0)) + int(held[id])
+	return n
+
+
+## Only the Nest and parked cards can make an entire Ring count as held.
+## A deliberate Banish does not open the next Ring.
+func _available(p: PerkDef) -> bool:
+	return not p.parked and Arsenal.open(p.id) and (p.prerequisite == "" or _available(game.perks[p.prerequisite]))
+
+
+## Keep a place for each Patron even if a Temptation manifests first.
+## Include any legendary Perk already promised by the same Chest.
+func can_manifest(p: PerkDef, held: Dictionary) -> bool:
+	var count_held := 0
+	for god: String in Abominations.OFFERED:
+		if held.has("manifest_" + Abominations.OFFERED[god]):
+			if temptation(p, game.patrons) and not game.patrons.has(god):
+				return false
+			count_held += 1
+	return count_held < Abominations.MAX_FORMS
 
 
 func accepts(p: PerkDef, held: Dictionary) -> bool:
-	if not unlocked(p.source):
+	if p.source in Abominations.HELD_FOR_LATER or not _available(p):
 		return false
-	if p.id == FORK and (int(held.get("crow_call", 0)) < 3 or game.crow_branch != ""):
+	if p.id == FORK and game.crow_branch != "":
 		return false
-	if not p.parents.is_empty():
-		var have: Dictionary = count if is_same(held, game.stacks) else totals(held).n
-		return have.has(p.parents[0]) and have.has(p.parents[1])
+	if p.ring == 4 and not can_manifest(p, held):
+		return false
+	if p.prerequisite != "" and not held.has(p.prerequisite):
+		if game.perks[p.prerequisite].source != p.source:
+			return false
+		for base: PerkDef in brings(p, held):
+			if game.burnt.has(base.id):
+				return false
+	for previous in range(p.ring - 1, 0, -1):
+		var choices: Array = rings[p.source].get(previous, [])
+		if choices.any(func(card: PerkDef) -> bool: return held.has(card.id)):
+			return true
+		if choices.any(_available):
+			return false
 	return true
 
 
+func brings(p: PerkDef, held: Dictionary) -> Array[PerkDef]:
+	var added: Array[PerkDef] = []
+	while p.prerequisite != "" and not held.has(p.prerequisite):
+		var base: PerkDef = game.perks[p.prerequisite]
+		if base.source != p.source:
+			break
+		added.push_front(base)
+		p = base
+	return added
+
+
+func put(held: Dictionary, p: PerkDef) -> void:
+	for base in brings(p, held):
+		held[base.id] = 1
+	held[p.id] = int(held.get(p.id, 0)) + 1
+
+
+func oath(p: PerkDef, patrons: Array) -> bool:
+	return p.ring == 2 and patrons.size() < 2 and not patrons.has(p.source)
+
+
+func temptation(p: PerkDef, patrons: Array) -> bool:
+	return p.ring > 0 and patrons.size() == 2 and not patrons.has(p.source)
+
+
+func fits(p: PerkDef, hand: Array) -> bool:
+	if p.cursed and hand.any(func(q: PerkDef) -> bool: return q.cursed):
+		return false
+	return not temptation(p, game.patrons) or not hand.any(func(q: PerkDef) -> bool: return temptation(q, game.patrons))
+
+
+func wrath_chance(p: PerkDef) -> float:
+	var held := 0
+	for levels: int in game.temptations.values():
+		held += levels
+	return minf(1.0, (WRATH[p.ring] + 0.03 * held) * (1.0 - Nest.boost("luck")))
+
+
+func describe(p: PerkDef, held: Dictionary, taking := true) -> String:
+	var name := p.source if p.ring == 0 else "The " + p.source
+	if taking and oath(p, game.patrons):
+		name = "Swear to " + name
+	var lines := PackedStringArray([name + "  ·  " + p.ring_name()])
+	if taking:
+		for base in brings(p, held):
+			lines.append("Brings " + base.title)
+		if temptation(p, game.patrons):
+			lines[0] = "Temptation  ·  " + lines[0]
+			for patron: String in game.patrons:
+				lines.append(wrath_line(p, patron))
+	return "\n".join(lines)
+
+
+func wrath_line(p: PerkDef, patron: String) -> String:
+	if game.wrath.has(patron):
+		return "The " + patron + " in Wrath"
+	var chance := wrath_chance(p)
+	var odds := "1 in %d" % roundi(1.0 / chance) if chance <= 0.5 else "%s%%" % snappedf(chance * 100.0, 0.1)
+	return "Wrath · The " + patron + " " + odds
+
+
 func refresh() -> void:
-	var tally := totals(game.stacks)
-	count = tally.n
-	distinct = tally.kinds
-	active_pairs.clear()
+	count = totals(game.stacks)
+	game._colony.giants_from = 200 if game.stacks.has("giants_table") else game._colony.GIANTS_FROM
 	var next := {}
 	for id: String in game.stacks:
 		var p: PerkDef = game.perks[id]
-		if not p.parents.is_empty() and accepts(p, game.stacks):
-			active_pairs[id] = true
 		if p.upgrade_hook != "" and game.stacks.has(p.prerequisite):
 			next[id] = p.upgrade_hook
 	for id: String in upgrades:
@@ -105,101 +179,17 @@ func refresh() -> void:
 			if next[id] == "black_fog" and game.effects.breeds._fog_view:
 				game.effects.breeds._fog_view.show()
 	upgrades = next
-	eligible_pairs = (count.size() * (count.size() - 1)) >> 1
-	for id: String in active_pairs:
-		eligible_pairs -= 1
-	if not active_pairs.is_empty():
-		game.effects.arms.active = true
 
 
-func winner(source: String) -> String:
-	if game.abomination != "" or not NAMES.has(source) or not unlocked(source):
-		return ""
-	if count.get(source, 0) >= GOAL and distinct.get(source, 0) >= 2:
-		return FORMS[NAMES.find(source)]
-	return ""
-
-
-# Re-evaluate dependencies at each step. A bundle has a single, leftmost winner.
-func preview(held: Dictionary, bundle: Array, dropping := false) -> Dictionary:
-	var after := held.duplicate()
-	var state := totals(after)
-	var win := ""
-	for p: PerkDef in bundle:
-		var n := int(after.get(p.id, 0)) + (-1 if dropping else 1)
-		if n > 0:
-			after[p.id] = n
-		else:
-			after.erase(p.id)
-		state = totals(after)
-		if win == "" and game.abomination == "" and not dropping and state.n.get(p.source, 0) >= GOAL and state.kinds.get(p.source, 0) >= 2:
-			win = p.source
-	var asleep := PackedStringArray()
-	var restored := PackedStringArray()
-	for id: String in game.stacks:
-		if not after.has(id):
-			continue
-		var p: PerkDef = game.perks[id]
-		if p.parents.is_empty() and p.upgrade_hook == "":
-			continue
-		var on: bool = after.has(p.prerequisite) if p.parents.is_empty() else state.n.has(p.parents[0]) and state.n.has(p.parents[1])
-		if active(id) and not on:
-			asleep.append(p.title)
-		if not active(id) and on:
-			restored.append(p.title)
-	return {"win": win, "n": state.n, "kinds": state.kinds, "asleep": asleep, "restored": restored}
-
-
-func at_risk() -> String:
-	if game.abomination != "":
-		return ""
-	# A double prize can reactivate an upgrade as well as grant two
-	# stacks. Test legal possibilities without looking at the hidden roll.
-	var near := PackedStringArray()
-	var reachable := count.duplicate()
-	for id: String in game.stacks:
-		var held: PerkDef = game.perks[id]
-		if held.upgrade_hook != "" and not active(id):
-			reachable[held.source] = int(reachable.get(held.source, 0)) + 1
-	for family: String in reachable:
-		if reachable[family] < GOAL - 2:
-			continue
-		var pool: Array = game.perks.values().filter(func(p: PerkDef) -> bool: return p.source == family and p.only_from == "" and not p.cursed)
-		for a: PerkDef in pool:
-			if not game.open_perk(a):
-				continue
-			var trial: Dictionary = game.stacks.duplicate()
-			trial[a.id] = int(trial.get(a.id, 0)) + 1
-			if preview(game.stacks, [a]).win == family or pool.any(func(b: PerkDef) -> bool: return game.open_perk(b, trial) and preview(trial, [b]).win == family):
-				near.append(family)
-				break
-	return "May awaken " + ", ".join(near) if near.size() else ""
-
-
-func describe(p: PerkDef, view: Dictionary) -> String:
-	if not p.parents.is_empty():
-		return " × ".join(p.parents) + "  ·  No progress"
-	if p.source == "Colony":
-		return "Colony  ·  Shared"
-	if game.abomination != "":
-		return p.source + ("  ·  Awakened" if FORMS[NAMES.find(p.source)] == game.abomination else "  ·  Support")
-	var n := int(view.n.get(p.source, 0))
-	var different := int(view.kinds.get(p.source, 0))
-	return "%s   %d/4   ·   %d/2 Perks" % [p.source, mini(n, GOAL), mini(different, 2)]
-
-# Four actual grants for the developer menu and the in-game route recorder.
+## A path through the Rings for a developer preview, even on an empty Nest.
 func sample(form: String) -> Array:
-	var index := FORMS.find(form)
-	var grants := []
-	if index < 0:
-		return grants
-	var pool := [game.perks[SIGNATURES[index]]]
-	for p: PerkDef in game.perks.values():
-		if p.source == NAMES[index] and not pool.has(p) and p.only_from == "" and not p.cursed and not p.prerequisite and p.id != "cannibal":
-			pool.append(p)
-	for p: PerkDef in pool:
-		for i in mini(3, p.max_stacks if p.max_stacks else 3):
-			grants.append(p.id)
-			if grants.size() == GOAL:
-				return grants
-	return grants
+	var family: Variant = Abominations.OFFERED.find_key(form)
+	var ids := []
+	if family == null:
+		return ids
+	for ring in range(1, 5):
+		for p: PerkDef in rings[family][ring]:
+			if _available(p) and p.id != FORK and (ring != 1 or p.id == mark(family)):
+				ids.append(p.id)
+				break
+	return ids

@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "retch"
 source = "Maw King"
+ring = 1
+parked = true
 title = "Bad Supper"
 text = "He spits half-eaten rats into the Crowd. Some get up again as Pups."
-tier = 1
 archetype = "Glutton"
 effects = {"retch": 1}

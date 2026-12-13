@@ -296,7 +296,7 @@ func check_ui_bits() -> void:
 	sample_perk.id = "tithe"
 	sample_perk.title = "Blood Tithe"
 	sample_perk.text = "Each Bone strengthens Colony Bites."
-	sample_perk.rare = true
+	sample_perk.ring = 3
 	drop_card.call("show_perk", sample_perk, 1)
 	drop_card.call("show_find", "censer")
 	drop_card.call("show_bones", 10)
@@ -460,9 +460,9 @@ func check_nest() -> void:
 		"rage_start": 320, "rage_fill": 400, "rage_burn": 500,
 		"running_feed": 400, "fetch": 350, "rage_auto": 600,
 	}
-	check(NEST_SCRIPT.UPGRADES.size() == 45, "Nest holds 45 upgrades (29 existing + Grasp + 15 Arsenal unlocks)")
-	check(NEST_SCRIPT.ranks_total() == 95, "Nest holds 95 ranks total (%d)" % NEST_SCRIPT.ranks_total())
-	check(NEST_SCRIPT.cost_total() == 57823800, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
+	check(NEST_SCRIPT.UPGRADES.size() == 41, "Nest holds 41 upgrades")
+	check(NEST_SCRIPT.ranks_total() == 91, "Nest holds 91 ranks total (%d)" % NEST_SCRIPT.ranks_total())
+	check(NEST_SCRIPT.cost_total() == 57818600, "Nest total price matches curve (%d)" % NEST_SCRIPT.cost_total())
 	check(NEST_CUTS.NODES.size() == NEST_SCRIPT.UPGRADES.size() and NEST_CUTS.PATHS.size() == NEST_SCRIPT.UPGRADES.size(),
 		"Nest cuts define a node and tunnel for every upgrade")
 	var tree_ok := true
@@ -539,22 +539,18 @@ func check_arsenal() -> void:
 	for item_id: String in ARSENAL_SCRIPT.LOCKS:
 		var nid: String = String(ARSENAL_SCRIPT.LOCKS[item_id])
 		trunk_ok = trunk_ok and NEST_SCRIPT.UPGRADES.has(nid) and NEST_SCRIPT.top(nid) == 1 and int(children_of.get(nid, 0)) >= 1
-	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 15,
-		"All 15 Arsenal unlocks exist in the Nest with 1 rank and sit on the trunk with a child")
-	# The Black Mother is the first Abomination unlock in the Ossuary, ahead of the other three.
-	check(NEST_SCRIPT.parent("unlock_danse") == "" and NEST_SCRIPT.parent("curse") == "unlock_danse" and NEST_SCRIPT.parent("unlock_hellmouth") == "unlock_danse"
-		and NEST_SCRIPT.parent("unlock_clock") == "unlock_hellmouth" and NEST_SCRIPT.parent("unlock_ship") == "unlock_clock"
-		and NEST_SCRIPT.parent("revival") == "unlock_ship" and ARSENAL_SCRIPT.open("great_crow"),
-		"The Black Mother is the Ossuary root, ahead of the other three Abominations, Revival and the optional Curse")
-	# Open/closed table on an empty save: 7 base Abominations and 3 base moves open; 15 locked items closed.
+	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 11, "All 11 Arsenal unlocks still sit on the trunk")
+	check(NEST_SCRIPT.parent("curse") == "" and NEST_SCRIPT.parent("revival") == "curse"
+		and NEST_SCRIPT.choices_open().size() == 8 and NEST_SCRIPT.choices_open().has("Rat King"),
+		"Curse opens Revival. Starting Lean offers all eight Abominations")
 	var base_ok := true
-	for id: String in ARSENAL_SCRIPT.BASE_ABOMINATIONS + ARSENAL_SCRIPT.BASE_MOVES:
+	for id: String in ARSENAL_SCRIPT.Abominations.forms() + ARSENAL_SCRIPT.BASE_MOVES:
 		base_ok = base_ok and ARSENAL_SCRIPT.open(id)
 	var locked_ok := true
 	for id: String in ARSENAL_SCRIPT.LOCKS:
 		locked_ok = locked_ok and not ARSENAL_SCRIPT.open(id)
 	check(base_ok and locked_ok and ARSENAL_SCRIPT.open_count() == 0,
-		"Base-set Arsenal opens starting Abominations/moves and locks all 15 unlockables")
+		"Base-set Arsenal opens starting Abominations/moves and locks all 11 unlockables")
 	# Buying/forcing each unlock opens its item and leaves the rest closed.
 	var single_ok := true
 	for id: String in ARSENAL_SCRIPT.LOCKS:
@@ -567,7 +563,7 @@ func check_arsenal() -> void:
 	ARSENAL_SCRIPT.probe_mode(PackedStringArray())
 	var probe_all: bool = ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and ARSENAL_SCRIPT.open("burrow") and ARSENAL_SCRIPT.open("bloaters") and ARSENAL_SCRIPT.open("glass")
 	ARSENAL_SCRIPT.probe_mode(PackedStringArray(["--arsenal=base"]))
-	var probe_base: bool = not ARSENAL_SCRIPT.all_open and not ARSENAL_SCRIPT.open("danse") and not ARSENAL_SCRIPT.open("burrow") and not ARSENAL_SCRIPT.open("bloaters") and not ARSENAL_SCRIPT.open("glass")
+	var probe_base: bool = not ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and not ARSENAL_SCRIPT.open("burrow") and not ARSENAL_SCRIPT.open("bloaters") and not ARSENAL_SCRIPT.open("glass")
 	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=full"]))
 	var full_opens: bool = ARSENAL_SCRIPT.open_count() == ARSENAL_SCRIPT.LOCKS.size()
 	NEST_SCRIPT.probe_ranks(PackedStringArray())

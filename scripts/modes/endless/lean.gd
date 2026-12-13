@@ -1,10 +1,11 @@
 extends RefCounted
 ## Street and band flavour stays tied to the original five environments.
-const Sources := preload("res://scripts/modes/endless/sources.gd")
+const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const CLIMATE := {"Rat Wheel":"Frenzy", "Great Crow":"Carrion", "Great Bubo":"Contagion",
 	"Maw King":"Glutton", "Living Tide":"Brood", "Drowned God":"Contagion",
-	"Bell Foundry":"Carrion", "Black Mother":"Brood", "Hellmouth":"Glutton",
-	"Ossuary Clock":"Frenzy", "Plague Ship":"Carrion"}
+	"Black Mother":"Brood", "Rat King":"Frenzy",
+	# A carried Lean can still name these streets.
+	"Bell Foundry":"Carrion", "Hellmouth":"Glutton", "Ossuary Clock":"Frenzy", "Plague Ship":"Carrion"}
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
 const LIKED := Vector2(1.5, 1.8)
@@ -38,15 +39,14 @@ var liked: Array[String] = []
 var spared := ""
 var rolled := {}
 var pulled := {}
+var taken := {}
 
 
 func roll(_catalog: Dictionary, town_seed: int) -> void:
 	families.clear()
 	rolled.clear()
 	pulled.clear()
-	for family: String in Sources.NAMES:
-		if Sources.unlocked(family):
-			families.append(family)
+	families.assign(Abominations.OFFERED.keys())
 	families.sort()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([town_seed, "lean"])
@@ -65,6 +65,18 @@ func roll(_catalog: Dictionary, town_seed: int) -> void:
 		liked.resize(3)
 	for family in liked:
 		rolled[family] = dice.randf_range(LIKED.x, LIKED.y) * (1.0 + Nest.boost("lean") if family == chosen else 1.0)
+	taken.clear()
+
+
+## Perks taken affect later hands only. The world keeps its own Lean.
+func perk_weight(family: String) -> float:
+	var start := Nest.boost("lean") if family == Nest.chosen_lean() else 0.0
+	return minf(3.0, 1.0 + start + 0.35 * int(taken.get(family, 0)))
+
+
+func take(p: PerkDef) -> void:
+	if p.ring > 0:
+		taken[p.source] = int(taken.get(p.source, 0)) + 1
 
 
 func of(family: String) -> float:

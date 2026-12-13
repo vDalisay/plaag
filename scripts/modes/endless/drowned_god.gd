@@ -573,16 +573,16 @@ func pulled(great: Great) -> void:
 		return
 	var house: Node3D = great.house
 	var middle: Vector3 = house.visual.global_position
-	if not titan.can_fell(house):
+	if not arms.houses.can_fell(house):
 		# Wrung: whoever is in it is squeezed sick, and it is let go.
-		titan.batter(house)
+		arms.houses.batter(house)
 		arms._sweep(Vector3(house.door_position.x, 0, house.door_position.z), 4.5, power() * 2.0, "deep", 0, 10.0)
 		if arms.figures:
 			arms.InkEffects.play(scene.get_tree(), &"endless_collapse", middle + Vector3.UP * 2.0, Vector3.ZERO, 3.0)
 			GameFeel.shake_camera(scene.get_tree(), 0.25)
 		return
 	houses += 1
-	titan.drown(house)
+	arms.houses.drown(house)
 	arms._sweep(Vector3(middle.x, 0, middle.z), 6.0, power() * 2.4, "deep", 0, 12.0)
 	_pools.insert(0, {"at": Vector3(middle.x, 0, middle.z), "r": 1.0, "want": 4.2, "pace": 9.0, "house": true})
 	if arms.figures:
@@ -603,7 +603,7 @@ func swallowed(great: Great) -> void:
 		great.house.set_meta("wrung", scene.director.elapsed)
 	if arms.figures:
 		if great.house.fallen:
-			titan._lie(great.house)
+			arms.houses._lie(great.house)
 		deep.splash(middle, 2.2, 3.4, 0.7)
 
 

@@ -1,11 +1,18 @@
 extends RefCounted
 
-## The presentation of each permanent transformation. See sources.gd for eligibility.
-const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
+## The gods in this Run. The other plates stay available to the film tools.
+const MAX_FORMS := 3
+const OFFERED := {
+	"Rat Wheel": "rat_wheel", "Great Crow": "great_crow", "Great Bubo": "great_bubo",
+	"Maw King": "maw", "Living Tide": "tide", "Drowned God": "drowned",
+	"Black Mother": "danse", "Rat King": "rat_king",
+}
+const HELD_FOR_LATER := ["Bone Wyrm", "Pale Rider"]
 const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce", "crow_call", "crow_peck"]
 const TIDE_TEXT := "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
 const GREAT_CROW_TEXT := "The Murder gathers into one Great Crow wheeling over the Lead Rat. It grows with the dead until its wings black the page out. Surge sends it diving down the street, carrying the Crowd along its line."
 const FORMS := {
+	"rat_king": ["The Rat King", "The Giants knot their tails into the Rat King. Each birth that feeds them makes him greater. Surge sends him charging."],
 	"maw": ["The Maw King", "The Colony feeds one enormous Lead Rat. He leaps, sweeps, bellows and brings his supper back up."],
 	"rat_wheel": ["The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],
 	"hellmouth": ["The Hellmouth", "A jaw opens in the street and comes after you. Tongues of rats drag the Crowd in, and every death it feeds on comes back up as charging Pups."],
@@ -20,8 +27,8 @@ const FORMS := {
 }
 
 static func forms() -> Array:
-	return FORMS.keys()
+	return OFFERED.values()
 
 
 static func rows(_catalog: Dictionary) -> Array:
-	return forms().filter(func(form: String) -> bool: return Arsenal.open(form))
+	return forms()

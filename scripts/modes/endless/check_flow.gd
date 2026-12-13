@@ -656,21 +656,21 @@ func check_conveniences() -> void:
 	scene.locked_perk = ""
 	check(lock_hidden_r0 and lock_shown_r1 and held_kept and held_dealt and lock_hidden_rare,
 		"Nest Lock: hidden at rank 0 and rare hands, holds chosen Perk into the next Blight hand")
-	# Starting Lean: rank 0 rolls untouched; rank 1 pulls the chosen Archetype into liked[0] with higher weight.
+	# Starting Lean still steers streets. Hands begin with the exact rank bonus.
 	Nest.forced = {}
 	Nest.forced_lean = ""
 	var lean0 := Lean.new()
 	lean0.roll(scene.perks, 43)
 	var lean0_b := Lean.new()
 	lean0_b.roll(scene.perks, 43)
-	var pick_fam: String = lean0.spared if lean0.spared != "" else lean0.families[-1]
+	var pick_fam := "Rat King"
+	var base_weight := lean0.perk_weight(pick_fam)
 	Nest.forced = {"lean": 1}
 	Nest.forced_lean = pick_fam
 	var lean1 := Lean.new()
 	lean1.roll(scene.perks, 43)
-	check(lean0.liked == lean0_b.liked and Nest.chosen_lean() == pick_fam and lean1.liked.size() >= 1
-		and lean1.liked[0] == pick_fam and lean1.spared != pick_fam and lean1.of(pick_fam) > lean0.of(pick_fam),
-		"Nest Starting Lean: rank 0 deterministic, rank 1 favours %s (%.2f -> %.2f)" % [pick_fam, lean0.of(pick_fam), lean1.of(pick_fam)])
+	check(lean0.liked == lean0_b.liked and lean1.liked[0] == pick_fam and base_weight == 1.0 and lean1.perk_weight(pick_fam) == 1.25,
+		"Starting Lean favours the chosen Abomination from the first hand")
 	# Rage upgrades: Starting Rage, Quick Rage, Long Rage, Auto-Rage.
 	Nest.forced = {}
 	Nest.forced_lean = ""
@@ -3180,7 +3180,6 @@ func check_arsenal() -> void:
 	var was_picks: int = scene.hand_picks
 	var was_offer: String = scene.current_offer
 	var was_requests: Array[String] = scene.requests.duplicate()
-	var was_abom: String = scene.abomination
 	var was_level: int = scene.level
 	var was_blight: float = scene.blight
 	var had_choice: bool = scene.effects.totals.has("choice")
@@ -3247,26 +3246,17 @@ func check_arsenal() -> void:
 	check(h_wide2.size() == 5 and h_wide2_cap.size() == 5,
 		"Arsenal: Wide Hand rank 2 deals five cards and respects the five-card cap (%d, %d)" % [h_wide2.size(), h_wide2_cap.size()])
 
-	# 4. Base-set Arsenal rules: locked Abominations never wake (Evolutions still work),
-	#    locked moves, Breed Perks and locked rare Perks are never offered, and buying opens them.
+	# The Nest locks individual Perks and Movement, never a Patron.
 	Nest.forced = {}
 	Arsenal.all_open = false
 	Run.mode_progress = {}
 	var base_rows: Array = Abominations.rows(scene.perks)
-	var base_forms := {}
-	for key: String in base_rows:
-		base_forms[key] = true
-	var forms_ok := true
-	for f: String in Arsenal.BASE_ABOMINATIONS:
-		forms_ok = forms_ok and base_forms.has(f)
-	for f: String in Arsenal.LOCKED_ABOMINATIONS:
-		forms_ok = forms_ok and not base_forms.has(f)
-	check(forms_ok, "Arsenal: base set leaves only the seven starting Abominations in rows()")
-
-	# An unopened Source cannot leak even an ordinary first stack.
-	check(not scene.open_perk(scene.perks.march) and not scene.open_perk(scene.perks.runner),
-		"Arsenal blocks all choices from unopened Sources")
-	check(scene.lean.liked.size() == 3, "Three favoured Sources")
+	check(base_rows.size() == 8 and "danse" in base_rows and "rat_king" in base_rows
+		and scene.open_perk(scene.perks.march, {}) and not scene.open_perk(scene.perks.runner, {}),
+		"Eight Abominations from the first hand")
+	check(not scene.open_perk(scene.perks.upgrade_runners, {"numbers": 1})
+		and scene.open_perk(scene.perks.upgrade_press, {"numbers": 1}),
+		"A locked Breed closes only its own purple Perk")
 
 	# Movement hand under base set offers only Scurry, Tail Swing and Pack Leap.
 	scene.rites.movement.offer()
@@ -3302,20 +3292,19 @@ func check_arsenal() -> void:
 	# Buying unlocks through Nest.buy() opens them immediately.
 	Run.bones = 10000
 	var bought_bloaters: bool = Nest.buy("magnet") and Nest.buy("unlock_bloaters")
-	var bought_danse: bool = Nest.buy("unlock_danse") and Nest.buy("unlock_hellmouth")
+	var bought_brutes: bool = Nest.buy("might") and Nest.buy("unlock_sewer_brutes")
 	var bought_burrow: bool = Nest.buy("max_health") and Nest.buy("unlock_burrow")
 	var unlocked_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
 	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
-	var danse_now_wakes: bool = Arsenal.open("danse") and scene.open_perk(scene.perks.march)
+	var has_brutes: bool = unlocked_pool.any(func(entry: Array) -> bool: return entry[1].id == "sewer_brutes")
 	var burrow_now_open: bool = Arsenal.open("burrow")
-	check(bought_bloaters and has_bloaters and bought_danse and danse_now_wakes and bought_burrow and burrow_now_open,
-		"Arsenal: buying unlocks opens Bloaters, The Black Mother and Burrow")
+	check(bought_bloaters and not has_bloaters and bought_brutes and has_brutes and bought_burrow and burrow_now_open,
+		"Arsenal: Sewer Brutes and Burrow open. Bloaters wait for the Pale Rider")
 
 	# Restore live scene and disposable save cleanly.
 	scene.stacks = saved_stacks
 	scene.burnt = saved_burnt
 	scene.director.elapsed = saved_elapsed
-	scene.abomination = was_abom
 	scene.level = was_level
 	scene.blight = was_blight
 	Run.mode_progress = was_prog
@@ -3638,11 +3627,11 @@ func check_breeds() -> void:
 		if scene.picker.visible:
 			scene.picker.select("")
 		await wait_seconds(0.2)
-	# The shares: 15% a stack, seven at most, past a whole in proportion.
+	# The shares: 15% a stack, five at most, past a whole in proportion.
 	var one := Breeds.shares(PackedInt32Array([0, 1, 0, 0, 0]))
 	var full := Breeds.shares(PackedInt32Array([0, 0, 0, 0, 9]))
 	var two := Breeds.shares(PackedInt32Array([0, 7, 0, 0, 7]))
-	check(is_equal_approx(one[0], 0.85) and is_equal_approx(one[1], 0.15) and is_equal_approx(full[4], 1.0) and full[0] == 0.0
+	check(is_equal_approx(one[0], 0.85) and is_equal_approx(one[1], 0.15) and is_equal_approx(full[4], 0.75) and full[0] == 0.25
 		and is_equal_approx(two[1], 0.5) and is_equal_approx(two[4], 0.5), "Breeds: 15%% of births a stack, shared past a whole (%s %s %s)" % [one, full, two])
 	# The sim rolls every birth to them.
 	var lab := ColonySim.new()
@@ -3790,8 +3779,10 @@ func check_evolutions() -> void:
 		var entry: Array = Breeds.EVOLUTIONS[name]
 		var base: String = Breeds.PERKS[int(entry[0])]
 		var upgrade: PerkDef = scene.perks["upgrade_" + base]
-		check(upgrade.rare and upgrade.upgrade_hook == entry[2] and not scene.open_perk(upgrade, {}) and scene.open_perk(upgrade, {base:1}),
-			"Upgrade requires only its own base " + base)
+		var path := {"numbers": 1, "king": 1}
+		check(upgrade.ring == 3 and upgrade.upgrade_hook == entry[2] and not scene.open_perk(upgrade, {})
+			and scene.open_perk(upgrade, path) == (base in ["runners", "sewer_brutes"]),
+			"Only the kept Breed upgrades open on blue " + base)
 		while int(scene.stacks.get(base, 0)) < Breeds.MOST:
 			scene._chosen(base)
 		scene._chosen(upgrade.id)
@@ -4056,7 +4047,7 @@ func foundations() -> void:
 	scene.next_hand = INF
 	scene.quiet_until = INF
 	await wait_seconds(2)
-	var titan: Node = scene.effects.arms.titan
+	var houses: Node = scene.effects.arms.houses
 	var house: House
 	var lot := {}
 	for chunk: Node in scene.chunks.values():
@@ -4077,7 +4068,7 @@ func foundations() -> void:
 	check(nav.is_blocked_xy(middle.x, middle.z), "A standing house is in the way")
 	await capture_frame("house_1_standing")
 	scene.effects.arms.calamities.crush(house)
-	check(titan.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
+	check(houses.battered == 1 and not house.fallen and house.living_occupants().size() == house.occupants.size(), "Battered without the Perk")
 	check(await walk_over(house, lot.size.y) < crossing, "A battered house stops the Lead Rat")
 	await capture_frame("house_2_battered")
 	var band := preload("res://scripts/modes/endless/crowd.gd").Band.new()
@@ -4109,11 +4100,11 @@ func foundations() -> void:
 	await get_tree().physics_frame
 	check(scene._colony.sim.rat_position(id).distance_to(middle) < 1.0, "A rat stands where it stood")
 	scene._chosen("foundations")
-	check(titan.fells(), "Gnawed Foundations")
+	check(houses.fells(), "Gnawed Foundations")
 	for other: House in get_tree().get_nodes_in_group("houses"):
 		if other.is_dead_house() or other.residents.is_empty():
 			continue
-		check(not titan.break_house(other, true), "Gnawed Foundations spares a house with a living resident")
+		check(not houses.break_house(other, true), "Gnawed Foundations spares a house with a living resident")
 		for person in other.residents.duplicate():
 			if is_instance_valid(person):
 				person.get_node("Infection").bite(10000.0, 0.0)
@@ -4236,8 +4227,8 @@ func exercise() -> void:
 	check(get_tree().paused and picker.offers.size() == 3, "First choice")
 	var paths := {}
 	for perk in picker.offers:
-		paths[perk.archetype] = true
-	check(paths.size() == 3, "Opening hand has three different archetypes")
+		paths[perk.source] = true
+	check(paths.size() == 3 and paths.has("Colony"), "Opening hand mixes a Colony Perk and two distinct gods")
 	await key(KEY_R)
 	await wait_seconds(0.1)
 	check(scene.rerolls == 1, "Keyboard reroll")
@@ -4293,16 +4284,21 @@ func exercise() -> void:
 	if drop_card != null:
 		drop_card.call("clear")
 	var boss_toasts_before: int = (drop_hud.get("_toasts") as Array).size()
+	var oath: bool = scene.sources.oath(scene.perks[trophy.perk], scene.patrons)
 	scene._rat.position = trophy.at
 	await wait_seconds(0.25)
+	if oath:
+		check(picker.visible and picker.offers == [scene.perks[trophy.perk]], "See the oath before taking a Trophy")
+		picker.select(trophy.perk)
+		await wait_seconds(0.9)
 	var boss_card_shown: bool = drop_card != null and bool(drop_card.call("is_showing")) and String(drop_card.call("current_kind")) == "perk"
 	var boss_toasts_after: int = (drop_hud.get("_toasts") as Array).size()
-	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible and boss_card_shown and boss_toasts_after == boss_toasts_before,
+	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible and (boss_card_shown or (oath and scene.perks[trophy.perk].source in scene.patrons)) and boss_toasts_after == boss_toasts_before,
 		"Walk into the worn Trophy for its Perk and drop card")
 	scene.current_offer = "Landmark"
 	scene._offer()
 	var free: Array = picker.offers.filter(func(p): return not scene.rites.prizes._prices.has(p.id))
-	check(picker.visible and free.size() == 3 and free.filter(func(p): return not p.parents.is_empty()).size() <= 1, "Landmark offers three free choices and at most one combination")
+	check(picker.visible and free.size() == 3 and free.filter(func(p): return scene.sources.temptation(p, scene.patrons)).size() <= 1, "Landmark offers three free choices and at most one Temptation")
 	await capture_frame("picker_rare")
 	var gift: PerkDef = free.filter(func(p): return not p.cursed)[0]
 	var owned := int(scene.stacks.get(gift.id, 0))
@@ -4329,7 +4325,7 @@ func exercise() -> void:
 	# Install the missing stacks through the same transaction used by the picker.
 	while int(scene.stacks.get("wave", 0)) < scene.perks.wave.max_stacks:
 		scene._chosen("wave")
-	check(scene.open_perk(scene.perks.upgrade_wave) and not scene.effects.amount("drum"), "Drumbeat is a separate choice")
+	check(not scene.open_perk(scene.perks.upgrade_wave) and not scene.effects.amount("drum"), "Drumbeat stays parked")
 	scene._chosen("upgrade_wave")
 	check(scene.effects.amount("drum") == 1, "Drumbeat active once")
 	# A pouncing build may still be airborne when the stationary wound checks start.
@@ -4345,11 +4341,12 @@ func exercise() -> void:
 	check(is_equal_approx(scene._rat.health, hp - 1.5) and is_equal_approx(scene._colony.bite_chunk, bite + 35), "Hollow Fangs: health %.2f -> %.2f, Bite %.2f -> %.2f" % [hp, scene._rat.health, bite, scene._colony.bite_chunk])
 	var seen := []
 	scene.awakened.connect(func(kind, title, _text): seen.append([kind, title]))
-	var prior_form: String = scene.abomination
-	for form: String in ["rat_wheel", "danse", "hellmouth"]:
+	for form: String in ["rat_wheel", "danse"]:
 		for id: String in scene.sources.sample(form):
 			scene._chosen(id)
-	check((scene.abomination == "rat_wheel" and seen.count(["Abomination", "The Rat Wheel"]) == 1) if prior_form == "" else (scene.abomination == prior_form and seen.is_empty()), "First qualifying Source claims the Run exactly once")
+		scene._chosen("manifest_" + form)
+	check(scene.forms.has("rat_wheel") and scene.forms.has("danse") and seen.count(["Abomination", "The Rat Wheel"]) == 1,
+		"Legendary Perks Manifest together, once each")
 	var arms: Node = scene.effects.arms
 	for i in arms.QUEUE_CAP + 8:
 		arms.enqueue("repeat", Vector3.ZERO, 1, arms.DEPTH, 0)
@@ -4384,7 +4381,7 @@ func exercise() -> void:
 	scene._chosen("choice")
 	scene.current_offer = "Blight"
 	scene._offer()
-	check(picker.offers.size() == 4 and picker.offers.all(func(p): return not p.rare), "Fourth ordinary choice")
+	check(picker.offers.size() == 4 and picker.offers.all(func(p): return scene.open_perk(p)), "Fourth ordinary choice")
 	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
 	picker.select("")
 	await wait_seconds(0.4)
@@ -4603,19 +4600,14 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	next.burnt.erase(burnt_id)
 	next.director.elapsed = 12.0
-	next.abomination = ""
-	var winners: Dictionary = next.sources.preview({"lash":3, "crow_call":3}, [next.perks.sinew, next.perks.crow_peck])
-	check(winners.win == "Rat Wheel", "Leftmost early winner takes a double prize")
-	check(next.sources.preview({"lash":3}, [next.perks.lash]).win == "", "Four copies alone cannot win")
-	check(next.sources.preview({"lash":3}, [next.perks.upgrade_lash]).win == "Rat Wheel", "An upgrade counts as a second Perk")
-	check(not next.open_perk(next.perks.upgrade_crow_call, {"crow_call":2}) and next.open_perk(next.perks.upgrade_crow_call, {"crow_call":3}), "Fourth Carrion pick unlocks the flight")
-	check(next.sources.preview({"upgrade_lash":1, "sinew":1}, [next.perks.lash, next.perks.lash]).win == "Rat Wheel", "Restoring a dormant upgrade can win a Chest pair")
-	check(not next.open_perk(next.perks.pair_0_1, {"lash":2}) and next.open_perk(next.perks.pair_0_1, {"lash":1, "crow_call":1}), "Both parents required")
-	for form: String in next.sources.FORMS:
-		var cards := []
-		for id in next.sources.sample(form):
-			cards.append(next.perks[id])
-		check(next.sources.preview({}, cards).win == next.sources.NAMES[next.sources.FORMS.find(form)], "Reachable " + form)
+	check(not next.open_perk(next.perks.upgrade_crow_call, {"crow_call": 3})
+		and next.open_perk(next.perks.upgrade_crow_call, {"crow_wings": 1}), "Blue opens the two flights, levels do not")
+	for form: String in next.Abominations.forms():
+		var inventory := {}
+		for id: String in next.sources.sample(form):
+			check(next.open_perk(next.perks[id], inventory), "Reachable " + id)
+			next.sources.put(inventory, next.perks[id])
+		check(inventory.has("manifest_" + form), "Reachable " + form)
 	await preload("res://scripts/modes/endless/check_areas.gd").exercise(self, next)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.save_path))
 	print("ENDLESS_FLOW checks=", checks, " failed=", failures)

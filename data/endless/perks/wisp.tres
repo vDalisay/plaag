@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "wisp"
 source = "Drowned God"
+ring = 1
+parked = true
 title = "Wisp Breath"
 text = "Each second, give nearby townsfolk 2 Infection and +1 Infection rate per stack within 3.5 m."
 archetype = "Contagion"

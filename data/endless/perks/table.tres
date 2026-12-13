@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "table"
 source = "Maw King"
+ring = 1
+parked = true
 title = "Royal Table"
 text = "A body the Lead Rat Feeds on fattens him as half a Pup does."
 archetype = "Glutton"

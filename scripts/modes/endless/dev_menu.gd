@@ -79,18 +79,20 @@ func deal(rare := false) -> void:
 
 
 func grant(id: String) -> void:
-	var asleep: bool = scene.abomination == ""
+	if id == scene.sources.FORK:
+		close()
+		scene.picker.present([scene.perks[id]], scene.stacks, "Choose a flight", 0, 0, scene.recipes, scene.perks)
+		scene.picker.select(id)
+		return
+	var before: int = scene.forms.size()
 	scene._chosen(id)
-	if asleep and scene.abomination != "":
+	if scene.forms.size() > before:
 		close()
 	else:
 		_refresh()
 
 
 func wake(key: String) -> void:
-	var lock_id: String = scene.Arsenal.unlock_id(key)
-	if lock_id != "" and not scene.Arsenal.open(key):
-		scene.Nest.forced[lock_id] = 1
 	close()
 	for id: String in scene.sources.sample(key):
 		scene._chosen(id)
@@ -141,9 +143,9 @@ func _refresh() -> void:
 		var n := int(scene.stacks.get(id, 0))
 		var b: Button = _perks[id]
 		b.text = perk.title if n == 0 else "%s  %d" % [perk.title, n]
-		b.disabled = (perk.max_stacks > 0 and n >= perk.max_stacks) or (perk.prerequisite != "" and not scene.stacks.has(perk.prerequisite))
-	for b in _wakes:
-		b.disabled = scene.abomination != ""
+		b.disabled = not scene.open_perk(perk)
+	for i in _wakes.size():
+		_wakes[i].disabled = scene.forms.size() >= scene.Abominations.MAX_FORMS or scene.forms.has(scene.Abominations.forms()[i])
 
 
 # ---------------------------------------------------------------------- the panel
@@ -193,6 +195,8 @@ func _build() -> void:
 	rows.add_child(columns)
 	var groups := {}
 	for perk: PerkDef in scene.perks.values():
+		if perk.parked or perk.source in scene.Abominations.HELD_FOR_LATER:
+			continue
 		groups.get_or_add(perk.source, []).append(perk)
 	for archetype: String in groups:
 		var column := VBoxContainer.new()

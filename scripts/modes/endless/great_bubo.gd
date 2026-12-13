@@ -266,7 +266,7 @@ func _split_house(s: RefCounted) -> void:
 	var house: Node3D = s.house
 	house.visual.scale = Vector3.ONE
 	# A roof that only splits is left its hole, and may swell again.
-	if not titan.break_house(house, true):
+	if not arms.houses.break_house(house, true):
 		house.remove_meta("bubo")
 	for i in 3:
 		var a := randf() * TAU

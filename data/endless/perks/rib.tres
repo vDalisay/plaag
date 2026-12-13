@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "rib"
-source = "Ossuary Clock"
+source = "Colony"
+ring = 0
 title = "Rib Cage"
 text = "Double street weapon damage. Hand rerolls also sacrifice Adults at the Common price. Chests charge only once."
-tier = 2
 archetype = "Carrion"
 cursed = true
 max_stacks = 1

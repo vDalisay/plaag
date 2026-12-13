@@ -145,6 +145,10 @@ var minute_ms := 0.0
 ## --policy=force[:<form>] is after one Abomination whatever comes (chosen by the
 ## seed when none is named). --until-awake stops a little after it wakes.
 var policy := ""
+## --quick-hands advances just the Blight levels and their wait for dealer
+## reviews. Every choice still comes from the live picker.
+var quick_hands := false
+var _review_at := 2.0
 var until_awake := false
 var awoke: Array = []           # [kind, title, second]
 const LOOK := preload("res://scripts/style/look.gd")
@@ -575,6 +579,10 @@ func _ready() -> void:
 		Engine.max_fps = 0
 	if perf_crowd > 0 and DisplayServer.get_name() != "headless":
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	quick_hands = args.has("--quick-hands")
+	if quick_hands:
+		game.picker.chosen.connect(_review_pick)
+		game.patron_in_wrath.connect(func(patron: String) -> void: print("WRATH ", patron))
 	until_awake = args.has("--until-awake")
 	game.awakened.connect(func(kind: String, title: String, _text: String) -> void: awoke.append([kind, title, snappedf(game.director.elapsed, 0.1)]))
 	if policy.begins_with("force"):
@@ -611,7 +619,7 @@ func _ready() -> void:
 			for id in a.trim_prefix("--grant=").split(","):
 				game._chosen(id)
 		# Dev: --evolve=swollen,fog,kings,lightning holds those Breeds' Evolutions from
-		# the start (each Breed at 7 with its partner; breeds.gd evolve()).
+		# the start (each Breed at its limit with its upgrade; breeds.gd evolve()).
 		if a.begins_with("--evolve="):
 			game.effects.breeds.evolve(a.trim_prefix("--evolve="), game)
 		if a.begins_with("--king-mass=") and game.effects.arms.glutton:
@@ -669,6 +677,10 @@ func forced_row(town_seed: int) -> String:
 
 
 func _pick_score(card: PerkDef) -> int:
+	if quick_hands and plan.is_empty() and card.ring > 0:
+		if game.patrons.size() == 2 and game.temptations.is_empty() and not card.source in game.patrons:
+			return 200
+		return (90 if card.source in game.patrons else 40) + card.ring * 10
 	if film_house and card.id == "foundations":
 		return -1000
 	if policy == "follow":
@@ -676,7 +688,7 @@ func _pick_score(card: PerkDef) -> int:
 	if not plan.is_empty():
 		var favourite: String = game.perks[plan[0]].source
 		if card.source == favourite:
-			return 100 if plan.has(card.id) else 70
+			return 100 + 10 * card.ring + int(plan.has(card.id))
 		return -30 if card.cursed else (4 if card.source == "Colony" else 0)
 	if build == "scattered":
 		var invested := 0
@@ -693,7 +705,7 @@ func _pick_score(card: PerkDef) -> int:
 func _follow_score(card: PerkDef) -> int:
 	if card.cursed:
 		return -20
-	return 6 + 12 * int(game.sources.count.get(card.source, 0)) + int(not game.stacks.has(card.id))
+	return 6 + 12 * int(game.sources.count.get(card.source, 0)) + 3 * card.ring + int(not game.stacks.has(card.id))
 
 func _aim(p: Vector3) -> Vector3:
 	var rites: Node3D = game.rites
@@ -759,8 +771,24 @@ func redraw_below() -> int:
 		return 50 if game.director.elapsed >= 90.0 else 0
 	return 5 if not plan.is_empty() else 0
 
+func _review_pick(id: String) -> void:
+	var giants: Node = game.effects.arms.giants
+	print("RINGS t=%.1f pick=%s patrons=%s temptations=%s forms=%s followers=%d giants=%d mass=%d king=%s" % [
+		game.director.elapsed, id, game.patrons, game.temptations, game.forms, game._colony.sim.rat_count(),
+		giants.beasts.size(), giants.mass, giants.king])
+	_review_at = game.director.elapsed + 1.0
+
+
 func _process(delta: float) -> void:
 	var d: RoundDirector = game.director
+	if quick_hands and d.elapsed >= _review_at and not game.picker.visible and not get_tree().paused and d.elapsed < limit - 1.0:
+		if game.hands == 0:
+			_review_pick("start")
+		if game.banked == 0:
+			game.level_up()
+		game.next_hand = 0.0
+		game.choice_after = 0.0
+		_review_at = INF
 	if walked_on:
 		walked_for += delta
 		if walked_for >= 3.0:
@@ -859,8 +887,9 @@ func _process(delta: float) -> void:
 	if film_every > 0.0 and d.elapsed >= film_next:
 		film_next = maxf(d.elapsed, film_next + film_every)
 		_expose("t%06.2f" % d.elapsed, true)
-	if hold_stage >= 0 and game.abomination != "":
-		var titan: Node = game.effects.arms.titan
+	for titan: Node in game.effects.arms.forms.values():
+		if hold_stage < 0:
+			break
 		titan.kills = 0 if hold_stage == 0 else int(titan.STAGES[hold_stage - 1]) + 1
 		titan.stage = hold_stage
 	if d.has_ended():
@@ -890,6 +919,8 @@ func _process(delta: float) -> void:
 					await _expose("hand_" + game.picker.offers[0].id)
 					captures.erase("exposing")
 					captures.erase("hand_pending")
+					if game.picker.offers[0].id == game.sources.FORK:
+						game.picker.crow_branch = "burst"
 					game.picker.select(game.picker.offers[0].id)
 			return
 		var action: String = game.rites.prizes.source if game.rites.prizes.active() else game.rites.asking
@@ -1017,7 +1048,7 @@ func _process(delta: float) -> void:
 		else:
 			get_tree().quit()
 		return
-	if until_awake and game.abomination != "" and d.elapsed > game.awakened_at + 2.0:
+	if until_awake and not game.forms.is_empty() and d.elapsed > game.awakened_at + 2.0:
 		finish()
 		return
 	if d.elapsed >= limit + (0.3 if capture_mode else 0.0):
@@ -1177,8 +1208,8 @@ func _portrait_pose(elapsed: float) -> bool:
 	if elapsed >= 12:
 		return true
 	var arms: Node = game.effects.arms
-	if game.abomination == "clock":
-		return arms.titan.hour < arms.titan.DIAL or elapsed >= 9.0
+	if game.forms.has("clock"):
+		return arms.forms.clock.hour < arms.forms.clock.DIAL or elapsed >= 9.0
 	return true
 
 ## --rites=kind[:family[:seconds[:step]]] puts one in the way and photographs the
@@ -1340,14 +1371,14 @@ func _film(elapsed: float) -> void:
 			if not captures.has(id):
 				captures[id] = true
 				_expose(id)
-	if film_house and not captures.has("battered") and game.effects.arms.titan.battered > 0:
+	if film_house and not captures.has("battered") and game.effects.arms.houses.battered > 0:
 		captures["battered"] = true
-		_expose("battered_" + game.abomination)
-	if film_tide and game.abomination == "tide":
-		var tide = game.effects.arms.titan.god
+		_expose("battered_" + "_".join(game.forms))
+	if film_tide and game.forms.has("tide"):
+		var tide = game.effects.arms.forms.tide.god
 		var giants = game.effects.arms.giants
 		if OS.get_cmdline_user_args().has("--film-king") and not giants.king:
-			giants.feed(giants.KNOT)
+			game.grant_perk("manifest_rat_king")
 		if tide and tide.rearing() and tide.page and tide.page.visible:
 			var c: Dictionary = tide.crests[0]
 			var slot := clampi(int((elapsed - game.awakened_at) / 8.0), 0, maxi(0, rats.size() - 1))
@@ -1529,14 +1560,14 @@ func finish() -> void:
 		"area": game.area_id, "area_step": game.area_step,
 		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "bell_end": game.church.get_meta(&"bell_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
-		"abomination": game.abomination, "awakened_at": game.awakened_at,
-		"battered": game.effects.arms.titan.battered, "felled": game.effects.arms.titan.felled,
+		"forms": game.forms, "growth": game.effects.arms.growth(), "patrons": game.patrons,
+		"wrath": game.wrath, "temptations": game.temptations, "awakened_at": game.awakened_at,
+		"battered": game.effects.arms.houses.battered, "felled": game.effects.arms.houses.felled,
 		"peak_jobs": game.effects.arms.peak_jobs, "peak_flights": game.effects.arms.peak_flights,
 		"peak_hits": game.effects.arms.peak_hits, "peak_tests": game.effects.arms.peak_tests,
 		"peak_us": game.effects.arms.peak_us, "peak_depth": game.effects.arms.peak_depth,
 		"proc_hits": game.effects.arms.proc_hits, "dropped": game.effects.arms.dropped,
-		"giant_mass": game.effects.arms.giants.mass, "rat_king": game.effects.arms.giants.king,
-		"midnights": game.effects.arms.titan.midnight_count, "stage": game.effects.arms.titan.stage,
+		"giants": game.effects.arms.giants.beasts.size(), "giant_mass": game.effects.arms.giants.mass, "rat_king": game.effects.arms.giants.king,
 		"longest_chain": game.chain.longest, "chain_tier": game.chain.best_tier, "fury": game.effects.arms.fury,
 		"cumulative_kills_by_minute": sample_kills, "town_by_minute": town_by_minute,
 		"peak_kills_second": peak_second, "peak_kills_5s": peak_five / 5.0,
@@ -1546,7 +1577,7 @@ func finish() -> void:
 		"build": build, "policy": policy, "awoke": awoke, "lean": {"liked": game.lean.liked, "spared": game.lean.spared, "pulled": game.lean.pulled},
 		"swallowed_mass": game._rat.swallowed, "girth": game._rat.girth, "bulk": game._rat.bulk, "max_health": game._rat.max_health, "major_meal": game._rat.gorging() and game._rat.major_meal, "violent_bites": game._rat.violent_bites, "gluttony": [game.effects.arms.glutton.eaten, game.effects.arms.glutton.people, game.effects.arms.glutton.moves] if game.effects.arms.glutton else [],
 		"crow": [game.effects.arms.murder.dives, game.effects.arms.murder.blinds, game.effects.arms.murder.roof_jumps, game.effects.arms.murder.corpses_eaten, snappedf(game.effects.arms.murder.blight_gained, 0.1)] if game.effects.arms.murder else [],
-		"crow_dives": [game.effects.arms.titan.god.dives, game.effects.arms.titan.god.surge_dives, game.effects.arms.titan.god.carried_count] if game.abomination == "great_crow" and game.effects.arms.titan.god else [],
+		"crow_dives": [game.effects.arms.forms.great_crow.god.dives, game.effects.arms.forms.great_crow.god.surge_dives, game.effects.arms.forms.great_crow.god.carried_count] if game.forms.has("great_crow") and game.effects.arms.forms.great_crow.god else [],
 		"rerolls_used": spent_rerolls,
 		"lead_bot": game._rat.bot_mode,
 		"preview": preview,

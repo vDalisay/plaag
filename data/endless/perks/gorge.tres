@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "gorge"
 source = "Colony"
+ring = 0
 title = "Gorge"
 text = "Feed takes 0.12 s less."
 archetype = "Carrion"

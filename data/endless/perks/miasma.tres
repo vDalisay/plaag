@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "miasma"
 source = "Drowned God"
+ring = 1
 title = "Miasma"
 text = "Pulse for 12 Infection within 3 m every 2 s. Each extra stack adds 2 Infection and 0.5 m, and pulses 0.1 s sooner."
 archetype = "Contagion"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manifest_rat_wheel"
+source = "Rat Wheel"
+ring = 4
+title = "The Rat Wheel"
+text = "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."
+archetype = "Frenzy"

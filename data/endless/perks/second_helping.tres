@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "second_helping"
 source = "Colony"
+ring = 0
 title = "Second Helping"
 text = "Wait 0.1 s less between meals."
-tier = 1
 archetype = "Carrion"
 max_stacks = 3
 effects = {"breed_cooldown": -0.1}

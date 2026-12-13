@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_corpse"
+source = "Hellmouth"
+ring = 3
+parked = true
 title = "Marrow Nest"
 text = "Finishing a Corpse heals the Lead Rat by 2 and births four Pups at the burst."
-source = "Hellmouth"
-tier = 2
 prerequisite = "corpse"
 upgrade_hook = "marrow"
 archetype = "Carrion"

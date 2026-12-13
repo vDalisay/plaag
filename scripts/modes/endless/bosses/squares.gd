@@ -96,7 +96,7 @@ static func fell(game: Node, inside: Callable) -> void:
 	for lot: Dictionary in game._houses:
 		var house: House = lot.house
 		if not house.fallen and inside.call(lot.root.global_position):
-			game.effects.arms.titan.fell(house)
+			game.effects.arms.houses.fell(house)
 
 
 ## Existing street paper under the outer lots while the buildings stream in.

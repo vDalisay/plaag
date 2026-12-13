@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_lash"
+source = "Rat Wheel"
+ring = 3
 title = "Millwheel"
 text = "A second flail sweeps the opposite side. Both reach 6 m."
-source = "Rat Wheel"
-tier = 2
 prerequisite = "lash"
 upgrade_hook = "lash_evolved"
 archetype = "Frenzy"

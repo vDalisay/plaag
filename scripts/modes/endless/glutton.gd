@@ -75,7 +75,7 @@ func _init(street: Node) -> void:
 
 
 func awake() -> bool:
-	return arms.form == "maw"
+	return arms.forms.has("maw")
 
 
 func tick(delta: float) -> void:
@@ -85,7 +85,7 @@ func tick(delta: float) -> void:
 		_let_go()
 		move = ""
 		return
-	var stage: int = arms.titan.stage if awake() else -1
+	var stage: int = arms.forms.maw.stage if awake() else -1
 	if stage != _stage:
 		if stage >= 0 and not arms.effects.amount("glass"):
 			var more := 3.0 * (stage - maxi(-1, _stage))
@@ -446,7 +446,7 @@ func _strike() -> void:
 			var wide: float = (1.6 + 1.15 * lead.bulk + (1.6 if far else 0.0)) * _reach()
 			_blow(at, wide, _power(1.3 + 0.35 * stacks), "pounce", 12.0, 3)
 			_stun(at, wide * 1.5, 1.0, 6.0)
-			if awake() and arms.titan.signature():
+			if awake() and arms.forms.maw.signature():
 				_echo.append({"left": 0.12, "at": at + _aim * 1.35 * wide, "wide": wide * 0.72, "power": _power(0.95), "kind": "pounce", "print": true})
 			if king:
 				# Split the paving beyond the planted hands. Leave the body clear on the impact drawing.

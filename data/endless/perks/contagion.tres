@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "contagion"
-source = "Great Bubo"
+source = "Colony"
+ring = 0
 title = "Contagion"
 text = "Each second, infected townsfolk have +18% chance to spread plague within 2.5 m."
 archetype = "Contagion"

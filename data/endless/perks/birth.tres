@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "birth"
 source = "Black Mother"
+ring = 1
 title = "Blight Litter"
 text = "Birth 4 Pups now and each time Blight fills."
 archetype = "Brood"

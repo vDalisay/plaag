@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "crown"
-source = "Rat Wheel"
+source = "Rat King"
+ring = 1
 title = "Rat King's Crown"
 text = "Each Adult adds 1.2% Bite strength per stack, up to 200 Adults."
 archetype = "Brood"

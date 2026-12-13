@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "crow_call"
 source = "Great Crow"
+ring = 1
 title = "Carrion Call"
 text = "One crow dives every 2 s. Two crows at rank II, four at III. Aim Surge to focus them. Pick a flight at IV."
 archetype = "Carrion"

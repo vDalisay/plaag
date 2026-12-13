@@ -73,7 +73,7 @@ func _marks(home: Vector3) -> void:
 	await _save("bearer_mark_34")
 
 
-## Bloaters at seven stacks against a mob: a blow kills a knot of them where the
+## Bloaters at their level cap against a mob: a blow kills a knot of them where the
 ## town is, their bursts throw the dead, and the dead burst where they land.
 func _swollen(home: Vector3) -> void:
 	var colony: Colony = game._colony
@@ -133,7 +133,7 @@ func _until(done: Callable, most: float) -> void:
 		waited += 0.03
 
 
-## Plague-bearers at seven stacks among a market: their Bites feed one fog that
+## Plague-bearers at their level cap among a market: their Bites feed one fog that
 ## follows the swarm, open over the pool and hatched at its edges.
 func _fog(home: Vector3) -> void:
 	_reset_colony()
@@ -195,7 +195,7 @@ func _kings(home: Vector3) -> void:
 	_dismiss(town)
 
 
-## Runners at seven stacks, the Lead Rat running down a street of people: a bolt
+## Runners at their level cap, the Lead Rat running down a street of people: a bolt
 ## leaps from person to person across the screen.
 func _lightning(home: Vector3) -> void:
 	var breeds: Node = game.effects.breeds

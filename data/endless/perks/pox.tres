@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "pox"
 source = "Great Bubo"
+ring = 1
 title = "Weeping Sores"
 text = "Sores come up where the infected walk and die. They swell, join by veins and burst for 26 Infection per stack. Whoever crosses a vein sickens."
 archetype = "Contagion"

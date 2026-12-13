@@ -58,8 +58,8 @@ func _process(delta: float) -> void:
 	if game == null or game.director == null:
 		return
 	_elapsed += delta
-	if probe.hold_stage >= 0 and game.abomination != "":
-		var titan: Node = game.effects.arms.titan
+	if probe.hold_stage >= 0 and game.forms.has("great_crow"):
+		var titan: Node = game.effects.arms.forms.great_crow
 		titan.kills = 0 if probe.hold_stage == 0 else int(titan.STAGES[probe.hold_stage - 1]) + 1
 		titan.stage = probe.hold_stage
 	if _elapsed >= TIMEOUT * (2.0 if _big else 1.0):

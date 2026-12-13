@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "cannibal"
 source = "Maw King"
+ring = 1
 title = "Cannibal"
 text = "The Lead Rat eats the Pups the Colony can spare, and grows: health, Bite, girth. Stand and hold Surge to call more into his mouth. From the second stack Adults come too."
-tier = 1
 archetype = "Glutton"
 effects = {"cannibal": 1}
 max_stacks = 3

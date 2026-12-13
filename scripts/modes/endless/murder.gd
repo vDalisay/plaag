@@ -151,7 +151,7 @@ func _init(owner_arms: Node) -> void:
 
 
 func active() -> bool:
-	return arms.form == "great_crow" or effects.amount("crow_call") > 0.0
+	return arms.forms.has("great_crow") or effects.amount("crow_call") > 0.0
 
 
 ## The Murder's drawings are cut on a worker thread the first time a crow is
@@ -429,7 +429,7 @@ func tick(delta: float) -> void:
 			birds.clear()
 			_recent.clear()
 			_dive_left = 0.0
-		if arms.form != "great_crow":
+		if not arms.forms.has("great_crow"):
 			return
 	clock += delta
 	_vfx_left = maxf(0.0, _vfx_left - delta)
@@ -438,7 +438,7 @@ func tick(delta: float) -> void:
 
 	var wings_s: float = effects.amount("crow_wings")
 	var feast_s: float = effects.amount("crow_feast")
-	var is_titan: bool = arms.form == "great_crow"
+	var is_titan: bool = arms.forms.has("great_crow")
 
 	if wings_s > 0.0 or is_titan:
 		_roofs_left -= delta
@@ -489,7 +489,7 @@ func _target() -> Node3D:
 	var focus: bool = lead.surging and lead.surge_point.is_finite()
 	if focus:
 		centre = lead.surge_point
-	var span := 22.0 if arms.form == "great_crow" else 16.5
+	var span := 22.0 if arms.forms.has("great_crow") else 16.5
 	var best: Node3D
 	var score := INF
 	for p in arms.around(centre, span):
@@ -535,7 +535,7 @@ func _assign_tasks(delta: float) -> void:
 
 	var wings_s: float = effects.amount("crow_wings")
 	var feast_s: float = effects.amount("crow_feast")
-	var is_titan: bool = arms.form == "great_crow"
+	var is_titan: bool = arms.forms.has("great_crow")
 	var haste: float = arms.haste()
 
 	# 1) Eat the dead -> Blight
@@ -814,10 +814,9 @@ func _on_dive_hit(b: Bird) -> void:
 	var impact := Vector3(b.goal.x, 0.0, b.goal.z)
 	var target: Node3D = b.target if is_instance_valid(b.target) else null
 	var power := _power()
-	scene.pairs.dive(impact, b.follow_through.normalized())
 	if target != null and not (target is Person and target.state == Person.AWAY) and target.global_position.distance_squared_to(impact) < 6.25:
 		arms._hit(target, power * (1.65 if stars and _is_blinded(target) else 1.0), "crow", 0)
-		if peck > 0.0 or arms.form == "great_crow":
+		if peck > 0.0 or arms.forms.has("great_crow"):
 			_apply_blind(target, 2.4 + 0.7 * peck + float(stars))
 	if scene.crow_branch == "burst":
 		const RADIUS := 2.6
@@ -997,7 +996,7 @@ func _consume_corpse(body: Node3D) -> void:
 		body.remove_from_group("corpses")
 
 	var feast_s: float = maxf(1.0, effects.amount("crow_feast"))
-	var base := 3.5 + 2.2 * feast_s + (2.5 if arms.form == "great_crow" else 0.0)
+	var base := 3.5 + 2.2 * feast_s + (2.5 if arms.forms.has("great_crow") else 0.0)
 	var mult: float = scene.blight_gain()
 	scene.motes.drop(at, base)
 	corpses_eaten += 1

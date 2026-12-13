@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_mortar"
+source = "Bell Foundry"
+ring = 3
+parked = true
 title = "Potter's Field"
 text = "Each grave opens another beside it, until there is a row of three more."
-source = "Bell Foundry"
-tier = 2
 prerequisite = "mortar"
 upgrade_hook = "mortar_evolved"
 archetype = "Contagion"

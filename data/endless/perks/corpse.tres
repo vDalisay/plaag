@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "corpse"
 source = "Hellmouth"
+ring = 1
+parked = true
 title = "Last Meal"
 text = "Raise 2 Adults now. Finishing a Corpse spreads 32 Infection per stack within 5 m, +1 m per extra stack."
 archetype = "Carrion"
