@@ -6,7 +6,7 @@ description: State of the gods branch, the two Astra lanes running on it, what i
 
 # Sworn Abominations build: orchestration handoff
 
-2026-12-13, from Claude Opus (overseer until now) to the next overseer (Codex). Opus paused because its usage is near the limit.
+2026-12-13, from Claude Opus (overseer until now) to the next overseer (Codex). Opus paused because its usage is near the limit, then picked the build up again and finished it; "Where it stands" is current.
 
 ## What the user asked for
 
@@ -117,37 +117,15 @@ You can also resume a lane's session directly with `codex resume <session id>`, 
 4. Commit in the lane (`git -C <lane> add -A && git -C <lane> commit`), then merge into `gods` from the `gods` worktree. Use one commit per feature with a plain message, ending with the lane model's co-author line if your tooling adds one.
 5. Remove a lane's worktree once it is merged (`git worktree remove`), and delete its branch.
 
-## What is left, in order
+## Where it stands (2026-12-13, evening)
 
-1. **Review and merge Rings and Town** as they finish.
-2. **Carry the Standard** (behaviour, any model), after Town merges:
-   - In `crowd.gd`'s redraw block (next to `volleys.archers.draw(pose_clock)`), add a `standard_figures.gd` node.
-   - For every hostile Band whose `tier >= StandardMeshes.FIRST_TIER` (3) with people living, pick one living member as bearer. Keep him; pick again when he dies or leaves.
-   - Call `standards.standard(bearer.position + Vector3(0.3, 1.15, 0) * bearer_scale, band.tier, band.breakable, pose_clock, walk)`, then `finish()`.
-   - Clear the mesh cache in `round.gd` beside the archers' `clear_cache()`.
-   - Film it with `--endless-probe --town-probe --god --seed=43 --town-send=men_at_arms:20@5 --town-shots=...` (see `review.md`) at 13, 34, 55 and 70 m, whole and torn. Tiers 1 and 2 carry no Standard by design: they are food.
-3. **Lane 3, Wrath** (Astra, after Rings):
-   - Wrath bosses for each form (the Patron's form turned on the Lead Rat, its existing attacks aimed at the Colony, telegraphed).
-   - A manifested Patron leaves the Colony to do it. Its Perks sleep while it lives; killing it wakes them and drops its Trophy (the next Perk of its Rings, or a level).
-   - Renouncing at the Rat Altar.
-   - It needs a Wrath look (Opus): list it as Art needed.
-4. **Art, Opus only.** Nothing here may be drawn by Codex or Astra:
-   - **Bone Wyrm**: first cut parked in `docs/work/gods/wyrm_meshes.gd`, outside the game. Move it back to `scripts/modes/endless/` to work on it.
-     - The concept: a charred black skeleton lit in bone, its lower jaw a trap wider than the skull, hellfire red in the throat and in the rib cage. Stages are ribs, legs and wings, with crawl, breath and flight drawings.
-     - Status: **unreviewed, never printed**, and used by nothing. Its first headless dump failed, with a script error or a timeout; the output was cut before the cause.
-     - Next: fix that, then print it with `docs/work/gods/tools/` (below).
-     - Then iterate, add the hellfire gout effect (`effects.md`), and film it.
-   - **Pale Rider**: Death on a starved pale horse (Dürer's *Four Horsemen*), riding through Band lines on Surge. The Hellmouth's jaw following him can reuse the loved Hellmouth (`maw_meshes.gd`, `hellmouth.gd`).
-   - Emblems for the new Perks and the legendary manifest Perks (`picker_emblems.gd` and its generator).
-   - The rout cue, if the Town lane asks for one.
-   - The Wrath look.
-5. **Lane 4, Bone Wyrm and Pale Rider behaviour** (Astra, after Rings and after their art exists):
-   - Their Perks (plan 05's "new Perks").
-   - Sacrifice replacing the Movement ability at the oath.
-   - Growth by Adults held (ribs 40, legs 120, wings 300).
-   - The Wyrm's flight and Surge sweep; the Rider's ride and the Hellmouth's swallowing into Pups.
-   - Then lift their hold-out from the dealer.
-6. **Final review**: one fresh Astra xhigh reads the whole `gods` diff from 1796dff5 against ADR 0016, ADR 0017 and plan 05, and runs the acceptance cases in plan 05. The overseer reviews alongside it. Then report once to the user, with what is left for Opus to draw.
+Everything planned is built and merged on `gods` (8c4a0b32): the Rings, the Town, Mend, Wrath, the Beasts (Bone Wyrm and Pale Rider), the Colony lane and the Bosses lane, with the beta feedback (`docs/work/gods/feedback_beta.md`) in all of them. Opus cut the art each lane asked for. The final review ran (`gods-review.md`): ten of its eleven findings were fixed, and every route passes on the result, the late street included (87.6 FPS at 1080p, unchanged). All lane worktrees and branches are removed; only `gods` remains, and its own `playgame.bat` launches this build.
+
+What is still open, none of it blocking the user's playtest:
+
+- **Art to judge in play, Opus only**: a dedicated four-edge hit flash (the wound rim stands in); the men-at-arms' knockdown if it does not read in motion; the Rat King's saw motion; the Archangel's own card head (the skull stands in, older than this build); Split Litter's own emblem; a jaw-entry beat for Sacrifice in the street if unclear; the gnaw if it reads weak.
+- **Unmeasured**: the Rider and jaw's per-step search and the Wyrm's Sacrifice runners (finding 12) on a populated late street.
+- **No check yet**: Walk on with a pending Trophy; the Maw King's Bite during his Wrath.
 
 ## Opus's art preview tools
 
