@@ -50,12 +50,23 @@ static func gout(f: Node, at: Vector3, heading: Vector3, reach: float, wide: boo
 	f.place(key, Transform3D(basis, at))
 
 
-static func rider(f: Node, pose: String, at: Vector3, heading: Vector3) -> void:
+static func rider(f: Node, pose: String, at: Vector3, heading: Vector3, load_share := 0.0) -> void:
 	var key := Rider.key(pose)
 	if not f.pools.has(key):
 		if not _meshes.has(key):
-			_meshes[key] = Rider.rider(f, Rider.POSES[pose])
+			_meshes[key] = Rider.rider(f, Rider.POSES[pose], pose)
 			_above_marks(_meshes[key])
 		f.add_pool(key, _meshes[key], 1)
 	var stand := Basis(Vector3.RIGHT, -0.42) * Basis(Vector3.UP, atan2(heading.x, heading.z))
-	f.place(key, Transform3D(stand * Basis.from_scale(Vector3.ONE * 1.3), at))
+	var xf := Transform3D(stand * Basis.from_scale(Vector3.ONE * 1.3), at)
+	f.place(key, xf)
+	# His scythe loads red from the heel to the point (pale_rider.gd).
+	if load_share <= 0.02:
+		return
+	var red := Rider.fill_key(pose, load_share)
+	if not f.pools.has(red):
+		if not _meshes.has(red):
+			_meshes[red] = Rider.fill(f, pose, load_share)
+			_above_marks(_meshes[red])
+		f.add_pool(red, _meshes[red], 1)
+	f.place(red, xf)

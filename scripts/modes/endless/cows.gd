@@ -10,6 +10,11 @@ const LYING := 24.0
 const CAP := 14
 const MEALS := 6
 const LEAD_DAMAGE := 0.5
+## The sewn dead lie along +Y from the feet (shroud_meshes.gd): laid along -Z,
+## the seam up, its middle on the origin, 3.3 m from feet to crown: larger
+## than life, so it reads from the sky as the cow did.
+## (A quarter turn about X, scaled 1.0: +Y to -Z, the seam's +Z to +Y.)
+const BODY := Transform3D(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.34))
 
 var arms: Node
 var cows: Array[Dictionary] = []
@@ -148,15 +153,15 @@ func pose(cow: Dictionary) -> Array:
 	if t < 0.0:
 		return []
 	if t < FALL:
-		# Thrown, legs every way, end over end about the middle of her.
+		# Thrown, end over end about the middle of the body.
 		var u := floorf(t * 12.0) / 12.0 / FALL
 		var pos: Vector3 = cow.at + (cow.from as Vector3) * (1.0 - u)
 		pos.y = HEIGHT * (1.0 - u * u) + 1.3
-		return ["cow_fall", Transform3D(Basis.from_euler(Vector3(float(cow.spin) * u * 2.0 + 0.4, cow.yaw, u * 3.0)).scaled(Vector3.ONE * 1.9), pos)]
-	# One bounce, and then on her back in the crater for good.
+		return ["cow_fall", Transform3D(Basis.from_euler(Vector3(float(cow.spin) * u * 2.0 + 0.4, cow.yaw, u * 3.0)), pos) * BODY]
+	# One bounce, and then on its back in the crater for good.
 	var b := floorf((t - FALL) * 12.0) / 12.0
 	var settle := minf(1.0, b / 0.42)
 	var hop := sin(settle * PI) * 2.4
-	var lie := Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.UP, float(cow.yaw)) * Basis(Vector3.BACK, 0.5 * (1.0 - settle))
+	var lie := Basis(Vector3.UP, float(cow.yaw)) * Basis(Vector3.BACK, 0.4 * (1.0 - settle))
 	var sink := minf(1.0, (FALL + LYING - t) * 1.5)
-	return ["cow_lying", Transform3D(lie.scaled(Vector3.ONE * 1.9 * sink), cow.at + Vector3.UP * hop)]
+	return ["cow_lying", Transform3D(lie.scaled(Vector3.ONE * sink), cow.at + Vector3.UP * (hop + 0.32 * sink)) * BODY]

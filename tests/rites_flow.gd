@@ -1059,6 +1059,7 @@ func beasts() -> void:
 	game.effects.arms._index()
 	await frames(6)
 	test.check(rider.rides == 2 and rider.load_fraction == 1.0 and not near.fallen, "Holding a tilted stick keeps the next load")
+	await test.capture_frame("rider_full")
 	Input.action_release("aim_up")
 	pad.last_device = device
 	game._colony.ring_bell(8.0)
@@ -1066,6 +1067,9 @@ func beasts() -> void:
 	test.check(rider.rides == 2 and rider.strikes > 0 and near.fallen, "Guard strikes near the Lead Rat, Bell never rides")
 	await test.capture_frame("rider_guard")
 	game._colony.bell_left = 0.0
+	# Half a load later his blade is red to the middle.
+	await frames(int(Engine.physics_ticks_per_second * 1.5))
+	await test.capture_frame("rider_half")
 	game.renounce("Pale Rider")
 	var siege = game.crowd.siege
 	var stone: Vector3 = lead.position + Vector3.BACK * 4.0

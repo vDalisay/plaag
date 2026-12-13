@@ -1,6 +1,6 @@
 # Card text, as Vampire Survivors (P3), drafted by Opus 2026-12-14
 
-Every card in play gets three parts. **First** is what it does at level 1, with its numbers, in one plain line. **Next** is what each later level adds (blank for a card of one level). **Flavour** is one short line under them, set apart. The picker shows First on a card not yet held and Next on one held; the flavour always. Numbers are today's; a lane that changes a number changes it here. Applied after Clock and Beasts 2 merge (they change the Wyrm, the Rider and the Siege Cow). Cards marked † are rewritten by their lane's change and are checked against it before applying.
+Every card in play gets three parts. **First** is what it does at level 1, with its numbers, in one plain line. **Next** is what each later level adds (blank for a card of one level). **Flavour** is one short line under them, set apart. The picker shows First on a card not yet held and Next on one held; the flavour always. Numbers are today's; a lane that changes a number changes it here. Applied after Clock and Beasts 2 merge (they change the Wyrm, the Rider and the Siege Cow). Cards marked † were rewritten by their lane's change; Beasts 2's were applied on 2026-12-14 with its numbers (the Wyrm's hatched card lives in sources.gd).
 
 | Card | First | Next | Flavour |
 |---|---|---|---|

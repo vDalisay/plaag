@@ -241,6 +241,41 @@ static func bundle(figures: Node, cloth: Color, cut: Color, rope: Color, rim: Co
 	return _bind(figures, sheet, holes, rim, rim_width)
 
 
+
+## One of Caffa's plague dead (the Siege of Caffa): sewn up as the cart's dead
+## are, but the plague comes through the linen in three red stains, and one hand
+## hangs out of the wrap at the hip, black to the wrist. Lies along +Y from the
+## feet to the tied crown, the seam and the hand on +Z, as the bundle does.
+static func plague_dead(figures: Node) -> ArrayMesh:
+	var sheet := Block.new()
+	var holes := Block.new()
+	var pose := {"sway": 0.08, "twist": 0.0}
+	# Weeks in the siege camp: the plague has soaked it black from the feet up.
+	_sheet(sheet, TRUSS, pose, BONE, INK, 0.7, 36, 0.55)
+	for turn: Array in [[0.02, 0.11], [0.56, 0.21], [1.50, 0.36], [1.82, 0.23], [2.48, 0.11]]:
+		_rope(holes, turn[0], turn[1], pose, INK, 0.075)
+	_seam(holes, pose, TRUSS, 1.62, 2.3, 4, BONE, [])
+	# Where the sores broke under the sheet: [height, round from the seam, size].
+	for stain: Array in [[1.24, 0.9, 0.2], [1.98, -0.6, 0.15], [0.76, 2.3, 0.12]]:
+		var h: float = stain[0]
+		var a: float = PI * 0.5 + float(stain[1])
+		var r := _radius(TRUSS, h) * 1.04
+		var turn := _tilt(h, pose)
+		var out := turn * Vector3(cos(a), 0.0, sin(a) * 0.92)
+		holes.gem(_middle(h, pose) + out * r, out, stain[2], RED)
+	# The hand out at the hip: the forearm down the thigh, fingers hooked.
+	var turn := _tilt(1.2, pose)
+	var from := _middle(1.24, pose) + turn * Vector3(0.30, 0.0, 0.18)
+	var wrist := from + turn * Vector3(0.24, -0.30, 0.10)
+	holes.tube([from, from.lerp(wrist, 0.5) + turn * Vector3(0.03, 0.0, 0.02), wrist], [0.085, 0.07, 0.06], INK, 5)
+	for f: Array in [[-0.05, 0.20, 0.06], [0.0, 0.24, 0.03], [0.05, 0.22, -0.02], [0.09, 0.17, -0.06]]:
+		var root := wrist + turn * Vector3(float(f[0]), -0.04, 0.02)
+		var knuckle := root + turn * Vector3(float(f[2]) * 0.5, -float(f[1]) * 0.6, 0.04)
+		var tip := knuckle + turn * Vector3(float(f[2]), -float(f[1]) * 0.35, -0.06)
+		holes.tube([root, knuckle, tip], [0.034, 0.028, 0.012], INK, 4)
+	holes.tube([wrist + turn * Vector3(-0.06, 0.02, 0.0), wrist + turn * Vector3(-0.13, -0.05, 0.05)], [0.03, 0.012], INK, 4)
+	return _bind(figures, sheet, holes, INK, 0.05)
+
 ## What is left when the rats are out: the sheet, flat in the street.
 static func rag(figures: Node, cloth: Color, cut: Color, rim: Color, rim_width: float) -> ArrayMesh:
 	var b := Block.new()

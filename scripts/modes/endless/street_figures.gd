@@ -56,8 +56,8 @@ func _ready() -> void:
 				"hull": mesh = Ships.hull(self)
 				"mast": mesh = Ships.mast(self)
 				"main": mesh = Ships.mast(self, true)
-				"cow_fall": mesh = Cows.mesh(self, "fall")
-				"cow_lying": mesh = Cows.mesh(self, "lying")
+				# The Siege of Caffa throws the plague dead (cows.gd keeps the cow's name).
+				"cow_fall", "cow_lying": mesh = Shrouds.plague_dead(self)
 				"castle": mesh = Ships.castle(self)
 				"oar": mesh = Ships.oar(self)
 				"anchor": mesh = Ships.anchor(self)

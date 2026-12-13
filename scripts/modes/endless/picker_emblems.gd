@@ -97,7 +97,7 @@ const EMBLEMS := {
 	"nose": [["snout", 50, 50, 0.9]],
 	"overbite": [["overbite", 50, 50, 0.94]],
 	"reach": [["pawhand", 50, 54, 0.94]],
-	"cow": [["cow", 50, 52, 0.94]],
+	"cow": [["caffa_dead", 50, 50, 0.96]],
 	"deep": [["tentacle", 52, 36, 0.86], ["tentacle", 22, 48, 0.46, -14, true], ["wellhead", 50, 78, 0.62]],
 	"star": [["comet", 50, 50, 1.02]],
 	"locusts": [["locust", 52, 56, 0.72, 12], ["locust", 20, 22, 0.34, -30], ["locust", 84, 24, 0.36, 40], ["locust", 18, 82, 0.3, -60], ["locust", 88, 84, 0.28, 100]],
@@ -144,6 +144,7 @@ const EMBLEMS := {
 	"sewer_brutes": [["rat_rear", 60, 43, 0.77], ["person", 30, 71, 0.43, -53]],
 	# The sworn Abominations' own cards (ADR 0016): the Bone Wyrm's and the Pale Rider's Rings, and every legendary.
 	"wyrm": [["wyrm_skull", 50, 52, 0.84]],
+	"wyrm_egg": [["wyrm_egg", 50, 52, 0.94]],
 	"wyrm_hoard": [["ribs", 50, 48, 0.94], ["rat_top", 41, 40, 0.3, 24], ["rat_top", 60, 58, 0.3, -36], ["rat_top", 44, 72, 0.26, 70]],
 	"wyrm_embers": [["burning_ground", 50, 54, 0.94]],
 	"wyrm_pyre": [["ribs", 50, 40, 0.8], ["burning_ground", 50, 72, 0.78], ["rat_rear", 82, 16, 0.3, 160]],
@@ -247,7 +248,8 @@ static var _title_font: Font
 
 static func recipe(perk: PerkDef) -> Array:
 	# A Perk cut for itself prints its own; the rest borrow (sources.gd, movement.gd).
-	var block: String = perk.id if EMBLEMS.has(perk.id) else perk.get_meta("existing_emblem", perk.id)
+	# A card that changes in a Run (the Wyrm's Egg, sources.gd) names its print.
+	var block: String = perk.get_meta("emblem", perk.id if EMBLEMS.has(perk.id) else perk.get_meta("existing_emblem", perk.id))
 	if EMBLEMS.has(block):
 		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])

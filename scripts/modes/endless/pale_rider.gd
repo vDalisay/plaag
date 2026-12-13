@@ -227,6 +227,6 @@ func _cut(step: Dictionary, followed: bool, swallow: bool) -> void:
 func show_form() -> void:
 	var frame := floori(arms.clock * 12.0) % 4
 	var pose := "rear" if state == TURN or _strike > 0.0 else ("walk%d" if state == WALK else "ride%d") % frame
-	Figures.rider(arms.figures, pose, at, heading)
+	Figures.rider(arms.figures, pose, at, heading, load_fraction)
 	if _jaw_until > arms.effects.clock and jaw.maws[0].at.distance_squared_to(at) > 2.5 * 2.5:
 		jaw.show_jaw()

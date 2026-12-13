@@ -329,9 +329,9 @@ func _cow(home: Vector3) -> void:
 	_view = 12.0
 	for k in 2:
 		var u: float = [0.40, 0.74][k]
-		var turn := Basis.from_euler(Vector3(4.0 * u * 2.0 + 0.4, 0.9, u * 3.0)).scaled(Vector3.ONE * COW_SIZE)
+		var turn := Basis.from_euler(Vector3(4.0 * u * 2.0 + 0.4, 0.9, u * 3.0))
 		var held := spot + Vector3.UP * 3.0
-		_placed = [["cow_fall", Transform3D(turn, held)]]
+		_placed = [["cow_fall", Transform3D(turn, held) * cows.BODY]]
 		var look: Vector3 = -game._camera.global_transform.basis.z
 		_focus = held + look * (held.y / maxf(0.01, -look.y))
 		await _wait(0.5)

@@ -29,15 +29,20 @@ var hatched: bool:
 func egg(count := 0) -> void:
 	egg_kills = count
 	var card: PerkDef = game.perks.wyrm
+	card.set_meta("emblem", "wyrm" if hatched else "wyrm_egg")
 	if hatched:
 		card.title = "The Bone Wyrm"
-		card.text = "Breathes hellfire every 4 s. Each level adds 1 m of reach and cuts the wait by 0.4 s."
+		card.text = "The Wyrm crawls beside you and breathes hellfire 6 m every 4 s."
+		card.next = "+1 m reach, and it breathes 0.4 s sooner."
+		card.flavour = "Bones remember fire."
 		card.max_stacks = 5
 		card.effects = {"wyrm": 1}
 	else:
 		var original := preload("res://data/endless/perks/wyrm.tres")
 		card.title = original.title + (" · %d/500" % count if game.stacks.has("wyrm") or count else "")
 		card.text = original.text
+		card.next = original.next
+		card.flavour = original.flavour
 		card.max_stacks = 1
 		card.effects = {}
 

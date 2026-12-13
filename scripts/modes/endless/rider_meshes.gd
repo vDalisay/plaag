@@ -34,12 +34,61 @@ const GALLOP := [
 ]
 
 
+## Where each drawing holds its blade, by pose, for the red that fills it.
+static var _blades := {}
+static var _cutting := ""
+## The red is cut in this many steps of the load.
+const FILLS := 8
+
+
 static func key(pose: String) -> String:
 	return "rider_%s" % pose
 
 
+static func fill_key(pose: String, share: float) -> String:
+	return "rider_fill_%s_%d" % [pose, clampi(ceili(share * FILLS), 1, FILLS)]
+
+
+## The red that fills the blade from its heel as his scythe loads (R2): the
+## same crescent as far as `share` of it, a little proud of the bone so it
+## covers it. Cut after the drawing of the same pose, which says where it is.
+static func fill(figures: Node, pose: String, share: float) -> ArrayMesh:
+	if not _blades.has(pose):
+		rider(figures, POSES[pose], pose)
+	var xf: Transform3D = _blades[pose]
+	var k := Knife.new()
+	var step := clampi(ceili(share * FILLS), 1, FILLS) / float(FILLS)
+	k.plate(k.pale, _crescent(step, 0.012), xf, 0.058, RED)
+	var pale: ShaderMaterial = figures.ink(Color.WHITE, INK, RIM * 0.6)
+	var cuts := ShaderMaterial.new()
+	cuts.shader = FLAT
+	cuts.set_shader_parameter("tint", Color.WHITE)
+	return k.commit([figures.ink(Color.WHITE, BONE, SHROUD_RIM), pale, cuts])
+
+
+## The blade's crescent as far as `share` of it from the heel, `grow` wider.
+static func _crescent(share: float, grow := 0.0) -> Array[Vector2]:
+	var radius := 0.5
+	var outline: Array[Vector2] = []
+	var inner: Array[Vector2] = []
+	var n := maxi(2, ceili(12 * share))
+	for i in n + 1:
+		var t := share * i / float(n)
+		var a := t * 2.75
+		var p := Vector2(radius * sin(a), radius - radius * cos(a))
+		var normal := Vector2(sin(a), -cos(a))
+		# Broad through its first half, then drawn to a point.
+		var w := 0.3 * pow(sin(PI * pow(t, 0.55)), 0.9) + 0.03 * (1.0 - t)
+		outline.append(p + normal * (w + grow))
+		inner.append(p - normal * grow)
+	inner.reverse()
+	outline.append_array(inner)
+	return outline
+
+
 ## One drawing of the Rider on his horse.
-static func rider(figures: Node, pose: Dictionary) -> ArrayMesh:
+static func rider(figures: Node, pose: Dictionary, name := "") -> ArrayMesh:
+	_cutting = name
 	var k := Knife.new()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 1349
@@ -303,22 +352,10 @@ static func _sickle(k: Knife, root: Vector3, haft: Vector3, turn: float, riding:
 		y = -y
 		face = -face
 	var radius := 0.5
-	var outline: Array[Vector2] = []
-	var inner: Array[Vector2] = []
-	var n := 12
-	for i in n + 1:
-		var t := i / float(n)
-		var a := t * 2.75
-		var p := Vector2(radius * sin(a), radius - radius * cos(a))
-		var normal := Vector2(sin(a), -cos(a))
-		# Broad through its first half, then drawn to a point.
-		var w := 0.3 * pow(sin(PI * pow(t, 0.55)), 0.9) + 0.03 * (1.0 - t)
-		outline.append(p + normal * w)
-		inner.append(p)
-	inner.reverse()
-	outline.append_array(inner)
 	var xf := Transform3D(Basis(x, y, face), root)
-	k.plate(k.pale, outline, xf, 0.04, BONE)
+	if _cutting != "":
+		_blades[_cutting] = xf
+	k.plate(k.pale, _crescent(1.0), xf, 0.04, BONE)
 	# Blood along the edge near the point.
 	var a0 := 2.0
 	var a1 := 2.65
