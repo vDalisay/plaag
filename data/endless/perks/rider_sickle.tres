@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rider_sickle"
+source = "Pale Rider"
+ring = 3
+title = "The Sickle"
+text = "The Rider cuts a line three times as wide."
+archetype = "Carrion"
+effects = {"rider_sickle": 1}
+prerequisite = "rider"

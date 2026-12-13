@@ -1,0 +1,46 @@
+extends RefCounted
+## Friendly and turned beasts share the same street pools. Only prepare poses
+## the street has needed, including on the way through the Wyrm's four stages.
+const Wyrm := preload("res://scripts/modes/endless/wyrm_meshes.gd")
+const Rider := preload("res://scripts/modes/endless/rider_meshes.gd")
+static var _meshes := {}
+
+
+static func clear_cache() -> void:
+	_meshes.clear()
+
+
+static func wyrm(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3) -> void:
+	var key := Wyrm.key(stage, pose)
+	if not f.pools.has(key):
+		if not _meshes.has(key):
+			_meshes[key] = Wyrm.wyrm(f, stage, Wyrm.POSES[pose])
+		f.add_pool(key, _meshes[key], 1)
+	f.place(key, Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)), at))
+
+
+static func gout(f: Node, at: Vector3, heading: Vector3, reach: float, wide: bool, frame: int, frames: int) -> void:
+	# Keep the middle of the burst going until the last two drawings.
+	var drawing := 0 if frame == 0 else 1 + (frame - 1) % 2
+	if frame >= frames - 2:
+		drawing = Wyrm.GOUTS - (frames - frame)
+	var key := "gout%d" % drawing
+	if not f.pools.has(key):
+		if not _meshes.has(key):
+			_meshes[key] = Wyrm.gout(f, drawing)
+		f.add_pool(key, _meshes[key], 1)
+	var size := Vector3(2.0 if wide else 1.0, 1.0, reach / Wyrm.GOUT)
+	var basis := Basis(Vector3.UP, atan2(heading.x, heading.z)) * Basis.from_scale(size)
+	# In flight the tip still lands on the cobbles at the full ground reach.
+	basis.z.y = -at.y / Wyrm.GOUT
+	f.place(key, Transform3D(basis, at))
+
+
+static func rider(f: Node, pose: String, at: Vector3, heading: Vector3) -> void:
+	var key := Rider.key(pose)
+	if not f.pools.has(key):
+		if not _meshes.has(key):
+			_meshes[key] = Rider.rider(f, Rider.POSES[pose])
+		f.add_pool(key, _meshes[key], 1)
+	var stand := Basis(Vector3.RIGHT, -0.42) * Basis(Vector3.UP, atan2(heading.x, heading.z))
+	f.place(key, Transform3D(stand * Basis.from_scale(Vector3.ONE * 1.3), at))

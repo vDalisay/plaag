@@ -16,6 +16,9 @@ func exercise(host: Node) -> void:
 	game.next_hand = INF
 	game._spawner.set_physics_process(false)
 	game._spawner.set_process(false)
+	if "--beasts-check" in OS.get_cmdline_user_args():
+		await beasts()
+		return
 	if "--wrath-check" in OS.get_cmdline_user_args():
 		await wrath()
 		return
@@ -851,3 +854,41 @@ func payment() -> void:
 	game.grant_perk("glass")
 	game.rites.Forsaking.give_up(game, "heart")
 	test.check(lead.health <= 1 and not game.open_perk(game.perks.heart), "Trading health respects Porcelain Teeth")
+
+
+## A mixed Colony on either side of the six-metre limit, then a short
+## Surge past two market folk. Staged positions, live Perks and Infection.
+func beasts() -> void:
+	move.offered = true
+	move.choose("scurry")
+	lead.god_mode = true
+	lead.position = game.squares.take(game)
+	game.finds.Hourglass.start()
+	await frames(24)
+	game.grant_perk("fire")
+	game.grant_perk("wyrm_hoard")
+	var wyrm = game.effects.arms.wyrm
+	var sim: ColonySim = game._colony.sim
+	var pup := sim.add_rat(true, wyrm.at)
+	var far := sim.add_rat(false, wyrm.at + Vector3.RIGHT * 6.1)
+	for i in 40:
+		sim.add_rat(false, wyrm.at + Vector3.RIGHT * 6.0)
+	test.check(move.slot_state().held == "sacrifice" and move.activate(Vector3.ZERO) and wyrm.held == 40
+			and wyrm.stage == 1 and sim.has_rat(pup) and sim.has_rat(far) and wyrm.sacrifice_left == 5.0,
+			"The oath brings the skull. Sacrifice takes just the forty nearby Adults and grows ribs")
+	var first: Vector2 = Vector2(wyrm.reach(), wyrm.period())
+	for i in 4:
+		game.grant_perk("wyrm")
+	test.check(first == Vector2(6, 4) and Vector2(wyrm.reach(), wyrm.period()).is_equal_approx(Vector2(10, 2.4)),
+			"Five levels lengthen the gout and shorten its wait")
+	game.grant_perk("rider")
+	var at := lead.position + Vector3.RIGHT * 5.0
+	var band = game.crowd.place_band("market", at, 2)
+	var struck = game.crowd.recruit(band, at, Vector2.ZERO)
+	var aside = game.crowd.recruit(band, at + Vector3.BACK * 2.0, Vector2.ZERO)
+	game.effects.arms._index()
+	lead.aim_override = lead.position + Vector3.RIGHT * 8.0
+	Input.action_press("surge")
+	await frames(24)
+	Input.action_release("surge")
+	test.check(struck.fallen and not aside.fallen, "The Rider cuts the pointed line and spares the bystander")

@@ -7,9 +7,13 @@ const Titan := preload("res://scripts/modes/endless/titan.gd")
 const Glutton := preload("res://scripts/modes/endless/glutton.gd")
 const Bubo := preload("res://scripts/modes/endless/great_bubo.gd")
 const Limb := preload("res://scripts/modes/endless/great_limb.gd")
+const Beasts := preload("res://scripts/modes/endless/beast_figures.gd")
+const Wyrm := preload("res://scripts/modes/endless/bone_wyrm.gd")
+const Rider := preload("res://scripts/modes/endless/pale_rider.gd")
 const WRATH_MULT := 1.25
 const DAMAGE := 1.35 * WRATH_MULT # Lead Rat.hit applies Area and Vigilance
-const WIDTH := {"rat_wheel": 2.45, "great_crow": 3.0, "tide": 3.5, "drowned": 1.65, "danse": 2.65, "rat_king": 5.8}
+const WIDTH := {"rat_wheel": 2.45, "great_crow": 3.0, "tide": 3.5, "drowned": 1.65, "danse": 2.65, "rat_king": 5.8,
+	"wyrm": 1.2, "rider": Rider.HALF}
 const POUNCE := Glutton.Poses.MOVES.pounce
 const SLAM := (Limb.REAR_UP + Limb.REAR_HOLD + Limb.FALL) * Limb.FRAME
 
@@ -115,6 +119,10 @@ func advance(lead: Node3D) -> void:
 					run = body.god._dive_dur
 				elif kind == "rat_king":
 					run = arms.giants.SPIN
+				elif kind == "wyrm":
+					run = Wyrm.GOUT / 12.0
+				elif kind == "rider":
+					run = start.distance_to(finish) / Rider.SPEED
 				enter("rush", run, false, true)
 		"rush":
 			Impact.land(lead, finish, 0.28, heading)
@@ -171,7 +179,7 @@ func during(delta: float, lead: Node3D) -> void:
 		return
 	var a := start.lerp(finish, before)
 	var b := start.lerp(finish, after)
-	if kind != "danse": # Her Dark Young run ahead while the Mother stands.
+	if kind not in ["danse", "wyrm"]: # The Young and the gout travel alone.
 		position = b
 	(zone as Lane).cross_front(self, lead, a, b, DAMAGE, title)
 
@@ -192,6 +200,23 @@ func show_form(delta: float) -> void:
 	var u := 1.0 - remaining / duration
 	var drawing := floori(arms.clock * 12.0)
 	match kind:
+		"wyrm":
+			var pose := "crawl%d" % (drawing % 4)
+			if action == "warn":
+				pose = "gather"
+			elif action == "rush":
+				pose = "gape"
+				var jaw := start + heading * Wyrm.JAW
+				var frame := clampi(floori(u * Wyrm.GOUT), 0, Wyrm.GOUT - 1)
+				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT)
+			elif action == "rest" and duration - remaining < Wyrm.ROAR / 12.0:
+				pose = "roar"
+			Beasts.wyrm(arms.figures, arms.wyrm.stage, pose, position, heading)
+		"rider":
+			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
+			if action == "warn" or (action == "rest" and duration - remaining < Rider.REAR):
+				pose = "rear"
+			Beasts.rider(arms.figures, pose, position, heading)
 		"rat_wheel":
 			arms.figures.draw_wheel(position, heading, 1.95, age * 3.0 + (u * TAU if action == "rush" else 0.0))
 		"great_crow":

@@ -26,6 +26,7 @@ var cooldown := 0.0
 var cooldown_max := 0.0
 var active := false
 var action := "endless_movement"
+var caption := ""
 
 var _last_held := ""
 var _was_cooling := false
@@ -79,7 +80,8 @@ func apply_state(state: Dictionary) -> void:
 	var next_max := maxf(0.0, float(state.get("cooldown_max", 0.0)))
 	var next_active := bool(state.get("active", false))
 	var next_action := String(state.get("action", "endless_movement"))
-	var changed := next_held != held or next_stamp != stamp or next_active != active \
+	var next_caption := String(state.get("title", "")) if next_held == "sacrifice" else ""
+	var changed := caption != next_caption or next_held != held or next_stamp != stamp or next_active != active \
 		or next_action != action or not is_equal_approx(next_cd, cooldown) or not is_equal_approx(next_max, cooldown_max)
 	if next_held != _last_held:
 		_last_held = next_held
@@ -99,6 +101,7 @@ func apply_state(state: Dictionary) -> void:
 	cooldown_max = next_max if next_max > 0.0 else maxf(cooldown_max, next_cd)
 	active = next_active
 	action = next_action
+	caption = next_caption
 	if changed:
 		queue_redraw()
 
@@ -154,6 +157,8 @@ func _draw() -> void:
 		Woodcut.draw(self, icon, icon_at, s)
 	# The input prompt under it, plain words on the street.
 	var prompt := UiKit.prompt(action)
+	if caption != "":
+		prompt = caption + " · " + prompt
 	var cap_font := UiKit.body_font()
 	var cap_size := 14
 	var baseline := base_box.end.y + CAP_GAP + CAP_HEIGHT * 0.72

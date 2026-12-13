@@ -195,7 +195,7 @@ func _build() -> void:
 	rows.add_child(columns)
 	var groups := {}
 	for perk: PerkDef in scene.perks.values():
-		if perk.parked or perk.source in scene.Abominations.HELD_FOR_LATER:
+		if perk.parked:
 			continue
 		groups.get_or_add(perk.source, []).append(perk)
 	for archetype: String in groups:

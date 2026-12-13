@@ -6,12 +6,14 @@ const OFFERED := {
 	"Rat Wheel": "rat_wheel", "Great Crow": "great_crow", "Great Bubo": "great_bubo",
 	"Maw King": "maw", "Living Tide": "tide", "Drowned God": "drowned",
 	"Black Mother": "danse", "Rat King": "rat_king",
+	"Bone Wyrm": "wyrm", "Pale Rider": "rider",
 }
-const HELD_FOR_LATER := ["Bone Wyrm", "Pale Rider"]
-const WEAPONS := ["lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce", "crow_call", "crow_peck"]
+const WEAPONS := ["wyrm", "rider", "lash", "mortar", "march", "runner", "pox", "deep", "press", "cannibal", "pounce", "crow_call", "crow_peck"]
 const TIDE_TEXT := "The whole Colony rears into a breaking wave. It carries the Crowd, and each kill under its breaking lip births a Pup. The more rats, the greater the wave. Surge throws it."
 const GREAT_CROW_TEXT := "The Murder gathers into one Great Crow wheeling over the Lead Rat. It grows with the dead until its wings black the page out. Surge sends it diving down the street, carrying the Crowd along its line."
 const FORMS := {
+	"rider": ["The Pale Rider", "Death rides on every Surge, twice as fast. The Hellmouth at his heels swallows his whole line."],
+	"wyrm": ["The Bone Wyrm", "The Wyrm takes flight and sweeps hellfire where Surge points."],
 	"rat_king": ["The Rat King", "The Giants knot their tails into the Rat King. Each birth that feeds them makes him greater. Surge sends him charging."],
 	"maw": ["The Maw King", "The Colony feeds one enormous Lead Rat. He leaps, sweeps, bellows and brings his supper back up."],
 	"rat_wheel": ["The Rat Wheel", "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."],

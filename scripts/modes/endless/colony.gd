@@ -43,6 +43,24 @@ var _formation := "elastic"
 var _open := 0.0
 
 
+## Sacrifice takes living Adults out of the sim. Settle previous events first,
+## then discard only the removals, so they pay no losses, bursts or Pyre.
+func sacrifice(at: Vector3, radius: float) -> PackedVector3Array:
+	settle()
+	var taken := PackedVector3Array()
+	for id in sim.rat_ids():
+		if sim.rat_is_pup(id):
+			continue
+		var p := sim.rat_position(id)
+		if p.distance_squared_to(at) <= radius * radius:
+			taken.append(p)
+			sim.kill_rat(id)
+	if not taken.is_empty():
+		sim.flush_events()
+		_emit_counts_changed()
+	return taken
+
+
 func _follow(params: Dictionary) -> void:
 	match _formation:
 		"trail":

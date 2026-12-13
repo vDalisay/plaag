@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wyrm_hoard"
+source = "Bone Wyrm"
+ring = 2
+title = "Charnel Hoard"
+text = "Each Adult held adds 1% to hellfire per level."
+archetype = "Contagion"
+max_stacks = 3
+effects = {"wyrm_hoard": 1}
+prerequisite = "wyrm"

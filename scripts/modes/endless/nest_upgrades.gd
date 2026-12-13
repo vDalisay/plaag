@@ -46,7 +46,7 @@ const UPGRADES := {
 	"unlock_burrow": ["throne", "Burrow", "Tunnel beneath the street, untouchable.", ["Unlocks move"]],
 	"unlock_rooftop": ["throne", "Rooftop Run", "Race over roofs beyond every blow.", ["Unlocks move"]],
 	"unlock_swap": ["throne", "Swap", "Trade places with your farthest follower.", ["Unlocks move"]],
-	"unlock_bloaters": ["larder", "Bloaters", "Unlocks Bloaters for when the Pale Rider arrives.", ["Unlocks Breed"]],
+	"unlock_bloaters": ["larder", "Bloaters", "Adds Bloaters to the Pale Rider's blue Ring.", ["Unlocks Breed"]],
 	"unlock_plague_bearers": ["larder", "Plague-bearers", "Adds Plague-bearers to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_sewer_brutes": ["brood", "Sewer Brutes", "Adds Sewer Brutes to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_runners": ["brood", "Runners", "Adds Runners to the Perk pool.", ["Unlocks Breed"]],

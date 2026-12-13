@@ -38,6 +38,9 @@ var absent := {} # growth of a manifested Patron while away in Wrath
 var _prepared: Dictionary[String, Titan] = {}
 var houses := preload("res://scripts/modes/endless/street_houses.gd").new()
 var giants := Giants.new()
+# Both arrive with a green Perk. Manifest changes the same companion.
+var wyrm := preload("res://scripts/modes/endless/bone_wyrm.gd").new(self)
+var rider := preload("res://scripts/modes/endless/pale_rider.gd").new(self)
 var glutton: RefCounted
 var cows := preload("res://scripts/modes/endless/cows.gd").new(self)
 var graves: Graves
@@ -126,6 +129,12 @@ func setup(owner_effects: Node) -> void:
 	giants.setup(self)
 
 func gain(key: String) -> void:
+	if key == "wyrm":
+		active = true
+		wyrm.gain()
+	if key == "rider":
+		active = true
+		rider.gain()
 	if key == "press":
 		press.prepare()
 	if key in ["pounce", "cannibal", "haunch", "bellow", "retch", "blubber", "table"] and not glutton:
@@ -154,6 +163,10 @@ func manifest(key: String) -> void:
 	if key == "rat_king":
 		giants.knot()
 	forms[key] = prepare_form(key)
+	if key == "wyrm":
+		forms[key].stage = wyrm.stage
+	elif key == "rider":
+		rider.rest = 0.0
 
 
 ## The Great Crow and Living Tide prepare their own figures asynchronously.
@@ -179,6 +192,10 @@ func withdraw(key: String) -> void:
 		if not _prepared.has(key):
 			body.queue_free()
 	match key:
+		"wyrm":
+			wyrm.leave()
+		"rider":
+			rider.leave()
 		"rat_wheel":
 			flights = flights.filter(func(f): return f.kind != "wheel")
 			jobs = jobs.filter(func(job): return job.kind != "repeat")
@@ -227,6 +244,9 @@ func forget(key: String) -> void:
 	absent.erase(key)
 	if _prepared.has(key):
 		_prepared[key].restore({})
+	# The Wyrm keeps its Adults for the rest of the Run, even after Renounce.
+	if key == "rider":
+		rider.restore({})
 	if key == "rat_king":
 		giants.mass = 0
 	if key == "maw":
@@ -690,6 +710,10 @@ func _process(delta: float) -> void:
 		for i in 1 + tier() / 2 + more():
 			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
 	if figures:
+		if effects.amount("wyrm"):
+			wyrm.show_form()
+		if effects.amount("rider"):
+			rider.show_form()
 		if scene.wrath_boss:
 			scene.wrath_boss.show_form(delta)
 		_draw_stitches()

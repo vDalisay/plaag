@@ -322,6 +322,8 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 			details.append("Asleep until the " + perk.source + " falls")
 		if taking and game.sources.oath(perk, game.patrons):
 			info.tab = details[0]
+			if perk.source == "Bone Wyrm":
+				info.summary = Emblems.short_text(perk) + "\nSacrifice replaces Movement."
 		if taking and game.sources.temptation(perk, game.patrons):
 			info.summary = "\n".join(details.slice(-2))
 			info.banner = "Temptation"

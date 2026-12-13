@@ -8,6 +8,7 @@ const SIGNATURES := {
 	"Rat Wheel": "lash", "Great Crow": "crow_call", "Great Bubo": "pox",
 	"Maw King": "pounce", "Living Tide": "press", "Drowned God": "deep",
 	"Black Mother": "march", "Rat King": "crown",
+	"Bone Wyrm": "wyrm", "Pale Rider": "rider",
 }
 const FORK := "upgrade_crow_call"
 const WRATH := [0.0, 0.05, 0.10, 0.15, 0.25]
@@ -32,7 +33,7 @@ func setup(round_node: Node) -> void:
 		rings.get_or_add(p.source, {}).get_or_add(p.ring, []).append(p)
 		if p.upgrade_hook != "":
 			p.set_meta("existing_emblem", p.prerequisite)
-		elif p.ring == 4:
+		elif p.ring == 4 and p.id not in ["manifest_wyrm", "manifest_rider"]:
 			p.set_meta("existing_emblem", mark(p.source))
 		elif p.id == "giants_table":
 			p.set_meta("existing_emblem", "sewer_brutes")
@@ -116,7 +117,7 @@ func can_manifest(p: PerkDef, held: Dictionary) -> bool:
 
 
 func accepts(p: PerkDef, held: Dictionary) -> bool:
-	if p.source in Abominations.HELD_FOR_LATER or not _available(p):
+	if not _available(p):
 		return false
 	if p.id == FORK and game.crow_branch != "":
 		return false
@@ -181,6 +182,8 @@ func describe(p: PerkDef, held: Dictionary, taking := true) -> String:
 		name = "Swear to " + name
 	var lines := PackedStringArray([name + "  ·  " + p.ring_name()])
 	if taking:
+		if p.source == "Bone Wyrm" and oath(p, game.patrons):
+			lines.append("Sacrifice replaces Movement. Give the Wyrm every Adult within 6 m every 5 s.")
 		for base in brings(p, held):
 			lines.append("Brings " + base.title)
 		if temptation(p, game.patrons):

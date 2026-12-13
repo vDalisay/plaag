@@ -17,6 +17,7 @@ signal changed                           # rat added/removed, Pup matured
 ## and a Breed's Adult died (docs/adr/0009). Plain rats send neither.
 signal breed_bit(breed: int, person: int, at: Vector3, dir: Vector3)
 signal breed_died(breed: int, at: Vector3)
+signal adult_fell(at: Vector3)
 ## A Sewer King (a Brute grown by its meals) Fed and grew; `meals` it has grown by.
 signal breed_grew(at: Vector3, meals: int)
 
@@ -631,6 +632,8 @@ func _apply_sim_events() -> bool:
 			breed_died.emit(int(dead_breed[k]), dead[k])
 		# Silent teleports (e.g. Glutton feeding at 1e5) do not burst in the street.
 		if absf(dead[k].x) < 50000.0 and absf(dead[k].z) < 50000.0:
+			if dead_pup[k] == 0:
+				adult_fell.emit(dead[k])
 			if burst_node != null:
 				burst_node.call("burst", dead[k], 0.72 if dead_pup[k] != 0 else 1.0)
 			elif _death_vfx_used < DEATH_VFX_CAP:

@@ -70,6 +70,7 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	add_child(breeds)
 	breeds.setup(self, colony, scene.get("crowd"))
 	colony.connect("overflow_birth", arms.overflow)
+	colony.adult_fell.connect(arms.wyrm.fell)
 	d.bite_landed.connect(_bite)
 	d.payout.connect(_payout)
 	d.house_fallen.connect(_house)
@@ -312,11 +313,26 @@ func drag_sword() -> Dictionary:
 
 
 ## Whether `p` lies on the cut as far as it has been dragged.
-static func on_sword_cut(cut: Dictionary, p: Vector3, head := 1.0) -> bool:
+static func on_sword_cut(cut: Dictionary, p: Vector3, head := 1.0, half_width := SWORD_HALF) -> bool:
 	var a: Vector3 = cut["from"]
 	var b: Vector3 = (cut["from"] as Vector3).lerp(cut["to"], clampf(head, 0.0, 1.0))
 	var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
-	return q.distance_to(Vector2(p.x, p.z)) <= SWORD_HALF
+	return q.distance_to(Vector2(p.x, p.z)) <= half_width
+
+
+## The Sword's burning line, also used by hellfire. Sweeping lines share the
+## same record of whom they hit, so the overlapping parts burn only once.
+func burn_line(cut: Dictionary, power: float, half_width := SWORD_HALF, hit := {}) -> void:
+	var a: Vector3 = cut.from
+	var b: Vector3 = cut.to
+	for p in arms.around((a + b) * 0.5, a.distance_to(b) * 0.5 + half_width + 0.5):
+		if not is_instance_valid(p) or not p.is_in_group("townsfolk") or hit.has(p):
+			continue
+		if on_sword_cut(cut, p.position, 1.0, half_width):
+			var infection := p.get_node_or_null("Infection") as InfectionComponent
+			if infection and not infection.is_dead():
+				hit[p] = true
+				infection.catch_plague(0.0, power * might)
 
 
 func _step_sword_cuts(delta: float) -> void:
@@ -345,11 +361,7 @@ func _step_sword_cuts(delta: float) -> void:
 		elif t >= float(cut["next"]):
 			# Then the line burns, biting again whoever stands in it.
 			cut["next"] = t + SWORD_FIRE_EVERY
-			for p in arms.around(mid, r):
-				if is_instance_valid(p) and p.is_in_group("townsfolk") and on_sword_cut(cut, p.position):
-					var infection := p.get_node_or_null("Infection") as InfectionComponent
-					if infection and not infection.is_dead():
-						infection.catch_plague(0.0, SWORD_FIRE * might)
+			burn_line(cut, SWORD_FIRE)
 		if t > SWORD_DRAG + SWORD_BURN:
 			sword_cuts.remove_at(i)
 
@@ -396,6 +408,10 @@ func _physics_process(delta: float) -> void:
 		drag_sword()
 	if not sword_cuts.is_empty():
 		_step_sword_cuts(delta)
+	if amount("wyrm"):
+		arms.wyrm.tick(delta)
+	if amount("rider"):
+		arms.rider.tick(delta, lead.surging and not surge)
 	surge = lead.surging
 	second += delta
 	if second < 1.0:

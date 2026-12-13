@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wyrm_brimstone"
+source = "Bone Wyrm"
+ring = 3
+title = "Brimstone"
+text = "The gout sweeps an arc across the street, twice as wide."
+archetype = "Contagion"
+effects = {"wyrm_brimstone": 1}
+prerequisite = "wyrm"

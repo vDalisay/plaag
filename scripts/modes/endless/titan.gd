@@ -86,7 +86,7 @@ func awaken(key: String) -> void:
 
 
 func on_death(pos: Vector3) -> void:
-	if form == "rat_king":  # The Giants grow by births alone.
+	if form in ["rat_king", "wyrm", "rider"]:  # No growth by kills.
 		return
 	kills += 1
 	if stage < STAGES.size() and kills >= STAGES[stage]:
@@ -114,6 +114,8 @@ func signature() -> bool:
 
 func tick(delta: float, strike: bool) -> void:
 	since += delta
+	if form in ["wyrm", "rider"]:
+		return # These two also act before Manifest, on the physics clock.
 	var want := minf(GIRTH_MAX, 1.15 + 0.095 * sqrt(float(kills)) + 0.12 * stage)
 	_girth = move_toward(_girth, want, delta * (0.4 + absf(want - _girth)))
 	match form:
