@@ -965,6 +965,7 @@ func colony_check() -> void:
 	Input.action_release(action)
 	await frames(2)
 	test.check(wyrm.held > 0 and wyrm.sacrifice_left > 4.8 and move.pounce_left < 2.7, "Hold Sacrifices during Pounce cooldown")
+	await test.capture_frame("colony_paired")
 
 	game.effects.apply({"adults_now": 160})
 	await test.get_tree().process_frame

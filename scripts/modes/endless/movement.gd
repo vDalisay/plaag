@@ -366,7 +366,7 @@ func sacrifice_state() -> Dictionary:
 func slot_state() -> Dictionary:
 	if has_pounce():
 		return {
-			"held": "pounce", "stamp": "move_leap", "action": ACTION,
+			"held": "pounce", "stamp": "move_pounce", "action": ACTION,
 			"title": "Tap · Pounce" if paired() else "Pounce",
 			"cooldown": pounce_left, "cooldown_max": pounce_max,
 			"active": lead.glutton.move == "pounce",
