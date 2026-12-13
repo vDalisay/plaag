@@ -162,6 +162,17 @@ const EMBLEMS := {
 	"manifest_danse": [["mother", 50, 52, 1]],
 	"manifest_rat_king": [["rat_head", 20, 66, 0.5], ["rat_head", 80, 66, 0.5, 0, true], ["rat_face", 50, 62, 0.66], ["crown", 50, 18, 0.46]],
 	"giants_table": [["corpse", 50, 80, 0.86], ["rat_rear", 50, 40, 0.86], ["crown", 70, 6, 0.22, 14]],
+	# Renouncing a Patron at a Rat Altar (site_offers.gd): the god under its broken chain, burning.
+	"renounce_rat_wheel": [["burning_ground", 50, 96, 0.56], ["wheel", 50, 60, 0.62], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_great_crow": [["burning_ground", 50, 96, 0.56], ["great_crow", 50, 60, 0.66], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_great_bubo": [["burning_ground", 50, 96, 0.56], ["bladderman", 50, 60, 0.62], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_maw": [["burning_ground", 50, 96, 0.56], ["sovereign", 50, 60, 0.62], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_tide": [["burning_ground", 50, 96, 0.56], ["wave_tide", 50, 60, 0.62], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_drowned": [["burning_ground", 50, 96, 0.56], ["godeye", 50, 60, 0.6], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_danse": [["burning_ground", 50, 96, 0.56], ["mother", 50, 60, 0.64], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_rat_king": [["burning_ground", 50, 96, 0.56], ["rat_face", 50, 60, 0.56], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_wyrm": [["burning_ground", 50, 96, 0.56], ["wyrm_skull", 50, 60, 0.6], ["snapped_chain", 50, 24, 0.82]],
+	"renounce_rider": [["burning_ground", 50, 96, 0.56], ["pale_horse", 50, 60, 0.6], ["snapped_chain", 50, 24, 0.82]],
 	"runners": [["speed", 16, 29, 0.42], ["rat_run", 48, 34, 0.76, 15], ["person", 66, 66, 0.46, 43]],
 }
 const BY_ARCHETYPE := {

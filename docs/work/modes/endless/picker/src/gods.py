@@ -119,3 +119,26 @@ def fire_fan():
     fl = U(*[_lick(o, d, L, w, wv, c) for d, (_, L, w, wv, c) in zip(dirs, spec)], ell(o[0] + 10, o[1], 14, 18))
     heart = U(*[_lick(o, d, L * .5, w * .44, wv * .4, c * .1, 0.04) for d, (_, L, w, wv, c) in zip(dirs, spec) if L > 90], ell(o[0] + 8, o[1], 7, 9))
     return [('k', fl.buffer(2.2)), ('r', fl), ('b', heart.intersection(fl.buffer(-2.4)))]
+
+
+@motif
+def snapped_chain():
+    """An oath broken: a chain torn apart, its two ends flung up, red at the break."""
+    reseed(306)
+    L = []
+    dark = []
+    for side in (-1, 1):
+        for j in range(4):
+            x = 50 + side * (14 + j * 13.5)
+            y = 38 + j * 12.5
+            rot = side * (-42) + (0 if j % 2 else side * 90 * 0.0)
+            o = ell(x, y, 12.5, 7.6 if j % 2 == 0 else 4.4, -side * 42).difference(ell(x, y, 7.6, 3.0 if j % 2 == 0 else 0.1, -side * 42))
+            if j == 0:
+                # The burst link, torn open where it held the other half.
+                o = o.difference(P_((x - side * 2, y - 14), (x - side * 16, y - 12), (x - side * 16, y + 4), (x - side * 4, y + 2)))
+            dark.append(o)
+    k = U(*dark)
+    cuts = G(*[(50 + sd * (8 + j * 13.5), 33 + j * 12.5, 50 + sd * (17 + j * 13.5), 29 + j * 12.5, 1.8, -sd * .8) for sd in (-1, 1) for j in range(0, 4, 2)])
+    sparks = U(P_((47, 14), (52, 2), (51, 16)), P_((54, 18), (64, 10), (57, 21)), P_((40, 20), (34, 8), (44, 18)), P_((50, 24), (49, 30), (53, 26)))
+    ends = U(ell(38, 31, 2.6), ell(62, 31, 2.6))
+    return [('b', k.buffer(1.6)), ('k', k), ('b', cuts.intersection(k.buffer(.6))), ('k', sparks.buffer(1.1)), ('r', U(sparks, ends))]
