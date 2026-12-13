@@ -302,24 +302,36 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 	var bundle: Array = _terms.get("bundles", {}).get(perk.id, [perk])
 	info.copies = bundle.count(perk)
 	var lines := [[perk.text, false]]
-	var spoken := "%s, %s, %s" % [perk.source, perk.rarity_name(), "stack %d" % (n + 1) if perk.max_stacks != 1 else "one stack"]
+	var spoken := "%s, %s, %s" % [perk.source, perk.ring_name(), "level %d" % (n + 1) if perk.max_stacks != 1 else "one level"]
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
 	var game := _round()
 	if game and game.get("sources") != null and perks.has(perk.id):
-		var view: Dictionary = game.sources.preview(stacks, bundle, info.inspect)
-		hint = game.sources.describe(perk, view)
-		if view.win != "":
-			info.awakens = "Become " + view.win
-			hint = info.awakens + "  ·  Only transformation this Run"
-		elif perk.upgrade_hook != "":
-			hint += "  ·  Requires " + perks[perk.prerequisite].title
-		lines.push_front([hint, true])
-		if not view.asleep.is_empty():
-			lines.append(["Goes dormant  ·  " + ", ".join(view.asleep), true])
-		if not view.restored.is_empty():
-			lines.append(["Returns  ·  " + ", ".join(view.restored), true])
+		var taking: bool = not info.inspect and _terms.get("action") != "burn" and game.first_night == null
+		hint = game.sources.describe(perk, stacks, taking)
+		var details := hint.split("\n")
+		if taking and game.sources.oath(perk, game.patrons):
+			info.tab = details[0]
+		if taking and game.sources.temptation(perk, game.patrons):
+			info.summary = "\n".join(details.slice(-2))
+			info.banner = "Temptation"
+			# Both odds are printed on the card. Repeating them under
+			# the hand would push the Perk text over the controls.
+			details.resize(details.size() - 2)
+		if taking:
+			var bases: Array = game.sources.brings(perk, stacks)
+			if not bases.is_empty():
+				info.banner = "Brings " + bases.back().title
+				if game.sources.temptation(perk, game.patrons):
+					info.tab = "Temptation · " + Emblems.ring_label(perk)
+			elif perk.ring == 4 and not info.has("banner"):
+				info.awakens = "Manifest"
+		if info.inspect and n == 1:
+			for id: String in game.sources.upgrades:
+				if perks[id].prerequisite == perk.id:
+					lines.append(["Goes dormant  ·  " + perks[id].title, true])
+		lines.push_front(["  ·  ".join(details), true])
 	var rows := []
 	for note: Array in lines:
 		for part in _broken(note[0], 18.0, 760.0) if _art else [note[0]]:
@@ -476,7 +488,7 @@ func _ask_lock() -> void:
 
 
 
-# Branch selection occupies the fourth Call card. Cancel returns to the same hand.
+# The Murder Dives offers two flights on its own card. Cancel returns to the same hand.
 func _fork_box(row: int) -> Rect2:
 	var card := buttons[_fork_at].get_global_rect()
 	var inset := Vector2(0.055, 0.21 + row * 0.285)
@@ -1077,7 +1089,7 @@ func _draw_glory() -> void:
 		var f := int(_live * 4.0) % 2 if not UiKit.reduce_motion() else 0
 		var r: float = 305.0 * s * leaf.unit
 		var tex := Emblems.glory(f)
-		# Leave the heading, rarity and controls clear until the choice is made.
+		# Leave the heading, Ring and controls clear until the choice is made.
 		var radius := Vector2(r, r * 1.12)
 		if leaf.how == "":
 			radius.y = minf(radius.y, 210.0 * leaf.unit)

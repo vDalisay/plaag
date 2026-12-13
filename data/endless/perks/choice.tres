@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "choice"
 source = "Colony"
+ring = 0
 title = "Fourth Choice"
 text = "Blight offers one extra card."
 archetype = "General"

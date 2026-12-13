@@ -316,7 +316,7 @@ func _break_out(house: Node3D) -> void:
 		inside += 1
 		person.get_node("Infection").bite(1000.0, 0.0)
 	# The door goes, and the house with it if its foundations were gnawed.
-	arms.titan.break_house(house, true)
+	arms.houses.break_house(house, true)
 	house.set_meta("freed", scene.director.elapsed)
 	arms.effects.birth(6 + 2 * inside, door)
 	var power: float = 40.0 * arms.scale_damage() * arms.effects.amount("quarantine")

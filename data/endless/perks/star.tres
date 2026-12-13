@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "star"
-source = "Ossuary Clock"
+source = "Colony"
+ring = 0
 title = "The Blazing Star"
 text = "Every 34 s a comet falls where the Crowd is thickest: 520 Infection within 8.5 m, and the houses there are battered. Its shadow comes 2.6 s before it. It does not go round you."
-tier = 2
 archetype = "General"
 cursed = true
 max_stacks = 2

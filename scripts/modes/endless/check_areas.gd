@@ -137,11 +137,21 @@ static func exercise(flow: Node, town: Node) -> void:
 	town.grant_perk("swift")
 	town.rites.Forsaking.give_up(town, "swift")
 	town.grant_perk("miasma")
-	for i in 7:
+	for i in 6:
 		town.grant_perk("plague_bearers")
 	town.grant_perk("upgrade_plague_bearers")
 	var favourites: Array = town.lean.liked.duplicate()
-	var winner: String = town.abomination
+	for id: String in ["upgrade_pox", "teeth", "sinew", "upgrade_lash"]:
+		town.grant_perk(id)
+	var offers: Array = town.marked_hand("Great Bubo") + town.marked_hand("Great Bubo")
+	flow.check(offers.has(town.perks.manifest_great_bubo) and offers.has(town.perks.manifest_rat_wheel)
+			and town.stacks.get("lash") == 1 and town.stacks.get("plague_bearers") == 5,
+		"Both legendary Perks appear within two hands. Millwheel brings Tail Flail and Plague-bearers cap at five")
+	for id: String in ["manifest_great_bubo", "manifest_rat_wheel", "march"]:
+		town.grant_perk(id)
+	var angered: Array = town.wrath.duplicate()
+	var manifested: Array = town.forms
+	var sworn: Array = town.patrons.duplicate()
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
@@ -158,8 +168,10 @@ static func exercise(flow: Node, town: Node) -> void:
 	await flow.get_tree().physics_frame
 
 	flow.check(not harbour.stacks.has("swift") and harbour.effects.amount("black_fog") == 1
-			and harbour.rites.cost(PerkDef.Tier.RARE) == 8 and harbour.lean.liked == favourites and harbour.abomination == winner,
-		"Walk on keeps Black Fog, leaves the tribute behind and resets Rare prices")
+			and harbour.rites.cost(PerkDef.Tier.RARE) == 8 and harbour.lean.liked == favourites and harbour.forms == manifested
+			and harbour.patrons == sworn and manifested.size() == 2 and sworn.size() == 2
+			and harbour.temptations.get("march") == 1 and harbour.wrath == angered,
+		"Walk on keeps both Patrons, both forms, Temptations, Wrath and Black Fog, leaves the tribute behind and resets purple prices")
 	var h_rats: int = harbour._colony.sim.rat_count()
 	var h_rend: int = int(harbour.stacks.get("rend", 0))
 	var h_gnaw: int = int(harbour.stacks.get("gnaw", 0))

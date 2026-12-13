@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "overbite"
 source = "Rat Wheel"
+ring = 2
 title = "Overbite"
 text = "Every fourth Bite repeats on its victim. Each stack doubles repeat strength."
-tier = 1
 archetype = "Frenzy"
 max_stacks = 4
 effects = {"overbite":1}

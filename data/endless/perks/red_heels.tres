@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "red_heels"
-source = "Great Crow"
+source = "Colony"
+ring = 0
 title = "Red Heels"
 text = "A kill or Feed quickens your steps by 20% for 1.5 s."
-tier = 1
 archetype = "Frenzy"
 max_stacks = 3
 effects = {"burst_bonus": 0.2}

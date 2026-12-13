@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "wake"
 source = "Plague Ship"
+ring = 1
+parked = true
 title = "Plague Tide"
 text = "During Surge, leave a 4 s wake each second. It gives 10 Infection per stack and widens by 1.5 m each tick."
-tier = 2
 archetype = "Frenzy"
 max_stacks = 8
 effects = {"wake": 1}

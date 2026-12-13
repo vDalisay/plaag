@@ -381,7 +381,7 @@ func _houses(c: Dictionary) -> void:
 					continue
 				var s := _stand((lot.root as Node3D).global_position - front, crosswise, bow)
 				if absf(s.x) < wide * 0.5 - 1.0 and absf(s.y) < 2.0:
-					titan.break_house(house, true)
+					arms.houses.break_house(house, true)
 
 
 ## It comes down.

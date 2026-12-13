@@ -6,8 +6,9 @@
 script = ExtResource("1")
 id = "rot"
 source = "Black Mother"
+ring = 1
+parked = true
 title = "Rotten Milk"
-tier = 2
 archetype = "Carrion"
 text = "Deaths birth 2 Pups. All Pups take 8 s longer to Mature."
 effects = {"death_pups":2,"pup_maturity":8}

@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_deep"
+source = "Drowned God"
+ring = 3
 title = "The Open Well"
 text = "The hole stays open. Each one dragged under is followed by two more."
-source = "Drowned God"
-tier = 2
 prerequisite = "deep"
 upgrade_hook = "deep_evolved"
 archetype = "Carrion"

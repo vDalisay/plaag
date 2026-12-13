@@ -472,7 +472,7 @@ func _fallen(kind: String) -> void:
 	if kind != "archangel" and not game.director.has_ended():
 		Run.earn("daughter")    # the Telling's daughter who would not
 		game.motes.drop(actor.position, 15.0)
-		var gifts: Array = game.shuffled(func(p: PerkDef) -> bool: return p.rare and not p.cursed)
+		var gifts: Array = game.trophy_pool()
 		game.grant_trophy(gifts[0][1].id if gifts.size() else "", true)
 
 
@@ -487,8 +487,11 @@ func won(kind := "archangel") -> void:
 	if kind == "archangel":
 		wins += 1
 		run_name = "The Broken Halo"
-		if game.abomination != "" and game.Abominations.FORMS.has(game.abomination):
-			run_name = "%s and the Broken Halo" % game.Abominations.FORMS[game.abomination][2]
+		if not game.forms.is_empty():
+			var names := PackedStringArray()
+			for key: String in game.forms:
+				names.append(game.Abominations.FORMS[key][0])
+			run_name = " and ".join(names) + " and the Broken Halo"
 		elif game.director.dead_count > 1000:
 			run_name = "The Thousand Graves"
 		Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1

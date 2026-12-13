@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "champions_sword"
-source = "Plague Ship"
+source = "Colony"
+ring = 0
 title = "The Champion's Sword"
 text = "Surge drags a greatsword cut 16 m down the street the Lead Rat faces, biting all it passes for 90 Infection; the cut burns 3 s. Every 4 s."
-tier = 3
 archetype = "General"
 max_stacks = 1
 effects = {"greatsword": 1}

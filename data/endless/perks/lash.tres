@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "lash"
 source = "Rat Wheel"
+ring = 1
 title = "Tail Flail"
 text = "A braid of rats revolves round the Lead Rat and Bites for 22 Infection per stack. It reaches 2.3 m, and grows with each stack to 4 m."
 archetype = "Frenzy"

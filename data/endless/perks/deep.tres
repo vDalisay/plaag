@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "deep"
 source = "Drowned God"
+ring = 1
 title = "What Is in the Well"
 text = "Every 2.3 s a Limb strikes from water within 8 m. At three stacks it can rise from the street within 6 m. At four it reaches 10 m. Deals 19.5 Infection per stack. Elites and bosses stand their ground."
 archetype = "Carrion"

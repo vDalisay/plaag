@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "tally"
-source = "Ossuary Clock"
+source = "Colony"
+ring = 0
 title = "The Reckoning"
 text = "Every Chain tier also looses your street weapons at once, larger each tier."
-tier = 3
 archetype = "Frenzy"
 max_stacks = 1
 effects = {"tally": 1}

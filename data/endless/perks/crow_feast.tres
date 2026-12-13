@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "crow_feast"
 source = "Great Crow"
+ring = 1
+parked = true
 title = "Carrion Feast"
 text = "Your crows strip Corpses into Blight between dives. Each stack hastens the feast."
 archetype = "Contagion"

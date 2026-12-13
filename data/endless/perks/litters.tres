@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "litters"
 source = "Black Mother"
+ring = 2
 title = "Plague Litters"
 text = "Birth 2 Pups now. Each Feed births an extra Pup."
-tier = 1
 archetype = "Brood"
 max_stacks = 2
 effects = {"pups_now": 2, "extra_pups_per_feed": 1}

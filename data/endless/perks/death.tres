@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "death"
 source = "Bell Foundry"
+ring = 1
+parked = true
 title = "Black Death"
 text = "Every 10 s, spread 40 Infection per stack within 15 m."
-tier = 2
 archetype = "Contagion"
 max_stacks = 0
 effects = {"black": 1}

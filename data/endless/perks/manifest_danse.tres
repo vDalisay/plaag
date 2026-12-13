@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "manifest_danse"
+source = "Black Mother"
+ring = 4
+title = "The Black Mother"
+text = "Her young follow in a herd. The fallen are born among them. Each kill they make births two Pups."
+archetype = "Brood"

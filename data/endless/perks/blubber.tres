@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "blubber"
 source = "Maw King"
+ring = 1
+parked = true
 title = "Lard"
 text = "Every nine seconds a blow is lost in the fat, and the fat throws the Crowd back."
-tier = 1
 archetype = "Glutton"
 max_stacks = 1
 effects = {"blubber": 1}

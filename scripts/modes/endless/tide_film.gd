@@ -38,23 +38,21 @@ func _next() -> void:
 func _process(delta: float) -> void:
 	game._camera.distance = float(_row[2]) * 1.207
 	game._camera.max_swarm_zoom = 0.0
-	var titan: Node = game.effects.arms.titan
+	var arms: Node = game.effects.arms
 	if game.director.elapsed < 2.0 or game.picker.visible:
 		return
 	_t += delta
 	if _row[0] == "hell":
-		if titan.form != "hellmouth":
-			game.abomination = "hellmouth"
-			game.effects.arms.transform_into("hellmouth")
-			titan.stage = 3
-			titan.kills = 400
+		if not arms.forms.has("hellmouth"):
+			arms.manifest("hellmouth")
+			arms.forms.hellmouth.stage = 3
+			arms.forms.hellmouth.kills = 400
 		if _t > 3.0 + 0.9 * _shots.size():
 			await _take()
 		return
-	if titan.form != "tide":
-		game.abomination = "tide"
-		game.effects.arms.transform_into("tide")
-	var tide: RefCounted = titan.god
+	if not arms.forms.has("tide"):
+		arms.manifest("tide")
+	var tide: RefCounted = arms.forms.tide.god
 	var want := int(_row[0])
 	for k in mini(60, want - game._colony.sim.rat_count()):
 		game._colony.spawn_adult_at(game._rat.position + Vector3(randf_range(-5, 5), 0, randf_range(-5, 5)))

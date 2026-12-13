@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "shard"
 source = "Bell Foundry"
+ring = 1
+parked = true
 title = "Splinter Tooth"
 text = "Every fourth Bite jumps to another target at half strength. Each jump can jump again."
 archetype = "Contagion"

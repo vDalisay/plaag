@@ -684,16 +684,18 @@ func offer(reason: String, _about: String) -> void:
 	if reason == "Plague Bonfire":
 		asking = "burn"
 		for option: Array in scene.shuffled(func(perk: PerkDef) -> bool: return not scene.stacks.has(perk.id)):
+			if not scene.sources.fits(option[1], hand):
+				continue
 			hand.append(option[1])
 			if hand.size() == scene.CARDS:
 				break
 		terms = {"title": "Plague Bonfire: burn one for this run", "mark": "skull", "free": true}
 	elif reason == "Gallows":
 		asking = "gallows"
-		var tier := rarity(s)
-		hand = prizes.gallows(PerkDef.TIERS.find(tier))
+		var tier := gallows_tier(s)
+		hand = prizes.gallows(tier)
 		var safe := hand.any(func(p: PerkDef) -> bool: return not p.cursed)
-		terms = {"title": "Gallows  ·  " + tier, "must": safe, "free": not safe, "leave_label": "Take 3 Bones"}
+		terms = {"title": "Gallows  ·  " + PerkDef.TIERS[hand[0].tier if hand.size() else tier], "must": safe, "free": not safe, "leave_label": "Take 3 Bones"}
 	else:
 		return
 	if hand.is_empty():
@@ -742,7 +744,7 @@ func answer(id: String) -> bool:
 
 # ------------------------------------------------------------------ Trophies
 func dress_boss(boss: Node3D) -> String:
-	var options: Array = scene.shuffled(func(perk: PerkDef) -> bool: return perk.rare and not perk.cursed)
+	var options: Array = scene.trophy_pool()
 	if options.is_empty():
 		return ""
 	var t := Trophy.new()
@@ -1012,8 +1014,12 @@ func _process(_delta: float) -> void:
 			art.yards(vfx, s)
 
 
-func rarity(s: Site) -> String:
-	return "Legendary" if s.shown >= LEGENDARY_COUNT else "Rare" if s.shown >= RARE_COUNT else "Uncommon" if s.shown >= UNCOMMON_COUNT else "Common"
+func gallows_tier(s: Site) -> int:
+	if s.shown >= LEGENDARY_COUNT:
+		return PerkDef.Tier.LEGENDARY
+	if s.shown >= RARE_COUNT:
+		return PerkDef.Tier.RARE
+	return PerkDef.Tier.UNCOMMON if s.shown >= UNCOMMON_COUNT else PerkDef.Tier.COMMON
 
 
 func quest_line() -> String:
@@ -1036,7 +1042,7 @@ func quest_line() -> String:
 	if s.state in ["reward", "takes"]:
 		if scene.quiet_until > scene.director.elapsed and is_finite(scene.quiet_until):
 			return "%s   ·   Reward in %d s" % [title, ceili(scene.quiet_until - scene.director.elapsed)]
-		return "%s   ·   Take the %s" % [title, rarity(s) + " reward" if s.kind == "gallows" else "reward"]
+		return "%s   ·   Take the %s" % [title, PerkDef.TIERS[gallows_tier(s)] + " reward" if s.kind == "gallows" else "reward"]
 	match s.kind:
 		"landmark":
 			if s.sent:
@@ -1049,12 +1055,12 @@ func quest_line() -> String:
 		"gallows":
 			var clock := maxi(0, ceili(s.left)) if s.sent else int(TRIAL)
 			if s.shown == 0:
-				return "Gallows   ·   %d s   ·   Kill one in the ring for Common" % clock
-			var line := "Gallows   ·   %d s   ·   %d kills   ·   %s" % [clock, s.shown, rarity(s)]
+				return "Gallows   ·   %d s   ·   Kill one in the ring for a Perk" % clock
+			var line := "Gallows   ·   %d s   ·   %d kills   ·   %s" % [clock, s.shown, PerkDef.TIERS[gallows_tier(s)]]
 			if s.shown < UNCOMMON_COUNT:
-				return line + "   ·   Uncommon at %d" % UNCOMMON_COUNT
+				return line + "   ·   Blue at %d" % UNCOMMON_COUNT
 			if s.shown < RARE_COUNT:
-				return line + "   ·   Rare at %d" % RARE_COUNT
+				return line + "   ·   Purple at %d" % RARE_COUNT
 			if s.shown < LEGENDARY_COUNT:
 				return line + "   ·   Legendary at %d" % LEGENDARY_COUNT
 			return line

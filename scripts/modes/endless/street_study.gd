@@ -417,12 +417,12 @@ func _street() -> void:
 	if boss.infection.value <= 0 or from.distance_to(boss.position) > 0.01:
 		errors += 1
 
-	arms.transform_into("drowned")
+	arms.manifest("drowned")
 	var edge := _person("market", dry + Vector3.RIGHT * 10.1)
 	var inside := _person("market", dry + Vector3.FORWARD * 9.9)
 	var foe_gain: float = t.person.infection._pending
 	var boss_gain: float = boss.infection._pending
-	arms.titan.god._pull([t.person, boss, edge, inside], dry, 12.0, 4)
+	arms.forms.drowned.god._pull([t.person, boss, edge, inside], dry, 12.0, 4)
 	print("STREET_DROWNED inside=", inside.held, " outside=", edge.held, " elite_held=", t.person.held,
 		" elite_hit=", t.person.infection._pending > foe_gain, " boss_hit=", boss.infection._pending > boss_gain)
 	if not inside.held or edge.held or t.person.held or t.person.infection._pending <= foe_gain or boss.infection._pending <= boss_gain:

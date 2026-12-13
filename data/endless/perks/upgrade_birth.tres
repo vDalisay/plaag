@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_birth"
+source = "Black Mother"
+ring = 3
 title = "Firstborn"
 text = "Raise four Adults with each Blight and one with every fourth Pup born."
-source = "Black Mother"
-tier = 2
 prerequisite = "birth"
 upgrade_hook = "firstborn"
 archetype = "Brood"

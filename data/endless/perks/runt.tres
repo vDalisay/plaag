@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "runt"
 source = "Hellmouth"
+ring = 1
+parked = true
 title = "Last of the Litter"
 text = "Each missing Lead Rat health adds 12% to street weapon damage."
 archetype = "Brood"

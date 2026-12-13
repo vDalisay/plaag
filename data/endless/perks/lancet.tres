@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "lancet"
 source = "Great Bubo"
+ring = 2
 title = "Dirty Lancet"
 text = "Every eighth Bite sprays 12 Infection within 3 m and lances a nearby sore."
 archetype = "Contagion"

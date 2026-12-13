@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "crow_peck"
 source = "Great Crow"
+ring = 2
 title = "Eye-Pecker"
 text = "Each dive blinds its victim. More stacks keep them stumbling for longer."
 archetype = "Contagion"

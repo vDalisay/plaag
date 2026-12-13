@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "brood"
 source = "Colony"
+ring = 0
 title = "Endless Brood"
 text = "Birth a Pup every two seconds per stack."
-tier = 2
 archetype = "Brood"
 max_stacks = 3
 effects = {"brood": 1}

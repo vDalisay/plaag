@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_litters"
+source = "Black Mother"
+ring = 3
+parked = true
 title = "Burrow Feast"
 text = "Finishing a Corpse raises three Adults at the meal."
-source = "Black Mother"
-tier = 2
 prerequisite = "litters"
 upgrade_hook = "burrow"
 archetype = "Brood"

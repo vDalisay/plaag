@@ -6,9 +6,10 @@
 script = ExtResource("1")
 id = "fang"
 source = "Bell Foundry"
+ring = 1
+parked = true
 title = "Grave Teeth"
 text = "Each Bite adds twenty Infection."
-tier = 2
 archetype = "Frenzy"
 max_stacks = 0
 effects = {"bite_chunk": 20}

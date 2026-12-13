@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "pounce"
 source = "Maw King"
+ring = 1
 title = "Pounce"
 text = "The Lead Rat leaps at the Crowd and splits the street. No blow meets him in the air. Each stack lands harder."
 archetype = "Glutton"

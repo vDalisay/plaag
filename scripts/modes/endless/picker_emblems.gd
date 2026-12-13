@@ -20,15 +20,6 @@ const RED := Woodcut.RED
 ## Rubric red lifted so thin lettering reads on ink.
 const RED_LIT := "#c4432f"
 
-## The rarity block is confined to the keyline and name tab. It carries ink
-## lettering even on a Cursed leaf, whose torn field keeps its own red block.
-const TIER_PAPER := {
-	PerkDef.Tier.COMMON: "#97b184",
-	PerkDef.Tier.UNCOMMON: "#bcbab2",
-	PerkDef.Tier.RARE: "#b29ece",
-	PerkDef.Tier.LEGENDARY: "#deb058",
-}
-
 ## A Perk's colour is its Ring (ADR 0016): grey for the Colony, then green, blue,
 ## purple and the legendary gold of an Abomination. The same muted paper values
 ## as the rarity block, so a Ring reads by hue and never by brightness.
@@ -216,20 +207,16 @@ static var _title_font: Font
 
 static func recipe(perk: PerkDef) -> Array:
 	var block: String = perk.get_meta("existing_emblem", perk.id)
-	if not perk.parents.is_empty():
-		var pair := []
-		for i in 2:
-			var id := preload("res://scripts/modes/endless/sources.gd").mark(perk.parents[i])
-			if EMBLEMS.has(id):
-				pair.append([EMBLEMS[id][0][0], 32 + 36 * i, 42 + 19 * i, 0.60])
-		if pair.size() == 2:
-			return pair
 	if EMBLEMS.has(block):
 		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])
 
 
 static func short_text(perk: PerkDef) -> String:
+	if perk.ring == 4:
+		return "Manifest for this Run."
+	if perk.id == "giants_table":
+		return "Feed Giants from 200 followers."
 	if perk.id == "upgrade_crow_call":
 		return "Choose four bombers or eight divers."
 	if SHORT.has(perk.id):
@@ -468,7 +455,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	var perk: PerkDef = info.perk
 	var cursed := perk.cursed
 	var field := RED if cursed else INK
-	var paper: String = BONE if proof else TIER_PAPER[perk.tier]
+	var paper: String = BONE if proof else RING_PAPER[perk.ring]
 	var ground := INK if cursed else BONE
 	var ink := BONE if cursed else INK
 	var red := RED
@@ -496,7 +483,7 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 	s.append("</g>")
 	if perk.rare and not cursed:
 		s.append('<path transform="translate(132 215) scale(0.957 0.965) translate(-132 -215)" d="%s" fill="none" stroke="%s" stroke-width="2.6"/>' % [block, red if not proof else field])
-	s.append(_tab(perk, paper))
+	s.append(_tab(info, paper))
 	var words := _lettering(perk, info)
 	s.append(words[0])
 	var caption: String = info.get("caption", "")
@@ -517,13 +504,13 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 
 
 ## A torn tab over the upper jaw. The type rides its own leaf through the lift.
-static func rarity(perk: PerkDef) -> String:
-	return perk.source + "  ·  " + perk.rarity_name() + ("  ·  Cursed" if perk.cursed else "")
+static func ring_label(perk: PerkDef) -> String:
+	return perk.source + "  ·  " + perk.ring_name() + ("  ·  Cursed" if perk.cursed else "")
 
 
-static func _tab(perk: PerkDef, paper: String) -> String:
+static func _tab(info: Dictionary, paper: String) -> String:
 	var font := title_font()
-	var name := rarity(perk)
+	var name: String = info.get("tab", ring_label(info.perk))
 	var size := 17.0
 	size *= minf(1.0, 214.0 / maxf(1.0, text_width(font, name, size, 0.4)))
 	var width := text_width(font, name, size, 0.4)
@@ -553,9 +540,10 @@ static func item_leaf_svg(title: String, text: String, seed_value: int) -> Strin
 
 
 static func _lettering(perk: PerkDef, info: Dictionary) -> Array:
-	var words := _words(perk.title, short_text(perk), "#d9c9a6" if not perk.cursed else BONE, info.get("caption", "") != "")
-	if info.awakens != "":
-		return [String(words[0]) + _banner(info.awakens), words[1]]
+	var words := _words(perk.title, info.get("summary", short_text(perk)), "#d9c9a6" if not perk.cursed else BONE, info.get("caption", "") != "")
+	var banner: String = info.get("banner", info.awakens)
+	if banner != "":
+		return [String(words[0]) + _banner(banner), words[1]]
 	return words
 
 
@@ -583,9 +571,11 @@ static func _words(title: String, text: String, pale: String, priced := false) -
 	y += 2.0 if lines.size() > 1 else 4.0
 	var body := UiKit.body_font()
 	var small := 18.0
-	var rows := break_lines(body, text, small, 212.0, 2)
+	var rows := text.split("\n") if "\n" in text else break_lines(body, text, small, 212.0, 2)
+	for r in rows:
+		small = minf(small, 18.0 * 212.0 / maxf(1.0, text_width(body, r, 18.0)))
 	if lines.size() > 1 and rows.size() > 1:
-		small = 15.5
+		small = minf(small, 15.5)
 		y -= 4.0
 	for r in rows:
 		var lw := text_width(body, r, small)
@@ -594,7 +584,7 @@ static func _words(title: String, text: String, pale: String, priced := false) -
 	return ["".join(s), y - small - 3.0]
 
 
-## The Evolution this pick completes: a red strip struck across the window.
+## A special term of this choice: a red strip struck across the window.
 static func _banner(title: String) -> String:
 	var font := title_font()
 	var size := 26.0

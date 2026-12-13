@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "numbers"
 source = "Living Tide"
+ring = 2
 title = "Strength in Numbers"
 text = "Blows grow 5% stronger for every 100 rats you have."
-tier = 2
 archetype = "Brood"
 max_stacks = 2
 effects = {"numbers": 1}

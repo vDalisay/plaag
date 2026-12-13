@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "glass"
-source = "Ossuary Clock"
+source = "Colony"
+ring = 0
 title = "Porcelain Teeth"
 text = "Triple street weapon damage. The Lead Rat can hold only one health."
-tier = 3
 archetype = "Frenzy"
 cursed = true
 max_stacks = 1

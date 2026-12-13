@@ -1,13 +1,10 @@
 extends Node
-## Births past the Colony's limit are not lost. They feed giants, one after the
-## other and each greater than the last, that hunt the street round the Lead Rat.
-## Fed enough, they knot their tails into a Rat King: a fast, heavy sweep that
-## clears the rim, then parts for several seconds of open street.
+## A Rat King Perk lets births feed Giants. Only the legendary Perk
+## knots their tails. Their mass continues to grow after they knot.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
-## Births fed before giant k appears, and before they knot together.
+## Births fed before giant k appears.
 const HATCH := [1, 80, 220, 480, 900, 1400]
-const KNOT := 2200
 const HEADS := 8
 ## The gallop: how far one cycle carries a giant, and when it is off the ground.
 const STRIDE := 1.5
@@ -56,11 +53,13 @@ func feed(count: int) -> void:
 		var k := beasts.size()
 		beasts.append({"pos": lead.position - arms.scene._colony.heading * (3.0 + k), "vel": Vector3.ZERO, "grown": 0.2, "goal": null, "step": k * 0.7,
 			"lunge": 0.0, "rest": 0.6 * k, "carry": 0.0, "still": 0.0, "high": 0.0, "roof": 0.0, "look": 0.1 * k, "landed": false})
-	if not king and mass >= KNOT:
-		king = true
-		king_at = lead.position
-		_pull = arms.scene._colony.heading
-		arms.scene.crown_rat_king()
+
+
+func knot() -> void:
+	king = true
+	beasts.clear()
+	king_at = lead.position
+	_pull = arms.scene._colony.heading
 
 
 func size_of(k: int) -> float:
@@ -68,7 +67,7 @@ func size_of(k: int) -> float:
 
 
 func king_size() -> float:
-	return 3.4 + minf(3.6, sqrt((mass - KNOT) / 300.0))
+	return 3.4 + minf(3.6, sqrt(mass / 300.0))
 
 
 ## How far from the Lead Rat its rats run, and how far in their tails are tied.
@@ -90,11 +89,9 @@ func in_view() -> Array[Vector3]:
 
 
 func tick(delta: float, strike: bool) -> void:
-	if mass <= 0:
+	if mass <= 0 and not king:
 		return
 	if arms.figures:
-		if mass >= HATCH.back():
-			_cut_ahead()
 		_draw_tossed(delta)
 	if king:
 		_king(delta)
@@ -122,9 +119,8 @@ func _shoulder() -> void:
 				beasts[j].pos -= push
 
 
-## The last giant leaves 800 births to prepare the existing Rat King poses.
-## Earlier giants never use these batches.
-func _cut_ahead() -> void:
+## The Rat King can Manifest before the first Giant hatches.
+func prepare() -> void:
 	if _keys.is_empty():
 		_keys = Rats.king_keys()
 		_uncut = _keys.duplicate()
@@ -325,9 +321,9 @@ func _king(delta: float) -> void:
 	var before := king_at
 	# It lies heavy and is dragged after the Lead Rat, but never over it.
 	var rest := lead.position
-	var tide_active: bool = arms.titan.form == "tide" and arms.titan.god.rearing()
+	var tide_active: bool = arms.forms.has("tide") and arms.forms.tide.god.rearing()
 	if tide_active:
-		var tide = arms.titan.god
+		var tide = arms.forms.tide.god
 		# The crest starts in front of the Lead Rat. Its rear shoulder is
 		# clear even when the great wave spans the whole camera.
 		rest += tide.side() * (wheel() + tide.width * 0.18) - tide.heading * (wheel() + 2.0)
@@ -348,7 +344,7 @@ func _king(delta: float) -> void:
 		var open := smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.87, 1.0, phase))
 		_draw_king(size * lerpf(0.25, 1.0, open))
 	var tooth := floori(phase * TEETH - 0.38)
-	if tooth > _tooth and not tide_active:
+	if tooth > _tooth:
 		_tooth = tooth
 		var struck := 0
 		var rat := size * 0.74

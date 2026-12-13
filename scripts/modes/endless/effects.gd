@@ -172,8 +172,6 @@ func birth(count: int, pos := Vector3.INF) -> void:
 		colony.spawn_pup(pos if pos.is_finite() else lead.position)
 
 func _bite(target: Node3D, chunk: float) -> void:
-	if "pairs" in round_node and round_node.pairs:
-		round_node.pairs.bite(target, chunk, arms.cause)
 	if arms.cause.is_empty():
 		lead.combat()
 	var infection := target.get_node("Infection") as InfectionComponent
@@ -209,8 +207,6 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		return
 	var delta_dead := director.dead_count - last_dead
 	last_dead = director.dead_count
-	if "pairs" in round_node and round_node.pairs:
-		round_node.pairs.death(pos)
 	round_node.motes.drop(pos, float(delta_dead) * HUMAN_BLIGHT)
 	round_node.finds.on_death(pos, delta_dead)
 	lead.fed_or_killed()
@@ -255,8 +251,8 @@ func flung(pos: Vector3) -> void:
 	arms.depth = 0
 
 func _house(house: Node3D) -> void:
-	if arms.titan.can_fell(house) and not house.has_meta("wrapped"):
-		arms.titan.fell(house)
+	if arms.houses.can_fell(house) and not house.has_meta("wrapped"):
+		arms.houses.fell(house)
 	if amount("cloud"):
 		_queue_area({"pos": house.door_position, "radius": 6, "power": 10 * amount("cloud"), "life": 12, "cloud": true})
 

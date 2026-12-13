@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "sewer_brutes"
-source = "Plague Ship"
+source = "Rat King"
+ring = 1
 title = "Sewer Brutes"
 text = "Sewer Brutes take 15% of births per stack. Twice the size and slow, they take three times the blows, Bite harder and knock people down."
-tier = 1
 archetype = "Glutton"
 max_stacks = 7
 effects = {"breed_brute": 1}

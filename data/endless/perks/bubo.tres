@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "bubo"
 source = "Great Bubo"
+ring = 1
 title = "Bubo Rupture"
 text = "Deaths burst for 18 Infection per stack within 3 m, +1 m per extra stack."
 archetype = "Contagion"

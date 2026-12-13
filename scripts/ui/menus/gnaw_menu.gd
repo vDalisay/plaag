@@ -574,9 +574,9 @@ func _perk_notes(id: String) -> Array:
 	var lines: Array = [[perk.text, false]]
 	if _run_game != null and _run_game.get("sources") != null:
 		var sources: RefCounted = _run_game.sources
-		var text: String = sources.describe(perk, sources.totals(_stacks))
+		var text: String = sources.describe(perk, _stacks, false)
 		if not sources.active(id):
-			text = "Dormant  ·  Restore " + (_perks[perk.prerequisite].title if perk.upgrade_hook != "" else " × ".join(perk.parents))
+			text = "Dormant  ·  Restore " + _perks[perk.prerequisite].title
 		elif id == sources.FORK:
 			text = "Sky Swarm  ·  8 divers" if _run_game.crow_branch == "sky" else "Dive-bombers  ·  4 birds"
 		lines.push_front([text, true])

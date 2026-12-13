@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_runner"
+source = "Pale Rider"
+ring = 3
 title = "Split Litter"
 text = "A lethal charge sends two more Pups running from its victim."
-source = "Hellmouth"
-tier = 2
 prerequisite = "runner"
 upgrade_hook = "runner_evolved"
 archetype = "Brood"

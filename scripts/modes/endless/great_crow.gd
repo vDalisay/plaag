@@ -207,7 +207,6 @@ func tick(delta: float, strike: bool) -> void:
 					arms.murder.throw_feathers(pos, 3, 0.9 * arms.murder.view_scale(), _dive_dir * 9.0)
 
 			if u >= 1.0:
-				scene.pairs.dive(head_xz, _dive_dir)
 				arms.murder.finish_pass(_dive_origin, _dive_dir, _dive_len)
 				state = PULLUP
 				_pull_from = pos
@@ -335,7 +334,7 @@ func _batter_houses(at: Vector3, radius: float) -> void:
 				if not is_instance_valid(house) or house.has_meta("broken") or not is_instance_valid(lot.root):
 					continue
 				if (lot.root.global_position as Vector3).distance_squared_to(at) <= r2:
-					titan.break_house(house, true)
+					arms.houses.break_house(house, true)
 
 
 # ------------------------------------------------------------------ drawing

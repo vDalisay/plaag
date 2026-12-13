@@ -60,6 +60,8 @@ func _next() -> void:
 	var row := _queue[0].split(",")
 	_queue.remove_at(0)
 	_scene = row[0]
+	if _scene in ["reap", "walk", "page", "ring"] and not game.forms.has("danse"):
+		game.effects.arms.manifest("danse")
 	_view = float(row[1]) if row.size() > 1 else 20.0
 	_most = int(row[2]) if row.size() > 2 else 15
 	_kills = int(row[3]) if row.size() > 3 else -1
@@ -99,8 +101,8 @@ func _find() -> bool:
 					_subject = c.get("at")
 					return true
 		"midnight":
-			var titan: Node = arms.titan
-			if titan.form == "clock" and int(titan.hour) >= 3 and int(titan.hour) < 8:
+			var titan: Node = arms.forms.get("clock")
+			if titan and int(titan.hour) >= 3 and int(titan.hour) < 8:
 				_subject = titan.dial_origin
 				return true
 	return false
@@ -117,15 +119,15 @@ func _process(delta: float) -> void:
 	cam.max_swarm_zoom = 0.0
 	cam.distance = _view / (2.0 * tan(deg_to_rad(cam.fov_deg) * 0.5))
 	cam._cur_distance = cam.distance
-	var titan: Node = game.effects.arms.titan
-	if _kills >= 0 and titan.form != "":
-		titan.kills = _kills
-		titan.stage = titan.STAGES.filter(func(s: int) -> bool: return s <= _kills).size()
-		if not _set:
-			titan._girth = minf(titan.GIRTH_MAX, 1.15 + 0.095 * sqrt(float(_kills)) + 0.12 * titan.stage)
+	if _kills >= 0:
+		for body: Node in game.effects.arms.forms.values():
+			body.kills = _kills
+			body.stage = body.STAGES.filter(func(s: int) -> bool: return s <= _kills).size()
+			if not _set:
+				body._girth = minf(body.GIRTH_MAX, 1.15 + 0.095 * sqrt(float(_kills)) + 0.12 * body.stage)
 	if _scene == "land" and _followed:
 		cam.global_position += _followed.position - game._rat.position
-	if _scene in ["reap", "walk"] and game.effects.arms.titan._mother.is_finite():
+	if _scene in ["reap", "walk"] and game.effects.arms.forms.danse._mother.is_finite():
 		# The page is turned to the Black Mother.
 		cam.global_position += (_middle() - game._rat.position) * Vector3(1, 1, 1)
 	if _scene in BROOD and _subject.is_finite():
@@ -145,7 +147,7 @@ func _process(delta: float) -> void:
 		game.next_hand = INF
 		if _scene in ["walk", "page", "march"]:
 			_steer(Vector3(1, 0, 0.0))
-	if _scene == "ring" and _shots.is_empty() and titan.ring_time <= 0.0:
+	if _scene == "ring" and _shots.is_empty() and game.effects.arms.forms.danse.ring_time <= 0.0:
 		# Nothing until the herd starts to close.
 		return
 	if _scene in BROOD and _shots.is_empty() and not _find() and _t < 40.0:
@@ -191,7 +193,7 @@ func _steer(to: Vector3) -> void:
 
 func _begin() -> void:
 	if _scene == "ring":
-		game.effects.arms.titan.ring_left = 0.7
+		game.effects.arms.forms.danse.ring_left = 0.7
 	if _n == 1 and (_scene in ["reap", "walk", "page", "ring", "march"] or _scene in BROOD):
 		# What each drawing of the Black Mother, her young, her cauls and the cart's dead costs.
 		var pools: Dictionary = game.effects.arms.figures.pools
@@ -286,8 +288,8 @@ func _middle() -> Vector3:
 		var count: int = (3 if game.effects.amount("march_evolved") else 1) + arms.more()
 		return arms.along_trail(2.6 + (count - 1) * 0.85) + Vector3.UP * 1.4
 	if _scene in ["reap", "walk", "page"]:
-		var at: Vector3 = game.effects.arms.titan._mother
-		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) if at.is_finite() else game._rat.position
+		var at: Vector3 = game.effects.arms.forms.danse._mother
+		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.forms.danse._girth, 0.7) if at.is_finite() else game._rat.position
 	if _scene == "crows":
 		# One of them, and whoever is near it.
 		var crows: Node = _flock[0]
@@ -344,7 +346,7 @@ func _take(cam: Camera3D) -> void:
 		share = 0.75
 	if _scene in ["reap", "walk"]:
 		# The whole figure, however much it has grown.
-		share = clampf(3.6 * 1.9 * pow(game.effects.arms.titan._girth, 0.7) / _view, 0.32, 0.95)
+		share = clampf(3.6 * 1.9 * pow(game.effects.arms.forms.danse._girth, 0.7) / _view, 0.32, 0.95)
 	var span := Vector2i.ONE * int(picture.get_height() * share)
 	var corner := (Vector2i(at) - span / 2).clamp(Vector2i.ZERO, picture.get_size() - span)
 	var cell := picture.get_region(Rect2i(corner, span))

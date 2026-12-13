@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "ink"
 source = "Colony"
+ring = 0
 title = "Deep Blight"
 text = "Gain 20% more Blight per first Infection."
 archetype = "General"

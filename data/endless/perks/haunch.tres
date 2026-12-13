@@ -6,6 +6,8 @@
 script = ExtResource("1")
 id = "haunch"
 source = "Maw King"
+ring = 1
+parked = true
 title = "Ham Hocks"
 text = "The Lead Rat gains one metre per second and throws the Crowd with a sweep of his tail."
 archetype = "Glutton"

@@ -163,11 +163,11 @@ The last enemy of an **Area**, a foe of **The Church** who lands in a **Square**
 _Avoid_: Final boss, area boss, stage boss, mid boss (for Exterminators)
 
 **Blight**:
-The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Levels owed wait for the next hand, so hands come further apart as the run goes on and one hand can grant up to three Perks.
+The meter in **Endless** that fills from Blight the **Colony** picks up where people and **Prey** die, drawn as a gnawed rat's tail growing along the top of the page toward the level's number. Each time it fills, the player is owed a **Perk**. Each level owed waits for a separate hand.
 _Avoid_: XP, experience, level bar
 
 **Perk**:
-An upgrade to the **Lead Rat** or the **Colony** for the current **Run**, usually one of three offered in a hand. Each belongs to one **Abomination** or is a **Colony Perk**, and its colour is its **Ring**. Taking a Perk again raises its level, and a premium offer at a site may cost living **Adults**.
+An upgrade to the **Lead Rat** or the **Colony** for the current **Run**, usually one of three offered in a hand. Each belongs to one **Abomination** or is a **Colony Perk**, and its colour is its **Ring**. Taking a Perk again raises its level up to its limit, at most five. A missing prerequisite of the same Abomination comes with it at level one. A premium offer at a site may cost living **Adults**.
 _Avoid_: Mutation, power-up, card
 
 **Chest**:
@@ -183,7 +183,7 @@ A **Perk** that belongs to no **Abomination**: health, speed and basic growth. T
 _Avoid_: General Perk, shared Perk
 
 **Ring**:
-One step of **Perks** towards an **Abomination**. The grey Ring is the **Colony Perks**; each Abomination then has a green, a blue and a purple Ring of two Perks each, and its legendary Perk. Holding either Perk of a Ring opens the next.
+One step of **Perks** towards an **Abomination**. The grey Ring holds the **Colony Perks**. Each Abomination then has a green, a blue and a purple Ring of two Perks each, and its legendary Perk. Holding either Perk of a Ring opens the next. If every Perk in a Ring is parked or locked by the **Nest**, the player skips that Ring.
 _Avoid_: Tier, rarity, branch
 
 **Patron**:
@@ -199,7 +199,7 @@ An **Abomination** taking form in the street for the rest of a **Run**, by its l
 _Avoid_: Awaken, transform, evolve
 
 **Temptation**:
-A **Perk** of an **Abomination** that is not one of the player's **Patrons**, once two are sworn. It shows each Patron's chance of **Wrath**.
+A **Perk** of an **Abomination** that is not one of the player's **Patrons**, once two are sworn. At most one appears in a hand. It shows each Patron's chance of **Wrath**, which rises with its Ring and every Temptation held. The Nest's Luck lowers that chance.
 _Avoid_: Heresy, off-path Perk
 
 **Wrath**:
@@ -263,7 +263,7 @@ One of the **Crowd** whom the Drowned God's eye has rested on: robed, kneeling, 
 _Avoid_: Minion, convert, zombie
 
 **Calamity**:
-A rare **Perk** that sends for something nobody aims and that comes back on its own clock: the Blazing Star, Locusts, Saint Vitus' Dance and the Wild Hunt. One that can hurt the **Lead Rat** is Cursed and shows itself first.
+A **Colony Perk** that sends for something nobody aims and that comes back on its own clock. The four Calamities are the Blazing Star, Locusts, Saint Vitus' Dance and the Wild Hunt. One that can hurt the **Lead Rat** is Cursed and shows itself first.
 _Avoid_: Disaster, event, ultimate
 
 **Prey**:
@@ -319,7 +319,7 @@ An engine a crew wheels into an **Endless** street to throw stones, burning barr
 _Avoid_: Catapult, siege engine, mortar
 
 **Giant**:
-A great rat in **Endless** fed by births once the **Colony** holds 320 followers, while the player holds a **Perk** of the **Rat King**. There can be six of growing size.
+A great rat in **Endless** fed by births once the **Colony** holds 320 followers, while the player holds a **Perk** of the **Rat King**. The Giants' Table lowers the threshold to 200 followers. There can be six Giants of growing size.
 
 **Rat King**:
 The **Abomination** of the **Giants**, who knot together by their tails when it **Manifests**. It goes where the **Lead Rat** is heading and charges with the **Surge**.
@@ -330,7 +330,7 @@ The **Abomination** of flails: rats knotted by their tails into wheels that roll
 _Avoid_: Flail wheel, Rat King
 
 **Cursed Perk**:
-A **Perk** of any **Rarity** whose benefit comes with a lasting drawback the player sees before choosing it.
+A **Perk** of any **Ring** whose benefit comes with a lasting drawback the player sees before choosing it.
 _Avoid_: Lunar item
 
 **Landmark**:
@@ -365,7 +365,7 @@ Burning one **Perk** offered in a hand, so that it is not offered again during t
 _Avoid_: Ban, remove, Plague Bonfire
 
 **Trophy**:
-A **Perk** worn by an **Elite**, an **Exterminator** or a **Patron** in **Wrath** in an **Endless** run and dropped when it dies.
+A **Perk** worn by an **Elite**, an **Exterminator** or a **Patron** in **Wrath** in an **Endless** run and dropped when it dies. If taking it would **Swear** an oath or risk **Wrath**, the player can leave it.
 _Avoid_: Drop, loot
 
 **The Press**:
@@ -486,7 +486,7 @@ The open ground a town in **Endless** makes ahead of the **Lead Rat** for an **E
 _Avoid_: Arena, boss room
 
 **Gallows**:
-A place in an **Endless** street where the player has half a minute to kill as many as they can; the more die, the rarer the reward.
+A place in an **Endless** street where the player has half a minute to kill as many as they can. The more die, the higher the **Ring** the player can earn.
 _Avoid_: Challenge, kill rush
 
 **Movement ability**:

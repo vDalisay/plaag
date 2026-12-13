@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "vapour"
 source = "Drowned God"
+ring = 2
 title = "Choking Vapour"
 text = "Miasma reaches 1 m farther."
-tier = 1
 archetype = "Contagion"
 max_stacks = 6
 effects = {"miasma_radius": 1}

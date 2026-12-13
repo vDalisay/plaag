@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "milk"
 source = "Black Mother"
+ring = 2
 title = "Needle Teeth"
 text = "Each Pup can Bite for 3 Infection per stack every second within 1.5 m."
 archetype = "Brood"

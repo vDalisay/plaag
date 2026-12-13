@@ -6,9 +6,9 @@
 script = ExtResource("1")
 id = "sinew"
 source = "Rat Wheel"
+ring = 2
 title = "Drawn Sinew"
 text = "Bites reach 0.6 m farther. During Surge the Tail Flail swings 2 m wider."
-tier = 1
 archetype = "Frenzy"
 max_stacks = 1
 effects = {"bite_range":0.6,"sinew":1}

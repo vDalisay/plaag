@@ -1,5 +1,5 @@
 extends RefCounted
-## The calamities: rare Perks that send for something nobody aims. Each keeps its
+## The calamities: Colony Perks that send for something nobody aims. Each keeps its
 ## own clock, shows itself first when it can hurt the Lead Rat, and draws itself.
 
 const Pool := preload("res://scripts/modes/endless/pool_figures.gd")
@@ -87,4 +87,4 @@ func houses(at: Vector3, span: float) -> Array:
 
 ## Down with Gnawed Foundations; battered without.
 func crush(house: Node3D) -> void:
-	arms.titan.break_house(house, true)
+	arms.houses.break_house(house, true)

@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "upgrade_wave"
+source = "Living Tide"
+ring = 3
+parked = true
 title = "Drumbeat"
 text = "Surge waves reach 3 m farther and repeat every 1.5 s while held."
-source = "Living Tide"
-tier = 2
 prerequisite = "wave"
 upgrade_hook = "drum"
 archetype = "Frenzy"

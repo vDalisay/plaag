@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "wave"
 source = "Living Tide"
+ring = 1
 title = "Surge Shockwave"
 text = "Starting Surge spreads 24 Infection per stack within 7 m, +1 m per extra stack. Recharges in 3 s."
 archetype = "Frenzy"

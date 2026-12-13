@@ -5,15 +5,17 @@ extends Resource
 @export var title := ""
 @export var text := ""
 enum Tier { COMMON, UNCOMMON, RARE, LEGENDARY }
-const TIERS := ["Common", "Uncommon", "Rare", "Legendary"]
-@export var tier: Tier = Tier.COMMON
-# Existing encounters and the two-block print distinguish the upper two tiers.
+const TIERS := ["Grey or green", "Blue", "Purple", "Legendary"]
+const RINGS := ["Grey", "Green", "Blue", "Purple", "Legendary"]
+@export var source := "Colony"
+@export_range(0, 4) var ring := 0
+@export var parked := false
+
+## Prices and reward pools still use four bands.
+var tier: Tier:
+	get: return [Tier.COMMON, Tier.COMMON, Tier.UNCOMMON, Tier.RARE, Tier.LEGENDARY][ring]
 var rare: bool:
 	get: return tier >= Tier.RARE
-	set(value): tier = Tier.RARE if value else Tier.COMMON
-## Source owns the card. Archetype only selects the original woodcut frame.
-@export var source := "Colony"
-@export var parents: Array[String] = []
 @export var upgrade_hook := ""
 @export var archetype := "General"
 @export var cursed := false
@@ -22,8 +24,9 @@ var rare: bool:
 @export var evolution := ""
 @export var evolved_text := ""
 @export var evolved_hook := ""
-## Zero keeps a Perk available throughout a long Round.
-@export var max_stacks := 1
+## Older resources used zero for unlimited levels.
+@export var max_stacks := 1:
+	set(value): max_stacks = 5 if value == 0 else mini(value, 5)
 @export var effects := {}
 @export var prerequisite := ""
 @export var needs_street_arm := false
@@ -80,5 +83,5 @@ static func recipe_among(recipes: Dictionary, perk_id: String, bases: Array) -> 
 			return recipe
 	return null
 
-func rarity_name() -> String:
-	return TIERS[tier]
+func ring_name() -> String:
+	return RINGS[ring] + " Ring"

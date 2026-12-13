@@ -6,6 +6,7 @@
 script = ExtResource("1")
 id = "thick"
 source = "Colony"
+ring = 0
 title = "Thick Hide"
 text = "Pups gain 1 health. Every fourth Pup born spreads 18 Infection per stack within 4 m."
 archetype = "Brood"
