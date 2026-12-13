@@ -277,7 +277,7 @@ func counts(adults_only := false) -> PackedInt32Array:
 
 func colony_weight() -> float:
 	var adults := counts(true)
-	var weight: float = effects.arms.giants.beasts.size() * GIANT_WEIGHT
+	var weight: float = effects.arms.giants.weight_count() * GIANT_WEIGHT
 	for b in COUNT:
 		weight += adults[b] * WEIGHT[b]
 	return weight

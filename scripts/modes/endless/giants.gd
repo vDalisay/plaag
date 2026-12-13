@@ -62,6 +62,18 @@ func knot() -> void:
 	_pull = arms.scene._colony.heading
 
 
+## How many Giants' weight is on the street: each one, or all of them knotted in
+## the Rat King, who keeps their count and adds one at each hatching mass he
+## feeds past (plan 05: Giants weigh 10 each; the Town reads it).
+func weight_count() -> int:
+	if not king:
+		return beasts.size()
+	var n := 0
+	for h: int in HATCH:
+		n += int(mass >= h)
+	return n
+
+
 func size_of(k: int) -> float:
 	return 2.3 + 0.55 * k + minf(2.4, sqrt(maxf(0.0, mass - HATCH[k]) / 90.0))
 

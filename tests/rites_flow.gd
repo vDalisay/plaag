@@ -88,6 +88,16 @@ func wrath() -> void:
 	camera.least_view = 24.0
 	var square: Vector3 = game.squares.take(game)
 	var gods: Array = game.Abominations.OFFERED.keys()
+	# Swear A and B, manifest A, tempt C into a form, renounce B: D, never sworn,
+	# cannot take B's empty place; a newly sworn E can.
+	var sworn: Array[String] = game.patrons.duplicate()
+	var legend := func(n: int) -> PerkDef: return game.perks["manifest_" + game.Abominations.OFFERED[gods[n]]]
+	var forms_held := {legend.call(0).id: 1, legend.call(2).id: 1}
+	game.patrons.assign([gods[0]])
+	var outsider: bool = game.sources.can_manifest(legend.call(3), forms_held)
+	game.patrons.assign([gods[0], gods[4]])
+	test.check(not outsider and game.sources.can_manifest(legend.call(4), forms_held), "One form from a god not sworn, even with an oath renounced")
+	game.patrons.assign(sworn)
 	for i in gods.size():
 		lead.position = square
 		lead.velocity = Vector3.ZERO
@@ -105,7 +115,10 @@ func wrath() -> void:
 			test.check(game.patrons == [patron, gods[2]], "The next blue Perk swore a new oath after the Rat Altar")
 		var effect: String = game.perks[kit[0]].effects.keys()[0]
 		var took: float = game.director.elapsed
-		var due := maxf(took + 20.0, game.arrivals.last + 60.0)
+		# Ten Wraths back to back: no other arrival stands in line here (the 60 s gap
+		# is boss_timeline's), so each keeps its own 20 s and the Run does not age.
+		game.arrivals.last = -game.arrivals.GAP
+		var due := took + 20.0
 		var chance: float = game.sources.wrath_chance(game.perks[bait])
 		for attempt in 1024:
 			game.draft_dice.state = dice.state
@@ -870,8 +883,13 @@ func beasts() -> void:
 	game.finds.Hourglass.start()
 	await frames(24)
 	game.grant_perk("fire")
-	game.grant_perk("wyrm_hoard")
 	var wyrm = game.effects.arms.wyrm
+	test.check(game.effects.amount("wyrm") == 1.0 and wyrm.at.is_finite(), "Saint Anthony's Fire alone brings the Wyrm")
+	game.burnt["wyrm"] = 1
+	var open_blue: bool = game.sources.accepts(game.perks.wyrm_embers, game.stacks)
+	game.burnt.erase("wyrm")
+	game.grant_perk("wyrm_hoard")
+	test.check(open_blue and not game.stacks.has("wyrm"), "Fire stands in for the Skull: a blue Wyrm Perk is open with the Skull burnt, and brings no Skull")
 	var sim: ColonySim = game._colony.sim
 	var pup := sim.add_rat(true, wyrm.at)
 	var far := sim.add_rat(false, wyrm.at + Vector3.RIGHT * 6.1)
@@ -896,6 +914,21 @@ func beasts() -> void:
 	await frames(24)
 	Input.action_release("surge")
 	test.check(struck.fallen and not aside.fallen, "The Rider cuts the pointed line and spares the bystander")
+	# On a pad the stick alone Surges and its circle glides out from the Lead Rat; the
+	# Rider still rides where the stick points, not the way the Colony walks.
+	lead.aim_override = Vector3.INF
+	await frames(30)
+	var pad: Node = UiKit.settings()
+	var device: int = pad.last_device
+	pad.last_device = 1    # Device.GAMEPAD
+	game.effects.arms.rider.rest = 0.0
+	Input.action_press("aim_up", 1.0)
+	await frames(2)
+	var ride: Vector3 = game.effects.arms.rider.destination - lead.position
+	Input.action_release("aim_up")
+	pad.last_device = device
+	await frames(30)
+	test.check(ride.z < -3.0 and absf(ride.x) < -ride.z * 0.5, "On a pad the Rider rides where the stick points at once")
 
 
 ## One live street. Supply the Perks and the people, then use the normal

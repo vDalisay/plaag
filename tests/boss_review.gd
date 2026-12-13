@@ -259,6 +259,10 @@ func defend() -> void:
 	cam.hold_at = home + Vector3.RIGHT*2.7
 	cam.hold = 1.0
 	g._colony.set_physics_process(false)
+	# Thirty out of reach come first in the Colony's order: a sample of the first
+	# 24 never saw the knot (the final review's finding 7).
+	for i in 30:
+		g._colony.sim.add_rat(false, home + Vector3(-14.0 - 0.45 * (i % 6), 0, -3.0 + 0.5 * (i / 6)))
 	for i in 18:
 		g._colony.sim.add_rat(false, home + Vector3(0.5*(i%5)-1.0, 0, 3.4-0.44*(i/5)) if i < 15 else home + Vector3.FORWARD * 3)
 	g._colony.sim.relayout()
@@ -280,7 +284,7 @@ func defend() -> void:
 	await frames(3)
 	cam.hold = 0.0
 	print("DEFEND left=", g._colony.sim.rat_count())
-	f.check(g._colony.sim.rat_count() == 3, "Only the knot was struck")
+	f.check(g._colony.sim.rat_count() == 33, "Only the knot was struck")
 	lead.position = home + Vector3.RIGHT * 3
 	await frames(2)
 	f.check(b.defence.away == 0, "Defence resets")

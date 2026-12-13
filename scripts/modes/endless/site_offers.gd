@@ -412,6 +412,10 @@ func commit(id: String) -> void:
 		if p.id == game.sources.FORK:
 			game.crow_branch = game.picker.crow_branch
 		game.grant_perk(p.id)
+		# A Trophy that asked first (an oath, a Temptation) still drops its card on
+		# the right once taken, as every Trophy does (feedback_beta B5).
+		if source == "trophy" and game.stacks.has(p.id):
+			game.get_node("HUD").show_perk_drop(p, int(game.stacks.get(p.id, 1)), game.recipes, game.perks, game.stacks)
 	_clear()
 
 

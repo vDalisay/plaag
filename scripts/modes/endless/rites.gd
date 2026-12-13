@@ -896,7 +896,7 @@ func _wear(t: Trophy, delta: float) -> void:
 				InkEffects.play(get_tree(), &"stomp", t.at)
 		"lies":
 			var gap := t.at.distance_to(lead.position)
-			if gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null and not paying() and movement.left <= 0.0:
+			if gap < TAKE and not lead.is_dead and not scene.picker.visible and _asked == null and not paying() and movement.left <= 0.0 and lead.leap_left <= 0.0:
 				t.state = "gnaw"
 				t.left = GNAW_TIME
 				lead.begin_gnaw(t.at)

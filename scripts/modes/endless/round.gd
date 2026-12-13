@@ -1441,6 +1441,9 @@ func snapshot_run() -> Dictionary:
 		"infections": infections,
 		"level_times": level_times.duplicate(),
 		"banked": banked,
+		# A Trophy waiting on its oath or Temptation question goes on with the Run;
+		# the old Area's landmarks do not.
+		"trophies": requests.filter(func(r: String) -> bool: return r.begins_with("Trophy:")),
 		"hands": hands,
 		"rerolls": rerolls,
 		"skips": skips,
@@ -1537,6 +1540,9 @@ func _restore_run(data: Dictionary) -> void:
 	if carried_lt is Array:
 		level_times = (carried_lt as Array).duplicate()
 	banked = int(data.get("banked", 0))
+	for r: Variant in data.get("trophies", []):
+		if not requests.has(str(r)):
+			requests.append(str(r))
 	hands = int(data.get("hands", 0))
 	rerolls = int(data.get("rerolls", rerolls))
 	skips = int(data.get("skips", skips))

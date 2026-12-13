@@ -78,6 +78,12 @@ func exercise(host: Node) -> void:
 	colony.sim.add_rat(true, lead.position, breeds.BRUTE)
 	game.effects.arms.giants.feed(1)
 	flow.check(breeds.colony_weight() == prior + 17.0, "Four Breed Adults and a Giant count, a Brute Pup does not")
+	var giants: Node = game.effects.arms.giants
+	giants.feed(80)
+	var two: float = breeds.colony_weight()
+	giants.knot()
+	flow.check(giants.beasts.is_empty() and breeds.colony_weight() == two, "The Rat King keeps the weight of the Giants he knots")
+	giants.king = false
 
 
 func _arrival(tier: int, kind: String) -> void:

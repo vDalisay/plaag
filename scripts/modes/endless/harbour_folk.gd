@@ -80,6 +80,12 @@ var _knot_of: Dictionary = {}       # Person -> Knot
 var _base_gain: Dictionary = {}     # Person -> float
 var _fishwife_cd: Dictionary = {}   # int instance_id -> float
 var _hook_cd: Dictionary = {}       # int instance_id -> float
+## The Adults' places, read once a physics step for every sailor's hook (the final
+## review: each try read the whole late Colony, and a miss tried again next step).
+var _adults := PackedVector3Array()
+var _adults_step := -1
+const HOOK_RETRY := 0.35
+const HOOK_TRIES := 4
 var _pending_hooks: Array[Dictionary] = []
 var _knot_scan_left := 0.0
 var _dice := RandomNumberGenerator.new()
@@ -402,15 +408,21 @@ func _try_boathook(p: Person, knot_active: bool) -> bool:
 	var origin := p.position
 	origin.y = 0.0
 	var picked := PackedInt32Array()
-	for at: Vector3 in sim.rat_positions(false):
+	if _adults_step != Engine.get_physics_frames():
+		_adults_step = Engine.get_physics_frames()
+		_adults = sim.rat_positions(false)
+	var tries := HOOK_TRIES
+	for at: Vector3 in _adults:
 		var d2 := origin.distance_squared_to(at)
 		if d2 < BOATHOOK_HOOK_MIN * BOATHOOK_HOOK_MIN or d2 > BOATHOOK_HOOK_REACH * BOATHOOK_HOOK_REACH:
 			continue
 		# A point lure claims only the Adult in reach, skipping other lures and raiders.
 		picked = sim.lure_adults(at, at, 0.0, 1)
-		if not picked.is_empty():
+		tries -= 1
+		if not picked.is_empty() or tries <= 0:
 			break
 	if picked.is_empty():
+		_hook_cd[pid] = HOOK_RETRY    # no Adult to take: look again in a moment, not next step
 		return false
 	var rat_id: int = picked[0]
 	sim.release_lure(rat_id)

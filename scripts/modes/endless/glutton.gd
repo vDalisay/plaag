@@ -407,6 +407,15 @@ func _moves(delta: float) -> void:
 			_choose()
 		return
 	var row: Dictionary = Poses.MOVES[move]
+	# A stun or a gnaw in the wind-up takes the move: no leap later, no blow from
+	# where it stood (feedback_beta B4, B5). Once in the air it lands.
+	if (lead.stun_left > 0.0 or lead.gnawing) and drawing < int(row.strike) and lead.leap_left <= 0.0:
+		move = ""
+		drawing = -1
+		face = Vector3.ZERO
+		lead.pace = 1.0
+		_rest = maxf(_rest, (0.45 if awake() else 1.5) * arms.haste())
+		return
 	_t += delta
 	var now := floori(_t * 12.0)
 	if move in ["pounce", "retch"]:

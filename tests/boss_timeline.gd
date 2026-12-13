@@ -54,4 +54,6 @@ func run(flow: Node) -> void:
 					a.fall()
 				else:
 					a.person.infection._set_value(100.0)
+	# A stalled line must not pass for a quiet one: seed 43 brought 14 in these fifteen minutes.
+	flow.check(seen.size() >= 8, "Arrivals keep coming (%d in fifteen minutes)" % seen.size())
 	print("CLOCK done ", g.vigil.summary(), " checks=", flow.checks, " failures=", flow.failures, " pending=", g.arrivals.waiting)

@@ -580,6 +580,18 @@ func surge_center() -> Vector3:
 	return surge_point if is_finite(surge_point.x) else global_position
 
 
+## Where a blow that reads the aim once, as Surge begins, goes. On a pad that is
+## where the stick sends the circle: the circle itself glides out from home and
+## is still on the Lead Rat at the first step (the Rider, the Crow's dive, the hour).
+func surge_goal() -> Vector3:
+	if surging and not is_finite(aim_override.x) and not bot_mode and UiKit.is_gamepad():
+		var s := pad_stick()
+		var want := Vector3(s.x, 0.0, s.y) * pad_reach()
+		if want.length() > SURGE_SELF:
+			return Vector3(global_position.x + want.x, 0.0, global_position.z + want.z)
+	return surge_center()
+
+
 func _input_direction() -> Vector3:
 	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	return Vector3(v.x, 0.0, v.y)

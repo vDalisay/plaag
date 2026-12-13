@@ -144,7 +144,8 @@ func _stop_controls() -> void:
 
 
 func stun(seconds: float) -> void:
-	if stun_left > 0.0 or stun_rest > 0.0 or is_dead or is_hidden or god_mode or (movement and movement.untouchable()):
+	# In the air it cannot be netted, as it cannot be hit (can_be_hit).
+	if stun_left > 0.0 or stun_rest > 0.0 or is_dead or is_hidden or god_mode or leap_left > 0.0 or (movement and movement.untouchable()):
 		return
 	if movement and movement.left > 0.0:
 		movement._finish()

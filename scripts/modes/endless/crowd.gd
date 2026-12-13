@@ -1511,7 +1511,7 @@ func _weigh_contacts(cells: Dictionary) -> void:
 	var giants: Node = effects.arms.giants
 	var ids := sim.rat_ids()
 	# Negative IDs mark Giants. They add weight without counting towards blows.
-	for i in giants.beasts.size():
+	for i in giants.weight_count():
 		ids.append(-1 - i)
 	var empty := {}
 	for id in ids:

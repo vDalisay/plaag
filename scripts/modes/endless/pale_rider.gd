@@ -64,7 +64,7 @@ func tick(delta: float, surge: bool) -> void:
 	var lead: Vector3 = arms.lead.position.slide(Vector3.UP)
 	if surge and (legendary or rest <= 0.0):
 		at = lead
-		destination = arms.lead.surge_center().slide(Vector3.UP)
+		destination = arms.lead.surge_goal().slide(Vector3.UP)
 		if at.distance_squared_to(destination) < 0.25:
 			destination = at + arms.scene._colony.heading * 12.0
 		state = OUT

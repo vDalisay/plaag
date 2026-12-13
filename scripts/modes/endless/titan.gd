@@ -442,7 +442,7 @@ func _clock(delta: float, strike: bool) -> void:
 	var hands := _hands()
 	if lead.surging and not _holding and _stored_beat and signature():
 		_stored_beat = false
-		var at: Vector3 = scene._colony.surge_center()
+		var at: Vector3 = scene._colony.surge_goal()
 		arms._sweep(at, toll_radius, power * 2.0, "hour", 1, 11.0)
 		if arms.figures:
 			arms.InkEffects.play(get_tree(), &"endless_crater", at, Vector3.ZERO, toll_radius)

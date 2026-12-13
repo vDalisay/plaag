@@ -104,15 +104,19 @@ func _available(p: PerkDef) -> bool:
 	return not p.parked and Arsenal.open(p.id) and (p.prerequisite == "" or _available(game.perks[p.prerequisite]))
 
 
-## Keep a place for each Patron even if a Temptation manifests first.
+## Keep a place for each Patron even if a Temptation manifests first: of the
+## three forms, at most one is from a god not sworn now. That holds with an oath
+## renounced and its place empty too, so a second outsider cannot fill it.
 ## Include any legendary Perk already promised by the same Chest.
 func can_manifest(p: PerkDef, held: Dictionary) -> bool:
 	var count_held := 0
+	var outsiders := 0
 	for god: String in Abominations.OFFERED:
 		if held.has("manifest_" + Abominations.OFFERED[god]):
-			if temptation(p, game.patrons) and not game.patrons.has(god):
-				return false
 			count_held += 1
+			outsiders += int(not game.patrons.has(god))
+	if outsiders > 0 and not game.patrons.has(p.source):
+		return false
 	return count_held < Abominations.MAX_FORMS
 
 
@@ -123,7 +127,7 @@ func accepts(p: PerkDef, held: Dictionary) -> bool:
 		return false
 	if p.ring == 4 and not can_manifest(p, held):
 		return false
-	if p.prerequisite != "" and not held.has(p.prerequisite):
+	if p.prerequisite != "" and not stands_in(p.prerequisite, held):
 		if game.perks[p.prerequisite].source != p.source:
 			return false
 		for base: PerkDef in brings(p, held):
@@ -138,9 +142,25 @@ func accepts(p: PerkDef, held: Dictionary) -> bool:
 	return true
 
 
+## A prerequisite is held, or stood in for by a held Perk of its god that gives
+## all it gives (Saint Anthony's Fire is a level of the Wyrm's Skull, ADR 0016:
+## the Wyrm's first Perk brings it; no Ring is a dead end with the Skull burnt).
+func stands_in(id: String, held: Dictionary) -> bool:
+	if held.has(id):
+		return true
+	var base: PerkDef = game.perks[id]
+	if base.effects.is_empty():
+		return false
+	for other: String in held:
+		var q: PerkDef = game.perks.get(other)
+		if q and q.id != id and q.source == base.source and base.effects.keys().all(func(k: String) -> bool: return q.effects.has(k)):
+			return true
+	return false
+
+
 func brings(p: PerkDef, held: Dictionary) -> Array[PerkDef]:
 	var added: Array[PerkDef] = []
-	while p.prerequisite != "" and not held.has(p.prerequisite):
+	while p.prerequisite != "" and not stands_in(p.prerequisite, held):
 		var base: PerkDef = game.perks[p.prerequisite]
 		if base.source != p.source:
 			break

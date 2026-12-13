@@ -1257,6 +1257,18 @@ func surge_heading() -> Vector3:
 	return to.normalized() if to.length() > 0.5 else heading
 
 
+## For a blow that reads the aim once, as Surge begins: on a pad where the stick
+## sends the circle, not where it has glided so far (lead_rat.gd surge_goal).
+func surge_goal() -> Vector3:
+	return _flat(lead.surge_goal()) if lead.has_method("surge_goal") else surge_center()
+
+
+func surge_goal_heading() -> Vector3:
+	var to := surge_goal() - lead_position()
+	to.y = 0.0
+	return to.normalized() if to.length() > 0.5 else heading
+
+
 func _surge_reach(t: Node3D) -> float:
 	return maxf(surge_range(), SWARM_ENTER) if t.is_in_group("exterminator") else surge_range()
 
