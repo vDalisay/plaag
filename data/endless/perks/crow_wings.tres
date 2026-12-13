@@ -5,9 +5,12 @@
 [resource]
 script = ExtResource("1")
 id = "crow_wings"
+source = "Great Crow"
 title = "Black Wings"
-text = "The Murder carries the plague from roof to roof. Landing on a roof spreads Infection to people near the house and adds crows to the flock."
+text = "Your crows carry plague from roof to roof between dives. Each stack extends the chain."
 tier = 1
 archetype = "Carrion"
 max_stacks = 3
 effects = {"crow_wings": 1}
+
+prerequisite = "crow_call"

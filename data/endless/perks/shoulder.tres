@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "shoulder"
+source = "Living Tide"
 title = "Shoulder to Shoulder"
 text = "Street weapons strike 2% sooner for every 100 rats you have."
 archetype = "Brood"

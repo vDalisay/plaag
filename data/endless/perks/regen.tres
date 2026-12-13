@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "regen"
+source = "Colony"
 title = "Second Wind"
 text = "Recover 0.14 Lead Rat health each second."
 tier = 1

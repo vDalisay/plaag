@@ -28,14 +28,14 @@ var pits_ground := false
 ## Built of the Countryside's own streets (field_chunk.gd): fields, hedges, the road.
 var field_ground := false
 var abbey_ground := false
-## Exact acquisition order of Perks so Walk on replays Evolutions & Abominations cleanly.
+## Exact acquisition order of Perks so Walk on replays the held build before restoring its winner.
 var perk_order: Array[String] = []
 var _carry: Dictionary = {}
 var _restoring := false
+var sources := preload("res://scripts/modes/endless/sources.gd").new()
+var pairs := preload("res://scripts/modes/endless/pair_powers.gd").new()
+var crow_branch := ""
 var abomination := ""
-var pursuing := ""
-var evolved: Array[String] = []    # Evolutions as they awoke
-var crossroads := {}
 var awakened_at := -1.0
 var next_feel := 0
 var arrival_pending := false
@@ -253,10 +253,7 @@ func configure_town() -> void:
 		if file.ends_with(".tres"):
 			var perk = load("res://data/endless/perks/" + file)
 			perks[perk.id] = perk
-			if perk.partner != "":
-				# Each Perk keeps every recipe it is half of, its own first (PerkDef.recipes_in).
-				recipes[perk.id] = [perk] + PerkDef.recipes_in(recipes, perk.id)
-				recipes[perk.partner] = PerkDef.recipes_in(recipes, perk.partner) + [perk]
+	sources.setup(self)
 	lean.roll(perks, town_seed)
 	var area_streets: Array[String] = Areas.streets_of(area_id)
 	if not _night.is_empty():
@@ -318,6 +315,7 @@ func _ready() -> void:
 	var t_arms := Time.get_ticks_msec()
 	add_child(effects)
 	effects.setup(self, _colony, _rat, director)
+	pairs.setup(self)
 	var arms_ms := Time.get_ticks_msec() - t_arms
 	LoadingScreen.pump()
 	var t_lead := Time.get_ticks_msec()
@@ -888,6 +886,7 @@ func _process(delta: float) -> void:
 		reinforcement_us = 0
 	if not director or director.has_ended() or get_tree().paused:
 		return
+	pairs.tick(delta)
 	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
 	if director.elapsed >= escort_at and first_night == null and not get_tree().has_group("archangel"):
@@ -1000,241 +999,127 @@ func landmark_fell(cell: Vector2i) -> void:
 
 const LANDMARK_PULL := 1.30
 const RITE_PULL := 1.12
-## How the odds of a Perk answer to what is held. The lean speaks first; these
-## only keep a run together, so that a build is steered and not poured.
-const HELD := Vector2(0.65, 1.65)               # another stack of it
-const KIN := 0.10               # for each other Perk of its family held
-const KIN_MOST := 4
-const PARTNER := Vector2(0.9, 1.8)            # the other half of its recipe is held
-const NEARLY := 1.85             # and it is the last thing wanting
+
 func offer_weight(perk: PerkDef) -> float:
-	var weight: float = lean.of(perk.archetype)
-	var maturity := smoothstep(85.0, 205.0, director.elapsed)
-	weight *= lerpf(HELD.x, HELD.y, maturity) if stacks.has(perk.id) else 1.0
-	if perk.archetype != lean.GENERAL:
-		var kin := 0
-		for held: String in stacks:
-			kin += int(held != perk.id and perks[held].archetype == perk.archetype)
-		weight *= 1.0 + KIN * mini(KIN_MOST, kin)
-	# The recipe it is nearest to finishing counts (a Perk may be half of several).
-	var recipe := _open_recipe(perk.id)
-	if recipe and not recipe.awake(stacks):
-		if stacks.has(recipe.other_half(perk.id)):
-			weight *= lerpf(PARTNER.x, PARTNER.y, maturity)
-			var then := stacks.duplicate()
-			then[perk.id] = int(then.get(perk.id, 0)) + 1
-			if recipe.awake(then):
-				weight *= NEARLY
-	return weight * (0.5 if perk.cursed else 1.0)
-## The early streets hint at one favoured weapon every third hand. Later
-## crossroads open several paths and keep a previously chosen road in view.
-const CROSSROADS := 3
+	var weight := lean.of(perk.source)
+	if not perk.parents.is_empty():
+		# Normalise the pool as more pairs open, keeping ordinary Perks common.
+		weight = minf(1.0, 3.0 / maxf(1.0, sources.eligible_pairs))
+		if sources.eligible_pairs >= 3 and perk.parents.has(sources.last):
+			weight *= 1.25
+	elif stacks.has(perk.id):
+		weight *= 1.3
+	elif sources.count.has(perk.source):
+		weight *= 1.15
+	return weight
 
-func _would_awaken(perk: PerkDef) -> bool:
-	if abomination != "" or not recipes.has(perk.id):
-		return false
-	var then := stacks.duplicate()
-	then[perk.id] = int(then.get(perk.id, 0)) + 1
-	return Abominations.wakes(perks, then)
 
-func _invested(road: String) -> int:
-	return int(stacks.get(road, 0)) + int(stacks.has(perks[road].partner))
-
-func _recipe_slots(options: Array, opening: bool, rare: bool) -> Array:
-	crossroads.clear()
-	var slots := []
-	if rare:
-		return slots
-	if opening:
-		for option in options:
-			var card: PerkDef = option[1]
-			if card.id in Abominations.WEAPONS and not slots.any(func(held: PerkDef): return held.archetype == card.archetype):
-				slots.append(card)
-				if slots.size() == 2:
-					break
-		return slots
-	var late := director.elapsed >= 245.0
-	var interval := 2 if late else CROSSROADS
-	if director.elapsed < 110.0 or hands % interval:
-		return slots
-	# The first eligible leaf per weapon keeps the shuffled order and odds.
-	# Include invested Breed and feeding recipes, even on an unfavoured Run.
-	for option in options:
-		var candidate: PerkDef = option[1]
-		var started := _open_recipe(candidate.id)
-		if started and not started.awake(stacks) and (stacks.has(started.id) or stacks.has(started.partner)):
-			if candidate.id == started.id or not stacks.has(candidate.id):
-				slots.append(candidate)
-				break
-	if abomination != "":
-		return slots
-	var roads := {}
-	for option in options:
-		var card: PerkDef = option[1]
-		var recipe := PerkDef.recipe_among(recipes, card.id, Abominations.WEAPONS)
-		if not recipe or recipe.awake(stacks) or roads.has(recipe.id):
-			continue
-		if card.id != recipe.partner or not stacks.has(card.id):
-			roads[recipe.id] = card
-	var branches := Abominations.branches(perks, stacks)
-	if not late:
-		# A player can take the town's hint or hunt another family at its board.
-		for road: String in roads:
-			if not lean.liked.has(perks[road].archetype):
-				continue
-			if not (stacks.has(road) if branches.is_empty() else branches.has(road)):
-				continue
-			var card: PerkDef = roads[road]
-			if not slots.has(card):
-				slots.append(card)
-			if branches.has(road):
-				crossroads[card.id] = road
-			break
-		return slots
-	if branches.is_empty():
-		# Help someone who has spent several streets assembling a starved weapon.
-		if director.elapsed >= 265.0:
-			var closest := ""
-			var most := 1
-			for road: String in roads:
-				var have := _invested(road)
-				if have > most:
-					most = have
-					closest = road
-			if closest != "" and not slots.has(roads[closest]):
-				slots.append(roads[closest])
-		return slots
-	# Keep the chosen road open, with two other ways out if the player changes course.
-	if branches.has(pursuing) and roads.has(pursuing):
-		if not slots.has(roads[pursuing]):
-			slots.push_front(roads[pursuing])
-		crossroads[roads[pursuing].id] = pursuing
-	var alternatives := roads.keys()
-	if director.elapsed >= 350.0:
-		# An investment in a second weapon still counts when another road
-		# owns the first slot. Give the started alternatives first refusal.
-		alternatives.sort_custom(func(a: String, b: String) -> bool: return _invested(a) > _invested(b))
-	for road: String in alternatives:
-		if road == pursuing or not branches.has(road):
-			continue
-		if not slots.has(roads[road]):
-			if slots.size() >= 2:
-				continue
-			slots.append(roads[road])
-		crossroads[roads[road].id] = road
-	return slots
-
-## No Abomination is dealt before this second. The street has to matter first.
-var earliest := 150.0
-
-## The recipe of `perk_id` to score, ignoring recipes whose other half is locked.
-func _open_recipe(perk_id: String) -> PerkDef:
-	var allowed: Array = []
-	for r: PerkDef in PerkDef.recipes_in(recipes, perk_id):
-		if Arsenal.open(r.id) and Arsenal.open(r.partner):
-			allowed.append(r)
-	if allowed.is_empty():
-		return null
-	return PerkDef.recipe_in({perk_id: allowed}, perk_id, stacks)
-
-## Whether a hand could hold it now, whatever its rarity.
 func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
-	if not Arsenal.open(perk.id) or burnt.has(perk.id):
+	if not Arsenal.open(perk.id) or burnt.has(perk.id) or not sources.accepts(perk, held):
 		return false
 	if perk.max_stacks > 0 and int(held.get(perk.id, 0)) >= perk.max_stacks:
 		return false
-	# Porcelain Teeth fixes the Lead Rat at one health. A pure health
-	# reward would be wasted, particularly on a binding Chest replacement.
 	if held.has("glass") and perk.effects.size() == 1 and perk.effects.has("lead_health"):
 		return false
 	if perk.prerequisite != "" and not held.has(perk.prerequisite):
 		return false
 	if perk.needs_street_arm and not Abominations.WEAPONS.any(func(id: String) -> bool: return held.has(id)):
 		return false
-	if director.elapsed < earliest and abomination == "" and recipes.has(perk.id):
-		var next := held.duplicate()
-		next[perk.id] = int(next.get(perk.id, 0)) + 1
-		return not Abominations.wakes(perks, next)
 	return true
 
 
-## `allowed` by the odds, best first. `favour` multiplies a family. A Perk only one
-## foe gives (PerkDef.only_from: the Forsworn's Champion's Sword) is never drawn.
+# Exponential keys give weighted draws without replacement. A marked site only
+# changes the first two draws. The untouched keys order the remaining cards.
+const OWN := 1.25
 func shuffled(allowed: Callable, favour := "", by := 1.0) -> Array:
 	var options := []
 	for perk: PerkDef in perks.values():
 		if perk.only_from != "" or not open_perk(perk) or not allowed.call(perk):
 			continue
-		var weight := offer_weight(perk) * (by if perk.archetype == favour else 1.0)
-		options.append([pow(draft_dice.randf(), 1.0 / weight), perk])
+		options.append([pow(draft_dice.randf(), 1.0 / offer_weight(perk)), perk])
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	if favour != "" and by != 1.0:
+		for i in mini(2, options.size()):
+			var best: int = i
+			var key := -1.0
+			for j in range(i, options.size()):
+				var test := pow(options[j][0], 1.0 / by) if options[j][1].source == favour else float(options[j][0])
+				if test > key:
+					key = test
+					best = j
+			options.insert(i, options.pop_at(best))
 	return options
 
 
-const OWN := 5.0                # a Landmark's own family in its hand
-
-## The hand for what is owed now.
-func deal() -> Array:
-	var rare := not current_offer.begins_with("Blight")
-	var opening := current_offer == "Blight 1"
-	var options := shuffled(func(perk: PerkDef) -> bool:
-		return perk.rare == rare and not (picker.visible and picker.taken.has(perk.id)) and not (opening and perk.partner == ""),
-		offer_about if rare else "", OWN)
-	var reserved := _recipe_slots(options, opening, rare)
-	# Leave a place for a surprise, including when a player has locked a card.
-	if not rare and not opening and locked_perk != "" and reserved.size() > 1:
-		if not reserved.has(perks.get(locked_perk)):
-			reserved.resize(1)
-	# Priority changes the order, never the rules for the hand as a whole.
-	for i in range(reserved.size() - 1, -1, -1):
-		options.push_front([1.0, reserved[i]])
-	# The Nest's Lock: keep the held Perk at the front of the next Blight hand.
-	if locked_perk != "" and (not perks.has(locked_perk) or burnt.has(locked_perk) or (perks[locked_perk].max_stacks > 0 and int(stacks.get(locked_perk, 0)) >= perks[locked_perk].max_stacks)):
-		locked_perk = ""
-	if not rare and locked_perk != "" and open_perk(perks[locked_perk]) and not (picker.visible and picker.taken.has(locked_perk)):
-		options.push_front([1.0, perks[locked_perk]])
+func marked_hand(source: String, width := 3) -> Array:
 	var hand := []
-	# A banked hand is paid all at once, including cards kept through a reroll.
-	# Two individually legal halves must not bypass the opening protection.
-	var early_bundle := hand_picks > 1 and director.elapsed < earliest and abomination == ""
-	var together := stacks.duplicate() if early_bundle else {}
-	if early_bundle:
-		for id: String in picker.taken:
-			together[id] = int(together.get(id, 0)) + 1
-	var seen := {}
-	var has_curse := false
-	var width := mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if not rare else 0))
-	if not rare:
-		width += rank_of("grasp")
-	for option in options:
-		var perk: PerkDef = option[1]
+	var paired := false
+	var cursed := false
+	for option: Array in shuffled(func(_p: PerkDef) -> bool: return true, source, OWN):
+		var p: PerkDef = option[1]
+		if (paired and not p.parents.is_empty()) or (cursed and p.cursed):
+			continue
+		hand.append(p)
+		paired = paired or not p.parents.is_empty()
+		cursed = cursed or p.cursed
 		if hand.size() >= width:
 			break
-		if hand.has(perk) or (opening and seen.has(perk.archetype)) or (has_curse and perk.cursed):
+	return hand
+
+
+func _free(p: PerkDef) -> bool:
+	return not (picker.visible and picker.taken.has(p.id))
+
+
+func deal() -> Array:
+	if current_offer == "Landmark":
+		return marked_hand(offer_about)
+	var blight := current_offer.begins_with("Blight")
+	var opening := current_offer == "Blight 1"
+	var options := shuffled(func(p: PerkDef) -> bool:
+		return p.rare != blight and _free(p) and (not opening or (p.source != "Colony" and not p.cursed)))
+	var priority := []
+	var width := mini(CARDS, 3 + int(Nest.boost("wide_hand")) + (int(effects.amount("choice")) if blight else 0)) + (rank_of("grasp") if blight else 0)
+	if blight:
+		if locked_perk != "" and perks.has(locked_perk) and open_perk(perks[locked_perk]) and _free(perks[locked_perk]):
+			priority.append(perks[locked_perk])
+		var fork: PerkDef = perks[sources.FORK]
+		if open_perk(fork) and _free(fork) and not priority.has(fork):
+			priority.append(fork)
+		if not opening and hands > 0 and hands % 3 == 0:
+			for family in sources.pursuit:
+				if not sources.count.has(family):
+					continue
+				if priority.any(func(p: PerkDef) -> bool: return p.source == family):
+					break
+				var next := options.find_custom(func(row: Array) -> bool: return row[1].source == family and not row[1].cursed)
+				if next >= 0:
+					priority.append(options[next][1])
+					break
+		if not opening and priority.size() < width - 1:
+			var legendary := draft_dice.randf() < 0.01
+			if legendary or draft_dice.randf() < 0.18 + Nest.boost("luck"):
+				var tier := PerkDef.Tier.LEGENDARY if legendary else PerkDef.Tier.RARE
+				var high := shuffled(func(p: PerkDef) -> bool: return p.tier == tier and not p.cursed and _free(p))
+				if high.size():
+					priority.append(high[0][1])
+	var hand := []
+	var seen := {}
+	var curse := false
+	var pair := false
+	for i in range(priority.size() - 1, -1, -1):
+		options.push_front([1.0, priority[i]])
+	for row: Array in options:
+		var p: PerkDef = row[1]
+		if hand.has(p) or (opening and seen.has(p.source)) or (curse and p.cursed) or (pair and not p.parents.is_empty()):
 			continue
-		if early_bundle and recipes.has(perk.id):
-			together[perk.id] = int(together.get(perk.id, 0)) + 1
-			if Abominations.wakes(perks, together):
-				together[perk.id] -= 1
-				if together[perk.id] == 0:
-					together.erase(perk.id)
-				continue
-		seen[perk.archetype] = true
-		has_curse = has_curse or perk.cursed
-		hand.append(perk)
-	# The Nest's Luck: now and then a rare Perk takes a Blight hand's last free place.
-	var luck := Nest.boost("luck")
-	var legendary := not rare and not opening and draft_dice.randf() < 0.01
-	if not rare and not opening and hand.size() > 1 and (legendary or (luck > 0.0 and draft_dice.randf() < luck)):
-		var rares := shuffled(func(perk: PerkDef) -> bool:
-			return perk.tier == (PerkDef.Tier.LEGENDARY if legendary else PerkDef.Tier.RARE) and not perk.cursed and (not early_bundle or not recipes.has(perk.id)) and not hand.has(perk) and not (picker.visible and picker.taken.has(perk.id)))
-		for i in range(hand.size() - 1, -1, -1):
-			if not rares.is_empty() and not reserved.has(hand[i]) and hand[i].id != locked_perk:
-				hand[i] = rares[0][1]
-				break
-	# A lock or a nearly exhausted pool can leave too few safe picks.
-	# Always make it possible to finish the hand without taking a curse.
-	if has_curse and hand.size() <= hand_picks:
+		hand.append(p)
+		seen[p.source] = true
+		curse = curse or p.cursed
+		pair = pair or not p.parents.is_empty()
+		if hand.size() >= width:
+			break
+	if curse and hand.size() <= hand_picks:
 		hand = hand.filter(func(p: PerkDef) -> bool: return not p.cursed)
 	return hand
 
@@ -1298,56 +1183,46 @@ func _chosen(id: String, from_hand := false) -> void:
 			skips -= 1
 			director.bones += 2
 	else:
-		if from_hand and current_offer.begins_with("Blight") and crossroads.has(id):
-			pursuing = crossroads[id]
-			crossroads.clear()  # the first branch chosen in a banked hand
+		if id == sources.FORK:
+			if picker.crow_branch not in ["burst", "sky"]:
+				return
+			crow_branch = picker.crow_branch
+		if from_hand:
+			sources.choose(perks[id])
 		if id == locked_perk:
 			locked_perk = ""
 		grant_perk(id)
 
 func grant_trophy(id: String, _from_boss := false) -> void:
-	if not perks.has(id) or not open_perk(perks[id]):
+	if id == sources.FORK or not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
 		$HUD.show_bones_drop(3)
 		return
 	grant_perk(id)
-	lean.pull(perks[id].archetype, RITE_PULL)
+	lean.pull(perks[id].source, RITE_PULL)
 	$HUD.show_perk_drop(perks[id], int(stacks.get(id, 1)), recipes, perks, stacks)
 
 func grant_perk(id: String) -> void:
+	if id == sources.FORK and crow_branch == "":
+		return
 	stacks[id] = int(stacks.get(id, 0)) + 1
 	perk_order.append(id)
 	var perk = perks[id]
 	effects.apply(perk.effects)
 	if perk.custom_hook != "":
 		effects.call(perk.custom_hook, int(stacks[id]))
-	# A stack can finish more than one recipe at once (Miasma is half of two).
-	var woke := []
-	for recipe: PerkDef in PerkDef.recipes_in(recipes, id):
-		if recipe.awake(stacks) and not effects.amount(recipe.evolved_hook):
-			effects.apply({recipe.evolved_hook: 1})
-			evolved.append(recipe.id)
-			woke.append(recipe)
-	if not woke.is_empty():
-		var progress := perk_progress(id)
-		var arrived := false
-		if abomination == "":
-			for path: Dictionary in progress.abominations:
-				if path.have == path.need:
-					abomination = path.id
-					awakened_at = director.elapsed
-					effects.arms.transform_into(abomination)
-					arrived = true
-					break
-		if not _restoring:
-			for recipe: PerkDef in woke:
-				awakened.emit("Evolution", recipe.evolution, recipe.evolved_text)
-			if arrived:
-				var entry: Array = Abominations.PAIRS[abomination]
-				awakened.emit("Abomination", entry[2], entry[3])
-			_arrival(arrived)
-			if arrived:
-				_awaken_plate(abomination, Abominations.PAIRS[abomination][2])
+	sources.refresh()
+	if _restoring:
+		return
+	var form := sources.winner(perk.source)
+	if form != "":
+		abomination = form
+		awakened_at = director.elapsed
+		effects.arms.transform_into(form)
+		var entry: Array = Abominations.FORMS[form]
+		awakened.emit("Abomination", entry[0], entry[1])
+		_arrival(true)
+		_awaken_plate(form, entry[0])
 
 ## The block that comes down over the street. A check or a headless run has no page.
 func _awaken_plate(key: String, title: String) -> void:
@@ -1374,10 +1249,6 @@ func _woke() -> void:
 	GameFeel.shake_camera(get_tree(), 0.5)
 	effects.InkEffects.play(get_tree(), &"endless_wave", _rat.position, Vector3.ZERO, 13.0)
 	effects.pulse(_rat.position, 13.0, 60.0 * effects.arms.scale_damage())
-
-## Read-only snapshot for an offered or owned Perk, including both tiers.
-func perk_progress(id: String) -> Dictionary:
-	return Abominations.progress(id, perks, recipes, stacks, abomination, evolved)
 
 func _arrival(transformed: bool) -> void:
 	arrival_large = arrival_large or transformed
@@ -1475,12 +1346,13 @@ func snapshot_run() -> Dictionary:
 		"banishes": banishes,
 		"locked_perk": locked_perk,
 		"burnt": burnt.duplicate(),
-		"pursuing": pursuing,
 		"distance": distance,
 		"hunts": hunts,
 		"beaten": beaten,
 		"ink_drain": ink_drain,
 		"perk_order": order_out,
+		"crow_branch": crow_branch,
+		"winner": abomination, "pursuit": sources.pursuit.duplicate(),
 		"awakened_at": awakened_at,
 		"movement_held": rites.movement.held,
 		"movement_offered": rites.movement.offered,
@@ -1565,7 +1437,6 @@ func _restore_run(data: Dictionary) -> void:
 	var carried_burnt: Variant = data.get("burnt", {})
 	if carried_burnt is Dictionary:
 		burnt = (carried_burnt as Dictionary).duplicate()
-	pursuing = str(data.get("pursuing", ""))
 	distance = float(data.get("distance", 0.0))
 	hunts = int(data.get("hunts", 0))
 	beaten = int(data.get("beaten", 0))
@@ -1607,6 +1478,7 @@ func _restore_run(data: Dictionary) -> void:
 		rites.movement.choose(move_held)
 		rites.movement.offered = true
 
+	crow_branch = str(data.get("crow_branch", ""))
 	var order_var: Variant = data.get("perk_order", [])
 	if order_var is Array:
 		for raw_id: Variant in order_var as Array:
@@ -1614,6 +1486,11 @@ func _restore_run(data: Dictionary) -> void:
 			if perks.has(pid):
 				grant_perk(pid)
 
+	sources.pursuit.assign(data.get("pursuit", []))
+	sources.last = sources.pursuit.front() if sources.pursuit.size() else ""
+	abomination = str(data.get("winner", ""))
+	if abomination != "":
+		effects.arms.transform_into(abomination)
 	awakened_at = float(data.get("awakened_at", awakened_at))
 	var titan_var: Variant = data.get("titan", {})
 	if abomination != "" and titan_var is Dictionary:
@@ -1914,13 +1791,10 @@ func _fill_perk_summary() -> void:
 		list.focus_mode = Control.FOCUS_ALL
 		var names := PackedStringArray()
 		if abomination != "":
-			names.append(Abominations.PAIRS[abomination][2])
+			names.append(Abominations.FORMS[abomination][0])
 		for id in stacks:
 			var perk: PerkDef = perks[id]
-			if perk.awake(stacks):
-				names.append("%s (%s)" % [perk.evolution, perk.title])
-			else:
-				names.append("%s ×%d" % [perks[id].title, stacks[id]])
+			names.append("%s ×%d%s" % [perk.title, stacks[id], "" if sources.active(id) else " (dormant)"])
 		list.text = " · ".join(names) if names.size() else "—"
 		row.add_child(list)
 		break

@@ -317,9 +317,9 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	d.halves = [d.at + ahead * 0.4, d.at + ahead * 1.5]
 	d.block.global_transform = Transform3D(d.turn.scaled(Vector3.ONE * d.size), d.at)
 	d.block.mesh = Foundry.now(kind, "fall0")
-	# Down, he fights no more: no edge in the enemy's ink (enemy_edge.gd), and down on the street for the swarm.
+	# No danger edge during the fall. Drop the depth bias on contact.
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
-	d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
+	d.block.set_instance_shader_parameter(&"lift_scale", 1.0)
 	d.flash_from = p.infection.flash_from
 	d.white = InfectionComponent.lit(d.flash_from, Run.now_ms())
 	d.block.set_instance_shader_parameter(&"flash", 1.0 if d.white else 0.0)
@@ -367,9 +367,10 @@ func _lie(d: Fallen, delta: float) -> bool:
 	if mesh:
 		d.block.mesh = mesh
 	if last < Play.FALL[1] and d.t >= Play.FALL[1]:
+		d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
 		# The Colony's shorter pile, landing on him as he hits the street (gnaws.gd),
-		# drawn over his cut, which leans up off the street and would hide them.
-		Gnaws.pile(get_tree(), d.halves[0].lerp(d.halves[1], 0.5), Gnaws.LESSER, 0.6 * d.size, 0.0, -1, (d.halves[1] - d.halves[0]) * 1.3 * d.size, 2.0)
+		# above the grounded body but below the Lead Rat.
+		Gnaws.pile(get_tree(), d.halves[0].lerp(d.halves[1], 0.5), Gnaws.LESSER, 0.6 * d.size, 0.0, -1, (d.halves[1] - d.halves[0]) * 1.3 * d.size, 0.35)
 	if last < Play.FALL[2] and d.t >= Play.FALL[2]:
 		for at in d.halves:
 			if crowd.colony.body_field:

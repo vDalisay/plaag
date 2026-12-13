@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_miasma"
+title = "Second Breath"
+text = "Every 2 s leave a 5 m cloud. It gives 28 Infection for 3 ticks. Its first hit heals 1."
+source = "Drowned God"
+tier = 2
+prerequisite = "miasma"
+upgrade_hook = "echo"
+archetype = "Contagion"

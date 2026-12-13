@@ -16,7 +16,6 @@ const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const SHADOW_SHADER := preload("res://shaders/vfx_crow_shadow.gdshader")
 const ColonyLine := preload("res://scripts/style/colony_line.gd")
 
-const MAX_CROWS := 28
 const POOL_SLOTS := 48           # shared with the Great Crow's flock
 const FEATHER_SLOTS := 96
 const FEATHERS_MOST := 56
@@ -89,6 +88,7 @@ class Bird extends RefCounted:
 	var dur := 0.45
 	var wait := 0.0
 	var cd := 0.0
+	var ready_at := 0.0
 	var orbit_a := 0.0
 	var orbit_r := 6.5
 	var orbit_h := 5.5
@@ -128,6 +128,13 @@ var _corpses_left := 0.0
 var _claimed := {}               # corpse instance_id -> clock expiry
 var _blinded: Array[Node3D] = [] # recent blinded targets for Star's Eyes follow-ups
 var _dive_left := 0.0
+var _cursor := 0
+var _recent := {}
+var _pass_left := -1.0
+var _pass_from := Vector3.ZERO
+var _pass_dir := Vector3.ZERO
+var _pass_length := 0.0
+var _pass_hits := {}
 var _roof_left := 0.0
 var _feast_left := 0.0
 var _vfx_left := 0.0
@@ -144,11 +151,7 @@ func _init(owner_arms: Node) -> void:
 
 
 func active() -> bool:
-	return arms.form == "great_crow" \
-			or effects.amount("crow_call") > 0.0 \
-			or effects.amount("crow_wings") > 0.0 \
-			or effects.amount("crow_peck") > 0.0 \
-			or effects.amount("crow_feast") > 0.0
+	return arms.form == "great_crow" or effects.amount("crow_call") > 0.0
 
 
 ## The Murder's drawings are cut on a worker thread the first time a crow is
@@ -382,20 +385,10 @@ func _draw_blind(drawing: int) -> void:
 
 
 func _wanted_count() -> int:
-	var call_s := int(effects.amount("crow_call"))
-	var wings_s := int(effects.amount("crow_wings"))
-	var peck_s := int(effects.amount("crow_peck"))
-	var feast_s := int(effects.amount("crow_feast"))
-	# Fewer and fiercer: the number of dives grows with the Perks, not the number
-	# of birds drawn over the street.
-	var n := 3
-	n += call_s * 3 + (4 if effects.amount("crow_call_evolved") > 0.0 else 0)
-	n += wings_s * 2
-	n += peck_s * 2 + (3 if effects.amount("crow_peck_evolved") > 0.0 else 0)
-	n += feast_s * 2
-	if arms.form == "great_crow":
-		n += 4 + arms.titan.stage * 2
-	return clampi(n, 3, MAX_CROWS)
+	var rank := clampi(int(effects.amount("crow_call")), 0, 3)
+	if rank > 0 and scene.crow_branch == "sky":
+		return 8
+	return [0, 1, 2, 4][rank]
 
 
 func _spawn_bird() -> Bird:
@@ -426,8 +419,18 @@ func _sync_flock() -> void:
 
 
 func tick(delta: float) -> void:
-	if not active():
-		return
+	if effects.amount("crow_call") <= 0.0:
+		# A trade can put both the wingman and its flight upgrade to sleep
+		# while the transformed Crow itself stays on the page.
+		if _pass_left >= 0.0:
+			_pass_left = -1.0
+			_pass_hits.clear()
+		if not birds.is_empty():
+			birds.clear()
+			_recent.clear()
+			_dive_left = 0.0
+		if arms.form != "great_crow":
+			return
 	clock += delta
 	_vfx_left = maxf(0.0, _vfx_left - delta)
 	_puff_left = maxf(0.0, _puff_left - delta)
@@ -454,6 +457,7 @@ func tick(delta: float) -> void:
 
 	var can_draw: bool = arms.figures != null and ensure_pools()
 	var drawing := floori(clock * 12.0)
+	_second_pass(delta, drawing, can_draw)
 	var grow := view_scale() if can_draw else 1.0
 	var back := cam_back() if can_draw else DEFAULT_CAM_BACK
 	_circle_scale = circle_scale(birds.size())
@@ -480,10 +484,56 @@ func _prune_blinded() -> void:
 			_blinded.remove_at(i)
 
 
+func _target() -> Node3D:
+	var centre := lead.position
+	var focus: bool = lead.surging and lead.surge_point.is_finite()
+	if focus:
+		centre = lead.surge_point
+	var span := 22.0 if arms.form == "great_crow" else 16.5
+	var best: Node3D
+	var score := INF
+	for p in arms.around(centre, span):
+		if arms.tests >= arms.TEST_BUDGET:
+			break
+		arms.tests += 1
+		if not is_instance_valid(p) or (p is Person and p.state == Person.AWAY):
+			continue
+		var distance := centre.distance_squared_to(p.global_position)
+		if distance > span * span or p.get_node("Infection").is_dead():
+			continue
+		if not focus and _recent.has(p.get_instance_id()):
+			distance += span * span + 1.0
+		if distance < score:
+			score = distance
+			best = p
+	return best
+
+
 func _assign_tasks(delta: float) -> void:
-	var call_s: float = effects.amount("crow_call")
+	if birds.is_empty():
+		return
+	_dive_left -= delta
+	if _dive_left <= 0.0:
+		for key in _recent.keys():
+			if _recent[key] <= clock:
+				_recent.erase(key)
+		for j in birds.size():
+			var index := (_cursor + j) % birds.size()
+			var b := birds[index]
+			if b.state in [DIVE, RECOVER] or b.ready_at > clock + 0.001:
+				continue
+			var target := _target()
+			if target == null:
+				_dive_left = 0.12
+				break
+			_start_dive(b, target)
+			b.ready_at = clock + 2.0
+			_recent[target.get_instance_id()] = clock + 1.99
+			_cursor = (index + 1) % birds.size()
+			_dive_left = 2.0 / birds.size() + maxf(-delta, _dive_left)
+			break
+
 	var wings_s: float = effects.amount("crow_wings")
-	var peck_s: float = effects.amount("crow_peck")
 	var feast_s: float = effects.amount("crow_feast")
 	var is_titan: bool = arms.form == "great_crow"
 	var haste: float = arms.haste()
@@ -522,50 +572,62 @@ func _assign_tasks(delta: float) -> void:
 			sent_roof += 1
 		_roof_left = maxf(0.28, (1.35 - 0.22 * wings_s) * haste)
 
-	# 3) Dive on people (and peck eyes)
-	_dive_left -= delta
-	if _dive_left <= 0.0:
-		var volley := 1 + int(call_s >= 2.0) + int(effects.amount("crow_call_evolved") > 0.0) + int(is_titan)
-		volley = mini(volley, 4) + arms.more()
-		var launched := 0
-		var span := 22.0 if (is_titan or effects.amount("crow_call_evolved") > 0.0) else 16.5
-		var stars_eyes: bool = effects.amount("crow_peck_evolved") > 0.0
-		for b in birds:
-			if launched >= volley:
-				break
-			if b.state != CIRCLE or b.cd > 0.0:
-				continue
-			var target: Node3D = null
-			if stars_eyes and not _blinded.is_empty() and launched == 0:
-				target = _pick_blinded(span)
-			if target == null:
-				target = arms.any(lead.position, span)
-			if target == null:
-				break
-			_start_dive(b, target)
-			launched += 1
-		var pace := 0.42 - 0.06 * minf(3.0, call_s + peck_s * 0.5)
-		if effects.amount("crow_call_evolved") > 0.0:
-			pace *= 0.78
-		if is_titan:
-			pace *= 0.80
-		_dive_left = maxf(0.10, pace * haste)
+
+# The wingman cuts across the stoop. Sky Swarm then sweeps the same lane once.
+func finish_pass(origin: Vector3, direction: Vector3, length: float) -> void:
+	if effects.amount("crow_call") <= 0.0:
+		return
+	var end := origin + direction * length
+	if scene.crow_branch == "burst":
+		arms._sweep(end, 4.2, 96.0 * arms.scale_damage(), "crow", 0, 10.0)
+		if arms.figures:
+			InkEffects.play(arms.get_tree(), &"endless_wave", end, direction, 2.4)
+			throw_feathers(end + Vector3.UP, 9, view_scale(), direction * 7.0)
+	_pass_dir = direction
+	_pass_length = length
+	_pass_from = origin
+	_pass_left = 0.0
+	_pass_hits.clear()
 
 
-func _pick_blinded(span: float) -> Node3D:
-	var best: Node3D = null
-	var d2 := span * span
-	for who in _blinded:
-		if not is_instance_valid(who):
-			continue
-		var gap := lead.position.distance_squared_to(who.global_position)
-		if gap < d2:
-			d2 = gap
-			best = who
-	return best
+func _second_pass(delta: float, drawing: int, draw: bool) -> void:
+	if _pass_left < 0.0:
+		return
+	_pass_left += delta
+	var sky: bool = scene.crow_branch == "sky"
+	var rear := _pass_left > 0.25
+	if rear and (not sky or _pass_left > 0.82):
+		_pass_left = -1.0
+		return
+	if rear and _pass_left - delta <= 0.25:
+		_pass_hits.clear()
+	var side := Vector3(-_pass_dir.z, 0, _pass_dir.x)
+	var axis := _pass_dir if rear else side
+	var pos := _pass_from + _pass_dir * _pass_length * (clampf((_pass_left - 0.25) / 0.57, 0, 1) if rear else 0.76)
+	if not rear:
+		pos += axis * (_pass_left * 48.0 - 6.0)
+	var radius := 3.8 if rear else 2.1
+	for p in arms.around(pos, radius):
+		if arms.tests >= arms.TEST_BUDGET:
+			break
+		arms.tests += 1
+		if is_instance_valid(p) and not _pass_hits.has(p.get_instance_id()) and pos.distance_squared_to(p.global_position) <= radius * radius:
+			_pass_hits[p.get_instance_id()] = true
+			arms._hit(p, _power(), "crow", 0)
+	if draw:
+		for i in (8 if rear else 1):
+			var offset := i - 3.5 if rear else 0.0
+			var point := pos + side * offset - axis * absf(offset) * 0.45
+			draw_crow(Birds.GLIDE, point + Vector3.UP * 1.3, atan2(axis.x, axis.z), view_scale(), Vector3(0.25, 0, sin(drawing + i) * 0.18))
 
 
 func _start_dive(b: Bird, target: Node3D) -> void:
+	# A scheduled stoop interrupts a longer perch or feast.
+	if b.state == FEAST_DIVE or b.state == FEAST_PECK:
+		if is_instance_valid(b.corpse):
+			_claimed.erase(b.corpse.get_instance_id())
+		b.corpse = null
+	b.roof_house = null
 	b.state = DIVE
 	b.approach = Vector3(b.vel.x, 0, b.vel.z).limit_length(11.0) * 0.22
 	b.target = target
@@ -618,7 +680,7 @@ func _step_bird(b: Bird, delta: float) -> void:
 			b.bank = clampf(b.orbit_w * 0.35, -0.75, 0.75)
 
 		DIVE:
-			if is_instance_valid(b.target):
+			if is_instance_valid(b.target) and not (b.target is Person and b.target.state == Person.AWAY):
 				var t_inf := b.target.get_node_or_null("Infection") as InfectionComponent
 				if t_inf != null and not t_inf.is_dead():
 					b.goal = b.target.global_position + Vector3.UP * 1.15
@@ -740,55 +802,35 @@ func _step_bird(b: Bird, delta: float) -> void:
 			b.yaw = atan2(b.vel.x, b.vel.z)
 
 
+func _power() -> float:
+	# Strip the global weapon ramp so adding a bird never upgrades every hit.
+	return 34.0 * arms.scale_damage() / lerpf(0.4, 1.0, scene.ripeness())
+
+
 func _on_dive_hit(b: Bird) -> void:
 	dives += 1
-	var call_s: float = effects.amount("crow_call")
-	var peck_s: float = effects.amount("crow_peck")
-	var wings_s: float = effects.amount("crow_wings")
-	var is_titan: bool = arms.form == "great_crow"
-	var call_evo: bool = effects.amount("crow_call_evolved") > 0.0
-	var peck_evo: bool = effects.amount("crow_peck_evolved") > 0.0
-
-	var base_power := 12.0
-	if call_s > 0.0:
-		base_power = 24.0 * call_s + 10.0 * peck_s
-	elif peck_s > 0.0:
-		base_power = 18.0 * peck_s
-	if is_titan:
-		base_power = maxf(base_power, 64.0) * (1.0 + 0.12 * arms.titan.stage)
-	var power: float = base_power * arms.scale_damage()
+	var peck: float = effects.amount("crow_peck")
+	var stars: bool = effects.amount("crow_peck_evolved") > 0.0
 	var impact := Vector3(b.goal.x, 0.0, b.goal.z)
-
-	var can_blind := peck_s > 0.0 or is_titan
-	var blind_dur := 2.4 + 0.7 * maxf(1.0, peck_s) + (1.0 if peck_evo else 0.0)
-
-	if call_evo or is_titan:
-		var rad: float = (2.6 if not is_titan else 3.1) * arms.reach()
-		if peck_evo and is_instance_valid(b.target) and _is_blinded(b.target):
-			power *= 1.55
-		arms._sweep(impact, rad, power, "crow", 0, 4.5)
-		if can_blind:
-			var count := 0
-			for p in arms.around(impact, rad):
-				if count >= 4:
-					break
-				if is_instance_valid(p) and (p as Node3D).global_position.distance_squared_to(impact) <= rad * rad:
-					if _apply_blind(p as Node3D, blind_dur):
-						count += 1
-		if _vfx_left <= 0.0 and arms.figures:
-			_vfx_left = 0.08
+	var target: Node3D = b.target if is_instance_valid(b.target) else null
+	var power := _power()
+	scene.pairs.dive(impact, b.follow_through.normalized())
+	if target != null and not (target is Person and target.state == Person.AWAY) and target.global_position.distance_squared_to(impact) < 6.25:
+		arms._hit(target, power * (1.65 if stars and _is_blinded(target) else 1.0), "crow", 0)
+		if peck > 0.0 or arms.form == "great_crow":
+			_apply_blind(target, 2.4 + 0.7 * peck + float(stars))
+	if scene.crow_branch == "burst":
+		const RADIUS := 2.6
+		for p in arms.around(impact, RADIUS):
+			if arms.tests >= arms.TEST_BUDGET:
+				break
+			arms.tests += 1
+			if is_instance_valid(p) and p != target and not (p is Person and p.state == Person.AWAY) and impact.distance_squared_to(p.global_position) <= RADIUS * RADIUS:
+				arms._hit(p, power * 0.5, "crow", 0)
+		if arms.figures:
 			var v := InkEffects.get_vfx(arms.get_tree()) as InkEffects
 			if v != null and v.areas != null:
-				v.areas.add(Areas.Kind.SWIPE, impact, rad, 0.24, Areas.RED, Vector3(sin(b.yaw), 0.0, cos(b.yaw)), 0.7)
-	else:
-		var hit_target: Node3D = b.target if is_instance_valid(b.target) else arms._nearest(impact, 2.2)
-		if hit_target != null:
-			var hit_power := power
-			if peck_evo and _is_blinded(hit_target):
-				hit_power *= 1.65
-			arms._hit(hit_target, hit_power, "crow", 0)
-			if can_blind:
-				_apply_blind(hit_target, blind_dur)
+				v.areas.add(Areas.Kind.SWIPE, impact, RADIUS, 0.24, Areas.RED, Vector3(sin(b.yaw), 0.0, cos(b.yaw)), 0.7)
 
 	if arms.figures and _puff_left <= 0.0:
 		_puff_left = 0.09
@@ -796,14 +838,6 @@ func _on_dive_hit(b: Bird) -> void:
 		throw_feathers(impact + Vector3.UP, 4, 0.68 * view_scale(), direction * 5.0)
 		InkEffects.mark(arms.get_tree(), &"crack", impact, atan2(direction.x, direction.z), 0.54, 0.55)
 		InkEffects.play(arms.get_tree(), &"bitten", impact + Vector3.UP * 0.9, Vector3.ZERO, 0.75)
-
-	# If carrying Black Wings, chain directly from a dive onto a nearby roof.
-	if (wings_s > 0.0 or is_titan) and not _roofs.is_empty() and randf() < 0.28 + 0.12 * wings_s:
-		var lot := _pick_roof(b.pos, null)
-		if not lot.is_empty():
-			b.target = null
-			_start_roof_fly(b, lot, 1 + int(wings_s))
-			return
 
 	b.target = null
 	b.state = RECOVER

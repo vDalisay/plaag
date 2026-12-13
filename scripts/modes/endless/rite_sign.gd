@@ -34,6 +34,9 @@ var _shake_until := 0
 
 
 static func emblem_of(family: String) -> Array:
+	var id := preload("res://scripts/modes/endless/sources.gd").mark(family)
+	if Emblems.EMBLEMS.has(id):
+		return Emblems.EMBLEMS[id]
 	return Emblems.BY_ARCHETYPE.get(family, FAMILY.get(family, [["rat_face", 50, 50, 0.84]]))
 
 

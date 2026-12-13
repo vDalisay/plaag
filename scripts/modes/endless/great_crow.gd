@@ -207,6 +207,8 @@ func tick(delta: float, strike: bool) -> void:
 					arms.murder.throw_feathers(pos, 3, 0.9 * arms.murder.view_scale(), _dive_dir * 9.0)
 
 			if u >= 1.0:
+				scene.pairs.dive(head_xz, _dive_dir)
+				arms.murder.finish_pass(_dive_origin, _dive_dir, _dive_len)
 				state = PULLUP
 				_pull_from = pos
 				_t = 0.0

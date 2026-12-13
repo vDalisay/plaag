@@ -46,7 +46,8 @@ func _put(key: String, at: Vector3, local := Vector3.ZERO, turn_ := Basis.IDENTI
 
 
 static func family_key(family: String) -> String:
-	return (family if FAMILIES.has(family) else "Glutton").to_lower()
+	var style: String = preload("res://scripts/modes/endless/lean.gd").CLIMATE.get(family, family)
+	return (style if FAMILIES.has(style) else "Glutton").to_lower()
 
 
 ## The board over it, once its reward has risen, is another one.
@@ -89,7 +90,7 @@ func _landmark(s: RefCounted, beat: int, calm: bool) -> void:
 		key += "_hurt"
 	elif s.sent and s.progress > 0.5:
 		key += "_hurt"
-		if not calm and s.family == "Brood":
+		if not calm and family_key(s.family) == "brood":
 			turn_ = _rock(beat, 0.10)
 	elif not calm:
 		match s.family:
@@ -101,7 +102,7 @@ func _landmark(s: RefCounted, beat: int, calm: bool) -> void:
 			"Glutton", "":
 				key += "1" if (beat / 4) % 5 in [1, 2] else ""
 	_put(key, s.at, local, turn_, grow)
-	if s.family == "Contagion" and not (s.state in ["reward", "takes", "gone"]):
+	if family_key(s.family) == "contagion" and not (s.state in ["reward", "takes", "gone"]):
 		_put("smoke%d" % (1 if calm else (beat / 3) % 4), s.at, Vector3(1.4, 2.4, -0.6), Basis.IDENTITY, 0.42 * _skies)
 	if s.state in ["reward", "takes", "gone"]:
 		return

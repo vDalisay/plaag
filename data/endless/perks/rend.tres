@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "rend"
+source = "Colony"
 title = "Rend"
 text = "Each Bite gives +5 Infection."
 archetype = "Frenzy"

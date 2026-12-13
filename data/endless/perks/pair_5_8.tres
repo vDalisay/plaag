@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_5_8"
+title = "Sinkhole"
+text = "Hold a Surge point briefly to open a sucking pit. Release to bite its rim, catching enemies that tried to skirt it."
+source = "Combination"
+tier = 2
+parents = Array[String](["Drowned God", "Hellmouth"])

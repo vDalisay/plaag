@@ -197,8 +197,17 @@ func _large() -> int:
 	return n
 
 
+var _bud_ready := 0.0
+
 ## Every burst seeds two: towards people if there are any.
 func on_burst(s: RefCounted) -> void:
+	if titan.signature() and arms.clock >= _bud_ready and not s.house and s.age >= s.ripe:
+		var back: Vector3 = arms.along_trail(6.0)
+		var dir: Vector3 = (back - lead.position).normalized()
+		if dir.is_zero_approx():
+			dir = -scene._colony.heading
+		if pox.sow(s.at + dir * 5.0, 0.8, s):
+			_bud_ready = arms.clock + ripening()
 	arms.depth = 1
 	arms.cause = "pox"
 	for q in arms.around(s.at, CATCH):

@@ -59,6 +59,16 @@ void vertex() {
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift * lift_scale;
+	if (lift_scale <= 0.0) {
+		// Project the fallen drawing onto the street in depth only. Its
+		// shape stays intact, but a tall hat cannot cover the eating rat.
+		float height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		// Retain the ordering of skin, cuts and rim inside the shallow
+		// depth band. A hard clamp makes all three passes coplanar.
+		float raised = max(0.0, height);
+		float shallow = 0.62 * raised / (raised + 0.85);
+		at.z -= (raised - shallow) / max(0.35, VIEW_MATRIX[1].z);
+	}
 #ifdef PRINTED
 	at.z += 0.014;
 #endif

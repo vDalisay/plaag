@@ -54,6 +54,7 @@ var _flash := false
 ## Whose hits flash him white (his hunter's meter, set by hunt.gd).
 var infection: InfectionComponent
 var _white := false
+var _grounded := false
 ## Drawn this much of his size: a Journeyman is 0.8 (vigilance_director.gd).
 var scale_by := 1.0
 
@@ -118,6 +119,13 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		block.mesh = mesh
 	elif block.mesh == null:
 		block.mesh = Foundry.now(drawn, key)
+	# Only the final pose loses threat depth. Stuns, kneels and the
+	# falling animation stay above the Colony, even on a shared mesh.
+	var down := action == "death" and (key in ["fall3", "fallen", "dead"] or t >= 0.84)
+	if down != _grounded and block.mesh != null:
+		_grounded = down
+		block.set_instance_shader_parameter(&"lift_scale", 0.0 if down else 1.0)
+		block.set_instance_shader_parameter(&"edged", 0.0 if down else 1.0)
 	# He turns by drawings, and shows the page his face when he has no mark.
 	# Never his back but in a stroke: whoever he hunts up the page, he is cut from the side of it.
 	var away := absf(want)

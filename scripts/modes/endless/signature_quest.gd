@@ -3,11 +3,11 @@ extends "res://scripts/modes/endless/discovery.gd"
 ## street. Its posts are in world space so the HUD, walkers, marks, art and
 ## tests of reach all refer to the same places on either facing of the street.
 const QUESTS := {
-	"town": ["The Granary", "Glutton"],
-	"harbour": ["The Captive Boat", "Brood"],
-	"pits": ["The Last Pyre", "Carrion"],
-	"countryside": ["The Harvest Fire", "Frenzy"],
-	"abbey": ["The Bell Tower", "Contagion"],
+	"town": ["The Granary", "Maw King"],
+	"harbour": ["The Captive Boat", "Living Tide"],
+	"pits": ["The Last Pyre", "Great Crow"],
+	"countryside": ["The Harvest Fire", "Rat Wheel"],
+	"abbey": ["The Bell Tower", "Bell Foundry"],
 }
 const PREVIEW := 1.25
 const HOLD := 12.0

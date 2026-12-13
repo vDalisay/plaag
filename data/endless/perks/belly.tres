@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "belly"
+source = "Maw King"
 title = "Second Stomach"
 text = "Gain four health. Each rat devoured restores another half hit."
 tier = 1

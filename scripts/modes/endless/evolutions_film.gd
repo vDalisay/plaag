@@ -290,9 +290,8 @@ func _evolution_leaves() -> void:
 	sheet.fill(Woodcut.INK_COLOR)
 	var i := 0
 	for id: String in Breeds.PERKS.slice(1):
-		var p: PerkDef = game.perks[id]
-		var other: PerkDef = game.perks[p.partner]
-		var info := {"perk": p, "have": p.max_stacks - 1, "need": p.max_stacks, "partner": other, "partner_have": 1, "partner_need": 1, "awakens": p.evolution}
+		var p: PerkDef = game.perks["upgrade_" + id]
+		var info := {"perk": p, "have": 0, "need": 1, "partner": null, "partner_have": 0, "partner_need": 0, "awakens": ""}
 		var block := Emblems.image(Emblems.leaf_svg(info), 1.0)
 		sheet.blend_rect(block, Rect2i(Vector2i.ZERO, block.get_size()), Vector2i(i * 284, 0))
 		i += 1

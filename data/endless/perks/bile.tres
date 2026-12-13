@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "bile"
+source = "Drowned God"
 title = "Black Bile"
 text = "Miasma gives +5 Infection per pulse."
 archetype = "Contagion"

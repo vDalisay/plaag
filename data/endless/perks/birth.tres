@@ -5,13 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "birth"
+source = "Black Mother"
 title = "Blight Litter"
 text = "Birth 4 Pups now and each time Blight fills."
 archetype = "Brood"
-partner = "maturing"
-evolution = "Firstborn"
-evolved_text = "Raise four Adults with each Blight and one with every fourth Pup born."
-evolved_hook = "firstborn"
 max_stacks = 2
 effects = {"pups_now": 4, "birth": 4}
 prerequisite = ""

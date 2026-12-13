@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "fuse"
+source = "Hellmouth"
 title = "Short Fuse"
 text = "Gain three Pups. Pups mature 3 s sooner. Every fourth birth fires a charging Pup."
 tier = 1

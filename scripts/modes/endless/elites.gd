@@ -2,6 +2,8 @@ extends RefCounted
 ## One wearer, its warned attack and any followers it called.
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Impact := preload("res://scripts/game/impact.gd")
+const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 ## Family, borrowed figure and prop, size, cast distance, warning and recovery.
 const KINDS := {
 	"Butcher": ["Frenzy", "carpenter", "hunter", 1.65, 7.0, 0.9, 3.2],
@@ -27,6 +29,7 @@ var origin := Vector3.ZERO
 var helpers: RefCounted
 var corpse: Node3D
 var casts := 0
+var trail: Charge.Trail
 ## An Anointed carries a second kind's attack: after each blow the two change
 ## places, so the next is the other's. Drawn always as the first (elites/stage.gd).
 var second := ""
@@ -103,6 +106,7 @@ func tick(delta: float) -> void:
 			_strike()
 	elif phase == "charge":
 		person.position = origin.lerp(goal, clampf(1.0 - left / 0.34, 0.0, 1.0))
+		trail.follow(marks[0], rites.lead, origin, goal, person.position, marks[0].danger_radius, 0.29)
 		if left <= 0.0:
 			_recover()
 	elif phase == "wall":
@@ -124,10 +128,11 @@ func tick(delta: float) -> void:
 	elif phase == "hazard":
 		if kind == "Torchbearer":
 			person.position = origin.lerp(goal, clampf((2.5 - left) / 0.8, 0.0, 1.0))
+		var opening := pulse == 0.0
 		pulse -= delta
 		if pulse <= 0.0:
 			pulse = 0.75
-			_hurt()
+			_hurt(opening)
 		if left <= 0.0:
 			_recover()
 
@@ -150,6 +155,7 @@ func _strike() -> void:
 			_second_turn = false
 		"Butcher":
 			_hurt()
+			trail = Charge.Trail.new()
 			phase = "charge"
 			left = 0.34
 			return
@@ -185,7 +191,7 @@ func _strike() -> void:
 				return
 	_recover()
 
-func _hurt() -> void:
+func _hurt(opening := true) -> void:
 	# Several overlapping trail marks are one blow to each rat.
 	# Elite attacks kill every non-Lead Colony rat caught inside immediately.
 	var colony: Colony = rites.colony
@@ -199,7 +205,17 @@ func _hurt() -> void:
 			colony.kill_followers_in_circle(zone.danger_center, zone.danger_radius)
 		if lead_live and zone.danger_contains(lead.damage_point(zone.danger_center)):
 			lead.hit(1.0, zone.danger_center, "elite")
-		Vfx.play(rites.get_tree(), &"stomp", zone.danger_center)
+		if kind == "Knight":
+			Impact.land(lead, origin + zone.arc_dir * 3.2, 0.32, zone.arc_dir)
+			Vfx.play(rites.get_tree(), &"broom", origin, zone.arc_dir, zone.danger_radius, rad_to_deg(2.0 * zone.arc_half))
+		elif kind == "Miller":
+			Impact.shake(lead, origin, 0.46 if _second_turn else 0.34)
+			Vfx.play(rites.get_tree(), &"foe_blow", origin, Vector3.ZERO, zone.danger_radius)
+		else:
+			# One burst when a hazard opens, never on its recurring damage ticks.
+			if opening:
+				Impact.land(lead, zone.danger_center, 0.18)
+			Vfx.play(rites.get_tree(), &"stomp", zone.danger_center)
 		return
 	var centres := PackedVector3Array()
 	for mark in marks:
@@ -210,7 +226,12 @@ func _hurt() -> void:
 			if mark.danger_contains(lead.damage_point(mark.danger_center)):
 				lead.hit(1.0, mark.danger_center, "elite")
 				break
-	Vfx.play(rites.get_tree(), &"torch_impact" if kind == "Torchbearer" else &"stomp", marks[0].danger_center)
+	if kind == "Torchbearer":
+		if opening:
+			Impact.land(lead, marks[0].danger_center, 0.23, (goal - origin).normalized())
+		Vfx.play(rites.get_tree(), &"torch_impact", marks[0].danger_center)
+	else:
+		Impact.land(lead, marks[0].danger_center, 0.28, (goal - origin).normalized())
 
 func _call_people(count: int, role: String) -> void:
 	var crowd: Node = rites.crowd
@@ -241,6 +262,7 @@ func _recover() -> void:
 	left = float(KINDS[kind][6]) * 0.86
 
 func clear(_retire := false) -> void:
+	trail = null
 	for mark in marks:
 		mark.retire()
 	marks.clear()

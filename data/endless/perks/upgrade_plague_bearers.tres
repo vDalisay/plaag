@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_plague_bearers"
+title = "Black Fog"
+text = "The clouds join into one fog that follows the swarm. All inside take 5 Infection a second."
+source = "Great Bubo"
+tier = 2
+prerequisite = "plague_bearers"
+upgrade_hook = "black_fog"
+archetype = "Contagion"

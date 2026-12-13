@@ -3,6 +3,10 @@ extends DangerZone
 ## strip. Only the part crossed this tick is lethal. Walls shorten both ends.
 const View := preload("res://scripts/modes/endless/church/great_blow.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Areas := preload("res://scripts/vfx/vfx_areas.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
+const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 const HALF := 1.65
 const DRAW := 1.65
 const RUN := 0.68
@@ -12,6 +16,55 @@ var finish: Vector3
 var direction: Vector3
 var hit := false
 var last_lead: Vector3
+var trail := Trail.new()
+
+
+## The Executioner and Butcher carry the same tapered axe stroke. Its owner
+## is the warning, so a Ward, death or interrupted charge takes it away too.
+class Trail:
+	var edge: MeshInstance3D
+	var footfall := 0
+	var stride := 0.0
+	var passed := false
+
+	func follow(zone: DangerZone, lead: Node3D, first: Vector3, last: Vector3, at: Vector3, width: float, kick: float) -> void:
+		if DisplayServer.get_name() == "headless":
+			return
+		var travel := last - first
+		var ahead := travel.normalized()
+		var vfx := Vfx.get_vfx(zone.get_tree()) as Vfx
+		if not vfx:
+			return
+		if not edge:
+			# Printed telegraphs hide their original node and all its children.
+			edge = Marks.band(vfx)
+			zone.tree_exiting.connect(edge.queue_free)
+			var rim := PackedVector3Array()
+			for i in 12:
+				var u := i / 11.0
+				var angle := lerpf(-1.35, 1.15, u)
+				rim.append(ahead.rotated(Vector3.UP, angle) * width * (1.0 - 0.14 * u) + Vector3.UP * (0.18 + 0.55 * u))
+			Marks.stroke(edge, rim, 0.17 * width)
+			# Distance, not frames: sample even the longest street at most 14 times.
+			stride = maxf(1.05, travel.length() / 14.0)
+			if not vfx.full:
+				stride *= 1.8
+			Impact.shake(lead, first, kick * 0.55)
+		var camera := zone.get_viewport().get_camera_3d()
+		if camera:
+			# Up the page, the hunter's foreshortened body fills the lane.
+			var front := maxf(0.0, -ahead.z) * width * 1.45
+			edge.global_position = at + ahead * front + camera.global_basis.z * (Layers.THREAT + 2.0 * Layers.OVER_CROWD)
+		var along := (at - first).dot(ahead)
+		# A single kick on the closest pass. The marked street ahead stays clean.
+		if not passed and (along >= (lead.global_position - first).dot(ahead) or at.is_equal_approx(last)):
+			passed = true
+			Impact.shake(lead, at, kick)
+		while footfall < 14 and footfall * stride < along:
+			var foot := first + ahead * footfall * stride
+			vfx.areas.add(Areas.Kind.FISSURE, foot, width * 0.84, 1.45, Areas.BONE, ahead)
+			vfx.burst(&"giant_land", foot, ahead, width)
+			footfall += 1
 
 
 func prepare(boss) -> bool:
@@ -97,5 +150,6 @@ func step(boss, lead: Node3D, time: float, last: float) -> void:
 			hit = true
 			lead.hit(1.35, before, "axe")
 	last_lead = here
-	if last < DRAW or floori((last - DRAW) * 9.0) != floori((time - DRAW) * 9.0):
-		Vfx.play(get_tree(), &"stomp", after, direction, 0.8)
+	trail.follow(self, lead, start, finish, after, HALF, 0.54)
+	if last < DRAW + RUN and time >= DRAW + RUN:
+		Impact.land(lead, finish, 0.38, direction)

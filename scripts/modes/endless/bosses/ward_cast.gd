@@ -2,6 +2,7 @@ extends RefCounted
 ## Each tell is laid out around a short walk from the Lead Rat. Both the
 ## warning and the blow below use these same origins, directions and widths.
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 const REACH := 28.0
 const WIDTH := 1.35
 const PIPE_LENGTH := 26.0
@@ -131,6 +132,7 @@ func tick(delta: float) -> bool:
 		return false
 	if not hit:
 		hit = true
+		Impact.land(game._rat, origin, 0.45, axis)
 		for mark in marks:
 			if UiKit.reduce_motion() or (kind == "judgement" and Settings.effects_level == 0):
 				mark.warn(1.0)

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "swift"
+source = "Colony"
 title = "Swift Paws"
 text = "The Lead Rat moves 0.45 m/s faster."
 archetype = "General"

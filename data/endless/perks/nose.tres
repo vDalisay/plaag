@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "nose"
+source = "Colony"
 title = "Keen Nose"
 text = "Scraps drift from 1 m farther away."
 archetype = "General"

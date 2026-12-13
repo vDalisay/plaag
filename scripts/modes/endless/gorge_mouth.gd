@@ -1,4 +1,4 @@
-## An ordinary meal sends branching veins in from the sides. Only a marked Elite
+## An ordinary meal sends branching veins in from the whole rim. Only a marked Elite
 ## or boss brings the mouth round the page. Gums with their teeth are cut
 ## in gorge_cuts.gd and come in from the edges, rats push in at the sides behind them,
 ## blood hangs off the gums, stretches and tears, and every bite snaps it all inwards.
@@ -150,13 +150,17 @@ func follow(intensity: float, delta: float) -> void:
 		queue_redraw()
 
 
-# Cut, pressure overlay, side, height, size, vertical reflection, delay.
+# Cut, pressure overlay, edge, position, size, reflection, delay, angle into page.
 # Keep the long branches between HUD clusters and away from the Lead Rat.
 const VESSELS := [
-	["vein_a", "pulse_a", 1.0, 0.515, 1.0, 1.0, 0.00],
-	["vein_b", "pulse_b", -1.0, 0.62, 0.96, 1.0, 0.06],
-	["vein_c", "", -1.0, 0.29, 0.82, 1.0, 0.16],
-	["vein_c", "", 1.0, 0.76, 0.69, -1.0, 0.23],
+	["vein_a", "pulse_a", SIDE_LEFT, 0.515, 0.94, 1.0, 0.00, -0.07],
+	["vein_b", "pulse_b", SIDE_RIGHT, 0.62, 0.91, -1.0, 0.06, PI + 0.18],
+	["vein_b", "pulse_b", SIDE_TOP, 0.37, 0.54, 1.0, 0.12, PI * 0.42],
+	["vein_a", "pulse_a", SIDE_BOTTOM, 0.59, 0.56, -1.0, 0.08, -PI * 0.57],
+	["vein_c", "", SIDE_RIGHT, 0.24, 0.81, -1.0, 0.16, PI * 0.87],
+	["vein_c", "", SIDE_LEFT, 0.79, 0.72, -1.0, 0.23, -0.44],
+	["vein_c", "", SIDE_TOP, 0.72, 0.51, 1.0, 0.20, PI * 0.67],
+	["vein_c", "", SIDE_BOTTOM, 0.24, 0.6, 1.0, 0.18, -PI * 0.37],
 ]
 # A bite fills the root first, the forks afterwards. The red then drains
 # towards the tips while the ink underneath stays put.
@@ -167,19 +171,21 @@ func _veins() -> void:
 	var calm := UiKit.reduce_motion()
 	var few := calm or Settings.effects_level == 0
 	var k := minf(size.y / 720.0, size.x / 1220.0)
-	for i in (2 if few else VESSELS.size()):
+	for i in (4 if few else VESSELS.size()):
 		var vein: Array = VESSELS[i]
 		var piece: String = vein[0]
-		var side: float = vein[2]
+		var side: int = vein[2]
 		var amount := smoothstep(float(vein[6]), 0.94, _strength)
 		if amount < 0.02 or not _pieces.has(piece):
 			continue
 		var age := _since - (i + _beat) % 2
 		var pulse := 0.0 if calm or age < 0 or age >= SNAP.size() else float(SNAP[age])
 		var scale := k * float(vein[4]) * (0.66 if calm else 1.0)
-		var root := Vector2(size.x if side < 0.0 else 0.0, size.y * float(vein[3]))
-		var stretch := Vector2(side * amount * (1.0 + pulse * 0.045), float(vein[5]) * sqrt(amount))
-		draw_set_transform(root, 0.0, stretch * scale)
+		var root := Vector2(size.x if side == SIDE_RIGHT else 0.0, size.y * float(vein[3]))
+		if side == SIDE_TOP or side == SIDE_BOTTOM:
+			root = Vector2(size.x * float(vein[3]), size.y if side == SIDE_BOTTOM else 0.0)
+		var stretch := Vector2(amount * (1.0 + pulse * 0.045), float(vein[5]) * sqrt(amount))
+		draw_set_transform(root, float(vein[7]), stretch * scale)
 		draw_texture_rect(_pieces[piece][1], _pieces[piece][0], false)
 		var flow: String = vein[1]
 		if not few and age >= 0 and age < PRESSURE.size() and _pieces.has(flow):

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "sinew"
+source = "Rat Wheel"
 title = "Drawn Sinew"
 text = "Bites reach 0.6 m farther. During Surge the Tail Flail swings 2 m wider."
 tier = 1

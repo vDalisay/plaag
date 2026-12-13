@@ -134,6 +134,7 @@ func during(delta: float, _lead: Node3D) -> void:
 		if drawn.size() < 5:
 			drawn.append_array(colony.sim.lure_adults(bait_at, bait_at, 4.0, 5 - drawn.size()))
 		if bait_time < 4.2 and Impact.pin(colony, bait_at, 0.85, 1.0):
+			Impact.land(lead_rat(), bait_at, 0.18)
 			Vfx.play(get_tree(), &"trap_snap", bait_at)
 			clear_bait()
 

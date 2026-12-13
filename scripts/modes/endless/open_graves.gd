@@ -56,13 +56,13 @@ func dig(pos: Vector3, span: float, power: float, gen := 0) -> void:
 	open(at, power, gen, randf() * TAU)
 
 
-func open(at: Vector3, power: float, gen: int, turn: float) -> void:
+func open(at: Vector3, power: float, gen: int, turn: float, repeat_toll := -1) -> void:
 	if graves.size() >= CAP:
 		arms.dropped += 1
 		return
 	at.y = 0.0
 	opened += 1
-	graves.append({"at": at, "power": power, "depth": gen, "t": 0.0, "turn": turn, "shut": false, "n": 3 if gen == 0 else 2})
+	graves.append({"at": at, "power": power, "depth": gen, "t": 0.0, "turn": turn, "shut": false, "n": 3 if gen == 0 else 2, "repeat_toll": repeat_toll})
 
 
 func tick(delta: float) -> void:
@@ -77,6 +77,13 @@ func tick(delta: float) -> void:
 		if t >= STRIKE and not g.shut:
 			g.shut = true
 			_strike(g, radius, girth)
+		elif g.shut and g.repeat_toll >= 0:
+			if arms.titan.toll >= g.repeat_toll:
+				g.repeat_toll = -1
+				_strike(g, radius, girth)
+			else:
+				g.t = STRIKE
+				_claw(g.at, radius, delta)
 		if t >= 1.0:
 			graves.remove_at(i)
 			if arms.figures:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_cannibal"
+title = "Bottomless Gullet"
+text = "Three rats at a time, and now and then one of the Crowd whole."
+source = "Maw King"
+tier = 2
+prerequisite = "cannibal"
+upgrade_hook = "cannibal_evolved"
+archetype = "Glutton"

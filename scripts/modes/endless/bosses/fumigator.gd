@@ -352,6 +352,7 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 	pots.append(pot)
 	pots_placed += 1
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead_rat(), spot, 0.19, wind_dir)
 		Vfx.play(get_tree(), &"herb", spot, wind_dir, 1.4)
 	return pot
 

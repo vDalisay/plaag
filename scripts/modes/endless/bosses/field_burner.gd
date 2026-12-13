@@ -512,6 +512,7 @@ func ignite_fire_line(spec: Dictionary) -> Dictionary:
 	lines_lit += 1
 	if DisplayServer.get_name() != "headless":
 		for seg: Dictionary in segs:
+			Impact.land(lead_rat(), seg["center"] as Vector3, 0.26, cdir)
 			Vfx.play(get_tree(), &"flame", seg["center"] as Vector3, cdir, 1.35)
 	return line_data
 

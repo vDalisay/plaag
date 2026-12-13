@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_march"
+title = "The Thousand Young"
+text = "Three of her young lurch in your footsteps. Each strikes separately."
+source = "Black Mother"
+tier = 2
+prerequisite = "march"
+upgrade_hook = "march_evolved"
+archetype = "Carrion"

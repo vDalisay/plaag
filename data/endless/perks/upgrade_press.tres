@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_press"
+title = "The Crush"
+text = "Three ranks, one on the heels of another. They shove the Crowd along and pile it against the walls."
+source = "Living Tide"
+tier = 2
+prerequisite = "press"
+upgrade_hook = "press_evolved"
+archetype = "Brood"

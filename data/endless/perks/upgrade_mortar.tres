@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_mortar"
+title = "Potter's Field"
+text = "Each grave opens another beside it, until there is a row of three more."
+source = "Bell Foundry"
+tier = 2
+prerequisite = "mortar"
+upgrade_hook = "mortar_evolved"
+archetype = "Contagion"

@@ -159,6 +159,9 @@ func _process(delta: float) -> void:
 	else:
 		_lantern_at = _lantern_at.lerp(feet, 1.0 - exp(-28.0 * delta))
 	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", _lantern_at)
+	# The Glutton hides this drawing. The lantern still follows the real feet.
+	if not visible:
+		return
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)

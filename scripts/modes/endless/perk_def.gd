@@ -11,6 +11,10 @@ const TIERS := ["Common", "Uncommon", "Rare", "Legendary"]
 var rare: bool:
 	get: return tier >= Tier.RARE
 	set(value): tier = Tier.RARE if value else Tier.COMMON
+## Source owns the card. Archetype only selects the original woodcut frame.
+@export var source := "Colony"
+@export var parents: Array[String] = []
+@export var upgrade_hook := ""
 @export var archetype := "General"
 @export var cursed := false
 ## An Evolution belongs to its capped ingredient. Either ingredient can finish it.

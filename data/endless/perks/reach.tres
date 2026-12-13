@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "reach"
+source = "Living Tide"
 title = "Surge Reach"
 text = "Surge finds prey 1.5 m farther away."
 archetype = "Frenzy"

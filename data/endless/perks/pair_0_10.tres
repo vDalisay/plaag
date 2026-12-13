@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_0_10"
+title = "Capstan"
+text = "Hold Surge through a turn to wind a cable. Release to pull enemies on the inside of the bend behind your rear rank."
+source = "Combination"
+tier = 2
+parents = Array[String](["Rat Wheel", "Plague Ship"])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_sewer_brutes"
+title = "Sewer Kings"
+text = "Brutes Feed and grow with each meal, six times, until they knock whole bands flat."
+source = "Plague Ship"
+tier = 2
+prerequisite = "sewer_brutes"
+upgrade_hook = "kings"
+archetype = "Glutton"

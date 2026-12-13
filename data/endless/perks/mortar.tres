@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "mortar"
+source = "Bell Foundry"
 title = "Open Grave"
 text = "A grave opens under the thickest of the Crowd near you every 2.4 s. The Black Mother's young climb out of it and Bite for 32 Infection per stack."
 archetype = "Contagion"
-partner = "shard"
-evolution = "Potter's Field"
-evolved_text = "Each grave opens another beside it, until there is a row of three more."
-evolved_hook = "mortar_evolved"
 max_stacks = 3
 effects = {"mortar":1}

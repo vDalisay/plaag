@@ -518,10 +518,10 @@ func check_nest() -> void:
 		conv_prices_ok = conv_prices_ok and NEST_SCRIPT.rank(id) == 0 and is_equal_approx(NEST_SCRIPT.boost(id), 0.0)
 	check(conv_prices_ok and NEST_SCRIPT.chosen_lean() == "", "All 11 conveniences have cheap first ranks and are neutral at rank 0")
 	# Probe flag parsing for new ids and --nest-lean=.
-	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=wide_hand:1,lock:1,lean:2,fetch:2", "--nest-lean=Carrion"]))
+	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=wide_hand:1,lock:1,lean:2,fetch:2", "--nest-lean=Great Crow"]))
 	check(NEST_SCRIPT.rank("wide_hand") == 1 and NEST_SCRIPT.rank("lock") == 1 and NEST_SCRIPT.rank("lean") == 2
 		and is_equal_approx(NEST_SCRIPT.boost("lean"), 0.5) and is_equal_approx(NEST_SCRIPT.boost("fetch"), 16.0)
-		and NEST_SCRIPT.chosen_lean() == "Carrion", "probe_ranks parses convenience ranks and --nest-lean=")
+		and NEST_SCRIPT.chosen_lean() == "Great Crow", "probe_ranks parses convenience ranks and --nest-lean=")
 	NEST_SCRIPT.probe_ranks(PackedStringArray())
 	check(NEST_SCRIPT.ranks_bought() == 0 and NEST_SCRIPT.chosen_lean() == "", "empty probe_ranks clears forced ranks and lean")
 

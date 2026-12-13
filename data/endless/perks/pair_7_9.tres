@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_7_9"
+title = "Growing Pains"
+text = "Each third birth starts a short count. Keep the litter close until it ends, then the oldest young charge once together."
+source = "Combination"
+tier = 2
+parents = Array[String](["Black Mother", "Ossuary Clock"])

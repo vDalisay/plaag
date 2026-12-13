@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "second_helping"
+source = "Colony"
 title = "Second Helping"
 text = "Wait 0.1 s less between meals."
 tier = 1

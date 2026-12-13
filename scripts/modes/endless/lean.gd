@@ -1,16 +1,17 @@
 extends RefCounted
-## What this run favours, and never says. Two families come more often and one
-## less, rolled from the seed; the General ones belong to every run alike and are
-## neither. What the player takes in the street (a Landmark, an Altar, a Trophy)
-## pulls its family a little further for the rest of the run.
-
+## Street and band flavour stays tied to the original five environments.
+const Sources := preload("res://scripts/modes/endless/sources.gd")
+const CLIMATE := {"Rat Wheel":"Frenzy", "Great Crow":"Carrion", "Great Bubo":"Contagion",
+	"Maw King":"Glutton", "Living Tide":"Brood", "Drowned God":"Contagion",
+	"Bell Foundry":"Carrion", "Black Mother":"Brood", "Hellmouth":"Glutton",
+	"Ossuary Clock":"Frenzy", "Plague Ship":"Carrion"}
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
 const LIKED := Vector2(1.5, 1.8)
 const SPARED := Vector2(0.4, 0.7)
 const LEAST := 0.4
-const MOST := 2.6
-const GENERAL := "General"
+const MOST := 3.5
+const GENERAL := "Colony"
 ## A family's people come out more often where the run leans its way.
 const BANDS := {
 	"market": "Brood", "pilgrims": "Contagion", "flagellants": "Carrion", "mob": "Frenzy", "guards": "Glutton",
@@ -39,13 +40,13 @@ var rolled := {}
 var pulled := {}
 
 
-func roll(catalog: Dictionary, town_seed: int) -> void:
+func roll(_catalog: Dictionary, town_seed: int) -> void:
 	families.clear()
 	rolled.clear()
 	pulled.clear()
-	for perk: PerkDef in catalog.values():
-		if perk.archetype != GENERAL and not families.has(perk.archetype):
-			families.append(perk.archetype)
+	for family: String in Sources.NAMES:
+		if Sources.unlocked(family):
+			families.append(family)
 	families.sort()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([town_seed, "lean"])
@@ -55,26 +56,15 @@ func roll(catalog: Dictionary, town_seed: int) -> void:
 		var other: String = order[i]
 		order[i] = order[j]
 		order[j] = other
-	liked.assign(order.slice(0, 2))
-	spared = order[-1] if order.size() > 2 else ""
-	for family in liked:
-		rolled[family] = dice.randf_range(LIKED.x, LIKED.y)
-	if spared != "":
-		rolled[spared] = dice.randf_range(SPARED.x, SPARED.y)
-	# The Nest's Starting Lean: pulls the chosen Archetype into the favoured pair
-	# and raises its starting weight; does nothing at rank 0.
+	liked.assign(order.slice(0, 3))
+	spared = ""
 	var chosen := Nest.chosen_lean()
-	if chosen != "" and families.has(chosen):
-		if spared == chosen:
-			rolled.erase(spared)
-			spared = ""
-		if liked.has(chosen):
-			liked.erase(chosen)
-		elif liked.size() >= 2:
-			var dropped: String = liked.pop_back()
-			rolled.erase(dropped)
-		liked.insert(0, chosen)
-		rolled[chosen] = clampf(LIKED.y + Nest.boost("lean"), LIKED.x, MOST)
+	if families.has(chosen):
+		liked.erase(chosen)
+		liked.push_front(chosen)
+		liked.resize(3)
+	for family in liked:
+		rolled[family] = dice.randf_range(LIKED.x, LIKED.y) * (1.0 + Nest.boost("lean") if family == chosen else 1.0)
 
 
 func of(family: String) -> float:
@@ -87,14 +77,18 @@ func pull(family: String, by: float) -> void:
 
 
 func band(kind: String) -> float:
-	return sqrt(of(BANDS.get(kind, GENERAL)))
+	for family in liked:
+		if CLIMATE[family] == BANDS.get(kind, GENERAL):
+			return sqrt(of(family))
+	return 1.0
 
 
 ## The streets this run is built of: a liked family's own twice over, from
 ## whichever Area's streets `all` are.
 func streets(all: Array) -> Array:
 	var out := all.duplicate()
-	for family in liked:
+	for source in liked:
+		var family: String = CLIMATE[source]
 		if STREETS.has(family) and all.has(STREETS[family]):
 			out.append(STREETS[family])
 		elif HARBOUR_STREETS.has(family) and all.has(HARBOUR_STREETS[family]):

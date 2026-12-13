@@ -202,7 +202,7 @@ func mark_of(about: String) -> String:
 	if about == "":
 		return ""
 	if scene.perks.has(about):
-		return Emblems.EMBLEMS[about][0][0] if Emblems.EMBLEMS.has(about) else Sign.emblem_of(scene.perks[about].archetype)[0][0]
+		return Emblems.EMBLEMS[about][0][0] if Emblems.EMBLEMS.has(about) else Sign.emblem_of(scene.perks[about].source)[0][0]
 	return Sign.emblem_of(about)[0][0]
 
 
@@ -212,7 +212,7 @@ func reward_print(reason: String, about: String) -> Dictionary:
 	if about == "" or not figures:
 		return {}
 	if reason == "Exterminator" and scene.perks.has(about):
-		var family: String = scene.perks[about].archetype
+		var family: String = scene.perks[about].source
 		return {"board": Sign.print_of("trophy", about, Emblems.EMBLEMS.get(about, Sign.emblem_of(family)))}
 	if reason == "Landmark":
 		return {"board": Sign.print_of("prize", about, Sign.emblem_of(about))}
@@ -440,7 +440,7 @@ func _keep(s: Site, gap: float, delta: float) -> void:
 		s.sent = true
 		s.awake = true
 		s.total = KEEPER_COUNT
-		s.band = _band("keepers", s, FAMILY_ROLES.get(s.family, ["carpenter"]), 0.62)
+		s.band = _band("keepers", s, FAMILY_ROLES.get(scene.lean.CLIMATE.get(s.family, s.family), ["carpenter"]), 0.62)
 		_recruit(s, s.total)
 	if gap > radius(s) * 3.0:
 		_fail(s, "Keepers scattered")
@@ -579,7 +579,7 @@ func _hold(s: Site, gap: float, delta: float) -> void:
 
 ## Perks of a family an Altar could give now.
 func _offers(family: String) -> Array:
-	return scene.shuffled(func(perk: PerkDef) -> bool: return perk.archetype == family and not perk.cursed)
+	return scene.shuffled(func(perk: PerkDef) -> bool: return perk.source == family and not perk.cursed)
 
 
 # ------------------------------------------------------------------ the Bonfire
@@ -641,7 +641,6 @@ func _collect(s: Site) -> void:
 	if s.kind == "landmark":
 		landmark_at = s.at
 		scene.rerolls += 1
-		scene.lean.pull(s.family, scene.LANDMARK_PULL)
 		scene.requests.append("Landmark:" + s.family)
 		_done(s)
 		return
@@ -1041,8 +1040,8 @@ func quest_line() -> String:
 	match s.kind:
 		"landmark":
 			if s.sent:
-				return "Kill the keepers   %d / %d" % [s.shown, KEEPER_COUNT]
-			return "Stand in the ring   %.1f / 2 s" % (2.0 * s.progress)
+				return "%s   ·   Kill the keepers   %d / %d" % [s.family, s.shown, KEEPER_COUNT]
+			return "%s more likely here   ·   Hold   %.1f / 2 s" % [s.family, 2.0 * s.progress]
 		"altar":
 			return "Hold %s   ·   Preview %s trades   ·   %d%%" % [UiKit.prompt("door"), s.family, floori(100 * s.progress)]
 		"bonfire":

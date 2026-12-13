@@ -107,6 +107,24 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 		next.going = 0.9
 
 
+## Open Wide pulls the same body and its two climbable halves home.
+func draw_meal(meal: Node3D, at: Vector3) -> void:
+	var move := at - meal.global_position
+	for list: Array in _batches.values():
+		for body: Body in list:
+			if not body.lies or body.meal != meal or body.generation != meal.generation:
+				continue
+			body.xf.origin += move
+			body.drawn_at = -1
+			for i in body.halves.size():
+				if colony.body_field:
+					colony.body_field.stamp(body.halves[i], -1.0)
+				body.halves[i] += move
+				if colony.body_field:
+					colony.body_field.stamp(body.halves[i], 1.0)
+			return
+
+
 func _process(delta: float) -> void:
 	_left -= delta
 	_gore = minf(4.0, _gore + GORE_PER_SECOND * delta)

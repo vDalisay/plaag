@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "breath"
+source = "Drowned God"
 title = "Ceaseless Breath"
 text = "Miasma pulses 0.22 s sooner."
 archetype = "Contagion"

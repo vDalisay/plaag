@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_lash"
+title = "Millwheel"
+text = "A second flail sweeps the opposite side. Both reach 6 m."
+source = "Rat Wheel"
+tier = 2
+prerequisite = "lash"
+upgrade_hook = "lash_evolved"
+archetype = "Frenzy"

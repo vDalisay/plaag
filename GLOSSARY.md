@@ -48,7 +48,7 @@ _Avoid_: Charge, attack mode, offensive stance, command, rally
 
 **Rage**:
 A meter the **Colony** fills by killing and Biting. With enough of it the player enrages the Colony: until the meter burns out, every **Adult** Bites harder and runs faster. Unlike **Surge**, Rage is spent.
-_Avoid_: Frenzy (an Archetype), fury, berserk
+_Avoid_: Frenzy (a former Perk family), fury, berserk
 
 **Miasma**:
 The **Lead Rat**'s own attack, unlocked as an upgrade: a ring of **Infection** that pulses outward from the Lead Rat and hits everyone it reaches.
@@ -177,23 +177,24 @@ The tier of a **Perk**, from Common through Uncommon and Rare to Legendary. A **
 An occasional discovery in an **Area**, guarded by a local foe. Defeating the guardian reveals a free prize, usually one **Perk**, sometimes a pair or a double stack. The player can spend **Adults** once to replace the prize at random.
 _Avoid_: Find, Trophy
 
-**Archetype**:
-A family of **Perks** in **Endless** that rewards a particular way of playing the **Colony**.
-_Avoid_: Class, specialization
+**Source**:
+The **Abomination** that owns a **Perk**. Shared **Colony** Perks are available to every build.
 
-**Evolution**:
-A named ability awakened for the rest of an **Endless** run by fully stacking one **Perk** and holding its partner.
-_Avoid_: Fusion, recipe upgrade
+**Upgrade**:
+A distinct higher-tier **Perk** that depends on a base ability. Trading away the base suspends the upgrade and its progress until the base returns.
+
+**Combination Perk**:
+A Rare **Perk** available after taking an active Perk from each of its two **Sources**. It counts toward neither transformation and sleeps while either parent is missing.
 
 **Abomination**:
-The first compatible pair of **Evolutions** transforms the **Colony** for the rest of an **Endless** **Run**. Each Run can awaken one Abomination. It grows with every death after it wakes and takes a further form at set counts.
+The first **Source** with four active stacks across two or more different **Perks** transforms the **Colony** immediately. One form wins for the entire **Run**, including later **Areas** and Altar trades. Its power grows with kills. Other Sources can still contribute Perks.
 
 **Plague Ship**:
-The **Abomination** of the Open Grave and the Dark Young: a galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, its crow's nest hurls rats and the Black Mother's **Cauls**, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
+A galley crewed by rats that sails the streets on a tide of rats with the **Lead Rat** at the helm. Its ram breaks houses, its oars are tails, its crow's nest hurls rats and the Black Mother's **Cauls**, and the rats breaking under its bow carry the **Crowd** along and heap it against the walls. It grows from a cog to a galley and then leads a fleet. **Surge** is full ahead, and letting go of it drops the anchor.
 _Avoid_: Boat, ghost ship, pirate ship
 
 **The Black Mother**:
-The **Abomination** of Dark Young and Powder Pups: a hill of black rope on goat legs, all mouths and lashing ropes, who walks beside the way the **Lead Rat** came while her young follow him in a herd. Every few seconds the herd closes into a ring and stamps the street flat. Whoever falls to her young is born among them, each kill they make births two **Pups**, and her black birth lies wet along the way she walked. Her herd grows with the dead. Her young also stand round the Ossuary Clock, climb out of open graves and lead the Dead Carts, and the **Plague Ship** hurls her **Cauls**.
+A hill of black rope on goat legs, all mouths and lashing ropes, who walks beside the way the **Lead Rat** came while her young follow him in a herd. Every few seconds the herd closes into a ring and stamps the street flat. Whoever falls to her young is born among them, each kill they make births two **Pups**, and her black birth lies wet along the way she walked. Her herd grows with the dead. Her young also stand round the Ossuary Clock, climb out of open graves and lead the Dead Carts, and the **Plague Ship** hurls her **Cauls**.
 _Avoid_: Danse Macabre, Death, goat god, Shub-Niggurath
 
 **Dark Young**:
@@ -205,7 +206,7 @@ One of the **Black Mother**'s birth sacs: black, long, swollen with her young, h
 _Avoid_: Shroud, bundle, egg, sack
 
 **Hellmouth**:
-The **Abomination** of the Open Grave and the charging **Pups**: the beast's jaw of a painted doom, which opens in the street and heaves itself after the **Lead Rat**. Tongues of rats drag the **Crowd** into it, it chews houses down and it brings what it has swallowed up again as Pups. Smaller maws open round it, and in the end the street itself is a jaw that bites on a beat.
+The beast's jaw of a painted doom, which opens in the street and heaves itself after the **Lead Rat**. Tongues of rats drag the **Crowd** into it, it chews houses down and it brings what it has swallowed up again as Pups. Smaller maws open round it, and in the end the street itself is a jaw that bites on a beat.
 _Avoid_: Monster, mouth, portal
 
 **Sore**:
@@ -213,11 +214,11 @@ A swelling that comes up out of an **Endless** street where the infected walk an
 _Avoid_: Mine, pustule, trap
 
 **Great Bubo**:
-The **Abomination** of Weeping Sores and any other street weapon. A mother **Sore** beats under the cobbles, every beat runs out through the veins and splits whatever is ripe, and each burst seeds two more. Boils grow on houses until they split, and the sick swell and burst over the next.
+A mother **Sore** beats under the cobbles, every beat runs out through the veins and splits whatever is ripe, and each burst seeds two more. Boils grow on houses until they split, and the sick swell and burst over the next.
 _Avoid_: Plague heart, tumour
 
 **The Drowned God**:
-The **Abomination** of What Is in the Well and any of Tail Flail, Open Grave, Dark Young or Powder Pups. The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
+The street sinks into black water wherever the **Lead Rat** goes, all but the ground under it. Limbs rise round it, slam in lines, sweep crowds and pull houses under, small ones drag people down, and whoever its eye rests on becomes a Cultist. **Surge** brings every limb down at once, the way the Lead Rat is heading.
 _Avoid_: Kraken, Cthulhu, sea monster
 
 **Limb**:
@@ -284,7 +285,7 @@ A **Perk** of any **Rarity** whose benefit comes with a lasting drawback the pla
 _Avoid_: Lunar item
 
 **Landmark**:
-A notable place in an **Area** that shows its **Archetype** from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player can choose from a free hand or spend **Adults** on a stronger offer.
+A notable place in an **Area** that shows its **Source** from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player can choose from a free hand or spend **Adults** on a stronger offer.
 _Avoid_: Checkpoint, shrine, waypoint
 
 **Signature quest**:
@@ -299,11 +300,11 @@ The most any **Run** has come to in time, **Death Toll**, **Colony** at its heig
 _Avoid_: High score, record
 
 **Lean**:
-What an **Endless** run secretly favours: two **Archetypes** come more often and one less often, differently each run. It is never shown.
+Three unlocked **Sources** appear more often during a **Run**. Starting Lean lets the player choose one favourite in the Nest. The set persists across **Areas**.
 _Avoid_: Seed, bias, strain
 
 **Rat Altar**:
-A place in an **Endless** street where the player can inspect a trade and give up **Adults** and one held **Perk** for a Perk of the altar's **Archetype**.
+A place in an **Endless** street where the player can inspect a trade and give up **Adults** and one held **Perk** for a Perk of the altar's **Source**.
 _Avoid_: Trade shrine, printer, shop
 
 **Plague Bonfire**:
@@ -323,15 +324,15 @@ A street ability in **Endless**: a rank of the **Colony**'s own Adults rushes ah
 _Avoid_: Wave, charge
 
 **The Living Tide**:
-The **Abomination** of The Press and any other street ability. The whole **Colony** rears into one breaking wave of rats as wide as the street, which carries the **Crowd** along. How large it is comes from how many rats there are, and **Surge** throws it.
+The whole **Colony** rears into one breaking wave of rats as wide as the street, which carries the **Crowd** along. How large it is comes from how many rats there are, and **Surge** throws it.
 _Avoid_: Tsunami, rat wave
 
 **Glutton**:
-The **Archetype** that feeds the **Colony** to the **Lead Rat**: he devours Pups and then Adults and grows, and the Colony shrinks.
+A **Maw King** build with Cannibal feeds the **Colony** to the **Lead Rat**. With this choice, he devours Pups and then Adults and grows, and the Colony shrinks.
 _Avoid_: Solo build, king build
 
 **The Maw King**:
-The **Abomination** of both **Glutton** street abilities: the **Lead Rat** as one monstrous rat who fights for himself.
+The **Lead Rat** as one monstrous rat who fights for himself.
 _Avoid_: Giant (those are the fed great rats), Rat King
 
 **Gnawed Foundations**:
@@ -381,11 +382,11 @@ The story told in woodcut before the first run, following the **Starstone**: one
 _Avoid_: Intro, cutscene, story mode
 
 **Murder**:
-The crows that serve the **Colony** in an **Endless** run: they dive on people, blind them, carry the plague from roof to roof and eat the dead. Crows are the **Starstone**'s eyes.
+The crows that serve the **Colony** in an **Endless** run: they dive on people, blind them, carry the plague from roof to roof and eat the dead. Carrion Call summons one, two, then four birds. Each dives every two seconds. A fourth pick commits the flock to four explosive divers or eight full-strength birds.
 _Avoid_: Flock, birds, crow swarm
 
 **Great Crow**:
-The **Abomination** of a Crow **Evolution** and one of a few others: the **Murder** gathered into one great crow wheeling over the **Lead Rat**, growing from a flock to a great crow to a sky that blacks out the page. **Surge** sends it diving down the street the Lead Rat faces.
+The **Murder** gathered into one great crow wheeling over the **Lead Rat**, growing from a flock to a great crow to a sky that blacks out the page. **Surge** sends it diving down the street the Lead Rat faces. Dive-bombers end this flight with one blast. Sky Swarm follows with a delayed pass.
 _Avoid_: Raven, bird boss
 
 **Executioner**:

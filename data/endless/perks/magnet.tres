@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "magnet"
+source = "Colony"
 title = "Bone Magnet"
 text = "Scraps drift from 4 m farther away."
 archetype = "General"

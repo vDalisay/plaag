@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "muster"
+source = "Living Tide"
 title = "Muster"
 text = "12 Pups at once. Every Blight brings one Pup more for every 40 rats you have."
 tier = 1

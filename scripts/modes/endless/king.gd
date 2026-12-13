@@ -45,6 +45,7 @@ var _lumps: Array[Dictionary] = []
 var _kicks := [99, 99, 99]
 var _hop := 0.0
 var _blade: Array[ShaderMaterial] = []
+var _stencil: ShaderMaterial
 
 
 ## Cut off the main thread as soon as the first Perk of his is on offer.
@@ -102,7 +103,6 @@ func _ready() -> void:
 	if "figure" in scene:
 		if scene.figure:
 			scene.figure.hide()
-			scene.figure.process_mode = PROCESS_MODE_DISABLED
 		scene.figure = self
 	lead.died.connect(func() -> void: _died = 0.0)
 	lead.hurt.connect(func(_left: float) -> void: logic.wobble())
@@ -145,6 +145,7 @@ func _outline() -> ShaderMaterial:
 		return null
 	var mask := ShaderMaterial.new()
 	mask.shader = load(MASK)
+	_stencil = mask
 	mask.render_priority = 7
 	var last := mask
 	for ring in 2:
@@ -464,6 +465,12 @@ func _kick(fed: Vector3) -> void:
 ## Ink as thick as his size asks, towards the page as far as a house is high.
 func _wear(f: float, scl: float) -> void:
 	var lift := lerpf(0.5, 14.0, smoothstep(1.1, 1.8, size))
+	# Keep the stencil in front of the lifted skin. Losing it fills the
+	# silhouette with the red outer pass, especially over a downed Elite.
+	if _stencil:
+		_stencil.set_shader_parameter("lift", lift + 0.05)
+	for edge in _blade:
+		edge.set_shader_parameter("lift", lift + 0.05)
 	for m in _inks:
 		m.set_shader_parameter("lift", lift)
 		if m.has_meta(&"width"):

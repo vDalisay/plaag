@@ -150,6 +150,8 @@ func _surge(delta: float, s: float) -> void:
 	if before < ANCHOR_FLIGHT and anchor >= ANCHOR_FLIGHT:
 		var wide: float = (3.6 + 1.6 * s) * arms.reach()
 		var struck: int = arms._sweep(anchor_at, wide, power() * 7.0, "anchor", 0, 15.0)
+		if titan.signature() and "pairs" in scene and scene.pairs:
+			scene.pairs.draw_wake(bow(), forward(), s)
 		if arms.figures:
 			arms.InkEffects.mark(scene.get_tree(), &"crack", anchor_at, yaw, wide * 0.5, 4.0)
 			arms.InkEffects.play(scene.get_tree(), &"endless_crater", anchor_at, Vector3.ZERO, wide)

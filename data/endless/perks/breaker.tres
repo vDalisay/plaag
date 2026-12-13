@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "breaker"
+source = "Colony"
 title = "Cleanse Breaker"
 text = "Each Bite adds +0.6 Infection rate against Cleanse."
 tier = 1

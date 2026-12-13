@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "crow_call"
+source = "Great Crow"
 title = "Carrion Call"
-text = "Crows of the Murder wheel over the Lead Rat and dive on people for 24 Infection per stack."
+text = "One crow dives every 2 s. Two crows at rank II, four at III. Aim Surge to focus them. Pick a flight at IV."
 archetype = "Carrion"
-partner = "crow_wings"
-evolution = "The Murder Dives"
-evolved_text = "The Murder dives in black volleys. Each swoop strikes a tight knot of the Crowd and rattles the roofs."
-evolved_hook = "crow_call_evolved"
 max_stacks = 3
 effects = {"crow_call": 1}

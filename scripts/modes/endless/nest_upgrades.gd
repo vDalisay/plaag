@@ -40,7 +40,7 @@ const UPGRADES := {
 	"wide_hand": ["heap", "Wide Hand", "Each hand offers another Perk.", ["+1 Perk per hand", "+2 Perks per hand"]],
 	"grasp": ["heap", "Grasp", "Choose one from a wider Blight hand.", ["+1 Blight option", "+2 Blight options"]],
 	"lock": ["heap", "Lock", "Hold one offered Perk for the next hand.", ["Lock 1 Perk"]],
-	"lean": ["heap", "Starting Lean", "Favour a chosen Archetype from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
+	"lean": ["heap", "Starting Lean", "Favour one unlocked Abomination from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],
 	"revival": ["ossuary", "Revival", "The Lead Rat rises once from death.", ["Once, at half its wounds"]],
 	"unlock_danse": ["ossuary", "The Black Mother", "Her herd may wake in a Run.", ["Unlocks Abomination"]],
@@ -130,7 +130,14 @@ const OLD_TO_NEW := {
 ## Marks a save whose old Nest has been turned into boosts.
 const MIGRATED := "nest_stats"
 ## Archetypes the Starting Lean upgrade can favour (matches lean.gd).
-const ARCHETYPES: Array[String] = ["Brood", "Carrion", "Contagion", "Frenzy", "Glutton"]
+const ARCHETYPES: Array[String] = ["Rat Wheel", "Great Crow", "Great Bubo", "Maw King", "Living Tide", "Drowned God", "Bell Foundry", "Black Mother", "Hellmouth", "Ossuary Clock", "Plague Ship"]
+
+static func choices_open() -> Array[String]:
+	var result := ARCHETYPES.slice(0, 7)
+	for i in 4:
+		if rank(["unlock_danse", "unlock_hellmouth", "unlock_clock", "unlock_ship"][i]) > 0:
+			result.append(ARCHETYPES[i + 7])
+	return result
 ## Key in Run.mode_progress holding the chosen Starting Lean Archetype ("" = none).
 const LEAN_KEY := "lean_archetype"
 
@@ -243,12 +250,12 @@ static func chosen_lean() -> String:
 	var prog := _progress()
 	if prog.has(LEAN_KEY):
 		var saved := str(prog[LEAN_KEY])
-		return saved if ARCHETYPES.has(saved) else ""
+		return saved if choices_open().has(saved) else ""
 	return ARCHETYPES[0]
 
 
 static func set_lean(archetype: String) -> void:
-	if archetype != "" and not ARCHETYPES.has(archetype):
+	if archetype != "" and not choices_open().has(archetype):
 		return
 	forced_lean = ""
 	var run := _run()
@@ -262,7 +269,7 @@ static func set_lean(archetype: String) -> void:
 ## Cycles the chosen Starting Lean Archetype through ARCHETYPES and "" (off).
 static func cycle_lean(step := 1) -> String:
 	var choices: Array[String] = [""]
-	choices.append_array(ARCHETYPES)
+	choices.append_array(choices_open())
 	var idx := choices.find(chosen_lean())
 	if idx < 0:
 		idx = 0

@@ -71,7 +71,7 @@ func mass() -> float:
 
 
 func power() -> float:
-	return 60.0 * arms.effects.amount("press") * arms.scale_damage() * (1.0 + 0.0022 * mass()) * (1.0 + 0.12 * titan.stage)
+	return 60.0 * maxf(1.0, arms.effects.amount("press")) * arms.scale_damage() * (1.0 + 0.0022 * mass()) * (1.0 + 0.12 * titan.stage)
 
 
 ## Six metres wide with the first thirty rats and as wide as any street with all.
@@ -128,6 +128,10 @@ func _rear(by_surge: bool) -> void:
 	heading = scene._colony.surge_heading() if by_surge else _thickest()
 	_measure()
 	var sizes: Array = SIZES[CRESTS[titan.stage] - 1]
+	if titan.signature():
+		# The page has room for three moving ranks. At full size strengthen
+		# the two following ranks instead of taking more rats off the crest.
+		sizes = SIZES[sizes.size()] if sizes.size() < 3 else [1.0, 0.78, 0.62]
 	_share = SHARES[sizes.size() - 1]
 	crests.clear()
 	for k in sizes.size():

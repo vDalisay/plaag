@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "hardy"
+source = "Colony"
 title = "Hardy Pelt"
 text = "Adults withstand another hit."
 archetype = "General"

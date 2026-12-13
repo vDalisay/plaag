@@ -12,6 +12,28 @@ const LEAD_THROW := 1.1         # metres, however hard
 const SEEN := 26.0              # from the Lead Rat
 
 
+## Measure from the blow, not the caster. A close miss has weight too.
+static func shake(lead: Node3D, at: Vector3, strength: float) -> void:
+	if not is_instance_valid(lead) or DisplayServer.get_name() == "headless":
+		return
+	var gap := lead.global_position - at
+	gap.y = 0.0
+	var near := 1.0 - smoothstep(1.0, 18.0, gap.length())
+	if near > 0.0:
+		# FollowCamera applies the player's shake setting and reduced motion.
+		GameFeel.shake_camera(lead.get_tree(), strength * near)
+
+
+## One contact per blow, even for a volley of simultaneous impacts. Reuse
+## the sideways dust and stone chips without printing another danger area.
+static func land(lead: Node3D, at: Vector3, strength: float, ahead := Vector3.ZERO) -> void:
+	if not is_instance_valid(lead) or DisplayServer.get_name() == "headless":
+		return
+	shake(lead, at, strength)
+	if lead.global_position.distance_squared_to(at) <= SEEN * SEEN:
+		InkEffects.play(lead.get_tree(), &"giant_land", at, ahead, 1.1 + strength * 3.0)
+
+
 ## Of the Colony, at the most, for a blow `core` metres wide.
 static func share(core: float) -> float:
 	return clampf(0.03 + 0.025 * core, LEAST, MOST)
@@ -79,7 +101,11 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	var weight := clampf((ring - 1.6) / 4.2, 0.0, 1.0)
 	InkEffects.play(tree, &"foe_blow", at, ahead, core, dead.size())
 	if weight > 0.05:
-		GameFeel.shake_camera(tree, 0.10 + 0.42 * weight)
-	if weight > 0.3:
+		var kick := 0.10 + 0.48 * weight
+		if half > 0.0 and weight > 0.3:
+			land(lead, at + ahead * core * 0.7, kick, ahead)
+		else:
+			shake(lead, at, kick)
+	if weight > 0.3 and away < ring + 5.0:
 		GameFeel.hitstop(tree, 0.03 + 0.06 * weight, 0.15, 1)
 	return dead.size()

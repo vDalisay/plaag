@@ -133,12 +133,15 @@ static func exercise(flow: Node, town: Node) -> void:
 	expected_rats = town._colony.sim.rat_count()
 	# The King's signet, once taken, rides with the run until the Hanged King's tree.
 	town.signet.carried = true
-	# Walk on must replay a complete recipe without restoring the Altar tribute.
+	# Walk on must restore a purchased upgrade without restoring the Altar tribute.
 	town.grant_perk("swift")
 	town.rites.Forsaking.give_up(town, "swift")
 	town.grant_perk("miasma")
 	for i in 7:
 		town.grant_perk("plague_bearers")
+	town.grant_perk("upgrade_plague_bearers")
+	var favourites: Array = town.lean.liked.duplicate()
+	var winner: String = town.abomination
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
 	flow.check(harbour != null and harbour != town and str(harbour.get("area_id")) == "harbour",
@@ -155,7 +158,7 @@ static func exercise(flow: Node, town: Node) -> void:
 	await flow.get_tree().physics_frame
 
 	flow.check(not harbour.stacks.has("swift") and harbour.effects.amount("black_fog") == 1
-			and harbour.rites.cost(PerkDef.Tier.RARE) == 8,
+			and harbour.rites.cost(PerkDef.Tier.RARE) == 8 and harbour.lean.liked == favourites and harbour.abomination == winner,
 		"Walk on keeps Black Fog, leaves the tribute behind and resets Rare prices")
 	var h_rats: int = harbour._colony.sim.rat_count()
 	var h_rend: int = int(harbour.stacks.get("rend", 0))

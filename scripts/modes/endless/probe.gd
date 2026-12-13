@@ -590,16 +590,11 @@ func _ready() -> void:
 				build = pair[0]
 	preview = preview or args.has("--preview-build")
 	portrait = args.has("--portrait")
-	if game.Abominations.PAIRS.has(build):
-		var pair: Array = game.Abominations.PAIRS[build]
-		for base in pair.slice(0, 2):
-			plan.append(base)
-			plan.append(game.perks[base].partner)
+	if game.Abominations.FORMS.has(build):
+		plan.assign(game.sources.sample(build))
 		if preview:
 			for id in plan:
-				var count: int = game.perks[id].max_stacks if game.perks[id].partner != "" else 1
-				for i in count:
-					game._chosen(id)
+				game._chosen(id)
 
 	if build != "" and not PRIORITIES.has(build) and build != "scattered" and plan.is_empty():
 		push_error("Unknown Endless probe build: " + build)
@@ -670,14 +665,7 @@ func shot(id: String) -> void:
 ## before seeing a hand, independent of the run's family roll.
 func forced_row(town_seed: int) -> String:
 	var rows: Array = game.Abominations.rows(game.perks)
-	var forms: Array[String] = []
-	for row: String in rows:
-		var form: String = game.Abominations.form_of(row)
-		if not forms.has(form):
-			forms.append(form)
-	var wanted := forms[posmod(town_seed - 1, forms.size())]
-	var ways := rows.filter(func(row: String) -> bool: return game.Abominations.form_of(row) == wanted)
-	return ways[posmod(hash([town_seed, 5]), ways.size())]
+	return rows[posmod(town_seed - 1, rows.size())]
 
 
 func _pick_score(card: PerkDef) -> int:
@@ -686,25 +674,14 @@ func _pick_score(card: PerkDef) -> int:
 	if policy == "follow":
 		return _follow_score(card)
 	if not plan.is_empty():
-		var index := plan.find(card.id)
-		if index >= 0 and index % 2 == 1 and game.stacks.has(card.id):
-			return 0  # one partner is enough
-		if index >= 2 and not game.perks[plan[0]].awake(game.stacks):
-			var after: Dictionary = game.stacks.duplicate()
-			after[card.id] = int(after.get(card.id, 0)) + 1
-			if game.perks[plan[2]].awake(after) and game.Abominations.PAIRS.values().any(func(row: Array) -> bool: return row[0] == plan[2] and row[1] == plan[0]):
-				return -20  # the mirror recipe belongs to the other form
-		if index >= 0:
-			return 100 - index
-		if card.cursed:
-			return -30
-		if PerkDef.recipe_among(game.recipes, card.id, game.Abominations.WEAPONS):
-			return -10
-		return 4 if card.id in ["heart", "skin", "regen", "tithe", "heel"] else 0
+		var favourite: String = game.perks[plan[0]].source
+		if card.source == favourite:
+			return 100 if plan.has(card.id) else 70
+		return -30 if card.cursed else (4 if card.source == "Colony" else 0)
 	if build == "scattered":
 		var invested := 0
 		for held in game.stacks:
-			if game.perks[held].archetype == card.archetype:
+			if game.perks[held].source == card.source:
 				invested += int(game.stacks[held])
 		return -10 * invested - int(game.stacks.get(card.id, 0))
 	var priority: Array = PRIORITIES.get(build, ["skin", "heart", "miasma", "regen", "carrion", "brood", "swift", "gnaw", "wisp"])
@@ -713,25 +690,11 @@ func _pick_score(card: PerkDef) -> int:
 		return 30 - index
 	return 5 if card.archetype.to_lower() == build else 0
 
-## How far towards an Evolution, 0 to 1.
-func _share(recipe: PerkDef, held: Dictionary) -> float:
-	return (minf(recipe.max_stacks, float(held.get(recipe.id, 0))) + float(held.has(recipe.partner))) / (recipe.max_stacks + 1.0)
-
-## The card that brings the furthest recipe on, a street weapon's before another's.
 func _follow_score(card: PerkDef) -> int:
-	var recipe: PerkDef = game._open_recipe(card.id)
-	if recipe and not recipe.awake(game.stacks) and int(game.stacks.get(card.id, 0)) < maxi(1, card.max_stacks if card.id == recipe.id else 1):
-		var weapon: bool = recipe.id in game.Abominations.WEAPONS
-		return (40 if weapon else 12) + roundi(50.0 * _share(recipe, game.stacks)) - (8 if weapon and card.id != recipe.id and not game.stacks.has(recipe.id) else 0)
 	if card.cursed:
-		return 1
-	var family := 0
-	for held in game.stacks:
-		family += int(game.perks[held].archetype == card.archetype)
-	return 6 + mini(family, 5)
+		return -20
+	return 6 + 12 * int(game.sources.count.get(card.source, 0)) + int(not game.stacks.has(card.id))
 
-## Where a player would walk now: to what lies in the street, to whoever wears
-## something near by, and to a place. One who forces a build passes others by.
 func _aim(p: Vector3) -> Vector3:
 	var rites: Node3D = game.rites
 	near_site = null
@@ -751,7 +714,7 @@ func _aim(p: Vector3) -> Vector3:
 		if s.kind == "altar" and (game._colony.adult_count < rites.cost() or rites.Forsaking.givable(game).is_empty()):
 			continue
 		var far: float = s.at.distance_to(p)
-		if policy == "force" and plan.any(func(id: String) -> bool: return game.perks[id].archetype == s.family):
+		if policy == "force" and plan.any(func(id: String) -> bool: return game.perks[id].source == s.family):
 			far *= 0.55
 		if s.kind == "bonfire":
 			far *= 1.4
@@ -776,11 +739,10 @@ func _rite_pick(hand: Array, action: String) -> String:
 	for card: PerkDef in hand:
 		var score := _pick_score(card)
 		if action == "give" and int(game.stacks.get(card.id, 0)) == 1:
-			var recipe := PerkDef.recipe_in(game.recipes, card.id, game.stacks)
 			if plan.has(card.id):
 				score = 100
-			elif policy == "follow" and recipe and recipe.partner == card.id and game.stacks.has(recipe.id):
-				score = 40 + roundi(50.0 * _share(recipe, game.stacks))
+			elif policy == "follow" and game.sources.count.has(card.source):
+				score = 40
 		if score < least:
 			least = score
 			worst = card.id
@@ -968,6 +930,8 @@ func _process(delta: float) -> void:
 			spent_rerolls += 1
 			choice_wait = 0.0
 			return
+		if pick == game.sources.FORK:
+			game.picker.crow_branch = "burst"
 		game.picker.select("" if best < 0 and not plan.is_empty() and not game.picker.skip.disabled else pick)
 		return
 	choice_wait = 0
@@ -1558,8 +1522,8 @@ func finish() -> void:
 	var evolutions := PackedStringArray()
 	for held in game.stacks:
 		var perk: PerkDef = game.perks[held]
-		if perk.awake(game.stacks):
-			evolutions.append(perk.evolution)
+		if game.sources.upgrades.has(held):
+			evolutions.append(perk.title)
 	var vigil: Dictionary = game.vigil.summary()
 	var sample := {
 		"area": game.area_id, "area_step": game.area_step,

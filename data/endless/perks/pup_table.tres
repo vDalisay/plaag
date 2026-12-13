@@ -5,7 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "pup_table"
-title = "Milk Teeth"
+source = "Black Mother"
+title = "First Supper"
 text = "Pups Feed on nearby Corpses to Mature sooner."
 archetype = "Brood"
 max_stacks = 1

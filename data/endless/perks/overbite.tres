@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "overbite"
+source = "Rat Wheel"
 title = "Overbite"
 text = "Every fourth Bite repeats on its victim. Each stack doubles repeat strength."
 tier = 1

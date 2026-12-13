@@ -23,6 +23,7 @@ var tune_dir := Vector3.RIGHT
 var tune_length := 13.0
 var width := 1.0
 var count_in := 0.0
+var note_sounded := false
 var turn := 1.0
 var peak_held := 0
 var strongest := 0
@@ -94,6 +95,7 @@ func advance(lead: Node3D) -> void:
 			zone = lane
 			sound(false, dancers.size() > 3)
 			count_in = 0.0
+			note_sounded = false
 		"note":
 			stop_music()
 			beat_count += 1
@@ -106,7 +108,7 @@ func advance(lead: Node3D) -> void:
 			enter("walk", 1.7)
 
 
-func during(delta: float, _lead: Node3D) -> void:
+func during(delta: float, lead: Node3D) -> void:
 	count_in -= delta
 	if count_in > 0.0:
 		return
@@ -122,6 +124,9 @@ func during(delta: float, _lead: Node3D) -> void:
 		music_to = music_from + tune_dir * tune_length
 		var end := music_from.lerp(music_to, minf(1.0, t * 1.9))
 		# Let the fixed aim pose and the full lane read before the first capture.
+		if t >= CAPTURE and not note_sounded:
+			note_sounded = true
+			Impact.land(lead, music_from, 0.22, tune_dir)
 		if t >= CAPTURE and colony and dancers.size() < MOST:
 			dancers.append_array(colony.sim.lure_adults(music_from, end, width, mini(2, MOST - dancers.size())))
 			peak_held = maxi(dancers.size(), peak_held)

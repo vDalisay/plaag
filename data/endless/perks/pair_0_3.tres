@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_0_3"
+title = "Gristle Ring"
+text = "After a meal, the next tight turn throws one ring of bone chips out from the Lead Rat. Feed on the edge before turning in."
+source = "Combination"
+tier = 2
+parents = Array[String](["Rat Wheel", "Maw King"])

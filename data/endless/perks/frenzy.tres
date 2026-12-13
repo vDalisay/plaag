@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "frenzy"
+source = "Hellmouth"
 title = "Ravenous Frenzy"
 text = "Finishing a Corpse speeds Bites for 3 s per stack."
 tier = 1

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "carts"
+source = "Bell Foundry"
 title = "Dead Carts"
 text = "A cart comes for the dead. Mourners run after it, and at fourteen bodies it tips over and bursts. Each stack adds a cart."
 tier = 1

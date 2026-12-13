@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_pounce"
+title = "Kingfall"
+text = "He leaps farther, and the street goes on breaking outward."
+source = "Maw King"
+tier = 2
+prerequisite = "pounce"
+upgrade_hook = "pounce_evolved"
+archetype = "Glutton"

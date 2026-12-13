@@ -32,6 +32,10 @@ var dial_origin := Vector3.ZERO
 var dial_angle := 0.0
 var toll_radius := 4.5
 var midnight_count := 0
+var _stored_beat := false
+var _holding := false
+var _guard_pup := -1
+var _guard_check := 0.0
 var loose := 0
 const WHEEL_PERIOD := 2.8
 const WHEEL_SPIN := 0.78
@@ -102,6 +106,10 @@ func girth() -> float:
 	return _girth
 
 
+func signature() -> bool:
+	return "sources" in scene and scene.sources != null and scene.sources.owns_signature()
+
+
 func tick(delta: float, strike: bool) -> void:
 	since += delta
 	var want := minf(GIRTH_MAX, 1.15 + 0.095 * sqrt(float(kills)) + 0.12 * stage)
@@ -126,7 +134,7 @@ func _wheel_size() -> float:
 
 
 func _wheel_power() -> float:
-	return 22.0 * arms.effects.amount("lash") * arms.scale_damage() * (2.0 + scene._colony.adult_count * 0.18)
+	return 22.0 * maxf(1.0, arms.effects.amount("lash")) * arms.scale_damage() * (2.0 + scene._colony.adult_count * 0.18)
 
 
 func _wheel_hub(i: int) -> Vector3:
@@ -162,6 +170,12 @@ func _rat_wheel(delta: float) -> void:
 			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), size * maxf(0.12, scale), roll)
 		if strike:
 			arms._sweep(hub, size + 0.7, power, "lash", 0, 9.0 + size)
+	if signature():
+		var tooth: Vector3 = arms.hand(-angle, orbit + 1.4 * size)
+		if arms.figures:
+			draw_wheel(tooth, Vector3(-sin(angle), 0, -cos(angle)), 0.72 * size * maxf(0.12, scale), -roll)
+		if strike:
+			arms._sweep(tooth, 0.72 * size + 0.7, power * 0.68, "lash", 0, 7.0 + size)
 
 
 ## A wheel of rats, rolling along `dir`, leaned back so its face shows.
@@ -194,7 +208,7 @@ func _danse(delta: float, strike: bool) -> void:
 	var gap := 1.9 * size
 	angle = fmod(angle + delta * (1.9 + 0.2 * stage), TAU)
 	var drawing := floorf(arms.clock * 12.0)
-	var power: float = 24 * arms.effects.amount("march") * arms.scale_damage() * (1.0 + 0.1 * stage)
+	var power: float = 24 * maxf(1.0, arms.effects.amount("march")) * arms.scale_damage() * (1.0 + 0.1 * stage)
 	while _dancers.size() < count:
 		_dancers.append(lead.position)
 	for i in count:
@@ -216,6 +230,14 @@ func _danse(delta: float, strike: bool) -> void:
 	if drawing != _spread_at:
 		_spread_at = drawing
 		_spread(count, 1.75 * size)
+	# One guardian may enter the space otherwise kept clear around the Lead.
+	if signature() and "pairs" in scene and scene.pairs:
+		if since >= _guard_check:
+			_guard_check = since + 0.35
+			_guard_pup = scene.pairs.youngest()
+		if scene.pairs.is_pup(_guard_pup):
+			var ward: Vector3 = scene._colony.sim.rat_position(_guard_pup)
+			_dancers[0] = ward + lead.position.direction_to(ward) * 1.15
 	for i in count:
 		var pos := _dancers[i]
 		var a := angle * (1.0 if (i / files) % 2 == 0 else -1.0) + TAU * i / count
@@ -396,15 +418,17 @@ func _foundry(delta: float, strike: bool) -> void:
 			var tilt := Basis(Vector3.RIGHT, 0.75) * Basis(Vector3.BACK, floorf(swing * 6.0) / 6.0 * 0.75)
 			arms.figures.place("bell", Transform3D(tilt.scaled(Vector3.ONE * size), at + Vector3.UP * size * 0.55 - tilt.y * size * 0.35))
 		if strike:
-			arms._sweep(at, size * 1.05, 22 * arms.effects.amount("lash") * arms.scale_damage() * 2.0, "lash", 0, 9.0)
+			arms._sweep(at, size * 1.05, 22 * maxf(1.0, arms.effects.amount("lash")) * arms.scale_damage() * 2.0, "lash", 0, 9.0)
 		if ring and (toll + i) % _bells() == 0:
 			var wide: float = (4.5 + size * 1.25) * arms.reach()
-			arms._sweep(at, wide, 60.0 * arms.effects.amount("lash") * arms.scale_damage(), "bell", 0, 10.0)
+			arms._sweep(at, wide, 60.0 * maxf(1.0, arms.effects.amount("lash")) * arms.scale_damage(), "bell", 0, 10.0)
 			if arms.figures:
 				arms.InkEffects.play(get_tree(), &"endless_toll", at, Vector3.ZERO, wide)
 				GameFeel.shake_camera(get_tree(), 0.10 + 0.02 * size)
+			if signature():
+				arms.graves.open(at, 40 * arms.scale_damage(), 0, a, toll + 1)
 			for shot in 1 + stage + arms.tier() / 2:
-				arms.graves.dig(at, wide + 5.0, arms.effects.amount("mortar") * 40 * arms.scale_damage())
+				arms.graves.dig(at, wide + 5.0, maxf(1.0, arms.effects.amount("mortar")) * 40 * arms.scale_damage())
 
 
 # ------------------------------------------------------------------ The Ossuary Clock
@@ -418,8 +442,15 @@ func _hands() -> Array:
 func _clock(delta: float, strike: bool) -> void:
 	var length: float = 8.5 * pow(_girth, 0.62) * arms.reach()
 	angle = fmod(angle + delta * (1.7 + 0.12 * stage) / lerpf(1.0, arms.haste(), 0.5), TAU * 10.0)
-	var power: float = 36 * arms.effects.amount("march") * arms.scale_damage()
+	var power: float = 36 * maxf(1.0, arms.effects.amount("march")) * arms.scale_damage()
 	var hands := _hands()
+	if lead.surging and not _holding and _stored_beat and signature():
+		_stored_beat = false
+		var at: Vector3 = scene._colony.surge_center()
+		arms._sweep(at, toll_radius, power * 2.0, "hour", 1, 11.0)
+		if arms.figures:
+			arms.InkEffects.play(get_tree(), &"endless_crater", at, Vector3.ZERO, toll_radius)
+	_holding = lead.surging
 	for h in hands.size():
 		var reach: float = length * hands[h][0]
 		var a: float = floorf(angle * 8.0) / 8.0 * hands[h][1] if h == 1 else angle * hands[h][1]
@@ -494,7 +525,10 @@ func _midnight(delta: float) -> void:
 		var a := dial_angle + TAU * hour / DIAL
 		var point := dial_origin + Vector3(cos(a), 0, sin(a)) * radius
 		var dead: int = scene.director.dead_count
-		arms._sweep(point, toll_radius, 2 * 24 * arms.effects.amount("march") * arms.scale_damage(), "hour", 1, 11.0)
+		var before: int = arms.hits
+		arms._sweep(point, toll_radius, 2 * 24 * maxf(1.0, arms.effects.amount("march")) * arms.scale_damage(), "hour", 1, 11.0)
+		if before == arms.hits and signature():
+			_stored_beat = true
 		toll_radius = minf(9.0, toll_radius + 0.5 * (scene.director.dead_count - dead))
 		hour += 1
 		hour_left = 0.09

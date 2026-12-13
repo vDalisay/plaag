@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_2_5"
+title = "Fever Well"
+text = "Stand beside a sore or infected corpse to deepen one pool. Lead pursuers across its middle for a single upward strike."
+source = "Combination"
+tier = 2
+parents = Array[String](["Great Bubo", "Drowned God"])

@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "press"
+source = "Living Tide"
 title = "The Press"
 text = "Every 3.3 s a rank of your own rats rushes ahead, Bites for 26 Infection per stack and runs home. It is wider for every rat you have."
 archetype = "Brood"
-partner = "muster"
-evolution = "The Crush"
-evolved_text = "Three ranks, one on the heels of another. They shove the Crowd along and pile it against the walls."
-evolved_hook = "press_evolved"
 max_stacks = 3
 effects = {"press": 1}

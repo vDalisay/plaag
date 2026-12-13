@@ -446,6 +446,8 @@ func _strike() -> void:
 			var wide: float = (1.6 + 1.15 * lead.bulk + (1.6 if far else 0.0)) * _reach()
 			_blow(at, wide, _power(1.3 + 0.35 * stacks), "pounce", 12.0, 3)
 			_stun(at, wide * 1.5, 1.0, 6.0)
+			if awake() and arms.titan.signature():
+				_echo.append({"left": 0.12, "at": at + _aim * 1.35 * wide, "wide": wide * 0.72, "power": _power(0.95), "kind": "pounce", "print": true})
 			if king:
 				# Split the paving beyond the planted hands. Leave the body clear on the impact drawing.
 				var landing: Vector3 = at + _aim * lead.bulk * 0.8

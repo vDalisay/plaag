@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_2_7"
+title = "Fever Brood"
+text = "A newborn carries one sealed blister. Lead it through enemies and recall to rupture the blister harmlessly for the Pup."
+source = "Combination"
+tier = 2
+parents = Array[String](["Great Bubo", "Black Mother"])

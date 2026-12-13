@@ -492,8 +492,7 @@ func _open_expanded(i: int) -> void:
 	_expanded_index = i
 	_expanded_id = id
 	_expanded_opened_frame = Engine.get_process_frames()
-	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
-	_expanded_awake = recipe != null and recipe.awake(_stacks)
+	_expanded_awake = _run_game != null and _run_game.get("sources") != null and _run_game.sources.upgrades.has(id)
 	var key := "%s#%d" % [id, have]
 	_expanded_tex = _expanded_cache.get(key) as ImageTexture
 	_wait_expanded_task()
@@ -562,19 +561,8 @@ func _leaf_info(id: String, have: int) -> Dictionary:
 		"awakens": "",
 		"inspect": true,
 	}
-	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
-	if recipe != null:
-		var base := recipe.id == perk.id
-		var other_id: String = recipe.partner if base else recipe.id
-		if _perks.has(other_id):
-			var other: PerkDef = _perks[other_id]
-			info["need"] = recipe.max_stacks if base else 1
-			info["have"] = mini(have, int(info["need"]))
-			info["partner"] = other
-			info["partner_need"] = 1 if base else recipe.max_stacks
-			info["partner_have"] = mini(int(_stacks.get(other.id, 0)), int(info["partner_need"]))
-		if recipe.awake(_stacks):
-			info["awakens"] = recipe.evolution
+	if _run_game != null and _run_game.get("sources") != null and not _run_game.sources.active(id):
+		info.awakens = "Dormant"
 	return info
 
 
@@ -584,21 +572,14 @@ func _perk_notes(id: String) -> Array:
 		return []
 	var perk: PerkDef = _perks[id]
 	var lines: Array = [[perk.text, false]]
-	var recipe := PerkDef.recipe_in(_recipes, id, _stacks, true)
-	if recipe != null:
-		var base := recipe.id == perk.id
-		var other_id: String = recipe.partner if base else recipe.id
-		if recipe.awake(_stacks):
-			lines.append(["%s: %s" % [recipe.evolution, recipe.evolved_text], true])
-			if _run_game != null and is_instance_valid(_run_game) and _run_game.has_method("perk_progress"):
-				var prog: Dictionary = _run_game.call("perk_progress", id)
-				for path: Dictionary in prog.get("abominations", []):
-					if not bool(path.get("locked", false)) and int(path.get("have", 0)) >= int(path.get("need", 2)):
-						lines.append(["%s: %s" % [String(path.get("title", "")), String(path.get("text", ""))], true])
-						break
-		elif _perks.has(other_id):
-			var other: PerkDef = _perks[other_id]
-			lines.append(["With %s: %s" % [other.title, recipe.evolution], false])
+	if _run_game != null and _run_game.get("sources") != null:
+		var sources: RefCounted = _run_game.sources
+		var text: String = sources.describe(perk, sources.totals(_stacks))
+		if not sources.active(id):
+			text = "Dormant  ·  Restore " + (_perks[perk.prerequisite].title if perk.upgrade_hook != "" else " × ".join(perk.parents))
+		elif id == sources.FORK:
+			text = "Sky Swarm  ·  8 divers" if _run_game.crow_branch == "sky" else "Dive-bombers  ·  4 birds"
+		lines.push_front([text, true])
 	return lines
 
 

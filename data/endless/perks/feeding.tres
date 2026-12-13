@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "feeding"
+source = "Colony"
 title = "Colony Feeding"
 text = "Adults Feed on nearby Corpses."
 archetype = "Carrion"

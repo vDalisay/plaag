@@ -487,8 +487,8 @@ func won(kind := "archangel") -> void:
 	if kind == "archangel":
 		wins += 1
 		run_name = "The Broken Halo"
-		if game.abomination != "" and game.Abominations.PAIRS.has(game.abomination):
-			run_name = "%s and the Broken Halo" % game.Abominations.PAIRS[game.abomination][2]
+		if game.abomination != "" and game.Abominations.FORMS.has(game.abomination):
+			run_name = "%s and the Broken Halo" % game.Abominations.FORMS[game.abomination][2]
 		elif game.director.dead_count > 1000:
 			run_name = "The Thousand Graves"
 		Run.mode_progress["archangels_beaten"] = int(Run.mode_progress.get("archangels_beaten", 0)) + 1

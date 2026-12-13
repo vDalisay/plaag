@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "bell"
+source = "Bell Foundry"
 title = "Funeral Bell"
 text = "Deaths burst for +30 Infection and +3 m."
 tier = 2

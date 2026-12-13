@@ -87,7 +87,7 @@ func _let_go() -> void:
 
 func power() -> float:
 	var partner: float = maxf(maxf(arms.effects.amount("lash"), arms.effects.amount("mortar")), maxf(arms.effects.amount("march"), arms.effects.amount("runner")))
-	return 26.0 * (arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
+	return 26.0 * maxf(1.0, arms.effects.amount("deep") + maxf(partner, arms.effects.amount("pox"))) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
 
 
 func girth() -> float:
@@ -526,6 +526,8 @@ func shook(great: Great, k: int) -> void:
 		_lane(great, 0.55, 0.85, true)
 	elif k == 2:
 		_lane(great, 0.80, 1.05, true)
+	elif k == 3 and titan.signature():
+		_lane(great, 0.90, 0.12, true)
 
 
 func _lane(great: Great, from: float, to: float, mark: bool) -> void:

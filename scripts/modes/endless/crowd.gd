@@ -1406,7 +1406,16 @@ func _resolve(p: Person) -> void:
 					elif HarbourFolk.is_sailor(p):
 						swing_r = SWING_REACH * 1.25
 						swing_most = 3 if harbour.in_active_knot(p) else 2
+				# At close quarters the first street fighters leave an arm in
+				# reach. Count a counterbite only on a real hit to an Adult.
+				var reply := _counterbite(p, swing_r)
+				if reply > 0.0:
+					swing_most = 1
 				swings += Impact.boom(colony, p.aim, swing_r, swing_r * 2.0, 1.4, 0.0, swing_most)
+				if reply > 0.0 and p.state != Person.AWAY:
+					p.infection.bite(reply, 0.0)
+					if p.state == Person.AWAY:
+						return
 		Person.JAB:
 			if p.wait <= 0.0:
 				p.state = return_state(p)
@@ -1514,6 +1523,33 @@ func blind(p: Person, duration: float) -> bool:
 	elif p.state == Person.PANIC:
 		p.wait = 0.0
 	return fresh
+
+
+# Two connected blows and a normal Bite trade a fresh Adult for a Ratter.
+# The opening pressure fades out as ranked fighters arrive. No automatic
+# kill or remote retaliation on a miss, an armoured rank or a fleeing target.
+func _counterbite(p: Person, radius: float) -> float:
+	if p.band.ranked or p.band.plated or p.band.kind not in ["ratters", "mob", "sailors", "gravediggers", "pitchfork_levy", "peasant_levy"]:
+		return 0.0
+	var opening := 1.0 - smoothstep(2.6, 4.0, scene.director.town_minutes())
+	if opening <= 0.0 or p.position.distance_squared_to(p.aim) > 2.25:
+		return 0.0
+	var sim := colony.sim
+	if int(sim.query_crowd(p.aim, radius + 0.2)["count"]) == 0:
+		return 0.0
+	var nearest := radius * radius
+	var adult := false
+	for id in sim.rat_ids():
+		var d2 := p.aim.distance_squared_to(sim.rat_position(id))
+		if d2 <= nearest and sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN:
+			nearest = d2
+			adult = not sim.rat_is_pup(id)
+	if not adult:
+		return 0.0
+	# A counter catches the arm past a raised fork or torch.
+	var guard := 2.0 if p.prop in ["fork", "torch"] else 1.0
+	var gain := maxf(0.1, p.band.gain * curse * _area_health_mult())
+	return opening * guard * (47.5 + 0.25 * colony.synced_chunk) / gain
 
 
 ## A swing at followers: bounded each second, whoever asks.

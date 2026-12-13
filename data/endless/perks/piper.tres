@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "piper"
+source = "Great Crow"
 title = "Pied Piper"
 text = "Half again as many people come out, mobs and the Watch among them."
 tier = 2

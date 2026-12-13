@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "fang"
+source = "Bell Foundry"
 title = "Grave Teeth"
 text = "Each Bite adds twenty Infection."
 tier = 2

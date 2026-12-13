@@ -335,6 +335,7 @@ func _land_net(c: Dictionary) -> Dictionary:
 	rats_netted += caught_count
 	nets_landed += 1
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead, at, 0.26, heading)
 		Vfx.play(get_tree(), &"trap_snap", at, Vector3.ZERO, 1.45)
 
 	# A normal net that caught nothing snaps empty and retires (rewards dodging).

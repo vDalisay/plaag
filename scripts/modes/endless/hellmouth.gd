@@ -65,7 +65,7 @@ func _init(owner: Node) -> void:
 
 
 func power() -> float:
-	return 26.0 * (arms.effects.amount("mortar") + arms.effects.amount("runner")) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
+	return 26.0 * maxf(1.0, arms.effects.amount("mortar") + arms.effects.amount("runner")) * arms.scale_damage() * (1.0 + 0.1 * titan.stage)
 
 
 func main_size() -> float:
@@ -170,7 +170,10 @@ func _maw(maw: Maw, i: int, delta: float, strike: bool) -> void:
 			maw.retch_left = 0.05
 			for k in mini(2, maw.retch):
 				maw.retch -= 1
+				var before_launch: int = arms.flights.size()
 				arms._launch("pup", throat(maw) + Vector3(randf_range(-0.8, 0.8), 0.2, 0.4) * maw.size, power() * 0.85, 0)
+				if maw.retch == 0 and titan.signature() and arms.flights.size() > before_launch:
+					arms.flights[-1]["return_at"] = throat(maw)
 	if strike and open and maw.size > 0.3:
 		arms._sweep(throat(maw), 2.2 * maw.size * arms.reach(), power() * 1.4, "maw", 0, 2.0)
 	if open and posmod(Engine.get_process_frames() + i, 3) == 0:

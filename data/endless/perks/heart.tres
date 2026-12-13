@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "heart"
+source = "Colony"
 title = "Lead Rat Heart"
 text = "Gain two health and heal two."
 archetype = "General"

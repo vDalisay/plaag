@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "brood"
+source = "Colony"
 title = "Endless Brood"
 text = "Birth a Pup every two seconds per stack."
 tier = 2

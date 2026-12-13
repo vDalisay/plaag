@@ -86,6 +86,8 @@ func _safe(hand: Array, from_tier: int) -> void:
 func gallows(tier: int) -> Array:
 	var hand := []
 	for row: Array in game.shuffled(func(p: PerkDef) -> bool: return p.tier == tier):
+		if not row[1].parents.is_empty() and hand.any(func(q: PerkDef) -> bool: return not q.parents.is_empty()):
+			continue
 		hand.append(row[1])
 		if hand.size() == 3:
 			break
@@ -105,11 +107,11 @@ func earned(label: String, archetype: String, hand: Array, position: Vector3) ->
 	var best := -1
 	for row: Array in game.shuffled(func(p: PerkDef) -> bool: return not p.cursed and not hand.has(p), family, game.OWN):
 		var p: PerkDef = row[1]
-		var score := 0
-		for recipe: PerkDef in PerkDef.recipes_in(game.recipes, p.id):
-			if not recipe.awake(game.stacks) and (game.stacks.has(recipe.id) or game.stacks.has(recipe.partner)):
-				if p.id == recipe.id or not game.stacks.has(p.id):
-					score = 4
+		if not p.parents.is_empty() and hand.any(func(q: PerkDef) -> bool: return not q.parents.is_empty()):
+			continue
+		var score := 4 if p.upgrade_hook != "" or not p.parents.is_empty() else 0
+		if game.sources.count.has(p.source):
+			score = maxi(score, 3)
 		if game.stacks.has(p.id):
 			score = maxi(score, 2)
 		if score == 0:
@@ -119,12 +121,12 @@ func earned(label: String, archetype: String, hand: Array, position: Vector3) ->
 			if not _legal(p, trial):
 				continue
 			score = 1
-		if p.archetype == family:
+		if p.source == family:
 			score += 3
 		if score > best:
 			best = score
 			next = p
-	var terms := {"must": safe, "free": not safe, "title": title + "  ·  Choose one"}
+	var terms := {"must": safe, "free": not safe, "title": title + ("  ·  " + family + " more likely here" if family != "" else "  ·  Choose one")}
 	if not safe:
 		terms.leave_label = "Take 3 Bones"
 	for p: PerkDef in hand:
@@ -150,12 +152,7 @@ func discovery(kind: String, key: String, label: String, archetype: String, posi
 		return false
 	_claimed[key] = true
 	if kind == "quest":
-		game.lean.pull(archetype, game.RITE_PULL)
-		var hand := []
-		for row: Array in game.shuffled(func(p: PerkDef) -> bool: return p.archetype == archetype or p.rare, archetype, game.OWN):
-			hand.append(row[1])
-			if hand.size() == 3:
-				break
+		var hand: Array = game.marked_hand(archetype)
 		earned(label, archetype, hand, position)
 		return true
 	var dice := RandomNumberGenerator.new()
@@ -188,7 +185,7 @@ func _roll(dice: RandomNumberGenerator, old := []) -> Array:
 				continue
 			if i == 0 and not old.is_empty() and old.has(p):
 				continue
-			if i == 1 and p == result[0]:
+			if i == 1 and (p == result[0] or (not result[0].parents.is_empty() and not p.parents.is_empty())):
 				continue
 			options.append(p)
 		var picked: PerkDef
@@ -215,7 +212,8 @@ func _chest_hand() -> void:
 	if _fee:
 		terms.reroll_label = "Roll again"
 		terms.no_reroll = available() < _fee
-		terms.reroll_cost = "Replace once at random  ·  " + reroll_quote(_fee)
+		var risk: String = game.sources.at_risk()
+		terms.reroll_cost = "Random  ·  " + reroll_quote(_fee) + ("  ·  " + risk if risk != "" else "")
 	_show(hand, terms)
 
 
@@ -261,7 +259,7 @@ func _preview(id: String) -> void:
 	for p: PerkDef in hand:
 		_choices[p.id] = [p]
 		_prices[p.id] = cost(p.tier)
-	_show(hand, {"title": "Give up " + game.perks[id].title + "  ·  Choose one", "free": true, "reroll_label": "Back"}, held)
+	_show(hand, {"title": "Give up " + game.perks[id].title + ("  ·  " + family + " more likely here" if family != "" else "  ·  Choose one"), "free": true, "reroll_label": "Back"}, held)
 
 
 func trade_options(archetype: String, id: String, held: Dictionary, seed_value: int) -> Array:
@@ -270,12 +268,9 @@ func trade_options(archetype: String, id: String, held: Dictionary, seed_value: 
 	dice.seed = seed_value
 	var pool := []
 	for p: PerkDef in game.perks.values():
-		if p.id == id or p.cursed or p.archetype != archetype or not _legal(p, held):
+		if p.id == id or p.cursed or p.source != archetype or not _legal(p, held):
 			continue
-		var priority := 0
-		for recipe: PerkDef in PerkDef.recipes_in(game.recipes, p.id):
-			if not recipe.awake(held) and (held.has(recipe.id) or held.has(recipe.partner)):
-				priority = 1
+		var priority := int(p.upgrade_hook != "")
 		pool.append([priority + dice.randf(), p])
 	pool.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for row: Array in pool.slice(0, 3):
@@ -366,6 +361,8 @@ func commit(id: String) -> void:
 		game.rites._done(_site)
 		game.lean.pull(family, game.RITE_PULL)
 	for p: PerkDef in bundle:
+		if source != "chest":
+			game.sources.choose(p)
 		game.grant_perk(p.id)
 	_clear()
 

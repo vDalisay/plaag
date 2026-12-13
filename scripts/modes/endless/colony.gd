@@ -12,6 +12,7 @@ const LITTER := 60.0
 signal overflow_birth(count: int)
 signal corpse_finished(at: Vector3)
 signal fourth_pup_born(at: Vector3)
+signal pup_born(id: int, at: Vector3)
 
 var _litter := LITTER
 
@@ -216,6 +217,8 @@ func spawn_pup(pos: Vector3) -> int:
 		return -1
 	_litter -= 1.0
 	var id := super(pos)
+	if id >= 0:
+		pup_born.emit(id, pos)
 	if id >= 0 and births % 4 == 0:
 		fourth_pup_born.emit(pos)
 	return id

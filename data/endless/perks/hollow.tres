@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "hollow"
+source = "Hellmouth"
 title = "Hollow Fangs"
 tier = 2
 archetype = "Frenzy"

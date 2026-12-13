@@ -213,6 +213,7 @@ func _land_snatch() -> void:
 	if lead != null and DangerZone.circle_contains(at, radius, lead.global_position):
 		lead.call("hit", 1.0, at, "rat_knotter_snatch")
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead, at, 0.24, heading)
 		Vfx.play(get_tree(), &"trap_snap", at)
 	if caught_now > 0:
 		enter("tie", 0.85, true)

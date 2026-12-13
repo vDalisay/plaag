@@ -5,14 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "bloaters"
+source = "Hellmouth"
 title = "Bloaters"
 text = "Bloaters take 15% of births per stack. A Bloater bursts when it dies, for 24 Infection within 3 m."
 tier = 1
 archetype = "Carrion"
-partner = "flung"
-evolution = "The Swollen Dead"
-evolved_text = "Bloaters burst for 30. A burst throws its dead and those who die where it struck, and each bursts again where it lands, four times down a street."
-evolved_hook = "swollen"
 max_stacks = 7
 effects = {"breed_bloater": 1}
 prerequisite = ""

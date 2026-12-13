@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "relic"
+source = "Ossuary Clock"
 title = "Pilgrim Teeth"
 text = "Every fallen Landmark adds 40% to street weapon damage."
 tier = 1

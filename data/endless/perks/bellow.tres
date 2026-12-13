@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "bellow"
+source = "Maw King"
 title = "Royal Belch"
 text = "His roar throws the Crowd off its feet."
 tier = 1

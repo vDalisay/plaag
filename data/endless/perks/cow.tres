@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "cow"
+source = "Plague Ship"
 title = "The Siege Cow"
 text = "Someone beyond the walls has a trebuchet, and cows that died of it. They fall on the street. Nobody aims them."
 tier = 2

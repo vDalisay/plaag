@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "heavy"
+source = "Black Mother"
 title = "Cradle of Lead"
 tier = 2
 archetype = "Brood"

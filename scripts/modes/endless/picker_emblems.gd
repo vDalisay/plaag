@@ -178,7 +178,7 @@ const SHORT := {
 	"cow": "Dead cows fall. Unaimed.", "piper": "Half again the Crowd.", "rosary": "The Chain holds longer.", "tally": "Each Chain tier fires all.",
 	"foul": "Fleas jump farther.", "frenzy": "A Corpse quickens Bites.", "fuse": "Pups now, grown sooner.",
 	"glass": "Triple blows. One health.", "gnaw": "Bites land sooner.", "gorge": "Feed faster.",
-	"crow_call": "The Murder dives on people.", "crow_wings": "Crows carry plague from roof to roof.",
+	"crow_call": "1, 2, then 4 crows. Each dives every 2 s.", "crow_wings": "Crows carry plague from roof to roof.",
 	"crow_peck": "Crows peck eyes and drop weapons.", "crow_feast": "Crows strip Corpses into Blight.",
 	"hardy": "Adults take another hit.", "heart": "More health, and healed.", "heavy": "Pups pour out. You slow.",
 	"heel": "Faster, with new Adults.", "hollow": "Savage Bites. You break easily.", "ink": "Blight fills faster.",
@@ -211,12 +211,22 @@ static var _title_font: Font
 
 static func recipe(perk: PerkDef) -> Array:
 	var block: String = perk.get_meta("existing_emblem", perk.id)
+	if not perk.parents.is_empty():
+		var pair := []
+		for i in 2:
+			var id := preload("res://scripts/modes/endless/sources.gd").mark(perk.parents[i])
+			if EMBLEMS.has(id):
+				pair.append([EMBLEMS[id][0][0], 32 + 36 * i, 42 + 19 * i, 0.60])
+		if pair.size() == 2:
+			return pair
 	if EMBLEMS.has(block):
 		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])
 
 
 static func short_text(perk: PerkDef) -> String:
+	if perk.id == "upgrade_crow_call":
+		return "Choose four bombers or eight divers."
 	if SHORT.has(perk.id):
 		return SHORT[perk.id]
 	return perk.text.get_slice(". ", 0).trim_suffix(".") + "."
@@ -503,13 +513,14 @@ static func leaf_svg(info: Dictionary, proof := false) -> String:
 
 ## A torn tab over the upper jaw. The type rides its own leaf through the lift.
 static func rarity(perk: PerkDef) -> String:
-	return perk.rarity_name() + ("  ·  Cursed" if perk.cursed else "")
+	return perk.source + "  ·  " + perk.rarity_name() + ("  ·  Cursed" if perk.cursed else "")
 
 
 static func _tab(perk: PerkDef, paper: String) -> String:
 	var font := title_font()
 	var name := rarity(perk)
 	var size := 17.0
+	size *= minf(1.0, 214.0 / maxf(1.0, text_width(font, name, size, 0.4)))
 	var width := text_width(font, name, size, 0.4)
 	var half := width * 0.5 + 13.0
 	var band := "M%.1f 6 L129 3 %.1f 6 l-4 10 5 14 L135 31 %.1f 30 l5 -11 Z" % [132.0 - half, 132.0 + half, 132.0 - half]

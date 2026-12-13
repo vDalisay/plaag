@@ -5,8 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "crow_feast"
+source = "Great Crow"
 title = "Carrion Feast"
-text = "Crows drop onto Corpses and strip them into Blight. More stacks hasten the feast and thicken the Murder."
+text = "Your crows strip Corpses into Blight between dives. Each stack hastens the feast."
 archetype = "Contagion"
 max_stacks = 3
 effects = {"crow_feast": 1}
+
+prerequisite = "crow_call"

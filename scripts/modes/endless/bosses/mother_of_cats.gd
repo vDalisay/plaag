@@ -183,6 +183,7 @@ func _release_pending_pour() -> void:
 		var ang: float = TAU * float(i) / float(maxi(1, count)) + _rng.randf_range(-0.22, 0.22)
 		spawn_feral_cat(ang, is_ward)
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead_rat(), global_position, 0.22, heading)
 		Vfx.play(get_tree(), &"ext_arrive", global_position)
 
 

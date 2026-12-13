@@ -4,6 +4,7 @@ extends RefCounted
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Impact := preload("res://scripts/game/impact.gd")
 # Range to begin, casting pose, recovery pose.
 const TURNS := {
 	"catcher": [10.0, "rage", "taunt"],
@@ -179,11 +180,18 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 			boss.colony.kill_followers_in_arc(wave.points[0], wave.dir, wave.radius, wave.half, 0.0)
 		else:
 			boss.colony.kill_followers_in_circles(wave.points, wave.radius)
+	var nearest := wave.points[0]
 	for z in wave.zones:
 		if not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
 			hit = true
 			lead.hit(1.0, z.danger_center, boss.kind)
 		Vfx.play(boss.get_tree(), wave.effect, z.danger_center, wave.dir, 1.2)
+		if lead.global_position.distance_squared_to(z.danger_center) < lead.global_position.distance_squared_to(nearest):
+			nearest = z.danger_center
+	if wave.half > 0.0:
+		Impact.land(lead, nearest + wave.dir * wave.radius * 0.5, 0.35, wave.dir)
+	else:
+		Impact.land(lead, nearest, 0.27 + 0.02 * wave.points.size(), boss.heading)
 	wave.clear()
 
 

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "gnaw"
+source = "Rat Wheel"
 title = "Gnaw"
 text = "Bites land 0.18 s sooner."
 archetype = "Frenzy"

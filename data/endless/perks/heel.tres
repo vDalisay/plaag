@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "heel"
+source = "Colony"
 title = "Heel Bones"
 text = "Gain 0.6 m/s and raise two Adults."
 tier = 1

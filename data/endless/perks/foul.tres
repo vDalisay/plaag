@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "foul"
+source = "Great Bubo"
 title = "Foul Air"
 text = "Fleas jump 0.75 m farther."
 archetype = "Contagion"

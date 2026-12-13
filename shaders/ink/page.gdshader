@@ -308,9 +308,12 @@ void fragment() {
 			float torn = (ink_fbm(auv * 2.2 + seed) - 0.5) * 0.34 + (ink_noise(auv * 11.0 + seed * 1.9) - 0.5) * 0.08;
 			float deep = smoothstep(1.48 - 0.78 * gorge, 1.80 - 0.72 * gorge, length((uv - 0.5) * 2.0) + torn);
 			if (endless_gorge.y < 0.0) {
-				float margin = min(uv.x, 1.0 - uv.x);
-				float width = gorge * (0.19 + torn * 0.34);
-				deep = max(deep, 0.68 * (1.0 - smoothstep(0.0, width, margin)));
+				// A rounded iris with a fine lip at all four edges. Hold the
+				// hatch still, leaving the central play area untouched.
+				vec2 rim = abs(uv * 2.0 - 1.0);
+				float iris = mix(length(rim), max(rim.x, rim.y), 0.50);
+				deep = 0.76 * smoothstep(1.0 - gorge * 0.42, 1.075, iris + torn * 0.64)
+					* smoothstep(0.0, 0.31, gorge);
 			}
 			shut = step(hatch + 0.001, deep * 1.06);
 		}

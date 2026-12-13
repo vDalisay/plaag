@@ -250,6 +250,7 @@ func _spawn_ringed_fire(center: Vector3) -> Dictionary:
 		ground_ring.gaps(0, [])
 		ground_ring.burn()
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead_rat(), center, 0.33, heading)
 		Vfx.play(get_tree(), &"flame", center, Vector3.ZERO, 1.5)
 		for k in FIRE_RING_PATCHES:
 			var ang: float = TAU * float(k) / float(FIRE_RING_PATCHES)

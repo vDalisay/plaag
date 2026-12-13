@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_bloaters"
+title = "The Swollen Dead"
+text = "Bloaters burst for 30. A burst throws its dead and those who die where it struck, and each bursts again where it lands, four times down a street."
+source = "Hellmouth"
+tier = 2
+prerequisite = "bloaters"
+upgrade_hook = "swollen"
+archetype = "Carrion"

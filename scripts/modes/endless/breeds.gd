@@ -325,8 +325,8 @@ func evolve(spec: String, game: Node) -> void:
 		var base: String = PERKS[int(entry[0])]
 		while int(game.stacks.get(base, 0)) < MOST:
 			game._chosen(base)
-		if not game.stacks.has(entry[1]):
-			game._chosen(entry[1])
+		if not game.stacks.has("upgrade_" + base):
+			game._chosen("upgrade_" + base)
 		held.append("%s:%d" % [NAMES[int(entry[0])], MOST])
 	if not held.is_empty():
 		force(",".join(held))

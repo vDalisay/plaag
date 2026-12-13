@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_bubo"
+title = "Black Orchard"
+text = "Death bursts linger for three ticks and spread another metre per tick."
+source = "Great Bubo"
+tier = 2
+prerequisite = "bubo"
+upgrade_hook = "orchard"
+archetype = "Contagion"

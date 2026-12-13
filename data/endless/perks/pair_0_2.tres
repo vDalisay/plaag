@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_0_2"
+title = "Lancing Wheel"
+text = "Circle a sore to hook it, then Surge to roll it through a pack. A complete turn seeds one sore if the ground is bare."
+source = "Combination"
+tier = 2
+parents = Array[String](["Rat Wheel", "Great Bubo"])

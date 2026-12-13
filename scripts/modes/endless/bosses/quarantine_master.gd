@@ -625,6 +625,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 	pens_closed += 1
 	_sync_nav_blockers()
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead_rat(), spec["center"] as Vector3, 0.30, heading)
 		Vfx.play(get_tree(), &"trap_snap", spec["center"] as Vector3, Vector3.ZERO, 1.5)
 	return pen
 
@@ -932,6 +933,7 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 		fire_light.top_level = true
 		add_child(fire_light)
 		fire_light.global_position = center + Vector3.UP * 0.65
+		Impact.land(lead_rat(), center, 0.37, axis)
 		Vfx.play(get_tree(), &"torch_impact", center, Vector3.ZERO, 1.8)
 		for u: float in [-0.35, 0.0, 0.35]:
 			Vfx.play(get_tree(), &"flame", center + axis * (length * u), Vector3.UP, 1.2)

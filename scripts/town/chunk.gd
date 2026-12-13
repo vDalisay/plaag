@@ -272,6 +272,7 @@ func pave() -> void:
 func furnish() -> void:
 	match kind:
 		"market":
+			_prop("well", 7.5, 9.7, 0, 1.25)
 			for x: float in [-8.8, 8.8]:
 				_prop("stall_striped", x, -4.3, 0, 0.95)
 				_prop("stall_plain", x, 4.3, 180, 0.95)
@@ -302,6 +303,8 @@ func furnish() -> void:
 		"riverside":
 			_quay()
 		"well", "square":
+			if kind == "square":
+				_prop("well", -4.5, -4.4, 12, 1.33)
 			var feature := "well" if kind == "well" else "tree_a"
 			_prop(feature, 3.8, 3.6, 0, 1.55)
 			_prop("trough" if kind == "well" else "bench", 6.8, 3.7)
@@ -520,7 +523,6 @@ func _dress_yards() -> void:
 			_yard("cloth_bolts", 6.65, 4.15, 68, 1.15)
 			_yard("market_pennon", 7.0, -4.85)
 			_yard("grain_spill", -7.6, 3.4, -18)
-			_yard("well", 7.5, 9.7, 0, 1.25)
 			_yard("bucket", 9.0, 9.3)
 			_yard("wares_counter", -5.6, 4.7, -7, 1.13)
 			_yard("basket_grain", -4.0, 4.85, 24)
@@ -540,7 +542,6 @@ func _dress_yards() -> void:
 			_yard("notice_post", -6.8, 4.8, -8)
 			_yard("stall_plain", 7.3, -4.35, 2, 1.05)
 			_yard("market_pennon", 9.2, -4.6)
-			_yard("well", -4.5, -4.4, 12, 1.33)
 			_yard("bucket", -3.15, -3.9)
 			_yard("trough", -6.7, -4.5, 68)
 			_yard("fish_board", 4.85, -4.25, -6)

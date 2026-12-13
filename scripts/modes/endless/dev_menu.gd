@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The F9 dev menu of Endless (dev builds only): Blight, a hand now, any Perk or
 ## Abomination, rats, and a Lead Rat that cannot be hurt. The Round holds its
-## breath while it is open. Dealing from it lifts the 2:30 wait on Abominations.
+## breath while it is open.
 
 const FILL := Color(0.03, 0.03, 0.03, 0.98)
 const EDGE := Color(1, 1, 1, 0.1)
@@ -60,7 +60,6 @@ func close() -> void:
 
 # ---------------------------------------------------------------------- what it does
 func give_blight(levels: int) -> void:
-	scene.earliest = 0.0
 	for i in levels:
 		scene.level_up()
 	_refresh()
@@ -68,7 +67,6 @@ func give_blight(levels: int) -> void:
 
 ## Deals the next hand as soon as the menu is gone; owes a level if none is owed.
 func deal(rare := false) -> void:
-	scene.earliest = 0.0
 	scene.quiet_until = 0.0
 	scene.choice_after = 0.0
 	if rare:
@@ -93,14 +91,9 @@ func wake(key: String) -> void:
 	var lock_id: String = scene.Arsenal.unlock_id(key)
 	if lock_id != "" and not scene.Arsenal.open(key):
 		scene.Nest.forced[lock_id] = 1
-	var pair: Array = scene.Abominations.PAIRS[key]
 	close()
-	for id: String in pair.slice(0, 2):
-		var perk: PerkDef = scene.perks[id]
-		while int(scene.stacks.get(id, 0)) < perk.max_stacks:
-			scene._chosen(id)
-		if not scene.stacks.has(perk.partner):
-			scene._chosen(perk.partner)
+	for id: String in scene.sources.sample(key):
+		scene._chosen(id)
 
 
 func add_rats(count: int) -> void:
@@ -192,13 +185,13 @@ func _build() -> void:
 		_button(church, scene.church.TITLES[i], _church.bind(scene.church.ORDER[i]))
 	var wakes := _row(rows, "Abomination")
 	for key: String in scene.Abominations.forms():
-		_wakes.append(_button(wakes, scene.Abominations.PAIRS[key][2], wake.bind(key)))
+		_wakes.append(_button(wakes, scene.Abominations.FORMS[key][0], wake.bind(key)))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 14)
 	rows.add_child(columns)
 	var groups := {}
 	for perk: PerkDef in scene.perks.values():
-		groups.get_or_add(perk.archetype, []).append(perk)
+		groups.get_or_add(perk.source, []).append(perk)
 	for archetype: String in groups:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 0)

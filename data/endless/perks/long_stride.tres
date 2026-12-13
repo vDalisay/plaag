@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "long_stride"
+source = "Colony"
 title = "Long Stride"
 text = "Move 8% faster."
 archetype = "General"

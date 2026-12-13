@@ -138,6 +138,9 @@ func overflow(count := 1) -> void:
 	giants.feed(count * (2 if effects.amount("knot") else 1))
 
 func transform_into(key: String) -> void:
+	active = true
+	if key == "maw" and not glutton:
+		gain("pounce")
 	if key == "tide":
 		press.release()
 	form = key
@@ -382,9 +385,16 @@ func _flight_tick(delta: float) -> void:
 				figures.draw_body("rat", pos + Vector3.UP * (pose * 0.13 + arc * 0.6), yaw, 0, 1.9, -arc * 0.25)
 		if f.t < 1:
 			continue
-		flights.remove_at(i)
 		var radius := (3.8 if shell else 2.8) * reach()
 		var struck := _sweep(f.end, radius, f.power, f.kind, f.depth, 9.0 if shell else 5.0)
+		if f.has("return_at"):
+			f.start = f.end
+			f.end = f.return_at + (f.end as Vector3).direction_to(f.return_at) * 1.5
+			f.erase("return_at")
+			f.depth = 1
+			f.t = 0.0
+			continue
+		flights.remove_at(i)
 		if shell:
 			burst(f.end, 1.1, 5 if f.depth == 0 else 3, f.depth < 2)
 			thud(f.end, radius, struck, 0.19)
@@ -550,6 +560,8 @@ func _process(delta: float) -> void:
 		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
 		deep.start(lead.position, clock)
 	_drain()
+	if "pairs" in scene and scene.pairs:
+		scene.pairs.resolve()
 	_flight_tick(delta)
 	graves.tick(delta)
 	murder.tick(delta)

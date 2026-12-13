@@ -172,6 +172,8 @@ func birth(count: int, pos := Vector3.INF) -> void:
 		colony.spawn_pup(pos if pos.is_finite() else lead.position)
 
 func _bite(target: Node3D, chunk: float) -> void:
+	if "pairs" in round_node and round_node.pairs:
+		round_node.pairs.bite(target, chunk, arms.cause)
 	if arms.cause.is_empty():
 		lead.combat()
 	var infection := target.get_node("Infection") as InfectionComponent
@@ -207,6 +209,8 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		return
 	var delta_dead := director.dead_count - last_dead
 	last_dead = director.dead_count
+	if "pairs" in round_node and round_node.pairs:
+		round_node.pairs.death(pos)
 	round_node.motes.drop(pos, float(delta_dead) * HUMAN_BLIGHT)
 	round_node.finds.on_death(pos, delta_dead)
 	lead.fed_or_killed()

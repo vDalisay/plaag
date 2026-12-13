@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "red_heels"
+source = "Great Crow"
 title = "Red Heels"
 text = "A kill or Feed quickens your steps by 20% for 1.5 s."
 tier = 1

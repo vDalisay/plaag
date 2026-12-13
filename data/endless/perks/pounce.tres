@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "pounce"
+source = "Maw King"
 title = "Pounce"
 text = "The Lead Rat leaps at the Crowd and splits the street. No blow meets him in the air. Each stack lands harder."
 archetype = "Glutton"
 effects = {"pounce": 1}
-partner = "haunch"
-evolution = "Kingfall"
-evolved_text = "He leaps farther, and the street goes on breaking outward."
-evolved_hook = "pounce_evolved"
 max_stacks = 3

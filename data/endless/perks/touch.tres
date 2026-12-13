@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "touch"
+source = "Colony"
 title = "Feed on Touch"
 text = "Feed while moving over a Corpse."
 tier = 1

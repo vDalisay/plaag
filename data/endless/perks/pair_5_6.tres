@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_5_6"
+title = "Drowned Bell"
+text = "A kill on wet ground sends one toll across the pool. Without a pool, the first kill on a Surge line leaves one for the next."
+source = "Combination"
+tier = 2
+parents = Array[String](["Drowned God", "Bell Foundry"])

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "vapour"
+source = "Drowned God"
 title = "Choking Vapour"
 text = "Miasma reaches 1 m farther."
 tier = 1

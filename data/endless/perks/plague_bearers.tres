@@ -5,14 +5,11 @@
 [resource]
 script = ExtResource("1")
 id = "plague_bearers"
+source = "Great Bubo"
 title = "Plague-bearers"
 text = "Plague-bearers take 15% of births per stack. Their Bites leave a cloud of 4 Infection a second for 3 s within 2 m."
 tier = 1
 archetype = "Contagion"
-partner = "miasma"
-evolution = "Black Fog"
-evolved_text = "The clouds join into one fog that follows the swarm. All inside take 5 Infection a second."
-evolved_hook = "black_fog"
 max_stacks = 7
 effects = {"breed_bearer": 1}
 prerequisite = ""

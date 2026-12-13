@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "shelter"
+source = "Living Tide"
 title = "Sheltered Brood"
 text = "Pups travel inside the stream, ringed by Adults."
 tier = 1

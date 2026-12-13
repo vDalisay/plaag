@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "quarantine"
+source = "Drowned God"
 title = "Quarantine"
 text = "A nearby house is boarded up with a red cross. After 6 s it breaks open with Pups. More often with each stack."
 tier = 1

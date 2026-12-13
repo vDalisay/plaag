@@ -29,6 +29,7 @@ class Sore extends RefCounted:
 	var turn := 0.0
 	var links: Array = []
 	var house: Node3D           # it stands on this roof
+	var paired := false
 
 
 class Vein extends RefCounted:
@@ -97,7 +98,7 @@ func _init(owner: Node) -> void:
 
 
 func stacks() -> float:
-	return arms.effects.amount("pox")
+	return maxf(1.0 if arms.form == "great_bubo" else 0.0, arms.effects.amount("pox"))
 
 
 func cap() -> int:
@@ -246,6 +247,8 @@ func burst(s: Sore, quiet := false) -> void:
 	if s.split >= 0.0:
 		return
 	s.split = OPEN if quiet else 0.0
+	if not s.paired and s.age >= s.ripe and "pairs" in scene and scene.pairs:
+		scene.pairs.rupture(s.at)
 	bursts += 1
 	_split_now += 1
 	var radius: float = (1.9 + 1.0 * s.size) * arms.reach()

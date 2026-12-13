@@ -35,7 +35,7 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 			if out.woke <= 0.0:
 				missed += 1
 				continue
-			var own: bool = policy == "follow" or game.Abominations.form_of(form) == out.form
+			var own: bool = policy == "follow" or form == out.form
 			on_time += int(own and out.woke <= 420)
 			wrong += int(not own)
 			seen[out.form] = int(seen.get(out.form, 0)) + 1
@@ -43,12 +43,11 @@ func play(round_node: Node, probe: Node, runs: int) -> void:
 				continue
 			wakes.append(out.woke)
 			if policy == "force":
-				var kin: Array = game.Abominations.PAIRS[form].slice(0, 2).map(func(id: String) -> String: return game.perks[id].archetype)
-				if kin.has(game.lean.spared):
-					starved.append(out.woke)
-				elif kin.any(func(f: String) -> bool: return game.lean.liked.has(f)):
+				if game.lean.liked.has(game.sources.NAMES[game.sources.FORMS.find(form)]):
 					leaned.append(out.woke)
-		print("DRAFT ", policy, " first ", _five(firsts), " abomination ", _five(wakes), " missed ", missed, "/", runs, " by 420 ", on_time, " wrong ", wrong, " forms ", seen, " | liked ", _five(leaned), " spared ", _five(starved))
+				else:
+					starved.append(out.woke)
+		print("DRAFT ", policy, " first ", _five(firsts), " abomination ", _five(wakes), " missed ", missed, "/", runs, " by 420 ", on_time, " wrong ", wrong, " forms ", seen, " | liked ", _five(leaned), " outside ", _five(starved))
 
 
 func _five(list: Array) -> String:
@@ -63,11 +62,13 @@ func _five(list: Array) -> String:
 
 func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	game.stacks.clear()
-	game.evolved.clear()
+	game.sources.active_pairs.clear()
 	game.burnt.clear()
 	game.abomination = ""
-	game.pursuing = ""
-	game.crossroads.clear()
+	game.sources.pursuit.clear()
+	game.sources.last = ""
+	game.sources.count.clear()
+	game.sources.distinct.clear()
 	game.lean.roll(game.perks, seed_)
 	game.draft_dice.seed = seed_
 	game.hands = 0
@@ -75,9 +76,7 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 	bot.policy = policy
 	bot.plan.clear()
 	if policy == "force":
-		for base: String in game.Abominations.PAIRS[form].slice(0, 2):
-			bot.plan.append(base)
-			bot.plan.append(game.perks[base].partner)
+		bot.plan.assign(game.sources.sample(form))
 	var out := {"evolved": 0.0, "woke": 0.0, "form": ""}
 	var banked := 0
 	var level := 0
@@ -97,8 +96,8 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 			var family: String = game.lean.draw(dice, game.lean.families)
 			if policy == "force" and dice.randf() < 0.5:
 				# Walks to the one that serves the plan when it stands.
-				family = game.perks[bot.plan[0]].archetype
-			game.lean.pull(family, game.LANDMARK_PULL)
+				family = game.perks[bot.plan[0]].source
+
 			game.hand_picks = 1
 			game.current_offer = "Landmark"
 			game.offer_about = family
@@ -106,10 +105,10 @@ func _run(seed_: int, policy: String, form: String) -> Dictionary:
 			_pick(1, out, t)
 		elif t >= next_trophy:
 			next_trophy = t + TROPHY[1]
-			var worn: Array = game.shuffled(func(p: PerkDef) -> bool: return not p.cursed and (not p.rare or t > 200) and p.archetype != "General")
+			var worn: Array = game.shuffled(func(p: PerkDef) -> bool: return not p.cursed and (not p.rare or t > 200) and p.source != "Colony")
 			if worn.size() and (policy != "force" or bot._pick_score(worn[0][1]) >= 90):
 				_take(worn[0][1], out, t)
-				game.lean.pull(worn[0][1].archetype, game.RITE_PULL)
+				game.lean.pull(worn[0][1].source, game.RITE_PULL)
 		elif t >= next_altar:
 			next_altar = t + ALTAR[1]
 			_trade(dice, out, t)
@@ -171,21 +170,15 @@ func _take(perk: PerkDef, out: Dictionary, t: int, from_hand := false) -> void:
 	if out.woke > 0.0 or not game.open_perk(perk):
 		return
 	var id := perk.id
-	if from_hand and game.current_offer.begins_with("Blight") and game.crossroads.has(id):
-		game.pursuing = game.crossroads[id]
-		game.crossroads.clear()  # the first branch chosen in a banked hand
+	if from_hand:
+		game.sources.choose(perk)
 	game.stacks[id] = int(game.stacks.get(id, 0)) + 1
-	var woke := false
-	for recipe: PerkDef in PerkDef.recipes_in(game.recipes, id):
-		if recipe.awake(game.stacks) and not game.evolved.has(recipe.id):
-			game.evolved.append(recipe.id)
-			woke = true
-	if not woke:
-		return
-	if out.evolved == 0.0:
+	var tally: Dictionary = game.sources.totals(game.stacks)
+	game.sources.count = tally.n
+	game.sources.distinct = tally.kinds
+	if out.evolved == 0.0 and perk.upgrade_hook != "":
 		out.evolved = float(t)
-	for path: Dictionary in game.perk_progress(id).abominations:
-		if path.have == path.need:
-			out.woke = float(t)
-			out.form = path.id
-			return
+	var form: String = game.sources.winner(perk.source)
+	if form != "":
+		out.woke = float(t)
+		out.form = form

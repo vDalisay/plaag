@@ -5,12 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "march"
+source = "Black Mother"
 title = "Dark Young"
 text = "One of the Black Mother's young lurches behind the Lead Rat and Bites passers-by for 24 Infection per stack."
 archetype = "Carrion"
-partner = "heel"
-evolution = "The Thousand Young"
-evolved_text = "Three of her young lurch in your footsteps. Each strikes separately."
-evolved_hook = "march_evolved"
 max_stacks = 3
 effects = {"march":1}

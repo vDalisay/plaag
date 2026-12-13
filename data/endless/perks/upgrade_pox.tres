@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_pox"
+title = "Confluent Pox"
+text = "The sores run together. A burst sets off every swollen sore its veins reach."
+source = "Great Bubo"
+tier = 2
+prerequisite = "pox"
+upgrade_hook = "pox_evolved"
+archetype = "Contagion"

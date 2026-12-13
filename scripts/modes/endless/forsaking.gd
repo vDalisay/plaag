@@ -6,7 +6,7 @@ extends RefCounted
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 ## Keys that change the Colony or the street for good.
 const FIXED := ["glass", "fragile", "miasma_unlocked", "feed_on_touch", "colony_feed", "pup_shelter", "contagion", "fleas",
-	"flea_radius", "flea_chance", "piper", "pup_maturity", "choice", "deep", "knot", "king"]
+	"flea_radius", "flea_chance", "piper", "pup_maturity", "choice", "knot", "king"]
 const ONCE := ["pups_now", "adults_now"]
 
 
@@ -14,11 +14,7 @@ static func givable(scene: Node) -> Array:
 	var out := []
 	for id: String in scene.stacks:
 		var perk: PerkDef = scene.perks.get(id)
-		if perk == null or perk.cursed or perk.custom_hook != "" or id in Abominations.WEAPONS or perk.archetype == "Glutton":
-			continue
-		if PerkDef.recipes_in(scene.recipes, id).any(func(recipe: PerkDef) -> bool: return scene.evolved.has(recipe.id)):
-			continue
-		if int(scene.stacks[id]) == 1 and scene.stacks.keys().any(func(other: String) -> bool: return scene.perks[other].prerequisite == id):
+		if perk == null or perk.cursed or perk.custom_hook != "" or perk.id == "cannibal" or not perk.parents.is_empty() or perk.upgrade_hook != "":
 			continue
 		if perk.effects.keys().any(func(key: String) -> bool: return key in FIXED):
 			continue
@@ -52,6 +48,7 @@ static func give_up(scene: Node, id: String) -> void:
 			_:
 				back[key] = -n
 	scene.effects.apply(back)
+	scene.sources.refresh()
 
 
 ## Nobody dies of it: the living keep a point at least.

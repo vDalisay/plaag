@@ -2,11 +2,11 @@
 
 [Explore any pairing in the offline viewer](04-abomination-pairings.html)
 
-Review draft for [the reward plan](04-abomination-rewards.md). The names and effects below are proposals. None of the combinations are in the animal update. All eleven pools and every pair need to work before the first playable release of this redesign.
+Implementation roster for [the reward plan](04-abomination-rewards.md). The roster covers eleven pools, 22 upgrades and all 55 pairs. The fourth Carrion Call pick offers two flights within The Murder Dives.
 
 ## How to read the roster
 
-The 109 existing Perk resources each have one proposed home. Every Abomination gets eight. The other 21 serve the Colony. Moving a Perk can require retuning its effect and prerequisites. A name in a pool marks ownership, never an extra copy or automatic grant. The 22 former Evolution effects listed with their base abilities become additional upgrade choices. Existing Breed, Rare and Abomination unlocks still apply.
+The 109 existing Perk resources each have one home. Every Abomination gets eight. The other 21 serve the Colony. Moving a Perk can require retuning its effect and prerequisites. A name in a pool marks ownership, never an extra copy or automatic grant. The 22 former Evolution effects listed with their base abilities become additional upgrade choices. Existing Breed, Rare and Abomination unlocks still apply.
 
 Each transformation supplies its defining action even if four support stacks won the race. Owning the named signature adds the benefit in the final column. A form's built-in action grants no free Perk, stack, extra combination eligibility or irreversible feeding change. The Rat King earned through Giants remains separate.
 
@@ -32,7 +32,7 @@ An arrow means a Rare or Legendary upgrade can appear after its base. Each is a 
 
 ### Rat Wheel
 
-Tail Flail → **Millwheel**, Drawn Sinew, Gnaw, Long Teeth, Overbite, Rat King's Crown, Rat King, Tide of Teeth → **Jawbreaker**.
+Tail Flail → **Millwheel**, Drawn Sinew, Gnaw, Long Teeth, Overbite, Rat King's Crown, Royal Guard, Tide of Teeth → **Jawbreaker**.
 
 ### Great Crow
 
@@ -60,7 +60,7 @@ Open Grave → **Potter's Field**, Funeral Bell, Splinter Tooth, Grave Teeth, De
 
 ### Black Mother
 
-Dark Young → **The Thousand Young**, Blight Litter → **Firstborn**, Milk Teeth (Pup Bites), Milk Teeth (Pup feeding), Cradle of Lead, Rotten Milk, Red Litter, Plague Litters → **Burrow Feast**.
+Dark Young → **The Thousand Young**, Blight Litter → **Firstborn**, Needle Teeth, First Supper, Cradle of Lead, Rotten Milk, Red Litter, Plague Litters → **Burrow Feast**.
 
 ### Hellmouth
 

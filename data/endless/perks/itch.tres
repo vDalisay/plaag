@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "itch"
+source = "Great Bubo"
 title = "Flea Swarm"
 text = "Add 10 percentage points to the chance of a Flea Bite."
 archetype = "Contagion"

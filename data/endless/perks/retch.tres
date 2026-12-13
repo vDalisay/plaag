@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "retch"
+source = "Maw King"
 title = "Bad Supper"
 text = "He spits half-eaten rats into the Crowd. Some get up again as Pups."
 tier = 1

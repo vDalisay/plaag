@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_7_8"
+title = "Foster Teeth"
+text = "A Pup returning from Surge leaves a small jaw at its turning point. Send the next wave on a different angle to catch the pursuit."
+source = "Combination"
+tier = 2
+parents = Array[String](["Black Mother", "Hellmouth"])

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "rosary"
+source = "Ossuary Clock"
 title = "Rosary of Teeth"
 text = "The Chain holds 0.6 s longer."
 archetype = "General"

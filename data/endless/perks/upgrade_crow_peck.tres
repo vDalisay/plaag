@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_crow_peck"
+title = "The Star's Eyes"
+text = "Blinded targets take 65% more Infection from dives. Blindness lasts an extra second."
+source = "Great Crow"
+tier = 2
+prerequisite = "crow_peck"
+upgrade_hook = "crow_peck_evolved"
+archetype = "Contagion"

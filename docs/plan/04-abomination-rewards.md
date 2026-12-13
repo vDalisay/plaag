@@ -1,6 +1,6 @@
 # Build toward an Abomination
 
-Design interview, 12 December 2026. **Proposed for playtest.** Beta 0.1.0.972 still uses Archetypes and Evolutions. This proposal revises the build direction in [plan 03](03-clarity-and-discovery.md) and the Perk portion of [the hidden Lean](../adr/0005-endless-runs-lean.md). Keep [Adult payments](../adr/0014-perks-can-cost-adults.md), the five Areas, and the independent Rat King milestone.
+Design interview, 12 December 2026. **Accepted 13 December 2026.** Beta 0.1.0.972 used Archetypes and Evolutions. This design revises the build direction in [plan 03](03-clarity-and-discovery.md) and the Perk portion of [the hidden Lean](../adr/0005-endless-runs-lean.md). Keep [Adult payments](../adr/0014-perks-can-cost-adults.md), the five Areas, and the independent Rat King milestone.
 
 [Explore any two Sources](04-abomination-pairings.html) · [Read the full roster](04-abomination-roster.md)
 
@@ -23,13 +23,17 @@ These are design analogies. Hades uses rooms, a bounded arsenal and its own drop
 
 ## What changes in this game
 
-The current catalogue has 109 Perk resources across Frenzy, Brood, Contagion, Carrion, Glutton and General. Today, [the dealer](../../scripts/modes/endless/round.gd) looks for started recipes. Tail Flail at three stacks plus Drawn Sinew wakes Millwheel. Powder Pups at three stacks plus Short Fuse wakes Split Litter. [The pair table](../../scripts/modes/endless/abominations.gd) can then turn those Evolutions into the Rat Wheel. A player has to work backwards through two recipes to understand that goal.
+The starting catalogue had 109 Perk resources across Frenzy, Brood, Contagion, Carrion, Glutton and General. In the previous build, [the dealer](../../scripts/modes/endless/round.gd) looked for started recipes. Tail Flail at three stacks plus Drawn Sinew wakes Millwheel. Powder Pups at three stacks plus Short Fuse wakes Split Litter. [The pair table](../../scripts/modes/endless/abominations.gd) can then turn those Evolutions into the Rat Wheel. A player has to work backwards through two recipes to understand that goal.
 
 The agreed direction replaces the old families. Each ordinary Perk belongs to one named Abomination or to the shared Colony pool. Health, movement, basic Colony growth and utility remain broadly available. No trial picks, no two-Source lock. Deliberate picks commit immediately. Keep taking Perks from any unlocked Source even after transforming.
 
 **Four currently held stacks across at least two distinct Perks from one Source** awaken it immediately, including before 2½ minutes. Every rarity counts equally. Three Tail Flails and one Drawn Sinew would qualify if both belong to Wheel. Two Wheel, one Crow and one Bubo would leave the player untransformed. Show a decisive choice as **Become the Rat Wheel** before accepting it. Every other Source can keep contributing abilities. Removing a stack at an Altar reduces unfinished progress. A completed transformation is permanent.
 
 Retire Evolutions and their partner recipes. Move their distinctive effects to higher-tier Perks. Carry the entire build, the winner and the three favourites when walking on. The Rat King still comes from feeding Giants. The Maw King remains a separate Abomination that can win the transformation race.
+
+### Carrion Call
+
+One, two and four birds take turns diving. Each has a two-second clock. Surge aims the flock at one point. Eye-Pecker, Black Wings and Carrion Feast require Carrion Call. Its fourth pick is a deliberate Rare upgrade in a Blight hand, never an automatic drop or blind roll. Four Dive-bombers hit a primary target once and deal half damage to other enemies within 2.6 metres. Sky Swarm sends eight full-strength birds. Great Crow adds an ending blast or a delayed return pass respectively.
 
 ## What an offer promises
 

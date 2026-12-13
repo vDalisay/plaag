@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "wake"
+source = "Plague Ship"
 title = "Plague Tide"
 text = "During Surge, leave a 4 s wake each second. It gives 10 Infection per stack and widens by 1.5 m each tick."
 tier = 2

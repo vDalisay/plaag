@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "foundations"
+source = "Plague Ship"
 title = "Gnawed Foundations"
 text = "When the last resident dies the house falls. Your blows bring dead houses down to open ground anyone can cross."
 tier = 2

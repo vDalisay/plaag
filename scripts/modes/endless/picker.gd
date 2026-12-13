@@ -28,6 +28,7 @@ const STAGGER := 0.065
 const RISE := 0.30              # one leaf's way up
 const STRIKE := 0.42            # the red block on a weighty hand
 const COMMIT := 0.26            # from the pick to the street moving again
+const TRANSFER := 0.88          # Blight only, including the last fleck
 const LEAVE := 0.78             # the whole exit
 const TEAR := 0.30
 const SCRIM := 0.80
@@ -53,6 +54,9 @@ var locking := false
 var locked_id := ""
 var closing := false
 var offers: Array = []
+var crow_branch := ""
+var _fork_at := -1
+var _wing := 0
 
 var _art := true
 var _stage: CanvasLayer
@@ -150,6 +154,9 @@ func _build_stage() -> void:
 	_root = Node2D.new()
 	_stage.add_child(_root)
 	_scrim = _painter(_draw_scrim)
+	var shadow := ShaderMaterial.new()
+	shadow.shader = preload("res://shaders/ui/blight_shadow.gdshader")
+	_scrim.material = shadow
 	_back = Heap.new()
 	_root.add_child(_back)
 	_glory = _painter(_draw_glory)
@@ -211,7 +218,9 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	var again := visible
 	_terms = terms
 	offers = pool
+	_fork_at = -1
 	if not again:
+		crow_branch = ""
 		taken.clear()
 		picks = grants
 	_title = terms.get("title", reason)
@@ -271,7 +280,7 @@ func _heading_line() -> String:
 	return _title if picks < 2 or offers.size() < 2 else "%s, take %s" % [_title, ["", "one", "two", "three", "four"][mini(4, picks)]]
 
 
-func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks: Dictionary) -> void:
+func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perks: Dictionary) -> void:
 	if perk.archetype == "Glutton" and DisplayServer.get_name() != "headless":
 		preload("res://scripts/modes/endless/king.gd").prepare()
 	var n := int(stacks.get(perk.id, 0))
@@ -282,35 +291,24 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	var bundle: Array = _terms.get("bundles", {}).get(perk.id, [perk])
 	info.copies = bundle.count(perk)
 	var lines := [[perk.text, false]]
-	var spoken := "%s, %s, %s" % [perk.archetype, perk.rarity_name(), "stack %d" % (n + 1) if perk.max_stacks != 1 else "one stack"]
+	var spoken := "%s, %s, %s" % [perk.source, perk.rarity_name(), "stack %d" % (n + 1) if perk.max_stacks != 1 else "one stack"]
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
-	var recipe := _open_recipe(recipes, perk.id, stacks) if not _terms.has("preview") else null
-	if recipe and not recipe.awake(stacks):
-		var base := recipe.id == perk.id
-		var other: PerkDef = perks[recipe.partner if base else recipe.id]
-		info.need = recipe.max_stacks if base else 1
-		info.have = mini(n, info.need)
-		info.partner = other
-		info.partner_need = 1 if base else recipe.max_stacks
-		info.partner_have = mini(int(stacks.get(other.id, 0)), info.partner_need)
-		var next := stacks.duplicate()
-		info.partner_copies = bundle.count(other)
-		for piece: PerkDef in bundle:
-			next[piece.id] = int(next.get(piece.id, 0)) + 1
-		if recipe.awake(next):
-			info.awakens = recipe.evolution
-			lines = [[perk.text, false], ["%s: %s" % [recipe.evolution, recipe.evolved_text], true]]
-			hint = "Awakens %s! %s" % [recipe.evolution, recipe.evolved_text]
-			var greater := _greater(perk.id)
-			if not greater.is_empty():
-				info.awakens = greater.title
-				lines[1] = ["%s: %s" % [greater.title, greater.text], true]
-				hint += " Becomes %s. %s" % [greater.title, greater.text]
-		else:
-			lines.append(["With %s: %s" % [other.title, recipe.evolution], false])
-			hint = "%s needs %s %d/%d + %s %d/1." % [recipe.evolution, recipe.title, mini(recipe.max_stacks, int(next.get(recipe.id, 0))), recipe.max_stacks, perks[recipe.partner].title, mini(1, int(next.get(recipe.partner, 0)))]
+	var game := _round()
+	if game and game.get("sources") != null and perks.has(perk.id):
+		var view: Dictionary = game.sources.preview(stacks, bundle, info.inspect)
+		hint = game.sources.describe(perk, view)
+		if view.win != "":
+			info.awakens = "Become " + view.win
+			hint = info.awakens + "  ·  Only transformation this Run"
+		elif perk.upgrade_hook != "":
+			hint += "  ·  Requires " + perks[perk.prerequisite].title
+		lines.push_front([hint, true])
+		if not view.asleep.is_empty():
+			lines.append(["Goes dormant  ·  " + ", ".join(view.asleep), true])
+		if not view.restored.is_empty():
+			lines.append(["Returns  ·  " + ", ".join(view.restored), true])
 	var rows := []
 	for note: Array in lines:
 		for part in _broken(note[0], 18.0, 760.0) if _art else [note[0]]:
@@ -344,29 +342,6 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, recipes: Dictionary, perks
 	leaf.hide()
 	_leaves.add_child(leaf)
 	_hand.append(leaf)
-
-
-## The recipe of `perk_id` to hint, leaving out recipes whose other half is locked.
-static func _open_recipe(recipes: Dictionary, perk_id: String, stacks: Dictionary) -> PerkDef:
-	var allowed: Array = []
-	for r: PerkDef in PerkDef.recipes_in(recipes, perk_id):
-		if Arsenal.open(r.id) and Arsenal.open(r.partner):
-			allowed.append(r)
-	if allowed.is_empty():
-		return null
-	return PerkDef.recipe_in({perk_id: allowed}, perk_id, stacks)
-
-
-## The Abomination this pick would complete, when the Round knows of such a thing.
-func _greater(id: String) -> Dictionary:
-	var game := _round()
-	if game == null or not game.has_method("perk_progress"):
-		return {}
-	var progress: Dictionary = game.perk_progress(id)
-	for path: Dictionary in progress.get("abominations", []):
-		if not path.get("locked", false) and int(path.have) + 1 >= int(path.need):
-			return path
-	return {}
 
 
 func _round() -> Node:
@@ -487,6 +462,62 @@ func _ask_lock() -> void:
 			buttons[0].grab_focus()
 
 
+
+# Branch selection occupies the fourth Call card. Cancel returns to the same hand.
+func _fork_box(row: int) -> Rect2:
+	var card := buttons[_fork_at].get_global_rect()
+	var inset := Vector2(0.055, 0.21 + row * 0.285)
+	return Rect2(card.position + card.size * inset, card.size * Vector2(0.89, 0.28))
+
+
+func _print_fork() -> void:
+	for i in 2:
+		var box := _fork_box(i)
+		var k := minf(box.size.x / 191.0, box.size.y / 96.0)
+		var centre := box.get_center()
+		_words.draw_rect(box, Woodcut.RED_COLOR if i == _wing else Woodcut.INK_COLOR)
+		_words.draw_rect(box.grow(-3.0 * k), Woodcut.BONE_COLOR, false, k)
+		var label := "1  Dive-bombers" if i == 0 else "2  Sky Swarm"
+		_letter(_words, label, centre - Vector2(0, 15 * k), 20 * k)
+		_letter(_words, "4 birds   ·   2.6 m blast" if i == 0 else "8 birds   ·   Full power", centre + Vector2(0, 8 * k), 15 * k, Woodcut.BONE, false)
+		_letter(_words, "Half to others" if i == 0 else "Staggered dives", centre + Vector2(0, 28 * k), 15 * k, Woodcut.BONE, false)
+
+
+func _flight_input(event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
+	var pick := -1
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		_fork_at = -1
+		return
+	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left"):
+		_wing = 0
+	elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right"):
+		_wing = 1
+	elif event.is_action_pressed("ui_accept"):
+		pick = _wing
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2]:
+		pick = event.keycode - KEY_1
+	elif event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_A: pick = _wing
+			JOY_BUTTON_B: _fork_at = -1
+			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT: _wing = 0
+			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT: _wing = 1
+	elif event is InputEventMouse:
+		var at: Vector2 = get_global_transform() * make_input_local(event).position
+		for i in 2:
+			if _fork_box(i).has_point(at):
+				_wing = i
+				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+					pick = i
+		if event is InputEventMouseButton and event.pressed and pick == -1:
+			_fork_at = -1
+	if pick >= 0:
+		_fork_at = -1
+		crow_branch = "burst" if pick == 0 else "sky"
+		select("upgrade_crow_call")
+
+
 func select(id: String) -> void:
 	if closing or not visible:
 		return
@@ -506,6 +537,14 @@ func select(id: String) -> void:
 		locked.emit(locked_id)
 		return
 	locking = false
+	if id == "upgrade_crow_call" and crow_branch == "":
+		_fork_at = offers.find_custom(func(p: PerkDef) -> bool: return p.id == id)
+		if _fork_at >= 0:
+			_wing = 0
+			_hold()
+			_settle()
+			buttons[_fork_at].grab_focus()
+		return
 	if id != "" and picks > 1 and offers.size() > 1:
 		_take(id)
 		return
@@ -525,6 +564,10 @@ func select(id: String) -> void:
 			_picked = leaf
 	if _picked:
 		_leaves.move_child(_picked, -1)
+		if not _heavy and not UiKit.reduce_motion() and _picked.how == "eaten":
+			_picked.how = "blight"
+			_shake = 0.0
+			return
 		_shake = maxf(_shake, 9.0 if _picked.info.awakens != "" else 4.0)
 		_spray(_picked.home, 22 if _picked.info.awakens != "" else 10, 1.2)
 
@@ -620,7 +663,8 @@ func _process(delta: float) -> void:
 		Emblems.take_warm(visible)
 	if visible and closing and not _committed:
 		_out += minf(real, 0.05)
-		if _out >= (0.12 if UiKit.reduce_motion() else COMMIT):
+		var pause_for := TRANSFER if _picked and _picked.how == "blight" else COMMIT
+		if _out >= (0.12 if UiKit.reduce_motion() else pause_for):
 			_commit()
 	elif _out >= 0.0:
 		_out += minf(real, 0.05)
@@ -716,6 +760,11 @@ func _animate(dt: float) -> void:
 	else:
 		_root.position = Vector2.ZERO
 	_step_fx(dt)
+	var transfer: bool = _picked != null and _picked.how == "blight"
+	_fx.z_index = 4 if transfer else 0
+	(_scrim.material as ShaderMaterial).set_shader_parameter("shroud", smoothstep(0.0, 0.26, _out) * (1.0 - smoothstep(0.41, 0.84, _out)) if transfer else 0.0)
+	if _words:
+		_words.z_index = 3 if _fork_at >= 0 else 0
 	for node: Node2D in [_scrim, _glory, _words, _fx]:
 		node.queue_redraw()
 	if _out >= LEAVE and _committed:
@@ -784,9 +833,80 @@ func _pose(leaf: Node2D, i: int, dt: float, calm: bool) -> void:
 	leaf.scale = Vector2.ONE * s * leaf.unit
 
 
+
+# The print leaves the pile in one piece. The knife comes in from its
+# four edges, and each cut follows a curling path into the Lead Rat.
+func _blight_pose(leaf: Node2D) -> void:
+	var t := _out
+	var view := get_viewport_rect().size
+	var k := view.y / 720.0
+	var lift := 1.0 - pow(1.0 - clampf(t / 0.235, 0.0, 1.0), 3.0)
+	var beat := sin(PI * smoothstep(0.13, 0.39, t))
+	var shake := beat * UiKit.shake_scale()
+	var frame := floorf(t * 36.0)
+	var centre := view * 0.5
+	var tilt := Vector2(sin(frame * 2.71), cos(frame * 5.32))
+	leaf.position = leaf.home.lerp(centre, lift) + tilt * (6.2 * k * shake)
+	leaf.rotation = leaf.lean * (1.0 - lift) + tilt.x * shake * 0.027
+	leaf.scale = Vector2.ONE * (lerpf(leaf.unit, k * 1.21, lift) + k * 0.095 * beat)
+	leaf.z_index = 2
+	leaf.param("shade", 1.0)
+	leaf.param("boil", 1.2 + 3.0 * beat)
+	leaf.param("pose", frame)
+	leaf.param("rot", smoothstep(0.245, 0.645, t))
+	leaf.visible = t < 0.645
+
+
+# Fixed positions keep the screen effect independent of gameplay dice.
+func _draw_blight() -> void:
+	var t := _out
+	if t < 0.24 or t >= TRANSFER:
+		return
+	var view := get_viewport_rect().size
+	var k := view.y / 720.0
+	var centre := view * 0.5
+	var goal := _lead_at() - _root.position
+	var ink := Color("#110e10")
+	var blood := Color("#a51b26")
+	for i in 118:
+		var grain := fposmod(i * 0.618034, 1.0)
+		var layer := fposmod(i * 0.414214, 1.0)
+		var turn := float(i) * 2.399963
+		var born := 0.265 + 0.275 * layer + sin(i * 47.0) * 0.028
+		var age := (t - born) / (0.32 + grain * 0.106 - layer * 0.108)
+		if age < 0 or age >= 1:
+			continue
+		var direction := Vector2.from_angle(turn)
+		var start := centre + direction * Vector2(151, 238) * k * (1.0 - 0.81 * layer)
+		var arc := sin(age * PI)
+		var side := 1.0 if i % 4 else -1.0
+		var pull := age * age
+		var sweep := direction.rotated(side * (0.45 + 1.9 * age))
+		var at := start.lerp(goal, pull) + sweep * arc * k * (44 + 106 * grain)
+		var tangent := (goal - start) * (2.0 * age) + (sweep * PI * cos(age * PI) + Vector2(-sweep.y, sweep.x) * (1.9 * side * arc)) * k * (44 + 106 * grain)
+		var axis := tangent.normalized() * k
+		var tip := axis * (3.0 + 8.0 * grain + pull * 19.0) * minf(1, arc * 4.0)
+		var rib := axis.orthogonal() * (1.7 + 4.0 * grain) * minf(1, arc * 4.0)
+		var fleck := PackedVector2Array([at + tip, at + rib, at - tip * 1.35 - rib * 0.3, at - rib])
+		_fx.draw_colored_polygon(fleck, blood if i % 6 == 1 else ink)
+		if i % 3 == 0:
+			_fx.draw_line(at + rib, at - tip * 1.35 - rib * 0.3, blood, 1.5 * k)
+	# Two offset arcs leave the player legible at the point of contact.
+	var hit := smoothstep(0.63, TRANSFER, t)
+	if hit > 0.0:
+		for i in 2:
+			var begin := float(i) * PI + 1.3 * hit
+			var radius := k * (22.0 + hit * 61.0)
+			_fx.draw_arc(goal, radius, begin, begin + 2.65 * (1.0 - hit), 18, ink, k * (7.0 - 6.0 * hit))
+			_fx.draw_arc(goal, radius - 4.0 * k, begin, begin + 2.4 * (1.0 - hit), 18, blood, k * (4.0 - 3.0 * hit))
+
+
 func _pose_leaving(leaf: Node2D, calm: bool) -> void:
 	var x := _posed(_live - leaf.left_at + 0.02)
 	if calm:
+		return
+	if leaf.how == "blight":
+		_blight_pose(leaf)
 		return
 	var at: Vector2 = leaf.home
 	if leaf.how == "burn":
@@ -907,6 +1027,8 @@ func _draw_scrim() -> void:
 	var k := clampf(_posed(_live) / 0.2 + 0.25, 0.0, 1.0) if _out < 0.0 else 1.0 - clampf((_posed(_out) - 0.12) / 0.42, 0.0, 1.0)
 	if _surge_from > 0.5 and _out < 0.0:
 		k = 1.0
+	if _picked and _picked.how == "blight":
+		k = 1.0 - smoothstep(0.24, 0.69, _out)
 	var view := get_viewport_rect().size
 	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, SCRIM * k))
 
@@ -919,7 +1041,10 @@ func _draw_glory() -> void:
 			continue
 		var s := 1.0
 		var alpha := 1.0
-		if leaf.how == "eaten":
+		if leaf.how == "blight":
+			s = 1.25
+			alpha = 1.0 - smoothstep(0.22, 0.46, _out)
+		elif leaf.how == "eaten":
 			var x := _posed(_live - leaf.left_at)
 			s = 1.0 + 1.4 * x
 		else:
@@ -1058,6 +1183,10 @@ func _draw_words() -> void:
 	var y := view.y - (127.0 if _terms.has("reroll_cost") or _terms.has("balance") else 112.0) * k
 	if offers.is_empty():
 		_letter(_words, "No Perk remains.", Vector2(view.x * 0.5, y), 19.0 * k, Woodcut.BONE, false)
+	if _fork_at >= 0:
+		_print_fork()
+		_letter(_words, "Choose one flight for this Run    ·    Back to reconsider", Vector2(view.x * 0.5, y), 19 * k, Woodcut.BONE, false)
+		return
 	if _focused < 0 or _focused >= _notes.size() or _t < 0.2:
 		return
 	var rows: Array = _notes[_focused]
@@ -1103,6 +1232,9 @@ func _filled(words: PackedStringArray, widths: PackedFloat32Array, gap: float, w
 
 
 func _draw_fx() -> void:
+	if _picked and _picked.how == "blight":
+		_draw_blight()
+		return
 	var px := Woodcut.pixel_scale(_fx)
 	if _picked and _picked.how == "eaten" and _out >= 0.0 and not UiKit.reduce_motion():
 		_draw_mob(px)
@@ -1278,6 +1410,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if closing:
 		get_viewport().set_input_as_handled()
+		return
+	if _fork_at >= 0:
+		_flight_input(event)
 		return
 	# Hovering follows a moved mouse only: a hand dealt under a resting pointer keeps
 	# the focus where keys and pad expect it.

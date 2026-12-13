@@ -308,6 +308,7 @@ func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false
 	trenches_dug += 1
 	_sync_nav_blockers()
 	if DisplayServer.get_name() != "headless":
+		Impact.land(lead_rat(), origin, 0.36, axis)
 		Vfx.play(get_tree(), &"stomp", origin, Vector3.ZERO, 2.2)
 		Vfx.play(get_tree(), &"stomp", start_pt.lerp(origin, 0.5), Vector3.ZERO, 1.4)
 		Vfx.play(get_tree(), &"stomp", end_pt.lerp(origin, 0.5), Vector3.ZERO, 1.4)
@@ -431,7 +432,7 @@ func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
 		Vfx.play(get_tree(), &"topple", origin, Vector3.ZERO, 2.6)
 		Vfx.play(get_tree(), &"stomp", origin - x_axis * (half_len * 0.6), Vector3.ZERO, 1.8)
 		Vfx.play(get_tree(), &"stomp", origin + x_axis * (half_len * 0.6), Vector3.ZERO, 1.8)
-		GameFeel.shake_camera(get_tree(), 0.24)
+		Impact.land(lead_rat(), origin, 0.54, x_axis)
 	if bool(t["ward"]) and raid != null and raid.active:
 		raid.steps += 1
 

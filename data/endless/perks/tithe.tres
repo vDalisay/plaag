@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "tithe"
+source = "Bell Foundry"
 title = "Bone Tithe"
 text = "Every Bone earned this Round adds 1% to street weapon damage."
 tier = 3

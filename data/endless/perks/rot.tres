@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "rot"
+source = "Black Mother"
 title = "Rotten Milk"
 tier = 2
 archetype = "Carrion"

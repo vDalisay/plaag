@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "clear_street"
+source = "Colony"
 title = "Clear Street"
 text = "After two seconds without Surge, a Bite or a wound, run 12% faster per stack."
 tier = 1

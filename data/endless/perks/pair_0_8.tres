@@ -1,0 +1,12 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pair_0_8"
+title = "Wheel of Teeth"
+text = "Double back across your path to snap a jaw at the crossing. A flail strike there prolongs the bite once."
+source = "Combination"
+tier = 2
+parents = Array[String](["Rat Wheel", "Hellmouth"])

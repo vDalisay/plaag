@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "upgrade_runners"
+title = "Black Lightning"
+text = "Every few kills the Runners leap as one bolt across the street. Running fires it sooner and farther."
+source = "Living Tide"
+tier = 2
+prerequisite = "runners"
+upgrade_hook = "lightning"
+archetype = "Frenzy"

@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "red"
+source = "Black Mother"
 title = "Red Litter"
 text = "Birth three more Pups with every Feed."
 tier = 3

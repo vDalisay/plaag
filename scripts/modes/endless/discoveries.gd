@@ -140,6 +140,8 @@ func quest_line() -> String:
 	if nearest:
 		if nearest.state == "reward":
 			return nearest.title + "   ·   Take the prize"
+		if nearest == quest and nearest.state == "waiting":
+			return nearest.family + "   ·   " + nearest.instruction()
 		return nearest.instruction()
 	# A faint clue never covers an instruction at a familiar site.
 	for s: RefCounted in rites.sites:
