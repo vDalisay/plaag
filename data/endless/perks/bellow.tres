@@ -9,5 +9,6 @@ source = "Maw King"
 ring = 2
 title = "Royal Belch"
 text = "His roar knocks down everyone below a Knight for 1.5 s."
+flavour = "Manners are for the fed."
 archetype = "Glutton"
 effects = {"bellow": 1}

@@ -9,4 +9,5 @@ source = "Rat King"
 ring = 3
 title = "The Giants' Table"
 text = "Births feed the Giants from 200 followers instead of 320."
+flavour = "Bigger mouths, smaller tables."
 archetype = "Brood"

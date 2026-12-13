@@ -121,6 +121,28 @@ def rat_rear(tailed=True):
 
 
 @motif
+def rat_bow():
+    """Down before its god: haunch up, chin and forepaws flat on the ground to the right."""
+    reseed(17)
+    pts = spline([(97, 86, 'c'), (90, 79), (82, 72), (72, 64), (60, 54), (46, 45), (33, 41), (22, 44), (14, 52), (12, 63), (17, 74), (27, 82),
+                  (40, 86), (54, 86), (66, 87), (78, 89), (90, 90)])
+    body = furred(pts, 3.0, 3.4, .9, [(.08, .48)])
+    ear = S((73, 67), (66, 62), (62, 55), (65, 49), (72, 50), (77, 56), (78, 63))
+    tail = taper([(15, 64), (6, 74), (-2, 84), (-10, 89), (-18, 90)], 5.0, .6)
+    hind = U(taper([(26, 70), (32, 82), (42, 88)], 11, 4), paw(43, 88, .8, 4))
+    fore = U(taper([(72, 85), (86, 91), (100, 93)], 7, 3), paw(101, 93, .75, 4))
+    fore2 = U(taper([(62, 86), (76, 92), (89, 94)], 6, 3), paw(90, 94, .65, 8))
+    ink = U(body, tail, hind, fore, fore2)
+    lt = lambda x, y: max(0, min(1, (66 - y - (x - 40) * .28) / 18)) * (1 if x < 74 else .3)
+    cuts = fur(body, lambda x, y: 205 + (34 - x) * .35, lt, 5.0, 9.5, 1.8, 2.4, 6)
+    cuts = cuts.difference(ear.buffer(1.6)).difference(ell(88, 82, 7, 5))
+    haunch = gouge((22, 52), (24, 74), 2.0, -5)
+    b = U(cuts, haunch, ell(87, 80.5, 1.5, 1.1, -30), G((36, 84, 52, 85, 1.4), (80, 89.5, 92, 91.5, 1.3, .5), (18, 66, 12, 78, 1.6, 2)))
+    wh = G((93, 86, 103, 82, .9, 1), (93, 87, 104, 88, .9, .4))
+    return [('k', U(ink, wh)), ('b', b), ('k', ear), ('b', ear.buffer(-2.2).difference(G((74, 63, 66, 52, 2.6, -1))))]
+
+
+@motif
 def rat_top():
     """From above, nose up, as the Colony is seen in the street."""
     reseed(15)

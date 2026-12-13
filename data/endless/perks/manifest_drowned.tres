@@ -8,5 +8,6 @@ id = "manifest_drowned"
 source = "Drowned God"
 ring = 4
 title = "The Drowned God"
-text = "The street sinks into black water. Limbs slam in lines, sweep crowds and wring houses. Those its eye rests on walk in by themselves."
+text = "The street sinks into black water. Limbs slam, sweep crowds and wring houses; those its eye rests on walk in."
+flavour = "It has waited under the town for a long time."
 archetype = "Contagion"

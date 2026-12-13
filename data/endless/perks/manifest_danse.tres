@@ -8,5 +8,6 @@ id = "manifest_danse"
 source = "Black Mother"
 ring = 4
 title = "The Black Mother"
-text = "Her young follow in a herd. The fallen are born among them. Each kill they make births two Pups."
+text = "Her young follow in a herd; the fallen are born among them. Each kill they make births 2 Pups."
+flavour = "A thousand young, and all of them hungry."
 archetype = "Brood"

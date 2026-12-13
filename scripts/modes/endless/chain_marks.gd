@@ -159,7 +159,9 @@ func _draw_crown() -> void:
 	at.y -= maxf(0.14 * grown * metre, 5.0)
 	var s := wide / 30.0
 	var tilt: float = clampf(lead._visual.global_basis.z.x, -1.0, 1.0) * 0.20
-	var dazed: float = float(chain.scene.figure.get("_dazed"))
+	# The Maw King's figure stands in for the Lead Rat's and keeps no daze.
+	var daze: Variant = chain.scene.figure.get("_dazed") if chain.scene.figure != null else null
+	var dazed: float = float(daze) if daze != null else 0.0
 	if dazed > 0.0:
 		# Knocked askew while the Lead Rat is dazed, rocking with its head (lead_figure.gd).
 		var side := 1.0 if floori(dazed * 4.0) % 2 == 0 else -1.0

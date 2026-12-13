@@ -9,6 +9,7 @@ source = "Pale Rider"
 ring = 3
 title = "The Sickle"
 text = "The Rider cuts a line three times as wide."
+flavour = "Harvest time."
 archetype = "Carrion"
 effects = {"rider_sickle": 1}
 prerequisite = "rider"

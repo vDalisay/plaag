@@ -8,5 +8,6 @@ id = "manifest_rat_king"
 source = "Rat King"
 ring = 4
 title = "The Rat King"
-text = "The Giants knot their tails into the Rat King. Each birth that feeds them makes him greater. Surge sends him charging."
+text = "The Giants knot their tails into the Rat King; each birth that feeds them makes him greater. Surge sends him charging."
+flavour = "Many mouths, one crown."
 archetype = "Brood"

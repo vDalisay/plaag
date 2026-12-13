@@ -32,12 +32,18 @@ const COMMIT := 0.26            # ordinary exits resume the street early
 const LEAVE := 0.78             # ordinary exit, including the last scrap
 # Blight holds the street until the last fleck reaches the Lead Rat.
 const LIFT := 0.20
-const TENSION := 1.0
 const SPRING := 0.065
-const POP := LIFT + TENSION + SPRING
-const ROT := POP + 0.06
-const ROT_END := ROT + 0.40
-const TRANSFER := POP + BlightInk.FLIGHT
+## How long the chosen leaf rattles before it bursts, by rarity: a common
+## barely, a legendary longest, and then its awakening follows at once.
+const TENSIONS := [0.22, 0.55, 0.85, 1.0]
+## How hard the print and the street are kicked at the burst, by rarity.
+const KICKS := [0.6, 1.0, 1.5, 2.0]
+## How long its ink takes to reach the Lead Rat, by rarity (a legendary's does not fly).
+const FLIGHTS := [0.38, 0.5, 0.62, 0.62]
+## Red thrown off at the burst, by rarity.
+const SPRAYS := [0, 12, 22, 30]
+const HASTE := 2.0              # any press during an animation plays the rest this fast
+const WAKE_WAIT := 0.8          # the longest a legendary holds the dark for its awakening
 const KICK := [Vector2(-3, 5), Vector2(2, -3), Vector2(-1, 1)]
 const TEAR := 0.30
 const SCRIM := 0.80
@@ -92,11 +98,20 @@ var _shake := 0.0
 var _kick_camera: Camera3D
 var _rest_offset := Vector2.ZERO
 var _heavy := false
+var _tier := 0                  # the chosen Perk's rarity, PerkDef.Tier
+var _tension := TENSIONS[0] as float
+var _pop := LIFT + TENSIONS[0] + SPRING
+var _rot := _pop + 0.06
+var _rot_end := _rot + 0.40
+var _transfer := _pop + BlightInk.FLIGHT
+var _haste := 1.0
+var _wake_wait := -1.0           # a legendary's dark, waiting for its awakening
+var _popped := false
 var _focused := -1
 var _reason := ""
 var _title := ""
 var _heading: Array = []
-var _notes: Array = []          # per offer: lines of [text, red]
+var _notes: Array = []          # per offer: lines of [text, red, flavour]
 var _remaining := 0
 ## How many more leaves this hand grants, and those already taken from it.
 var picks := 1
@@ -268,6 +283,7 @@ func present(pool: Array, stacks: Dictionary, reason: String, remaining: int, sk
 	_picked = null
 	_committed = false
 	closing = false
+	_haste = 1.0
 	if not again:
 		_open()
 	# A quote is valid for this exact state, including the last follower.
@@ -301,7 +317,9 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 	info.inspect = _terms.has("preview")
 	var bundle: Array = _terms.get("bundles", {}).get(perk.id, [perk])
 	info.copies = bundle.count(perk)
-	var lines := [[perk.text, false]]
+	# A held Perk says what its next level adds; flavour goes last, apart.
+	var said := perk.next if n > 0 and perk.next != "" else perk.text
+	var lines := [[said, false]]
 	var spoken := "%s, %s, %s" % [perk.source, perk.ring_name(), "level %d" % (n + 1) if perk.max_stacks != 1 else "one level"]
 	if perk.max_stacks > 1:
 		spoken += " of %d" % perk.max_stacks
@@ -345,10 +363,12 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 				if perks[id].prerequisite == perk.id:
 					lines.append(["Goes dormant  ·  " + perks[id].title, true])
 		lines.push_front(["  ·  ".join(details), true])
+	if perk.flavour != "":
+		lines.append([perk.flavour, false, true])
 	var rows := []
 	for note: Array in lines:
 		for part in _broken(note[0], 18.0, 760.0) if _art else [note[0]]:
-			rows.append([part, note[1]])
+			rows.append([part, note[1], note.size() > 2])
 	_notes.append(rows)
 	var b := _plain_button(Vector2.ZERO)
 	if _terms.has("preview") and not renouncing:
@@ -358,7 +378,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 	spoken += " " + str(_terms.get("prices", {}).get(perk.id, ""))
 	if _terms.has("balance"):
 		spoken += ". " + _terms.balance
-	b.accessibility_name = " ".join([perk.title + ".", spoken + ".", perk.text, hint]).strip_edges()
+	b.accessibility_name = " ".join([perk.title + ".", spoken + ".", said, hint]).strip_edges()
 	if info.shortfall:
 		b.accessibility_name += " Unavailable."
 	cards.add_child(b)
@@ -601,6 +621,7 @@ func select(id: String) -> void:
 				leaf.how = "eaten"
 			_picked = leaf
 	if _picked:
+		_pace(_picked.info.perk)
 		_leaves.move_child(_picked, -1)
 		if not _heavy and not UiKit.reduce_motion() and _picked.how == "eaten":
 			_picked.how = "blight"
@@ -608,6 +629,32 @@ func select(id: String) -> void:
 			return
 		_shake = maxf(_shake, 9.0 if _picked.info.awakens != "" else 4.0)
 		_spray(_picked.home, 22 if _picked.info.awakens != "" else 10, 1.2)
+
+
+## Still coming up: a leaf not yet landed, or a rare one not yet struck red.
+func _dealing() -> bool:
+	for leaf in _hand:
+		if not leaf.landed or not leaf.struck:
+			return true
+	return false
+
+
+## The chosen leaf's rarity sets how long it rattles and how hard it bursts.
+func _pace(perk: PerkDef) -> void:
+	_tier = int(perk.tier)
+	_tension = TENSIONS[_tier]
+	_pop = LIFT + _tension + SPRING
+	_rot = _pop + 0.06
+	_rot_end = _rot + 0.40
+	# A legendary's ink does not fly to the Lead Rat: its awakening comes down instead.
+	_transfer = _pop + (0.12 if _tier == PerkDef.Tier.LEGENDARY else FLIGHTS[_tier])
+	_popped = false
+
+
+## A legendary chosen in a page that is drawn: the street stays stopped and dark
+## until its awakening comes down over it.
+func _waking() -> bool:
+	return _art and _picked != null and _tier == PerkDef.Tier.LEGENDARY and not UiKit.reduce_motion() and _picked_id != ""
 
 
 ## Banish: the leaf burns where it lies, and the round deals the hand again.
@@ -664,7 +711,10 @@ func _commit() -> void:
 	_committed = true
 	hide()
 	closing = false
-	_resume()
+	if _waking():
+		_wake_wait = 0.0
+	else:
+		_resume()
 	var all := taken.duplicate()
 	taken.clear()
 	if _picked_id != "" or all.is_empty():
@@ -695,20 +745,33 @@ func _settle() -> void:
 
 # ------------------------------------------------------------------ time
 func _process(delta: float) -> void:
-	var real := delta / maxf(0.01, Engine.time_scale)
+	var real := delta / maxf(0.01, Engine.time_scale) * _haste
 	_run_clock(real)
+	if _wake_wait >= 0.0:
+		_wake_wait += real
+		var game := _round()
+		var woke: bool = game != null and game.get("awakening") != null and game.awakening.playing()
+		if woke or _wake_wait >= WAKE_WAIT:
+			# The awakening lets the street go when it tears; without one, this does.
+			_wake_wait = -1.0
+			if not woke:
+				_resume()
+			if _art:
+				_stage.hide()
+			_retire(false)
+			_out = -1.0
 	if _art:
 		Emblems.take_warm(visible)
 	if visible and closing and not _committed:
 		_out += minf(real, 0.05)
-		var pause_for := TRANSFER if _picked and _picked.how == "blight" else COMMIT
+		var pause_for := _transfer if _picked and _picked.how == "blight" else COMMIT
 		if _out >= (0.12 if UiKit.reduce_motion() else pause_for):
 			_commit()
 	elif _out >= 0.0:
 		_out += minf(real, 0.05)
 	if not _art or not _stage.visible:
 		return
-	if not visible and get_tree().paused:
+	if not visible and get_tree().paused and _wake_wait < 0.0:
 		_out = LEAVE
 	_animate(minf(real, 0.05))
 
@@ -804,13 +867,20 @@ func _animate(dt: float) -> void:
 	var shroud := 0.0
 	if transfer:
 		_blight_kick()
-		shroud = smoothstep(0.0, POP, _out) * (1.0 - smoothstep(ROT, TRANSFER - 0.04, _out))
+		if not _popped and _out >= _pop:
+			_popped = true
+			_shake = maxf(_shake, [0.0, 6.0, 11.0, 16.0][_tier] as float)
+			if SPRAYS[_tier] > 0:
+				_spray(get_viewport_rect().size * 0.5, SPRAYS[_tier], 1.0 + 0.25 * _tier, true)
+		shroud = smoothstep(0.0, _pop, _out) * (1.0 - smoothstep(_rot, _transfer - 0.04, _out))
+		if _tier == PerkDef.Tier.LEGENDARY and _out >= _pop:
+			shroud = 1.0
 	(_scrim.material as ShaderMaterial).set_shader_parameter("shroud", shroud)
 	if _words:
 		_words.z_index = 3 if _fork_at >= 0 else 0
 	for node: Node2D in [_scrim, _glory, _words, _fx]:
 		node.queue_redraw()
-	if _out >= LEAVE and _committed:
+	if _out >= LEAVE and _committed and _wake_wait < 0.0:
 		_stage.hide()
 		_retire(false)
 		_out = -1.0
@@ -879,8 +949,8 @@ func _pose(leaf: Node2D, i: int, dt: float, calm: bool) -> void:
 # The street is paused, so a normal camera shake would only start on resume.
 # Kick the print and street together, then restore the camera before absorption.
 func _blight_kick() -> void:
-	var frame := roundi((_out - POP) * FPS * 2.0)
-	var strength := UiKit.shake_scale()
+	var frame := roundi((_out - _pop) * FPS * 2.0)
+	var strength: float = UiKit.shake_scale() * KICKS[_tier]
 	if frame < 0 or frame >= KICK.size() or strength <= 0.0:
 		_release_camera()
 		return
@@ -910,7 +980,7 @@ func _blight_pose(leaf: Node2D) -> void:
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
 	var lift := 1.0 - pow(1.0 - clampf(t / LIFT, 0.0, 1.0), 3.0)
-	var tension := clampf((t - LIFT) / TENSION, 0.0, 1.0)
+	var tension := clampf((t - LIFT) / _tension, 0.0, 1.0)
 	var push := smoothstep(0.0, 1.0, tension)
 	# A faint shiver turns into a hard rattle. Only the card moves until the pop.
 	var shake := (0.20 + 0.80 * tension * tension) * UiKit.shake_scale() if t >= LIFT else 0.0
@@ -924,10 +994,10 @@ func _blight_pose(leaf: Node2D) -> void:
 	leaf.rotation = leaf.lean * (1.0 - leaf.lift) * (1.0 - lift) + tilt.x * shake * 0.027
 	var size_at_pick: float = leaf.unit * (1.0 + 0.035 * leaf.lift)
 	var reach := lerpf(size_at_pick, 1.17 * k, lift) + 0.13 * k * push
-	var spring := smoothstep(POP - SPRING, POP, t)
-	var brace := smoothstep(POP - 2.0 * SPRING, POP - SPRING, t) - spring
+	var spring := smoothstep(_pop - SPRING, _pop, t)
+	var brace := smoothstep(_pop - 2.0 * SPRING, _pop - SPRING, t) - spring
 	# Hold the peak for a sliver of time so it survives a slower frame.
-	var since := maxf(0.0, t - POP - 0.02)
+	var since := maxf(0.0, t - _pop - 0.02)
 	spring *= cos(since * TAU / 0.16) * exp(-14.0 * since)
 	leaf.scale = Vector2.ONE * (reach + 0.16 * k * spring) - Vector2(0.045, 0.10) * k * brace
 	leaf.z_index = 2
@@ -935,19 +1005,19 @@ func _blight_pose(leaf: Node2D) -> void:
 	leaf.param("boil", 1.2 + 3.0 * shake)
 	leaf.param("pose", frame)
 	leaf.param("taint", smoothstep(0.25, 1.0, tension))
-	leaf.param("rot", smoothstep(ROT, ROT_END, t))
-	leaf.visible = t < ROT_END
+	leaf.param("rot", smoothstep(_rot, _rot_end, t))
+	leaf.visible = t < _rot_end
 
 
 func _draw_blight() -> void:
-	if _out < LIFT or _out >= TRANSFER:
+	if _out < LIFT or _out >= _transfer:
 		return
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
-	if _out < POP:
-		BlightInk.gather(_fx, _picked.transform, k, (_out - LIFT) / TENSION)
-	else:
-		BlightInk.scatter(_fx, view * 0.5, _lead_at() - _root.position, k, _out - POP)
+	if _out < _pop:
+		BlightInk.gather(_fx, _picked.transform, k, (_out - LIFT) / _tension)
+	elif _tier != PerkDef.Tier.LEGENDARY:
+		BlightInk.scatter(_fx, view * 0.5, _lead_at() - _root.position, k, (_out - _pop) * BlightInk.FLIGHT / FLIGHTS[_tier])
 
 
 func _pose_leaving(leaf: Node2D, calm: bool) -> void:
@@ -1077,14 +1147,18 @@ func _draw_scrim() -> void:
 	if _surge_from > 0.5 and _out < 0.0:
 		k = 1.0
 	if _picked and _picked.how == "blight":
-		k = 1.0 - smoothstep(ROT, ROT_END + 0.04, _out)
+		k = 1.0 - smoothstep(_rot, _rot_end + 0.04, _out)
+		if _tier == PerkDef.Tier.LEGENDARY and _out >= _pop:
+			k = 1.0
 	var view := get_viewport_rect().size
 	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, SCRIM * k))
 
 
 func _draw_glory() -> void:
 	for leaf in _hand:
-		if leaf.info.awakens == "" or not leaf.visible or leaf.how in ["drop", "sink"]:
+		# A rare one chosen bursts in the glory too.
+		var burst: bool = leaf == _picked and leaf.how == "blight" and _tier >= PerkDef.Tier.RARE and _out >= _pop - 0.04
+		if (leaf.info.awakens == "" and not burst) or not leaf.visible or leaf.how in ["drop", "sink"]:
 			continue
 		if leaf.how == "" and not leaf.landed:
 			continue
@@ -1092,7 +1166,7 @@ func _draw_glory() -> void:
 		var alpha := 1.0
 		if leaf.how == "blight":
 			s = leaf.scale.x / leaf.unit
-			alpha = 1.0 - smoothstep(ROT, ROT + 0.22, _out)
+			alpha = 1.0 - smoothstep(_rot, _rot + 0.22, _out)
 		elif leaf.how == "eaten":
 			var x := _posed(_live - leaf.left_at)
 			s = 1.0 + 1.4 * x
@@ -1137,7 +1211,7 @@ func _cut_lines() -> void:
 		wanted.append_array([["Lock", 23.0 * k, Woodcut.BONE, true], ["Lock", 23.0 * k, NOTE_RED, true], ["L", 15.0 * k, "#a8977a", false]])
 	for notes: Array in _notes:
 		for note: Array in notes:
-			wanted.append([note[0], 18.0 * k, NOTE_RED if note[1] else Woodcut.BONE, false])
+			wanted.append([note[0], 18.0 * k, _note_ink(note), false])
 	var jobs := {}
 	for w: Array in wanted:
 		var key := _line_key(w[0], w[1], w[2], w[3], px)
@@ -1240,9 +1314,20 @@ func _draw_words() -> void:
 		return
 	var rows: Array = _notes[_focused]
 	y -= (rows.size() - 2) * 12.0 * k
-	for row: Array in rows:
-		_letter(_words, row[0], Vector2(view.x * 0.5, y), 18.0 * k, NOTE_RED if row[1] else Woodcut.BONE, false)
+	for i in rows.size():
+		var row: Array = rows[i]
+		# Flavour stands a little apart from what the Perk does.
+		if row.size() > 2 and row[2] and i > 0 and not (rows[i - 1].size() > 2 and rows[i - 1][2]):
+			y += 6.0 * k
+		_letter(_words, row[0], Vector2(view.x * 0.5, y), 18.0 * k, _note_ink(row), false)
 		y += 25.0 * k
+
+
+## Red for a warning, the key-hint ink for flavour, bone for the rest.
+static func _note_ink(note: Array) -> String:
+	if note[1]:
+		return NOTE_RED
+	return "#a8977a" if note.size() > 2 and note[2] else Woodcut.BONE
 
 
 ## Breaks a note into as few rows as it needs, as even as they come.
@@ -1457,6 +1542,9 @@ func _move_pad_focus(key: JoyButton) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	var pressed: bool = (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo()
+	if pressed and (closing or _dealing()):
+		_haste = HASTE
 	if closing:
 		get_viewport().set_input_as_handled()
 		return

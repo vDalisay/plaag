@@ -9,6 +9,7 @@ source = "Colony"
 ring = 0
 title = "Colony Feeding"
 text = "Adults Feed on nearby Corpses."
+flavour = "Everyone eats tonight."
 archetype = "Carrion"
 max_stacks = 1
 effects = {"colony_feed": 1}

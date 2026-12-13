@@ -4,6 +4,10 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export var text := ""
+## What each level after the first adds, said plainly (shown once the Perk is held).
+@export var next := ""
+## One short line of flavour, printed apart under what it does.
+@export var flavour := ""
 enum Tier { COMMON, UNCOMMON, RARE, LEGENDARY }
 const TIERS := ["Grey or green", "Blue", "Purple", "Legendary"]
 const RINGS := ["Grey", "Green", "Blue", "Purple", "Legendary"]

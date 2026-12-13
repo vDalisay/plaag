@@ -8,5 +8,6 @@ id = "manifest_rat_wheel"
 source = "Rat Wheel"
 ring = 4
 title = "The Rat Wheel"
-text = "The flails knot into two rolling wheels. Every Adult adds weight to their Bites."
+text = "The flails knot into two rolling wheels; every Adult adds weight to their Bites."
+flavour = "It does not stop rolling."
 archetype = "Frenzy"

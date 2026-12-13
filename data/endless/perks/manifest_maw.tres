@@ -9,4 +9,5 @@ source = "Maw King"
 ring = 4
 title = "The Maw King"
 text = "The Colony feeds one enormous Lead Rat. He leaps, sweeps, bellows and brings his supper back up."
+flavour = "All hail the belly."
 archetype = "Glutton"

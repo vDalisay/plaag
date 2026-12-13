@@ -88,9 +88,9 @@ static func _cut(fx: Node2D, at: Vector2, axis: Vector2, length: float, width: f
 	var tail := at - axis * length
 	var rib := axis.orthogonal() * width
 	var flank := at - rib - axis * (length * 0.18)
-	fx.draw_colored_polygon(PackedVector2Array([nose, at + rib, tail, flank]), INK if i % 3 else BLOOD)
+	_fill(fx, PackedVector2Array([nose, at + rib, tail, flank]), INK if i % 3 else BLOOD)
 	if i % 4 != 2:
-		fx.draw_colored_polygon(PackedVector2Array([nose, at + rib, tail.lerp(at, 0.34)]), BONE if i % 7 == 0 else RED)
+		_fill(fx, PackedVector2Array([nose, at + rib, tail.lerp(at, 0.34)]), BONE if i % 7 == 0 else RED)
 
 
 # Sample the path behind the head so the tapered tail follows the same bend
@@ -116,10 +116,10 @@ static func _trail(fx: Node2D, centre: Vector2, goal: Vector2, start: Vector2, k
 		if j > 1 and j < 8:
 			var tear := pos - edge * 0.6
 			var barb := tear - along * width * (2.7 + nick * 1.8) - side * width * 0.72
-			fx.draw_colored_polygon(PackedVector2Array([tear, barb, next - rib]), INK)
+			_fill(fx, PackedVector2Array([tear, barb, next - rib]), INK)
 			_cut(fx, pos - side * width * (2.1 + nick), along, width * (1.15 + nick * 0.6), width * 0.25, j)
-		fx.draw_colored_polygon(PackedVector2Array([pos + edge, next + rib, next - rib, pos - edge]), INK)
-		fx.draw_colored_polygon(PackedVector2Array([pos + edge * 0.36, next + rib * 0.36, next + rib, pos + edge]), RED if j > 4 else BLOOD)
+		_fill(fx, PackedVector2Array([pos + edge, next + rib, next - rib, pos - edge]), INK)
+		_fill(fx, PackedVector2Array([pos + edge * 0.36, next + rib * 0.36, next + rib, pos + edge]), RED if j > 4 else BLOOD)
 		if j in [5, 6, 7]:
 			fx.draw_line(pos + edge, next + rib, BONE, k * 1.45)
 		pos = next
@@ -138,3 +138,11 @@ static func _arrival(fx: Node2D, goal: Vector2, k: float, age: float) -> void:
 		var radius := k * (22.0 + hit * 52.0)
 		fx.draw_arc(goal, radius, begin, begin + 2.65 * (1.0 - hit), 18, INK, k * (7.0 - 6.0 * hit))
 		fx.draw_arc(goal, radius - 4.0 * k, begin, begin + 2.4 * (1.0 - hit), 18, RED, k * (4.0 - 3.0 * hit))
+
+
+## A sliver folded flat or over itself at some frame times cannot be filled:
+## those are skipped rather than handed to the renderer.
+static func _fill(fx: Node2D, points: PackedVector2Array, ink: Color) -> void:
+	if Geometry2D.triangulate_polygon(points).is_empty():
+		return
+	fx.draw_colored_polygon(points, ink)

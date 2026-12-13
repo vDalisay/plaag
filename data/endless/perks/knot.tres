@@ -9,6 +9,7 @@ source = "Rat King"
 ring = 2
 title = "Knotted Tails"
 text = "Every birth that feeds the Giants counts twice."
+flavour = "Tied for life."
 archetype = "Brood"
 max_stacks = 1
 effects = {"knot": 1}

@@ -8,5 +8,6 @@ id = "manifest_great_bubo"
 source = "Great Bubo"
 ring = 4
 title = "The Great Bubo"
-text = "A mother sore beats under the cobbles. Every beat splits what is ripe, and every burst seeds two more. Boils split the roofs, and the sick swell and burst."
+text = "A mother sore beats under the cobbles: each beat splits what is ripe, each burst seeds two more."
+flavour = "The town is the body now."
 archetype = "Contagion"

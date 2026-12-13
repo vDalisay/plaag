@@ -287,6 +287,14 @@ func _ready() -> void:
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
 		drain_film.game = game
 		game.add_child.call_deferred(drain_film)
+	if args.has("--picker-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"picker_film"):
+			get_tree().root.set_meta(&"picker_film", true)
+			var picker_film: Node = preload("res://scripts/modes/endless/picker_film.gd").new()
+			picker_film.game = game
+			game.add_child.call_deferred(picker_film)
+		return
 	if args.has("--blight-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"blight_film"):

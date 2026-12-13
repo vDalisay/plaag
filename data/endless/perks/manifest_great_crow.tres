@@ -8,5 +8,6 @@ id = "manifest_great_crow"
 source = "Great Crow"
 ring = 4
 title = "The Great Crow"
-text = "The Murder gathers into one Great Crow wheeling over the Lead Rat. It grows with the dead until its wings black the page out. Surge sends it diving down the street, carrying the Crowd along its line."
+text = "Your crows gather into one Great Crow over you that grows with the dead. Surge sends it diving down the street."
+flavour = "Its shadow is the night."
 archetype = "Carrion"
