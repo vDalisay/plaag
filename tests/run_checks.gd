@@ -541,8 +541,8 @@ func check_arsenal() -> void:
 		trunk_ok = trunk_ok and NEST_SCRIPT.UPGRADES.has(nid) and NEST_SCRIPT.top(nid) == 1 and int(children_of.get(nid, 0)) >= 1
 	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 11, "All 11 Arsenal unlocks still sit on the trunk")
 	check(NEST_SCRIPT.parent("curse") == "" and NEST_SCRIPT.parent("revival") == "curse"
-		and NEST_SCRIPT.choices_open().size() == 8 and NEST_SCRIPT.choices_open().has("Rat King"),
-		"Curse opens Revival. Starting Lean offers all eight Abominations")
+		and NEST_SCRIPT.choices_open().size() == 10 and NEST_SCRIPT.choices_open().has("Rat King"),
+		"Curse opens Revival. Starting Lean offers all ten Abominations")
 	var base_ok := true
 	for id: String in ARSENAL_SCRIPT.Abominations.forms() + ARSENAL_SCRIPT.BASE_MOVES:
 		base_ok = base_ok and ARSENAL_SCRIPT.open(id)

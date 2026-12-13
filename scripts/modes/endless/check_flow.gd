@@ -3256,9 +3256,10 @@ func check_arsenal() -> void:
 	Arsenal.all_open = false
 	Run.mode_progress = {}
 	var base_rows: Array = Abominations.rows(scene.perks)
-	check(base_rows.size() == 8 and "danse" in base_rows and "rat_king" in base_rows
-		and scene.open_perk(scene.perks.march, {}) and not scene.open_perk(scene.perks.runner, {}),
-		"Eight Abominations from the first hand")
+	check(base_rows.size() == 10 and "danse" in base_rows and "rat_king" in base_rows
+		and scene.open_perk(scene.perks.march, {}) and scene.open_perk(scene.perks.runner, {})
+		and scene.open_perk(scene.perks.rider, {}) and scene.open_perk(scene.perks.wyrm, {}),
+		"Ten Abominations from the first hand")
 	check(not scene.open_perk(scene.perks.upgrade_runners, {"numbers": 1})
 		and scene.open_perk(scene.perks.upgrade_press, {"numbers": 1}),
 		"A locked Breed closes only its own purple Perk")
@@ -3282,7 +3283,7 @@ func check_arsenal() -> void:
 	var saved_stacks: Dictionary = scene.stacks.duplicate()
 	var saved_burnt: Dictionary = scene.burnt.duplicate()
 	var saved_elapsed: float = scene.director.elapsed
-	scene.stacks = {"lash": 1}
+	scene.stacks = {"lash": 1, "runner": 1}
 	scene.burnt = {}
 	scene.director.elapsed = 240.0
 	var base_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
@@ -3303,8 +3304,8 @@ func check_arsenal() -> void:
 	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
 	var has_brutes: bool = unlocked_pool.any(func(entry: Array) -> bool: return entry[1].id == "sewer_brutes")
 	var burrow_now_open: bool = Arsenal.open("burrow")
-	check(bought_bloaters and not has_bloaters and bought_brutes and has_brutes and bought_burrow and burrow_now_open,
-		"Arsenal: Sewer Brutes and Burrow open. Bloaters wait for the Pale Rider")
+	check(bought_bloaters and has_bloaters and bought_brutes and has_brutes and bought_burrow and burrow_now_open,
+		"Arsenal: Sewer Brutes and Burrow open. Powder Pups opens the unlocked Bloaters")
 
 	# Restore live scene and disposable save cleanly.
 	scene.stacks = saved_stacks

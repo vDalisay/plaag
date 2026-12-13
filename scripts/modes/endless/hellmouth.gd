@@ -56,12 +56,34 @@ var _rows: Array[Vector3] = []
 var _tongue_left := 0.0
 
 
-func _init(owner: Node) -> void:
+func _init(owner: Node, following := false) -> void:
+	if following:
+		arms = owner
+		maws.append(Maw.new())
+		return
 	titan = owner
 	arms = titan.arms
 	scene = titan.scene
 	lead = titan.lead
 	_open(_goal(1.0), 0.9)
+
+
+## And Hell Followed borrows just one jaw. No tongues, house bites or
+## projectile Pups. The leftovers count towards the next ride.
+func follow(at: Vector3, dead: int, price: int) -> void:
+	var mouth := maws[0]
+	mouth.at = at
+	mouth.size = 0.43
+	mouth.phase = GAPE + fmod(arms.effects.clock, 0.55) / 0.55 * (1.0 - GAPE)
+	swallowed += dead
+	fed += dead
+	if fed >= price:
+		arms.effects.birth(fed / price, throat(mouth))
+		fed %= price
+
+
+func show_jaw() -> void:
+	_draw(maws[0])
 
 
 func power() -> float:

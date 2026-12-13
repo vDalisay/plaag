@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wyrm_pyre"
+source = "Bone Wyrm"
+ring = 3
+title = "The Pyre"
+text = "Adults that fall within 6 m of the Wyrm go into it as if Sacrificed."
+archetype = "Contagion"
+effects = {"wyrm_pyre": 1}
+prerequisite = "wyrm"

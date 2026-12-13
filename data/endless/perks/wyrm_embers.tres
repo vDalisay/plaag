@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wyrm_embers"
+source = "Bone Wyrm"
+ring = 2
+title = "Embers"
+text = "The gout leaves burning ground for 3 s. Each level adds another share of Infection."
+archetype = "Contagion"
+max_stacks = 3
+effects = {"wyrm_embers": 1}
+prerequisite = "wyrm"

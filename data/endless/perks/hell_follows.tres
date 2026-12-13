@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hell_follows"
+source = "Pale Rider"
+ring = 2
+title = "And Hell Followed"
+text = "The Hellmouth swallows those the Rider cuts down. It brings up a Pup for every three swallowed, one fewer per level."
+archetype = "Carrion"
+max_stacks = 3
+effects = {"hell_follows": 1}
+prerequisite = "rider"

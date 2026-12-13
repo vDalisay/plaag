@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rider"
+source = "Pale Rider"
+ring = 1
+title = "The Pale Horse"
+text = "On Surge, Death rides out to the spot and back, cutting down whoever is on his line. He rests 3 s. Each level cuts harder."
+archetype = "Carrion"
+max_stacks = 5
+effects = {"rider": 1}

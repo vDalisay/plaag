@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/modes/endless/perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wyrm"
+source = "Bone Wyrm"
+ring = 1
+title = "The Wyrm's Skull"
+text = "A skull crawls beside you and breathes hellfire every 4 s. Each level adds 1 m of reach and cuts the wait by 0.4 s."
+archetype = "Contagion"
+max_stacks = 5
+effects = {"wyrm": 1}

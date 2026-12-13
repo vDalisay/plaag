@@ -553,6 +553,8 @@ func _ready() -> void:
 			rats = Array(a.trim_prefix("--rats=").split_floats(","))
 		if a.begins_with("--surge-at="):
 			surge_at = float(a.trim_prefix("--surge-at="))
+		if a.begins_with("--wyrm-held="):
+			game.effects.arms.wyrm.held = maxi(0, int(a.trim_prefix("--wyrm-held=")))
 		if a.begins_with("--perf-crowd="):
 			perf_crowd = int(a.trim_prefix("--perf-crowd="))
 		if a.begins_with("--perf-adults="):
@@ -1560,6 +1562,7 @@ func finish() -> void:
 		"area": game.area_id, "area_step": game.area_step,
 		"lead_health": game._rat.health, "church": game.church.log, "archangel": game.church.get_meta(&"archangel", {}), "reliquary_end": game.church.get_meta(&"reliquary_end", {}), "bell_end": game.church.get_meta(&"bell_end", {}), "still_fighting": game.church.active.keys(), "church_us": game.church.peak_us, "archangel_announced_at": snappedf(game.church.archangel_announced_at, 0.1),
 		"evolutions": evolutions,
+		"wyrm_held": game.effects.arms.wyrm.held, "rider_swallowed": game.effects.arms.rider.jaw.swallowed,
 		"forms": game.forms, "growth": game.effects.arms.growth(), "patrons": game.patrons,
 		"wrath": game.wrath, "temptations": game.temptations, "awakened_at": game.awakened_at,
 		"battered": game.effects.arms.houses.battered, "felled": game.effects.arms.houses.felled,

@@ -15,6 +15,10 @@ static func givable(scene: Node) -> Array:
 		var perk: PerkDef = scene.perks.get(id)
 		if perk == null or perk.cursed or perk.custom_hook != "" or perk.id == "cannibal" or perk.ring == 4 or perk.upgrade_hook != "":
 			continue
+		# Keep the companion while its oath or a dependent Perk needs it.
+		if id in ["wyrm", "rider"] and scene.stacks[id] == 1:
+			if (id == "wyrm" and scene.patrons.has(perk.source)) or scene.stacks.keys().any(func(key): return scene.perks[key].prerequisite == id):
+				continue
 		if perk.effects.keys().any(func(key: String) -> bool: return key in FIXED):
 			continue
 		out.append(perk)
@@ -38,6 +42,8 @@ static func give_up(scene: Node, id: String, levels := 1) -> void:
 		scene.stacks.erase(id)
 	if perk.source != scene.sources.sleeping:
 		withdraw(scene, perk, levels)
+		if left <= 0 and id in ["wyrm", "rider"]:
+			scene.effects.arms.withdraw(id)
 	scene.sources.refresh()
 
 

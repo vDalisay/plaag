@@ -186,6 +186,15 @@ const BY_ARCHETYPE := {
 
 ## The line under a title: what it does, no numbers.
 const SHORT := {
+	"wyrm": "A skull follows and breathes hellfire.",
+	"wyrm_hoard": "Adults held feed the fire.",
+	"wyrm_embers": "Hellfire burns on the ground.",
+	"wyrm_pyre": "The Wyrm takes fallen Adults.",
+	"wyrm_brimstone": "Hellfire sweeps a wider arc.",
+	"rider": "Surge sends Death riding.",
+	"hell_follows": "His dead come back as Pups.",
+	"rider_sickle": "The sickle cuts a wider line.",
+	"upgrade_runner": "A kill sends more Pups charging.",
 	"cannibal": "Eat your own and grow.",
 	"champions_sword": "Surge drags a burning cut.",
 	"pounce": "Land teeth first.",

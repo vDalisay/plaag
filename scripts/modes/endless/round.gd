@@ -69,6 +69,7 @@ static func clear_street_caches() -> void:
 	preload("res://scripts/modes/endless/elites/street_meshes.gd").clear_cache()
 	preload("res://scripts/modes/endless/street_figures.gd").clear_cache()
 	preload("res://scripts/modes/endless/rat_meshes.gd").clear_cache()
+	preload("res://scripts/modes/endless/beast_figures.gd").clear_cache()
 	preload("res://scripts/modes/endless/maw_meshes.gd").clear_cache()
 	preload("res://scripts/modes/endless/tentacles.gd").clear_cache()
 	preload("res://scripts/modes/endless/deep_figures.gd").clear_cache()
@@ -1014,6 +1015,8 @@ func offer_weight(perk: PerkDef) -> float:
 
 
 func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
+	if rites.movement.sworn() and (perk.id.begins_with("practice_") or perk.id.begins_with("mastery_")):
+		return false
 	if burnt.has(perk.id) or not sources.accepts(perk, held):
 		return false
 	if int(held.get(perk.id, 0)) >= perk.max_stacks:
@@ -1219,6 +1222,9 @@ func grant_perk(id: String) -> void:
 			_tempt(p)
 		elif sources.oath(p, patrons):
 			patrons.append(p.source)
+			if p.source == "Bone Wyrm" and requests.has("Movement"):
+				requests.erase("Movement")
+				rites.movement.offered = false
 		lean.take(p)
 		for base in sources.brings(p, stacks):
 			_apply_level(base)
@@ -1444,6 +1450,10 @@ func snapshot_run() -> Dictionary:
 		"temptations": temptations.duplicate(), "missed_legendary": missed_legendary.duplicate(),
 		"forms": effects.arms.growth(),
 		"awakened_at": awakened_at,
+		"wyrm": effects.arms.wyrm.snapshot(),
+		"rider": effects.arms.rider.snapshot(),
+		"movement_cooldown": rites.movement.cooldown,
+		"movement_max": rites.movement.cooldown_max,
 		"movement_held": rites.movement.held,
 		"movement_offered": rites.movement.offered,
 		"lean": {
@@ -1581,6 +1591,10 @@ func _restore_run(data: Dictionary) -> void:
 	temptations = data.get("temptations", {}).duplicate()
 	missed_legendary = data.get("missed_legendary", {}).duplicate()
 	awakened_at = float(data.get("awakened_at", awakened_at))
+	rites.movement.cooldown = float(data.get("movement_cooldown", 0.0))
+	rites.movement.cooldown_max = float(data.get("movement_max", 0.0))
+	effects.arms.wyrm.restore(data.get("wyrm", {}))
+	effects.arms.rider.restore(data.get("rider", {}))
 	var carried_forms: Dictionary = data.get("forms", {})
 	for key: String in carried_forms:
 		if key in Abominations.forms() and stacks.has("manifest_" + key):

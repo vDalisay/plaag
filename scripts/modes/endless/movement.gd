@@ -122,8 +122,12 @@ func landing(at: Vector3, fallback: Vector3) -> Vector3:
 				return p
 	return fallback
 
+func sworn() -> bool:
+	return game.patrons.has("Bone Wyrm")
+
+
 func step(delta: float) -> bool:
-	if not offered and game.director.elapsed >= 90.0 and not game.director.has_ended():
+	if not offered and not sworn() and game.director.elapsed >= 90.0 and not game.director.has_ended():
 		offered = true
 		game.requests.append("Movement")
 	cooldown = maxf(0.0, cooldown - delta)
@@ -185,7 +189,11 @@ func step(delta: float) -> bool:
 	return true
 
 func activate(aim: Vector3) -> bool:
-	if held == "" or cooldown > 0.0 or left > 0.0 or lead.is_dead or lead.is_hidden:
+	if left > 0.0 or lead.is_dead or lead.is_hidden:
+		return false
+	if sworn():
+		return game.effects.arms.wyrm.sacrifice()
+	if held == "" or cooldown > 0.0:
 		return false
 	direction = aim.normalized() if aim.length_squared() > 0.01 else lead._visual.global_basis.z.slide(Vector3.UP).normalized()
 	_mastery = int(game.stacks.get("mastery_" + held, 0))
@@ -291,6 +299,14 @@ func show_travel(figures: Node3D) -> void:
 
 
 func slot_state() -> Dictionary:
+	if sworn():
+		var wyrm = game.effects.arms.wyrm
+		return {
+			"held": "sacrifice", "stamp": "move_sacrifice", "action": ACTION,
+			"title": "Sacrifice" if game.effects.amount("wyrm") else "Asleep",
+			"cooldown": wyrm.sacrifice_left, "cooldown_max": wyrm.SACRIFICE,
+			"active": false,
+		}
 	return {
 		"held": held,
 		"stamp": String(PRINT.get(held, "")),

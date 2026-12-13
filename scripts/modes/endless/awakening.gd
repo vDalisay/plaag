@@ -22,6 +22,8 @@ const RAYS := 34
 
 ## Abomination -> its plate, in the picker's motifs.
 const PLATES := {
+	"wyrm": Emblems.EMBLEMS.manifest_wyrm,
+	"rider": Emblems.EMBLEMS.manifest_rider,
 	"rat_wheel": [["wheel", 50, 50, 0.62], ["rat_top", 50, 4, 0.36, 90], ["rat_top", 83, 17, 0.36, 135], ["rat_top", 96, 50, 0.36, 180], ["rat_top", 83, 83, 0.36, 225],
 		["rat_top", 50, 96, 0.36, 270], ["rat_top", 17, 83, 0.36, 315], ["rat_top", 4, 50, 0.36, 0], ["rat_top", 17, 17, 0.36, 45]],
 	"hellmouth": [["hellmouth", 50, 46, 1.18], ["person", 50, 64, 0.24], ["person", 36, 66, 0.17, -14], ["person", 64, 66, 0.17, 14, true], ["rat_run", -14, 100, 0.34], ["rat_run", 114, 100, 0.34, 0, true]],

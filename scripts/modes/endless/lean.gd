@@ -4,6 +4,7 @@ const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 const CLIMATE := {"Rat Wheel":"Frenzy", "Great Crow":"Carrion", "Great Bubo":"Contagion",
 	"Maw King":"Glutton", "Living Tide":"Brood", "Drowned God":"Contagion",
 	"Black Mother":"Brood", "Rat King":"Frenzy",
+	"Bone Wyrm":"Contagion", "Pale Rider":"Carrion",
 	# A carried Lean can still name these streets.
 	"Bell Foundry":"Carrion", "Hellmouth":"Glutton", "Ossuary Clock":"Frenzy", "Plague Ship":"Carrion"}
 const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")

@@ -215,8 +215,16 @@ The **Abomination** that is a dragon of bare bones. It crawls beside the **Colon
 _Avoid_: Dragon, skeleton, Charnel Wyrm
 
 **Sacrifice**:
-Giving the **Bone Wyrm** every **Adult** near it, which a **Lead Rat** sworn to it does in place of its **Movement ability**.
+Giving the **Bone Wyrm** every Adult follower within 6 m of it. A **Lead Rat** sworn to it can do this once every five seconds in place of its **Movement ability**. The Adults leave the **Colony**.
 _Avoid_: Feed (rats Feed on corpses), tithe, offering
+
+**held**:
+Said of the **Adults** the **Bone Wyrm** keeps through **Sacrifice** or The Pyre for the rest of the **Run**. At 40 held it grows ribs, at 120 legs and at 300 wings. Charnel Hoard strengthens its **hellfire** for each Adult held.
+_Avoid_: Fed, eaten
+
+**hellfire**:
+The fire the **Bone Wyrm** breathes in a short gout. Whoever stands in the gout takes **Infection**. Embers leaves the street burning and Brimstone sweeps the gout in an arc.
+_Avoid_: Breath weapon, beam
 
 **Pale Rider**:
 The **Abomination** that is Death on a starved pale horse. On **Surge** he rides through the lines of **Bands** and cuts them down, and the **Hellmouth** follows him and brings whoever he cut down back up as **Pups**.
