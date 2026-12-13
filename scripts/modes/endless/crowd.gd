@@ -64,6 +64,11 @@ const ROUT_MULT := 2.0
 const ROUT_CONTACT := 1.5
 const ROUT_RECALL := 2.0
 const ROUT_DISTANCE := 12.0
+## The rout's warning over the Adults about to scatter, as a radius in metres.
+const ROUT_MARK_MIN := 1.4
+const ROUT_MARK_MOST := 4.0
+## How many running Adults carry the recall mark.
+const ROUT_MARKS := 12
 const THROES := Vector2(0.14, 0.26)  # everyone who falls shows the plague first
 const ENTER_MIN := 22.0
 const KEEP_AHEAD := 26.0        # metres out of the picture before someone is forgotten
@@ -153,6 +158,7 @@ class Band extends RefCounted:
 	var weight_on := 0.0
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
+	var rout_mark := Vector4.ZERO  # where its Adults stand to be routed: x, z, radius
 	var reach_squared := 0.0
 	var bearer: Node3D         # who carries its Standard, Tier 3 and up
 	var style := ""
@@ -1332,6 +1338,7 @@ func _physics_process(delta: float) -> void:
 	if figures:
 		siege.draw()
 		siege.figures.finish()
+	_hold_rout()
 	last_us = Time.get_ticks_usec() - started
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
@@ -1552,6 +1559,7 @@ func _check_rout(band: Band) -> void:
 		if is_inf(band.rout_at):
 			band.rout_at = _clock + ROUT_CONTACT
 		_look_left = minf(_look_left, band.rout_at - _clock)
+		band.rout_mark = _gather(band.adults_on, ROUT_MARK_MIN, ROUT_MARK_MOST)
 		return
 	band.rout_at = INF
 	var sim := colony.sim
@@ -1567,6 +1575,58 @@ func _check_rout(band: Band) -> void:
 			away = Vector3.RIGHT.rotated(Vector3.UP, id * 2.4)
 		sim.lure_goal(caught[0], at + away.normalized() * ROUT_DISTANCE)
 		scattered[caught[0]] = _clock + ROUT_RECALL
+
+
+## The rout's two warnings, printed as the telegraphs are. While a Band's contact
+## runs down, its mark fills over the Adults about to scatter in the enemy's ink.
+## Once they run, a small mark of ours fills on each of them for the two seconds
+## left to call them back, and goes when they are called back or lost.
+func _hold_rout() -> void:
+	var vfx: Node = InkEffects.get_vfx(get_tree())
+	if vfx == null or vfx.areas == null:
+		return
+	var telegraph: int = vfx.Areas.Kind.TELEGRAPH
+	for band in bands:
+		if is_finite(band.rout_at) and band.rout_mark.z > 0.0:
+			var t := _stepped(band.rout_at - _clock, ROUT_CONTACT)
+			vfx.areas.hold(telegraph, Vector3(band.rout_mark.x, 0.0, band.rout_mark.y), band.rout_mark.z, EnemyInk.mark_or(vfx.Areas.RED), t, 0, true)
+	if scattered.is_empty():
+		return
+	# Each Adult that ran carries a small mark of ours filling until it is lost.
+	var view: float = scene._camera.size if scene._camera else 34.0
+	var radius := clampf(view * 0.017, 0.35, 1.2)
+	var sim := colony.sim
+	var shown := 0
+	for id: int in scattered:
+		if shown >= ROUT_MARKS:
+			break
+		if sim.has_rat(id):
+			vfx.areas.hold(telegraph, sim.rat_position(id), radius, vfx.Areas.RED, _stepped(scattered[id] - _clock, ROUT_RECALL), 0, true)
+			shown += 1
+
+
+## The middle of these Adults and how far they stand from it, kept between `least` and `most`.
+func _gather(ids: PackedInt32Array, least: float, most: float) -> Vector4:
+	var sim := colony.sim
+	var sum := Vector3.ZERO
+	var at := PackedVector3Array()
+	for id in ids:
+		if sim.has_rat(id):
+			at.append(sim.rat_position(id))
+			sum += at[-1]
+	if at.is_empty():
+		return Vector4.ZERO
+	var middle := sum / at.size()
+	var far := 0.0
+	for p in at:
+		far = maxf(far, Vector2(p.x - middle.x, p.z - middle.z).length())
+	return Vector4(middle.x, middle.z, clampf(far + 0.5, least, most), 0.0)
+
+
+## How far a mark of `whole` seconds has filled with `left` to go, in whole
+## drawings, twelve a second, as every telegraph steps.
+func _stepped(left: float, whole: float) -> float:
+	return clampf(floorf((whole - left) * 12.0) / (whole * 12.0), 0.0, 1.0)
 
 
 func _step_rout() -> void:

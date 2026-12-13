@@ -203,9 +203,10 @@ func renew(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED) -> 
 
 
 ## A standing mark for this frame only. A YARD: `along` is how much of it is done
-## (under 0 it was lost), `style` the fence it stands in.
-func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, style := 0) -> void:
-	_held.append([kind, pos, radius, ink, along, style * PI / 8.0])
+## (under 0 it was lost), `style` the fence it stands in. A `warning` keeps its
+## strokes as legible as a telegraph's while the view rises.
+func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, style := 0, warning := false) -> void:
+	_held.append([kind, pos, radius, ink, along, style * PI / 8.0, radius / _warning_scale if warning else radius])
 
 
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
@@ -215,7 +216,7 @@ func update(dt: float, tree: SceneTree, near: Vector3) -> void:
 		s.set_endless(true)
 	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size())
 	for h in _held:
-		_marks.put(h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3], h[2])
+		_marks.put(h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3], h[6])
 	_marks.flush()
 	_spent = _cuts.run(dt, _view, _spent, MOST, EnemyInk.on, 0)
 	_cuts.flush()

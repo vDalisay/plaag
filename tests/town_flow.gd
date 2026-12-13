@@ -113,10 +113,15 @@ func _thin(recall: bool) -> void:
 	var losses := colony.losses
 	lead.aim_override = line.home
 	Input.action_press("surge")
+	var warned := recall
 	while crowd.scattered.is_empty() and crowd._clock - start < 6.0:
 		await flow.get_tree().physics_frame
 		if line.middle != Vector3.ZERO:
 			lead.aim_override = line.middle
+		# The rout's warning, half filled.
+		if not warned and is_finite(line.rout_at) and line.rout_at - crowd._clock < 0.75:
+			warned = true
+			await flow.capture_frame("town_rout_warning")
 	var ids: Array = crowd.scattered.keys()
 	var middle: Vector3 = line.middle
 	var distance := func(from: Vector3) -> float:
@@ -139,9 +144,12 @@ func _thin(recall: bool) -> void:
 	flow.check(away > initial, "Scattered Adults ran from the Band")
 	if not recall:
 		await flow.capture_frame("town_rout")
+		await flow.wait_seconds(0.9)
+		await flow.capture_frame("town_rout_late")
+		await flow.wait_seconds(0.75)
 	else:
 		Input.action_release("surge")
-	await flow.wait_seconds(1.65)
+		await flow.wait_seconds(1.65)
 	var alive := ids.filter(func(id): return colony.sim.has_rat(id)).size()
 	var lost: int = crowd.rout_losses - before
 	var back: float = distance.call(lead.position)
