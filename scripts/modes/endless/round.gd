@@ -55,6 +55,7 @@ static func clear_street_caches() -> void:
 	preload("res://scripts/modes/endless/bodies.gd").clear_cache()
 	preload("res://scripts/modes/endless/stains.gd").clear_cache()
 	preload("res://scripts/modes/endless/archer_figures.gd").clear_cache()
+	preload("res://scripts/modes/endless/standard_figures.gd").clear_cache()
 	preload("res://scripts/modes/endless/siege_engine.gd").clear_cache()
 	preload("res://scripts/modes/endless/elites/street_meshes.gd").clear_cache()
 	preload("res://scripts/modes/endless/street_figures.gd").clear_cache()

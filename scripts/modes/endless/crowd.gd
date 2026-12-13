@@ -17,6 +17,7 @@ const AbbeyFolk := preload("res://scripts/modes/endless/abbey_folk.gd")
 const PressureLadder := preload("res://scripts/modes/endless/pressure_ladder.gd")
 const Corpse := preload("res://scripts/modes/endless/crowd_corpse.gd")
 const Figures := preload("res://scripts/modes/endless/crowd_figures.gd")
+const StandardFigures := preload("res://scripts/modes/endless/standard_figures.gd")
 const Stains := preload("res://scripts/modes/endless/stains.gd")
 const Bodies := preload("res://scripts/modes/endless/bodies.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
@@ -153,6 +154,7 @@ class Band extends RefCounted:
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
 	var last_contact := -1     # count each follower once across overlapping ranks
+	var bearer: Node3D         # who carries its Standard, Tier 3 and up
 	var style := ""
 	var plated := false
 	var ranked := false
@@ -208,6 +210,7 @@ var effects: Node
 var lead: Node3D
 var colony: Colony
 var figures: Figures
+var standards: StandardFigures
 var stains: Stains
 var bodies: Bodies
 var minds := preload("res://scripts/modes/endless/crowd_minds.gd").new()
@@ -333,6 +336,8 @@ func setup(owner_scene: Node) -> void:
 		figures = Figures.new()
 		figures.abbey = abbey != null
 		add_child(figures)
+		standards = StandardFigures.new()
+		add_child(standards)
 		stains = Stains.new()
 		add_child(stains)
 		bodies = Bodies.new()
@@ -1319,6 +1324,7 @@ func _physics_process(delta: float) -> void:
 		Armour.draw_resident_shields(self)
 		volleys.archers.draw(pose_clock)
 		volleys.archers.figures.finish()
+		_draw_standards(pose_clock)
 		if scene.wide_street:
 			scene.wide_street.draw_residents(figures, pose_clock)
 		_flash_struck(pose_clock, drawn_view)
@@ -2026,6 +2032,36 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 		var head: Vector3 = xf * (halves[0] as Vector3)
 		var feet: Vector3 = xf * (halves[1] as Vector3)
 		Gnaws.pile(get_tree(), (head + feet) * 0.5, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, feet - head)
+
+
+## The Standards (ADR 0017). One living member of each Band of the Watch and
+## above carries it; when he falls or leaves another takes it up. It is torn
+## while the Colony weighs enough to break that Band's line.
+func _draw_standards(beat: int) -> void:
+	standards.begin()
+	var wanted := false
+	for band in bands:
+		if band.tier < StandardFigures.Meshes.FIRST_TIER:
+			continue
+		if not _may_bear(band.bearer, band):
+			band.bearer = null
+			wanted = true
+	if wanted:
+		for p: Person in people:
+			if p.band != null and p.band.bearer == null and p.band.tier >= StandardFigures.Meshes.FIRST_TIER and _may_bear(p, p.band):
+				p.band.bearer = p
+	for band in bands:
+		var p := band.bearer as Person
+		if p == null or band.tier < StandardFigures.Meshes.FIRST_TIER:
+			continue
+		var hand := p.position + Vector3(0.3, 1.15, 0.0) * p.size
+		standards.standard(hand, band.tier, band.breakable, beat, clampf(p.velocity.x / 3.0, -1.0, 1.0))
+	standards.finish()
+
+
+## Untyped: a bearer may have been freed with the street.
+func _may_bear(p: Variant, band: Band) -> bool:
+	return is_instance_valid(p) and p.band == band and p.state != Person.AWAY and p.hostile() and p.role != "archer" and not p.fleeing_role()
 
 
 ## Whoever a hit has just landed on is printed once more over themselves, in paper and
