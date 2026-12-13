@@ -27,9 +27,14 @@ const SURGE := 0.26             # the heap's way up
 const STAGGER := 0.065
 const RISE := 0.30              # one leaf's way up
 const STRIKE := 0.42            # the red block on a weighty hand
-const COMMIT := 0.26            # from the pick to the street moving again
-const TRANSFER := 0.88          # Blight only, including the last fleck
-const LEAVE := 0.78             # the whole exit
+const COMMIT := 0.26            # ordinary exits resume the street early
+const LEAVE := 0.78             # ordinary exit, including the last scrap
+# Blight holds the street until the last fleck reaches the Lead Rat.
+const POP := 0.50
+const ROT := POP + 0.06
+const ROT_END := ROT + 0.40
+const TRANSFER := ROT + 0.64
+const KICK := [Vector2(-3, 5), Vector2(2, -3), Vector2(-1, 1)]
 const TEAR := 0.30
 const SCRIM := 0.80
 const NOTE_RED := "#e0664f"
@@ -80,6 +85,8 @@ var _paused := false
 var _slow := -1.0               # since the street began to slow
 var _quick := -1.0              # since the street moved again
 var _shake := 0.0
+var _kick_camera: Camera3D
+var _rest_offset := Vector2.ZERO
 var _heavy := false
 var _focused := -1
 var _reason := ""
@@ -351,6 +358,7 @@ func _round() -> Node:
 
 ## The old hand: torn off for a Reroll, else simply cleared.
 func _retire(tear: bool) -> void:
+	_release_camera()
 	for leaf in _hand:
 		if tear and leaf.landed and not UiKit.reduce_motion():
 			for side: float in [-1.0, 1.0]:
@@ -380,6 +388,7 @@ func _open() -> void:
 	_runners.clear()
 	_rings.clear()
 	if _art:
+		_root.modulate.a = 1.0
 		_stage.show()
 	if UiKit.reduce_motion():
 		_hold()
@@ -707,6 +716,7 @@ func _abandon() -> void:
 
 
 func _exit_tree() -> void:
+	_release_camera()
 	preload("res://scripts/modes/endless/king.gd").finish_preparing()
 	Emblems.take_warm(true)
 	_take_lines(true)
@@ -762,7 +772,11 @@ func _animate(dt: float) -> void:
 	_step_fx(dt)
 	var transfer: bool = _picked != null and _picked.how == "blight"
 	_fx.z_index = 4 if transfer else 0
-	(_scrim.material as ShaderMaterial).set_shader_parameter("shroud", smoothstep(0.0, 0.26, _out) * (1.0 - smoothstep(0.41, 0.84, _out)) if transfer else 0.0)
+	var shroud := 0.0
+	if transfer:
+		_blight_kick()
+		shroud = smoothstep(0.0, POP, _out) * (1.0 - smoothstep(ROT, TRANSFER - 0.04, _out))
+	(_scrim.material as ShaderMaterial).set_shader_parameter("shroud", shroud)
 	if _words:
 		_words.z_index = 3 if _fork_at >= 0 else 0
 	for node: Node2D in [_scrim, _glory, _words, _fx]:
@@ -833,34 +847,67 @@ func _pose(leaf: Node2D, i: int, dt: float, calm: bool) -> void:
 	leaf.scale = Vector2.ONE * s * leaf.unit
 
 
+# The street is paused, so a normal camera shake would only start on resume.
+# Kick the print and street together, then restore the camera before absorption.
+func _blight_kick() -> void:
+	var frame := roundi((_out - POP) * FPS * 2.0)
+	var strength := UiKit.shake_scale()
+	if frame < 0 or frame >= KICK.size() or strength <= 0.0:
+		_release_camera()
+		return
+	var kick: Vector2 = KICK[frame] * strength
+	_root.position = kick * (get_viewport_rect().size.y / 720.0)
+	if not is_instance_valid(_kick_camera):
+		_kick_camera = get_viewport().get_camera_3d()
+		if not _kick_camera:
+			return
+		_rest_offset = Vector2(_kick_camera.h_offset, _kick_camera.v_offset)
+	var metre := _kick_camera.size / 720.0
+	_kick_camera.h_offset = _rest_offset.x - kick.x * metre
+	_kick_camera.v_offset = _rest_offset.y + kick.y * metre
 
-# The print leaves the pile in one piece. The knife comes in from its
-# four edges, and each cut follows a curling path into the Lead Rat.
+
+func _release_camera() -> void:
+	if is_instance_valid(_kick_camera):
+		_kick_camera.h_offset = _rest_offset.x
+		_kick_camera.v_offset = _rest_offset.y
+	_kick_camera = null
+
+
+# Pull the focused print forward, brace, then spring past its resting size.
+# Keep the entire emblem intact through the biggest pose.
 func _blight_pose(leaf: Node2D) -> void:
 	var t := _out
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
-	var lift := 1.0 - pow(1.0 - clampf(t / 0.235, 0.0, 1.0), 3.0)
-	var beat := sin(PI * smoothstep(0.13, 0.39, t))
-	var shake := beat * UiKit.shake_scale()
-	var frame := floorf(t * 36.0)
-	var centre := view * 0.5
+	var lift := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
+	var push := smoothstep(0.17, POP - 0.13, t)
+	var shake := push * (1.0 - smoothstep(POP - 0.10, POP, t)) * UiKit.shake_scale()
+	var frame := floorf(t * FPS * 2.0)
 	var tilt := Vector2(sin(frame * 2.71), cos(frame * 5.32))
-	leaf.position = leaf.home.lerp(centre, lift) + tilt * (6.2 * k * shake)
-	leaf.rotation = leaf.lean * (1.0 - lift) + tilt.x * shake * 0.027
-	leaf.scale = Vector2.ONE * (lerpf(leaf.unit, k * 1.21, lift) + k * 0.095 * beat)
+	var from: Vector2 = leaf.home - Vector2.DOWN * 8.0 * leaf.unit * leaf.lift
+	leaf.position = from.lerp(view * 0.5, lift) + tilt * (6.2 * k * shake)
+	leaf.rotation = leaf.lean * (1.0 - leaf.lift) * (1.0 - lift) + tilt.x * shake * 0.027
+	var size_at_pick: float = leaf.unit * (1.0 + 0.035 * leaf.lift)
+	var reach := lerpf(size_at_pick, 1.17 * k, lift) + 0.13 * k * push
+	var brace := smoothstep(POP - 0.13, POP - 0.065, t) - smoothstep(POP - 0.065, POP, t)
+	var spring := smoothstep(POP - 0.065, POP, t)
+	# Hold the peak for a sliver of time so it survives a slower frame.
+	var since := maxf(0.0, t - POP - 0.02)
+	spring *= cos(since * TAU / 0.16) * exp(-14.0 * since)
+	leaf.scale = Vector2.ONE * (reach + 0.16 * k * spring) - Vector2(0.045, 0.10) * k * brace
 	leaf.z_index = 2
 	leaf.param("shade", 1.0)
-	leaf.param("boil", 1.2 + 3.0 * beat)
+	leaf.param("boil", 1.2 + 3.0 * shake)
 	leaf.param("pose", frame)
-	leaf.param("rot", smoothstep(0.245, 0.645, t))
-	leaf.visible = t < 0.645
+	leaf.param("rot", smoothstep(ROT, ROT_END, t))
+	leaf.visible = t < ROT_END
 
 
 # Fixed positions keep the screen effect independent of gameplay dice.
 func _draw_blight() -> void:
 	var t := _out
-	if t < 0.24 or t >= TRANSFER:
+	if t < ROT or t >= TRANSFER:
 		return
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
@@ -872,12 +919,12 @@ func _draw_blight() -> void:
 		var grain := fposmod(i * 0.618034, 1.0)
 		var layer := fposmod(i * 0.414214, 1.0)
 		var turn := float(i) * 2.399963
-		var born := 0.265 + 0.275 * layer + sin(i * 47.0) * 0.028
+		var born := ROT + 0.028 + 0.275 * layer + sin(i * 47.0) * 0.028
 		var age := (t - born) / (0.32 + grain * 0.106 - layer * 0.108)
 		if age < 0 or age >= 1:
 			continue
 		var direction := Vector2.from_angle(turn)
-		var start := centre + direction * Vector2(151, 238) * k * (1.0 - 0.81 * layer)
+		var start := centre + direction * Vector2(162, 256) * k * (1.0 - 0.81 * layer)
 		var arc := sin(age * PI)
 		var side := 1.0 if i % 4 else -1.0
 		var pull := age * age
@@ -892,7 +939,7 @@ func _draw_blight() -> void:
 		if i % 3 == 0:
 			_fx.draw_line(at + rib, at - tip * 1.35 - rib * 0.3, blood, 1.5 * k)
 	# Two offset arcs leave the player legible at the point of contact.
-	var hit := smoothstep(0.63, TRANSFER, t)
+	var hit := smoothstep(ROT_END - 0.02, TRANSFER, t)
 	if hit > 0.0:
 		for i in 2:
 			var begin := float(i) * PI + 1.3 * hit
@@ -1028,7 +1075,7 @@ func _draw_scrim() -> void:
 	if _surge_from > 0.5 and _out < 0.0:
 		k = 1.0
 	if _picked and _picked.how == "blight":
-		k = 1.0 - smoothstep(0.24, 0.69, _out)
+		k = 1.0 - smoothstep(ROT, ROT_END + 0.04, _out)
 	var view := get_viewport_rect().size
 	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, SCRIM * k))
 
@@ -1042,8 +1089,8 @@ func _draw_glory() -> void:
 		var s := 1.0
 		var alpha := 1.0
 		if leaf.how == "blight":
-			s = 1.25
-			alpha = 1.0 - smoothstep(0.22, 0.46, _out)
+			s = leaf.scale.x / leaf.unit
+			alpha = 1.0 - smoothstep(ROT, ROT + 0.22, _out)
 		elif leaf.how == "eaten":
 			var x := _posed(_live - leaf.left_at)
 			s = 1.0 + 1.4 * x
