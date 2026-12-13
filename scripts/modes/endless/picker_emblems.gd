@@ -142,6 +142,26 @@ const EMBLEMS := {
 	"bloaters": [["bubo", 56, 56, 0.9], ["rat_head", 20, 38, 0.48], ["burst", 84, 20, 0.32]],
 	"plague_bearers": [["cloud", 30, 34, 0.62], ["rat_run", 60, 62, 0.8]],
 	"sewer_brutes": [["rat_rear", 60, 43, 0.77], ["person", 30, 71, 0.43, -53]],
+	# The sworn Abominations' own cards (ADR 0016): the Bone Wyrm's and the Pale Rider's Rings, and every legendary.
+	"wyrm": [["wyrm_skull", 50, 52, 0.84]],
+	"wyrm_hoard": [["ribs", 50, 48, 0.94], ["rat_top", 41, 40, 0.3, 24], ["rat_top", 60, 58, 0.3, -36], ["rat_top", 44, 72, 0.26, 70]],
+	"wyrm_embers": [["burning_ground", 50, 54, 0.94]],
+	"wyrm_pyre": [["ribs", 50, 40, 0.8], ["burning_ground", 50, 72, 0.78], ["rat_rear", 82, 16, 0.3, 160]],
+	"wyrm_brimstone": [["fire_fan", 58, 52, 0.94], ["wyrm_skull", 20, 46, 0.48]],
+	"manifest_wyrm": [["ribs", 66, 64, 0.7, -64], ["wyrm_skull", 38, 36, 0.64]],
+	"rider": [["pale_horse", 52, 54, 0.88]],
+	"hell_follows": [["hellmouth", 34, 66, 0.66], ["pale_horse", 68, 36, 0.6]],
+	"rider_sickle": [["sickle", 50, 50, 0.96]],
+	"manifest_rider": [["sickle", 62, 38, 0.8, 15], ["pale_horse", 44, 60, 0.8]],
+	"manifest_rat_wheel": [["wheel", 50, 50, 0.92], ["rat_top", 50, 11, 0.28, 90], ["rat_top", 89, 50, 0.28, 180], ["rat_top", 50, 89, 0.28, 270], ["rat_top", 11, 50, 0.28, 0]],
+	"manifest_great_crow": [["great_crow", 50, 50, 1]],
+	"manifest_great_bubo": [["bladderman", 50, 52, 0.96]],
+	"manifest_maw": [["sovereign", 50, 56, 0.94], ["crown", 50, 10, 0.3]],
+	"manifest_tide": [["wave_tide", 50, 58, 0.88], ["rat_run", 26, 18, 0.4, -16], ["rat_run", 60, 12, 0.32, -8]],
+	"manifest_drowned": [["godeye", 50, 32, 0.72], ["tentacle", 22, 70, 0.56, 0, true], ["tentacle", 78, 70, 0.56], ["blackwater", 50, 94, 1]],
+	"manifest_danse": [["mother", 50, 52, 1]],
+	"manifest_rat_king": [["rat_head", 20, 66, 0.5], ["rat_head", 80, 66, 0.5, 0, true], ["rat_face", 50, 62, 0.66], ["crown", 50, 18, 0.46]],
+	"giants_table": [["corpse", 50, 80, 0.86], ["rat_rear", 50, 40, 0.86], ["crown", 70, 6, 0.22, 14]],
 	"runners": [["speed", 16, 29, 0.42], ["rat_run", 48, 34, 0.76, 15], ["person", 66, 66, 0.46, 43]],
 }
 const BY_ARCHETYPE := {
@@ -206,7 +226,8 @@ static var _title_font: Font
 
 
 static func recipe(perk: PerkDef) -> Array:
-	var block: String = perk.get_meta("existing_emblem", perk.id)
+	# A Perk cut for itself prints its own; the rest borrow (sources.gd, movement.gd).
+	var block: String = perk.id if EMBLEMS.has(perk.id) else perk.get_meta("existing_emblem", perk.id)
 	if EMBLEMS.has(block):
 		return EMBLEMS[block]
 	return BY_ARCHETYPE.get(perk.archetype, BY_ARCHETYPE["General"])
