@@ -402,7 +402,8 @@ func _moves(delta: float) -> void:
 		face = Vector3.ZERO
 		lead.pace = 1.0
 		_rest -= delta
-		if _rest <= 0.0 and not calling and not _prey:
+		# A stunned or gnawing Lead Rat starts nothing new (feedback_beta B4, B5).
+		if _rest <= 0.0 and not calling and not _prey and lead.stun_left <= 0.0 and not lead.gnawing:
 			_choose()
 		return
 	var row: Dictionary = Poses.MOVES[move]

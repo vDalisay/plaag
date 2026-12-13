@@ -41,6 +41,7 @@ var _poses: Array[Node3D] = []       # one drawing each, body and line; one is s
 var _shown: Node3D
 var _step := 0.0
 var _still := 0.0
+var _dazed := 0.0
 var _clock := 0.0
 var _seen := Vector3.ZERO
 var _lantern_at := Vector3.INF
@@ -208,10 +209,28 @@ func _pose(delta: float) -> void:
 	var lift := 0.0
 	var tilt := Vector3.ZERO
 	var turn := 0.0
+	var stunned: bool = float(lead.get("stun_left") if lead.get("stun_left") != null else 0.0) > 0.0
+	_dazed = _dazed + delta if stunned and not lead.is_dead else 0.0
 	if lead.is_dead:
 		pose = 2
 		tilt.z = 2.2
 		lift = 0.30
+	elif stunned:
+		# Dazed (lead_rat.gd stun, feedback_beta B4): thrown onto a shoulder for two
+		# drawings, then low and swaying, the head rolled one way with the jaw
+		# hanging, then the other, three drawings each; gathered for the last.
+		var side := 1.0 if floori(_dazed * 4.0) % 2 == 0 else -1.0
+		if _dazed < 2.0 / 12.0:
+			pose = 2
+			tilt.z = 0.55
+			lift = 0.05
+		elif float(lead.stun_left) < 1.5 / 12.0:
+			pose = CROUCH
+			tilt.z = 0.10
+		else:
+			pose = GAPE if side > 0.0 else CROUCH
+			tilt = Vector3(0.16, 0.0, 0.30 * side)
+			turn = 0.42 * side
 	elif lead.movement and lead.movement.art.pose >= 0:
 		# Its moves come after every other drawing it has.
 		pose = _poses.size() - Moves.LEAD_POSES.size() + lead.movement.art.pose

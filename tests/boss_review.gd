@@ -1,0 +1,319 @@
+extends RefCounted
+
+var f: Node
+var g: Node
+var lead: Node3D
+var cam: Camera3D
+var home: Vector3
+var film := false
+
+func frames(n: int) -> void:
+	for i in n:
+		await g.get_tree().physics_frame
+
+func shot(id: String) -> void:
+	if film:
+		await f.capture_frame(id)
+		print("STILL ", id, " view=", cam._swarm_height(), " size=", cam.size)
+
+func clear_rats() -> void:
+	for id in g._colony.sim.rat_ids():
+		g._colony.sim.kill_rat(id)
+	g._colony.settle()
+
+func reset() -> void:
+	lead.position = home
+	lead.velocity = Vector3.ZERO
+	lead.god_mode = false
+	lead.health = lead.max_health
+	lead.restore_wounds({})
+	lead._invulnerable_left = 0.0
+	lead._knock_left = 0.0
+	lead.wound_cause = ""
+
+func observe(what: String, ok: bool) -> void:
+	print("BLOW ", what, " cause=", lead.wound_cause, " health=", lead.health, " stun=", lead.stun_left, " bleed=", lead.bleed_ticks, " kick=", lead._knock_vel.length()*0.125 if lead._knock_left > 0.0 else 0.0)
+	f.check(ok, what)
+
+func hunter(id: String) -> Node3D:
+	var b: Node3D = g.call_hunter(id)
+	b.position = home - Vector3.RIGHT * 3.0
+	b.set_physics_process(false)
+	b.has_arrived = true
+	return b
+
+func run(flow: Node) -> void:
+	f = flow
+	g = f.scene
+	lead = g._rat
+	cam = g.get_viewport().get_camera_3d()
+	film = "--film-check" in OS.get_cmdline_user_args()
+	g.rites.movement.offered = true
+	g.vigil.on = false
+	g.next_hand = INF
+	g._spawner.set_physics_process(false)
+	g.church.next = 4
+	home = g.squares.take(g)
+	lead.position = home
+	lead.god_mode = true
+	cam.snap()
+	await frames(24)
+	clear_rats()
+	cam.least_view = 13
+	cam.snap()
+	await frames(12)
+	print("REVIEW at ", home)
+	if "--boss-close" in OS.get_cmdline_user_args():
+		await defend()
+		return
+	# Exercise the presenter with the normal page allowed for the film.
+	if film:
+		f.remove_from_group("endless_flow_check")
+		Settings.boss_announcements = true
+	for i in 2:
+		var b := hunter("piper")
+		g.plates._boss_head = ""
+		b.presented.emit()
+		await frames(3)
+		print("PIPER ", i, " seen=", g.announce.seen, " page=", g.announce.playing(), " card=", g.plates._boss_head)
+		f.check(g.announce.seen.has("piper") and (i == 0 or g.plates._boss_head == "piper") and (not film or (g.announce.playing() if i == 0 else not g.announce.playing() and g.plates._boss_t >= 0.0)), "Piper page once")
+		if g.announce.playing():
+			await f.wait_seconds(0.65)
+			await shot("intro_page")
+			g.announce.leave()
+			for k in 150:
+				if not g.announce.playing(): break
+				await frames(1)
+		if i == 1:
+			await frames(36)
+			await shot("intro_card")
+		b.queue_free()
+		await frames(3)
+	if film:
+		f.add_to_group("endless_flow_check")
+	await frames(130)
+	var b := hunter("executioner")
+	reset()
+	b.enter("walk", 0.0)
+	b.advance(lead)
+	b.advance(lead)
+	observe("axe arc", lead.bleed_ticks == 6)
+	var after: float = lead.health
+	var hit: float = lead.max_health - after
+	lead.hit(1.0, home, "net")
+	f.check(lead.health == after and lead.stun_left == 0, "No effects on invulnerable hit")
+	await frames(46)
+	await shot("bleeding")
+	if film:
+		for i in 12:
+			await frames(3)
+			await shot("bleed_%02d" % i)
+	await frames(148)
+	print("BLEED loss=", after - lead.health, " hit=", hit)
+	f.check(is_equal_approx(after - lead.health, hit * 0.4) and lead._invulnerable_left == 0, "Bleed payment")
+	reset()
+	b.enter("walk", 0.0)
+	b.turns_to_barrage = 0
+	if b._try_barrage(lead):
+		b.barrage.step(b, lead, b.barrage.length)
+	observe("dash", lead._knock_left > 0 and lead._knock_vel.length() >= 32)
+	b.clear_zone()
+	b.queue_free()
+	await frames(3)
+	reset()
+	b = hunter("catcher")
+	b.enter("taunt", 0.0)
+	b.advance(lead)
+	b.advance(lead)
+	observe("rage", lead._knock_left > 0)
+	b.queue_free()
+	await frames(3)
+	reset()
+	b = hunter("mother_of_cats")
+	var cat: Node3D = b.spawn_feral_cat(0.0)
+	clear_rats()
+	cat.begin_pounce(home + Vector3.RIGHT * 0.2)
+	cat._land_pounce()
+	observe("pounce", lead._knock_left > 0)
+	b.queue_free()
+	await frames(3)
+	reset()
+	b = hunter("gravedigger_captain")
+	var trench: Dictionary = b.open_trench(home + Vector3.BACK, Vector3.RIGHT, 6.0)
+	b._begin_cave_in_warn(trench)
+	b._execute_cave_in(trench, lead)
+	observe("cave", lead.stun_left == 0.6)
+	b.queue_free()
+	await frames(3)
+	reset()
+	b = hunter("quarantine_master")
+	var spec: Dictionary = b.build_pen_spec(home - Vector3.BACK * 2.0, Vector3.RIGHT, Vector3.BACK, 3.0, 4.0, false)
+	b.begin_pen_mark(home, home + Vector3.RIGHT*8, false, spec)
+	b._finish_pending_pens()
+	observe("pen", lead.stun_left == 0.6)
+	b.queue_free()
+	await frames(3)
+	reset()
+	b = hunter("net_caster")
+	b.begin_cast_net(home)
+	b._land_pending_casts()
+	observe("net", lead.stun_left == 0.8)
+	g.rites.movement.choose("burrow")
+	Input.action_press("move_right")
+	Input.action_press("surge")
+	Input.action_press(g.rites.movement.ACTION)
+	await frames(25)
+	f.check(not lead.surging and lead.velocity.is_zero_approx() and g.rites.movement.left <= 0, "Controls held")
+	Input.action_release("move_right")
+	Input.action_release("surge")
+	Input.action_release(g.rites.movement.ACTION)
+	await shot("stunned")
+	if film:
+		await frames(30)
+		lead.stun_left = 0.0
+		lead.stun_rest = 0.0
+		lead.stun(0.8)
+		for i in 17:
+			await shot("daze_%02d" % i)
+			await frames(2)
+	await frames(30)
+	lead.stun(0.8)
+	f.check(lead.stun_rest > 2.7 and lead.stun_left == 0, "Stun immunity")
+	b.queue_free()
+	await frames(4)
+	if not film:
+		reset()
+		lead.hit(1.0, home, "butcher_charge")
+		lead._bleed(1.5)
+		lead._invulnerable_left = 0.0
+		lead.hit(0.5, home, "executioner_arc")
+		lead.stun(0.6)
+		var snap: Dictionary = g.snapshot_run()
+		lead.restore_wounds({})
+		lead.restore_wounds(snap.wounds)
+		f.check(lead.bleed_ticks == 6 and lead.stun_left == 0.6 and is_equal_approx(lead.bleed_damage*6,0.2), "Refresh and save")
+		for move in ["burrow", "rooftop"]:
+			reset()
+			lead.hit(1.0, home, "executioner_arc")
+			lead._invulnerable_left = 0
+			g.rites.movement.held = move
+			g.rites.movement.left = 0.8
+			var before: float = lead.health
+			lead.hit(1.0, home, "net")
+			lead.hit(1.0, home, "axe")
+			lead._bleed(0.5)
+			f.check(lead.health == before and lead.stun_left == 0 and lead._knock_left == 0, move)
+			g.rites.movement.left = 0.0
+		g.rites.movement.held = "burrow"
+		print("DODGE refresh, snapshot, burrow, rooftop failures=", f.failures)
+	for kind in ["Butcher", "Knight"]:
+		reset()
+		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home - Vector3.RIGHT * 3.0)
+		t.fight._warn(lead.position - t.person.position)
+		t.fight._strike()
+		observe(kind, lead.stun_left == 0.5 if kind == "Knight" else lead.bleed_ticks == 6)
+		lead.god_mode = true
+		lead.position = home + Vector3.BACK * 5
+		t.person.infection._set_value(100.0)
+		await frames(40)
+		if kind == "Knight":
+			await gnaw(t, kind)
+		else:
+			g.rites._unwear(t)
+	reset()
+	b = hunter("piper")
+	var piper: RefCounted = g.rites.trophies.back()
+	piper.perk = "gnaw"
+	b._on_died()
+	await frames(44)
+	await gnaw(piper, "Piper")
+	await frames(125)
+	await defend()
+	await inquisitor()
+
+func gnaw(t: RefCounted, kind: String) -> void:
+	g.finds.clear()
+	var card: Control = g.get_node("HUD")._drop_card
+	card.clear()
+	var count := int(g.stacks.get(t.perk, 0))
+	lead.position = t.at + Vector3.RIGHT * 0.6
+	cam.snap()
+	await frames(24)
+	print("GNAW ", kind, " ", t.perk, " ", t.state, " feeding=", lead.is_feeding, " card=", card.current_kind())
+	f.check(t.state == "gnaw" and lead.is_feeding and not card.is_showing() and int(g.stacks.get(t.perk, 0)) == count, "Gnaw first " + kind)
+	await shot("gnaw_" + kind)
+	await frames(46)
+	print("GNAW ", kind, " ", t.state, " feeding=", lead.is_feeding, " card=", card.current_kind())
+	f.check(not lead.gnawing and card.is_showing() and card.current_kind() == "perk" and int(g.stacks.get(t.perk, 0)) == count+1, "Card second " + kind)
+	await shot("perk_" + kind)
+
+func defend() -> void:
+	reset()
+	lead.god_mode = true
+	clear_rats()
+	var b := hunter("executioner")
+	b.position = home
+	lead.position = home + Vector3.RIGHT * 9.0
+	cam.least_view = 16
+	cam.snap()
+	cam.hold_at = home + Vector3.RIGHT*2.7
+	cam.hold = 1.0
+	g._colony.set_physics_process(false)
+	for i in 18:
+		g._colony.sim.add_rat(false, home + Vector3(0.5*(i%5)-1.0, 0, 3.4-0.44*(i/5)) if i < 15 else home + Vector3.FORWARD * 3)
+	g._colony.sim.relayout()
+	g._colony.step_sim(1.0 / 60.0)
+	g._colony._emit_counts_changed()
+	g._colony.settle()
+	b.enter("walk", 4.12)
+	b.walk_speed = 0.0
+	b.set_physics_process(true)
+	await frames(235)
+	f.check(not b.defence.knot.is_finite(), "No premature defence")
+	await frames(18)
+	print("DEFEND away=", b.defence.away, " ", b.action, " aim=", b.focus-home, " count=", g._colony.sim.rat_count())
+	f.check(b.action == "arc" and b.zone and b.zone.danger_contains(home + Vector3.BACK * 3), "Arc at knot")
+	await frames(42)
+	await shot("defence")
+	await frames(21)
+	await shot("strike")
+	await frames(3)
+	cam.hold = 0.0
+	print("DEFEND left=", g._colony.sim.rat_count())
+	f.check(g._colony.sim.rat_count() == 3, "Only the knot was struck")
+	lead.position = home + Vector3.RIGHT * 3
+	await frames(2)
+	f.check(b.defence.away == 0, "Defence resets")
+	b.queue_free()
+	clear_rats()
+	g._colony.set_physics_process(true)
+	await frames(5)
+
+func inquisitor() -> void:
+	lead.position = home
+	lead.god_mode = true
+	g.church.spawn("inquisitor")
+	var a: Node3D = g.church.active.inquisitor
+	a.position = home - Vector3.RIGHT * 5
+	await frames(265)
+	g.church.set_physics_process(false)
+	a.hush()
+	a.him.global_position = a.position
+	a.cross_at(home + Vector3.BACK, 0.34, 1.25, home+Vector3.BACK*14.0)
+	a._step_crosses(0.75)
+	await pair("cross")
+	a.hush()
+	a._aim_chain()
+	a.step(0.68)
+	await pair("chain")
+	a._throw()
+	a._haul(0.05, a.to_lead())
+	await pair("pyre")
+	print("INQUISITOR ", a.state, " prints=", g.get_tree().get_node_count_in_group(DangerZone.PRINT_ONLY))
+
+func pair(id: String) -> void:
+	for h in [13,34]:
+		cam.least_view = h
+		cam.snap()
+		await frames(7)
+		await shot(id + "_" + str(h))

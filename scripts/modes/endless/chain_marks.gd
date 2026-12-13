@@ -159,6 +159,12 @@ func _draw_crown() -> void:
 	at.y -= maxf(0.14 * grown * metre, 5.0)
 	var s := wide / 30.0
 	var tilt: float = clampf(lead._visual.global_basis.z.x, -1.0, 1.0) * 0.20
+	var dazed: float = float(chain.scene.figure.get("_dazed"))
+	if dazed > 0.0:
+		# Knocked askew while the Lead Rat is dazed, rocking with its head (lead_figure.gd).
+		var side := 1.0 if floori(dazed * 4.0) % 2 == 0 else -1.0
+		tilt += 0.55 * side if dazed >= 2.0 / 12.0 else 0.9
+		at.x += 5.0 * s * side
 	draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
 	draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
 	draw_set_transform(Vector2.ZERO)

@@ -373,6 +373,12 @@ func _on_vigilance_step(step: int, year: int) -> void:
 
 
 func _on_lead_hurt(health: float) -> void:
+	if _lead.get("bleed_tick"):
+		# A bleed tick (Endless lead_rat.gd): the health only; the blow was felt.
+		_marks.health = health
+		_marks.max_health = _lead.max_health
+		_marks.wounded.emit(health, _lead.max_health)
+		return
 	_marks.struck(_overlay.blow_side(_lead.wound_origin, _lead.global_position))
 	_marks.health = health
 	_marks.max_health = _lead.max_health

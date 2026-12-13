@@ -4149,6 +4149,15 @@ func exercise() -> void:
 	reparent(get_tree().root)
 	scene.rites.paused = true
 	await wait_seconds(1)
+	if "--boss-review" in OS.get_cmdline_user_args():
+		await preload("res://tests/boss_review.gd").new().run(self)
+		print("BOSS_REVIEW checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
+	if "--boss-timeline" in OS.get_cmdline_user_args():
+		await preload("res://tests/boss_timeline.gd").new().run(self)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--rites-check" in OS.get_cmdline_user_args():
 		await preload("res://tests/rites_flow.gd").new().exercise(self)
 		print("RITES_FLOW checks=", checks, " failed=", failures)

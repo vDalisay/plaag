@@ -110,6 +110,7 @@ var bleed_ticks := 0
 var bleed_next := 0.0
 var bleed_damage := 0.0
 var gnawing := false
+var bleed_tick := false
 
 
 func wounds() -> Dictionary:
@@ -147,6 +148,8 @@ func stun(seconds: float) -> void:
 		return
 	if movement and movement.left > 0.0:
 		movement._finish()
+	if movement:
+		movement._pressed_for = -1.0    # a held Pounce or Sacrifice is let go, not fired on waking
 	stun_left = clampf(seconds, 0.0, MAX_STUN)
 	_stop_controls()
 
@@ -162,7 +165,10 @@ func _bleed(delta: float) -> void:
 		if god_mode or is_hidden or (movement and movement.untouchable()) or leap_left > 0.0:
 			continue
 		health = maxf(0.0, health - bleed_damage)
+		bleed_tick = true    # the HUD counts it, without a blow's cut, stop and shake
 		hurt.emit(health)
+		bleed_tick = false
+		Vfx.play(get_tree(), &"lead_bleed", global_position, _visual.global_basis.z, clampf(visual_scale / MODEL_SCALE, 1.0, 3.0))
 		if health <= 0.0:
 			_die()
 			return
@@ -180,6 +186,8 @@ func _physics_process(delta: float) -> void:
 		_stop_controls()
 		if movement:
 			movement.cooldown = maxf(0.0, movement.cooldown - delta)
+			movement.pounce_left = maxf(0.0, movement.pounce_left - delta)
+			movement._pressed_for = -1.0
 		_update_invulnerable(delta)
 		_update_surge_ring(delta)
 		_flinch(delta)

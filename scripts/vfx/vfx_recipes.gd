@@ -50,7 +50,7 @@ const LIFT := {
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
 	&"incense": Layers.OVER_ROOFS, &"house_miasma": Layers.OVER_CROWD, &"ext_beaten": Layers.OVER_ROOFS,
-	&"boss_break": Layers.OVER_ROOFS, &"lead_hurt": Layers.OVER_ROOFS, &"lead_death": Layers.OVER_ROOFS,
+	&"boss_break": Layers.OVER_ROOFS, &"lead_hurt": Layers.OVER_ROOFS, &"lead_death": Layers.OVER_ROOFS, &"lead_bleed": Layers.OVER_CROWD,
 	&"lead_bite": Layers.OVER_CROWD, &"bite": Layers.OVER_CROWD, &"infect": Layers.OVER_CROWD,
 	&"plague_death": Layers.OVER_CROWD, &"pup_born": Layers.OVER_CROWD, &"pup_mature": Layers.OVER_CROWD,
 	&"cleanse_deflect": Layers.OVER_CROWD, &"contagion": Layers.OVER_CROWD, &"cough": Layers.OVER_CROWD,
@@ -65,7 +65,7 @@ const LIFT := {
 ## Every kind, in the order --vfx-test plays them.
 const TEST_KINDS: Array[StringName] = [
 	&"bite", &"infect", &"cough", &"flies", &"topple", &"blot", &"corpse_splat", &"rat_splat",
-	&"lead_hurt", &"lead_death", &"nibble", &"pup_born", &"pup_mature", &"run_dust",
+	&"lead_hurt", &"lead_death", &"lead_bleed", &"nibble", &"pup_born", &"pup_mature", &"run_dust",
 	&"stomp", &"broom", &"club", &"fire_test", &"cat_pounce", &"trap_snap", &"herb", &"heal",
 	&"cleanse_pulse", &"incense_trail", &"incense", &"ext_arrive", &"ext_beaten", &"contagion",
 	&"door_dust", &"plaster", &"house_miasma", &"miasma_pulse",
@@ -176,6 +176,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"corpse_splat": _corpse_splat(pos, scale)
 		&"rat_splat": _rat_splat(pos, scale)
 		&"lead_hurt": _lead_hurt(pos)
+		&"lead_bleed": _lead_bleed(pos, flat, scale)
 		&"lead_death": _lead_death(pos)
 		&"nibble": _nibble(pos, flat)
 		&"pickup": _star(pos + Vector3.UP * 0.22, _n(3), 0.22, 0.19)
@@ -402,6 +403,26 @@ func _lead_hurt(pos: Vector3) -> void:
 		var o := _rand_flat()
 		_se(c, o * randf_range(2.2, 3.6) + Vector3.UP * 1.6, Vector3(0.07, 0.055, 0.3), 0.36, C.DROP, RED, 8.0, 0.6, o)
 	mark(&"blood", pos, 0.0, 0.4, 40.0, 0.08)
+
+
+## The Lead Rat bleeds (lead_rat.gd _bleed, feedback_beta B4): at each tick two
+## teardrops are thrown off its flanks and three drops print a metre out, clear
+## of its body even standing, a trail as it goes. Never a pool: the wound was
+## paid at the blow.
+func _lead_bleed(pos: Vector3, fwd: Vector3, scale: float) -> void:
+	var side := fwd.cross(Vector3.UP).normalized()
+	var c := Vector3(pos.x, 0.5 * scale, pos.z)
+	for i in _n(2):
+		var s := side * (1.0 if i == 0 else -1.0)
+		var o := (s - fwd * randf_range(0.1, 0.5)).normalized()
+		_se(c + o * 0.45 * scale, o * randf_range(2.4, 3.2) + Vector3.UP * randf_range(1.4, 1.8), Vector3(0.07, 0.055, 0.3) * clampf(scale, 1.0, 1.6), 0.36, C.DROP, RED, 8.0, 0.6, o)
+	var d: Variant = v.get("decals")
+	if d == null:
+		return
+	for i in _n(3):
+		var at := pos + side * (1.0 if i % 2 == 0 else -1.0) * randf_range(0.75, 1.2) * scale - fwd * randf_range(0.0, 0.5) * scale
+		at.y = _ground(at) + 0.02 + float(LAYER[&"blood"]) + 0.003
+		d.call("add", &"blood_drop", at, 0.0, randf_range(0.10, 0.16) * scale, 9.0, 0.1, BLOOD)
 
 
 ## The Lead Rat dies: a large splat (shown at once: the Round ends with it).
