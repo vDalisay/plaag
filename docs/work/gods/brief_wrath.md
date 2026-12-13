@@ -1,0 +1,37 @@
+# Lane "Wrath": a Patron turns on the Lead Rat, its Perks sleep, renouncing (Plaag Endless)
+
+You are an implementer on Plaag, a Godot 4.6.3 game whose one mode is Endless. Opus orchestrates this build and reviews your work in the game before it merges. Work only inside this worktree: `C:\Users\Home\Documents\plaag\.claude\worktrees\gods-wrath` (branch `gods-wrath`). Do not touch any other checkout or worktree, and above all not `C:\Users\Home\.codex\worktrees\plaag-clarity` (the user is playtesting it). Another lane ("Mend") is fixing two checks in `crowd.gd`, `harbour_folk.gd` and the check files at the same time: stay out of `crowd.gd` and `harbour_folk.gd` unless you cannot avoid a one-line hook, and say so if you touch one.
+
+**Do not commit.** Leave your work uncommitted in this worktree. Opus reviews the diff, commits it and merges it.
+
+## Read first
+
+1. `AGENTS.md`, `scripts/AGENTS.md`, `tests/AGENTS.md`, `docs/AGENTS.md`.
+2. `docs/guidance/godot-tooling.md` (engine path, forbidden godot-mcp tools, isolation) and `docs/guidance/gameplay-verification.md`, then `docs/testing.md`.
+3. The spec, which is binding: `docs/adr/0016-two-sworn-abominations.md` ("Temptation and Wrath", "Renouncing") and `docs/plan/05-sworn-abominations.md` ("Rules": Wrath, Renouncing, Manifesting). Values marked **default** are yours to use as written.
+4. What the Rings lane built and left for you: `docs/handoffs/gods-rings.md` and `docs/work/gods/rings/review.md`. Wrath is already rolled for each Patron when a Temptation is taken, recorded in Run state (`game.wrath`) with a signal, and announced with a placeholder line. Read `sources.gd` (oath, temptation, wrath_chance, wrath_line), `round.gd` (patrons, temptations, wrath, the forms list, save and restore, Walk on), `street_arms.gd` and `titan.gd` (forms side by side).
+5. `GLOSSARY.md` for Patron, Swear, Manifest, Temptation, Wrath, Renounce, Trophy, Rat Altar, Exterminator, Lead Rat. Use these words in comments and in anything the player reads.
+6. The "Who draws" section of `.claude/skills/woodcut-art/SKILL.md`. You draw nothing: no new mesh, sprite, SVG, emblem, tint, rim or colour, and you do not recolour an existing figure. Use the forms' existing figures as they are and write what they need under "Art needed".
+
+## What to build
+
+1. **The turning.** When a Patron is recorded in Wrath, it comes for the Lead Rat as a boss **20 s later** (**default**), announced through the existing path an Exterminator's arrival uses (toast and arrival plate), with the line "The <god> turns on you". One Wrath boss at a time; a second Patron in Wrath waits until the first is dead. Not during the First Night, a Landmark's own fight or another boss's arrival plate: wait for the street to be free, as Exterminators do.
+2. **The Wrath boss.** Each of the eight kept forms (`rat_wheel`, `great_crow`, `great_bubo`, `maw`, `tide`, `drowned`, `danse`, `rat_king`) comes as itself: its existing figure and its existing attacks, aimed at the Lead Rat and the Colony instead of the town, each telegraphed with the existing danger marks before it lands, as every other danger is. It is hit like an Exterminator: Infection from Bites and the Colony's weapons beats it. Its health and damage follow the existing Exterminator scaling for the Area and the minute (find the owner in the boss and raid code, `bosses/`), at a Wrath multiplier kept as one named constant (**default** 1.25). Keep it simple: one moving body with one or two of its own attacks per form, read from that form's controller (for example the Rat Wheel's lash, the Great Crow's dive, the Bubo's bursting sore, the Maw King's pounce, the Living Tide's wave, the Drowned God's tentacles, the Black Mother's young running at the Colony, the Rat King's charge). Write down per form what you reused.
+3. **A manifested Patron leaves.** If the Patron in Wrath has manifested, its form leaves the Colony's forms list when its boss arrives (its weapons and controller stop) and comes back when the boss dies.
+4. **Sleeping Perks.** While a Wrath boss lives, every Perk of that god sleeps: its effect is off and its card or HUD mark shows it asleep with the existing greyed or banished look. Find the one place Perk effects are read and gate it there, not in each weapon. Killing the boss wakes them.
+5. **The Trophy.** Killing a Wrath boss drops its Trophy through the existing Trophy path: the next Perk of that god's Rings the player does not hold (lowest open Ring first), or a level of one held if every Ring is held. It clears the Patron's Wrath. A Patron can turn again later.
+6. **Renouncing.** A Rat Altar offers, beside what it offers now, to renounce a Patron (one option per Patron). Its Perks burn (removed, as a Rat Altar's existing burn does), a manifested form leaves for good, a live Wrath boss of that god departs, and its place is free for a new oath. Nothing else follows (no price beyond what an Altar option costs today, no curse).
+7. **Save and Walk on.** Wrath state, a waiting or living Wrath boss (restore it as waiting), sleeping Perks and renounced Patrons survive save, restore and Walk on.
+8. **Docs.** Update `GLOSSARY.md` only where the code now differs from it; add a dated handover `docs/handoffs/gods-wrath.md`.
+
+## Checks and acceptance
+
+- Keep `./tests/run_tests.ps1` (the quick suite) green, and the endless checks you affect (`--endless-check --seed=43`, `--rites-check --trade-check`, `--rites-check --quest-tour`). Add the smallest real-state check for Wrath, sleeping, the Trophy and renouncing, following the verification policy.
+- Prove acceptance in the real game, seeded, headless through the runner: (a) a Temptation that rolls Wrath (the probe may force the roll) brings that Patron's form against the Lead Rat after the delay, its Perks sleep, and killing it wakes them and drops a Perk of its Rings; (b) a manifested Patron's form leaves the Colony while its boss lives and returns after; (c) renouncing at a Rat Altar burns the Patron's Perks and the next blue Perk of another god swears it. Do it for at least three forms, and say which you could not exercise. Record setup, actions and observed results in the handover.
+- One rendered still set for Opus's look review: each Wrath boss you exercised mid-attack with its telegraph showing, and a Rat Altar offering to renounce. Use a rendered `endless` run through the runner (it opens on a desktop of its own; never pass `-Visible`, never a foreground window). Save the stills inside this worktree under `builds/gods-wrath/` and list their paths.
+- If the sandbox blocks the runner (its slot locks live in `%TEMP%\plaag-godot-test-slots`) or Godot cannot read the Windows certificate store, you may wrap a run in a temporary `override.cfg` pointing `network/tls/certificate_bundle_override` at an installed CA bundle, removed after the run; never leave it behind.
+- At most one Godot job at a time from you; another lane runs in parallel.
+
+## Handover
+
+End with: what changed (by file), every decision you made where the spec was silent, what is not done, the commands you ran with their results, the stills' paths, and **Art needed**: the Wrath look (what must tell a turned god from a sworn one at 13 and 70 m of view, for each form), any telegraph that has no existing mark, the sleeping look on cards and HUD marks if the existing one does not read, and the Rat Altar's renounce option's emblem.
