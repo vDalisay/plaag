@@ -48,6 +48,18 @@ The user played Steam beta 0.1.0.1011 (`gods` at 9b0e3e21) and gave this feedbac
 | P5 | The death | The crown stays above the swarm's transition. No rats come to eat the corpse: the corpse and the crown lie there. **Opus**: the layering. |
 | P6 | The loading screen | Its circle of rats moves again, to show loading, and stays a circle on a 16:10 screen (Steam Deck). |
 
+## Added after the grill (2026-12-13)
+
+| # | Item | Decision |
+|---|---|---|
+| C1 | The Siege Cow is weird and not thematic | It becomes **The Siege of Caffa**: plague-dead in their shrouds hurled over the walls by a trebuchet, as the besiegers of Caffa did in 1346 (said to have brought the Black Death to Europe). The cow's shadow, crater and meal stay; each body also splashes Infection on the townsfolk it lands among. **Opus**: the flung shrouded dead, the card. |
+| C2 | The other curses | Opus reviews all nine for theme and clarity and proposes any further swaps; nothing else changes without the user. |
+| D1 | The death screen | It says what killed the Lead Rat, by name with its head cut beside it ("Slain by the Executioner", "Slain by an archer of the Watch"), from the last blow's cause. **Opus**: any head not yet cut. |
+| D2 | After death | Death page → results (time, Death Toll, peak Colony, Bones, and "Slain by …") whose default button is **Go to the Nest**, with **Try again** beside it → the Nest to spend Bones → **Try again** (the same Area) or **The Shire**. Today Continue goes straight to the Shire and nothing offers Try again. |
+| G1 | The circle of rats round a corpse | That is the Lesser gnaws (`gnaws.gd`, feel-and-telling decision 11): on most kills a few Colony rats run in, ring the body, tug and run off. The ring goes; each kill keeps its blood spill and small shake. |
+| W8 | The Wyrm's size | It hatches really small and grows a step at each stage: ribs at 40 rats fed, legs at 120, wings at 300 (flight with its legendary). Today its size never changes. **Opus**. |
+| W9 | The Wyrm's motion | Snakelike: the head steers at a set turning rate and the spine follows the head's path (today it is one rigid figure turning instantly about its skull). Hatchling and ribbed stages slither; with legs it walks low like a lizard along its trail; winged and flying it glides in S-curves. **Opus**: the Wyrm cut in pieces that follow a trail; the lane keeps the trail. |
+
 ## How it is built
 
 - Lane **Clock** (Astra): T1-T5, T9, P1, P4, P6. The director, `pressure.gd`, `crowd.gd`'s strikes, `elites.gd`, the HUD and the loading screen.
