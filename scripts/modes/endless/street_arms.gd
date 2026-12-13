@@ -34,6 +34,8 @@ var lead: Node3D
 var figures: Figures
 ## In Manifest order. Each Titan owns its own controller, growth and timers.
 var forms: Dictionary[String, Titan] = {}
+var absent := {} # growth of a manifested Patron while away in Wrath
+var _prepared: Dictionary[String, Titan] = {}
 var houses := preload("res://scripts/modes/endless/street_houses.gd").new()
 var giants := Giants.new()
 var glutton: RefCounted
@@ -135,7 +137,7 @@ func gain(key: String) -> void:
 	calamities.gain(key)
 
 func overflow(count := 1) -> void:
-	if not scene.sources.count.has("Rat King") or scene._restoring:
+	if not scene.sources.count.has("Rat King") or scene.sources.sleeping == "Rat King" or scene._restoring:
 		return
 	active = true
 	giants.feed(count * (2 if effects.amount("knot") else 1))
@@ -151,11 +153,84 @@ func manifest(key: String) -> void:
 		press.release()
 	if key == "rat_king":
 		giants.knot()
+	forms[key] = prepare_form(key)
+
+
+## The Great Crow and Living Tide prepare their own figures asynchronously.
+## Keep those controllers for either side, ticking only the Colony's forms.
+func prepare_form(key: String) -> Titan:
+	if _prepared.has(key):
+		return _prepared[key]
 	var body := Titan.new()
 	add_child(body)
 	body.setup(self)
-	forms[key] = body
 	body.awaken(key)
+	if key in ["great_crow", "tide"]:
+		_prepared[key] = body
+	return body
+
+
+func withdraw(key: String) -> void:
+	effects.areas = effects.areas.filter(func(a): return a.get("form") != key)
+	var body: Titan = forms.get(key)
+	if body:
+		absent[key] = body.snapshot()
+		forms.erase(key)
+		if not _prepared.has(key):
+			body.queue_free()
+	match key:
+		"rat_wheel":
+			flights = flights.filter(func(f): return f.kind != "wheel")
+			jobs = jobs.filter(func(job): return job.kind != "repeat")
+		"great_crow":
+			if body:
+				body.god.rest()
+		"great_bubo":
+			pox.close()
+		"maw":
+			if glutton:
+				glutton.leave()
+				glutton = null
+		"tide":
+			press.release()
+			if body:
+				body.god.leave()
+		"drowned":
+			grabs.release()
+			sickness.unboard()
+			if body:
+				body.god.leave()
+		"rat_king":
+			giants.king = false
+			giants.beasts.clear()
+
+
+func resume(key: String) -> void:
+	if scene.stacks.has("manifest_" + key):
+		manifest(key)
+		if absent.has(key):
+			forms[key].restore(absent[key])
+		# Preserve Manifest order if another form arrived during the fight.
+		var ordered: Dictionary[String, Titan] = {}
+		for id: String in scene.perk_order:
+			if id.begins_with("manifest_"):
+				var form := id.trim_prefix("manifest_")
+				if forms.has(form):
+					ordered[form] = forms[form]
+		forms = ordered
+	elif key == "rat_king":
+		giants.feed(0)
+	absent.erase(key)
+
+
+func forget(key: String) -> void:
+	absent.erase(key)
+	if _prepared.has(key):
+		_prepared[key].restore({})
+	if key == "rat_king":
+		giants.mass = 0
+	if key == "maw":
+		lead.swallowed = 0.0
 
 
 func growth() -> Dictionary:
@@ -594,7 +669,8 @@ func _process(delta: float) -> void:
 			_flails(strike)
 		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
 			_procession(strike)
-	giants.tick(delta, strike)
+	if scene.sources.sleeping != "Rat King":
+		giants.tick(delta, strike)
 	cows.tick(delta)
 	if effects.amount("deep"):
 		if not forms.has("drowned"):
@@ -614,6 +690,8 @@ func _process(delta: float) -> void:
 		for i in 1 + tier() / 2 + more():
 			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
 	if figures:
+		if scene.wrath_boss:
+			scene.wrath_boss.show_form(delta)
 		_draw_stitches()
 		_draw_spills(delta)
 		deep.stop(delta)

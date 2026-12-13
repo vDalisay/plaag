@@ -37,6 +37,10 @@ var sources := preload("res://scripts/modes/endless/sources.gd").new()
 var crow_branch := ""
 var patrons: Array[String] = []
 var wrath: Array[String] = []
+const WRATH_DELAY := 20.0
+const Wrath := preload("res://scenes/modes/endless/bosses/wrath.tscn")
+var wrath_due := {} # Run seconds, in the same clock Walk on carries
+var wrath_boss: Node3D
 var temptations := {}       # levels taken as Temptations still held, by Perk
 var missed_legendary := {}  # hands since each open legendary was shown
 var forms: Array:
@@ -918,6 +922,8 @@ func _process(delta: float) -> void:
 		return
 	if first_night != null:
 		return
+	if not wrath.is_empty() and not wrath_boss:
+		_try_wrath()
 	if director.elapsed < choice_after:
 		return
 	if requests.size() and director.elapsed >= quiet_until:
@@ -1185,13 +1191,13 @@ func trophy_pool() -> Array:
 
 
 func grant_trophy(id: String, _from_boss := false) -> void:
-	if id == sources.FORK or not perks.has(id) or not open_perk(perks[id]):
+	if not perks.has(id) or not open_perk(perks[id]):
 		director.bones += 3
 		$HUD.show_bones_drop(3)
 		return
 	var perk: PerkDef = perks[id]
 	# Walking over a Trophy must not silently swear an oath or risk Wrath.
-	if sources.oath(perk, patrons) or sources.temptation(perk, patrons):
+	if id == sources.FORK or sources.oath(perk, patrons) or sources.temptation(perk, patrons):
 		if picker.visible or rites.prizes.active() or awakening.playing() or church.holds_page():
 			requests.append("Trophy:" + id)
 		else:
@@ -1218,13 +1224,15 @@ func grant_perk(id: String) -> void:
 			_apply_level(base)
 	_apply_level(p)
 	sources.refresh()
-	if not _restoring and p.ring == 4:
+	if not _restoring and p.ring == 4 and p.source != sources.sleeping:
 		_manifest(Abominations.OFFERED[p.source])
 
 
 func _apply_level(p: PerkDef) -> void:
 	stacks[p.id] = int(stacks.get(p.id, 0)) + 1
 	perk_order.append(p.id)
+	if p.source == sources.sleeping:
+		return
 	effects.apply(p.effects)
 	if p.custom_hook != "":
 		effects.call(p.custom_hook, int(stacks[p.id]))
@@ -1236,8 +1244,72 @@ func _tempt(p: PerkDef) -> void:
 	for patron in patrons:
 		if not wrath.has(patron) and draft_dice.randf() < chance:
 			wrath.append(patron)
+			wrath_due[patron] = director.elapsed + WRATH_DELAY
 			patron_in_wrath.emit(patron)
-			$HUD.toast("The " + patron + " turns on you")
+			$HUD.toast("The " + patron + " is in Wrath")
+
+
+func _try_wrath() -> void:
+	var patron := wrath[0]
+	if director.elapsed < float(wrath_due[patron]) or waking or plates.arriving() or boss_fight_on():
+		return
+	for site in rites.sites:
+		if site.kind == "landmark" and site.sent and site.state == "stands":
+			return
+	var form: String = Abominations.OFFERED[patron]
+	if sources.sleeping.is_empty():
+		effects.arms.withdraw(form)
+		sources.sleep(patron)
+	make_room_for_exterminator()
+	wrath_boss = Wrath.instantiate()
+	wrath_boss.kind = form
+	wrath_boss.title = "The " + patron
+	wrath_boss.position = wrath_boss.Cast.reachable(self, _rat.position, PI, 8.0)
+	add_child(wrath_boss)
+	wrath_boss.infection.died.connect(_wrath_beaten.bind(patron), CONNECT_ONE_SHOT)
+	wrath_boss.beaten.connect(wrath_boss.queue_free, CONNECT_ONE_SHOT)
+	var line: String = wrath_boss.title + " turns on you"
+	$HUD.toast(line)
+	announce.arrive(form, line, wrath_boss, plates.exterminator.bind("skull", line))
+
+
+func _wrath_beaten(patron: String) -> void:
+	var boss := wrath_boss
+	wrath_boss = null
+	wrath.erase(patron)
+	wrath_due.erase(patron)
+	sources.wake()
+	if stacks.has("manifest_" + boss.kind) and not effects.arms.absent.has(boss.kind):
+		_manifest(boss.kind) # First taken while the Patron was away.
+	else:
+		effects.arms.resume(boss.kind)
+	rites.drop_wrath(boss, sources.trophy(patron))
+
+
+func renounce(patron: String) -> bool:
+	if not patrons.has(patron):
+		return false
+	var form: String = Abominations.OFFERED[patron]
+	if sources.sleeping == patron:
+		if wrath_boss:
+			wrath_boss.depart()
+			wrath_boss = null
+	else:
+		effects.arms.withdraw(form)
+	for id: String in stacks.keys():
+		if perks[id].source == patron:
+			rites.Forsaking.give_up(self, id, stacks[id])
+	if sources.sleeping == patron:
+		sources.sleeping = ""
+	effects.arms.forget(form)
+	missed_legendary.erase("manifest_" + form)
+	patrons.erase(patron)
+	wrath.erase(patron)
+	wrath_due.erase(patron)
+	if patron == "Great Crow":
+		crow_branch = ""
+	sources.refresh()
+	return true
 
 
 func _manifest(form: String) -> void:
@@ -1367,6 +1439,8 @@ func snapshot_run() -> Dictionary:
 		"perk_order": order_out,
 		"crow_branch": crow_branch,
 		"patrons": patrons.duplicate(), "wrath": wrath.duplicate(),
+		"wrath_due": wrath_due.duplicate(), "sleeping": sources.sleeping,
+		"absent_form": effects.arms.absent.duplicate(true),
 		"temptations": temptations.duplicate(), "missed_legendary": missed_legendary.duplicate(),
 		"forms": effects.arms.growth(),
 		"awakened_at": awakened_at,
@@ -1490,6 +1564,13 @@ func _restore_run(data: Dictionary) -> void:
 		rites.movement.offered = true
 
 	crow_branch = str(data.get("crow_branch", ""))
+	patrons.assign(data.get("patrons", []))
+	wrath.assign(data.get("wrath", []))
+	wrath_due = data.get("wrath_due", {}).duplicate()
+	for patron in wrath:
+		wrath_due.get_or_add(patron, director.elapsed + WRATH_DELAY)
+	sources.sleeping = str(data.get("sleeping", ""))
+	effects.arms.absent = data.get("absent_form", {}).duplicate(true)
 	var order_var: Variant = data.get("perk_order", [])
 	if order_var is Array:
 		for raw_id: Variant in order_var as Array:
@@ -1497,8 +1578,6 @@ func _restore_run(data: Dictionary) -> void:
 			if perks.has(pid):
 				grant_perk(pid)
 
-	patrons.assign(data.get("patrons", []))
-	wrath.assign(data.get("wrath", []))
 	temptations = data.get("temptations", {}).duplicate()
 	missed_legendary = data.get("missed_legendary", {}).duplicate()
 	awakened_at = float(data.get("awakened_at", awakened_at))
@@ -1536,6 +1615,9 @@ func _restore_run(data: Dictionary) -> void:
 		var carried_bulk: float = float(ldata.get("bulk", 1.0))
 		if carried_bulk > 1.0:
 			_rat.set_bulk(carried_bulk)
+		if effects.arms.glutton and effects.arms.forms.has("maw"):
+			# Carried health already includes the Maw King's stage.
+			effects.arms.glutton._stage = effects.arms.forms.maw.stage
 	effects.apply({})
 
 	var sim: ColonySim = _colony.sim
@@ -1803,6 +1885,9 @@ func _fill_perk_summary() -> void:
 			names.append("Manifest  ·  " + Abominations.FORMS[key][0])
 		for id in stacks:
 			var perk: PerkDef = perks[id]
+			if perk.source == sources.sleeping:
+				names.append("%s ×%d (asleep)" % [perk.title, stacks[id]])
+				continue
 			if perk.ring == 4:
 				continue
 			names.append("%s ×%d%s" % [perk.title, stacks[id], "" if sources.active(id) else " (dormant)"])

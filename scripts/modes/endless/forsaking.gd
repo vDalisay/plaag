@@ -21,23 +21,31 @@ static func givable(scene: Node) -> Array:
 	return out
 
 
-static func give_up(scene: Node, id: String) -> void:
+static func give_up(scene: Node, id: String, levels := 1) -> void:
 	var perk: PerkDef = scene.perks[id]
-	var index: int = scene.perk_order.rfind(id)
-	if index >= 0:
-		scene.perk_order.remove_at(index)
+	for i in levels:
+		var index: int = scene.perk_order.rfind(id)
+		if index >= 0:
+			scene.perk_order.remove_at(index)
 	if scene.temptations.has(id):
-		scene.temptations[id] -= 1
-		if scene.temptations[id] == 0:
+		scene.temptations[id] -= levels
+		if scene.temptations[id] <= 0:
 			scene.temptations.erase(id)
-	var left := int(scene.stacks[id]) - 1
+	var left := int(scene.stacks[id]) - levels
 	if left > 0:
 		scene.stacks[id] = left
 	else:
 		scene.stacks.erase(id)
+	if perk.source != scene.sources.sleeping:
+		withdraw(scene, perk, levels)
+	scene.sources.refresh()
+
+
+## A Rat Altar gives up one level. Wrath suspends all levels at once.
+static func withdraw(scene: Node, perk: PerkDef, levels: int) -> void:
 	var back := {}
 	for key: String in perk.effects:
-		var n := float(perk.effects[key])
+		var n := float(perk.effects[key]) * levels
 		match key:
 			"pups_now", "adults_now":
 				continue
@@ -51,7 +59,8 @@ static func give_up(scene: Node, id: String) -> void:
 			_:
 				back[key] = -n
 	scene.effects.apply(back)
-	scene.sources.refresh()
+	if perk.custom_hook == "deepen_miasma" and levels > 1:
+		scene.effects.deepen_miasma(levels, -1.0)
 
 
 ## Nobody dies of it: the living keep a point at least.

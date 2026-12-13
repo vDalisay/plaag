@@ -19,6 +19,7 @@ var _fee := 0
 var _tribute := ""
 var _page := 0
 var _site: RefCounted
+var _oaths := {}
 var _claimed := {}
 
 
@@ -246,15 +247,28 @@ func altar(site: RefCounted) -> void:
 func _give_hand() -> void:
 	source = "give"
 	_tribute = ""
+	_oaths.clear()
 	_choices.clear()
 	_prices.clear()
 	var held := Forsaking.givable(game)
-	var pages := maxi(1, ceili(float(held.size()) / PAGE))
+	var trades: int = PAGE - game.patrons.size()
+	var pages := maxi(1, ceili(float(held.size()) / trades))
 	_page %= pages
 	var terms := {"free": true, "title": "Rat Altar  ·  Offer one stack", "preview": _preview}
 	if pages > 1:
 		terms.reroll_label = "More  %d/%d" % [_page + 1, pages]
-	var hand := held.slice(_page * PAGE, (_page + 1) * PAGE)
+	var hand := held.slice(_page * trades, (_page + 1) * trades)
+	if not game.patrons.is_empty():
+		terms.title = "Rat Altar  ·  Trade or renounce"
+		for patron: String in game.patrons:
+			var choice := PerkDef.new()
+			choice.id = "renounce_" + game.Abominations.OFFERED[patron]
+			choice.title = "Renounce"
+			choice.source = patron
+			choice.text = "Burn all Perks of the %s. Free its place for a new oath." % patron
+			choice.set_meta("existing_emblem", game.sources.mark(patron))
+			_oaths[choice.id] = choice
+			hand.append(choice)
 	_show(hand, terms)
 
 
@@ -267,7 +281,14 @@ func _after_trade() -> Dictionary:
 
 
 func _preview(id: String) -> void:
-	if source != "give" or not Forsaking.givable(game).has(game.perks.get(id)):
+	if source != "give":
+		return
+	if _oaths.has(id):
+		source = "renounce"
+		_tribute = id
+		_show([_oaths[id]], {"title": "Renounce the " + _oaths[id].source + "?", "free": true, "reroll_label": "Back", "action": "burn"})
+		return
+	if not Forsaking.givable(game).has(game.perks.get(id)):
 		return
 	_tribute = id
 	source = "trade"
@@ -304,7 +325,9 @@ func _show(hand: Array, terms: Dictionary, held := {}) -> void:
 	for p: PerkDef in hand:
 		var amount := int(_prices.get(p.id, 0))
 		var label := quote(amount) if amount else "Free"
-		if source == "give":
+		if _oaths.has(p.id):
+			label = "Renounce" if source == "renounce" else "Preview oath"
+		elif source == "give":
 			label = "Preview  ·  %d held" % int(game.stacks[p.id])
 		elif source == "chest":
 			label = "Claim both" if hand.size() > 1 else "Claim"
@@ -342,7 +365,7 @@ func action() -> void:
 		"give":
 			_page += 1
 			_give_hand()
-		"trade":
+		"trade", "renounce":
 			_give_hand()
 		"chest":
 			if _fee and _valid(_replacement, game.stacks.duplicate()) and pay(_fee, at):
@@ -363,6 +386,13 @@ func commit(id: String) -> void:
 			_bones()
 		_clear()
 		return
+	if source == "renounce":
+		if id != _tribute or not _oaths.has(id) or not game.renounce(_oaths[id].source):
+			commit("")
+			return
+		_finish_altar()
+		_clear()
+		return
 	var bundle: Array = _choices.get(id, [])
 	var amount := int(_prices.get(id, 0))
 	var held: Dictionary = _after_trade() if source == "trade" else game.stacks.duplicate()
@@ -374,9 +404,7 @@ func commit(id: String) -> void:
 		return
 	if source == "trade":
 		Forsaking.give_up(game, _tribute)
-		game.rites._asked = null
-		game.rites._last_altar = game.director.elapsed
-		game.rites._done(_site)
+		_finish_altar()
 		game.lean.pull(family, game.RITE_PULL)
 	for p: PerkDef in bundle:
 		if source == "trophy":
@@ -387,6 +415,12 @@ func commit(id: String) -> void:
 	_clear()
 
 
+func _finish_altar() -> void:
+	game.rites._asked = null
+	game.rites._last_altar = game.director.elapsed
+	game.rites._done(_site)
+
+
 func _bones() -> void:
 	game.director.bones += 3
 	game.get_node("HUD").show_bones_drop(3)
@@ -394,6 +428,7 @@ func _bones() -> void:
 
 func _clear() -> void:
 	source = ""
+	_oaths.clear()
 	title = ""
 	_choices.clear()
 	_prices.clear()

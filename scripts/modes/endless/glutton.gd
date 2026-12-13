@@ -62,16 +62,40 @@ var _prey_t := 0.0
 var _fat_left := 0.0
 
 
-func _init(street: Node) -> void:
+var _lead_figure: Node3D
+
+
+func _init(street: Node, foe: CharacterBody3D = null) -> void:
 	arms = street
-	lead = arms.lead
+	lead = foe if foe else arms.lead
 	colony = arms.effects.colony
 	_last = lead.position
+	_lead_figure = arms.scene.figure
 	if arms.figures:
 		king = King.new(self)
 		lead._visual.add_child(king)
-		arms.figures.pool("half", King.Meshes.half_eaten(arms.figures), SPITS, false)
-	lead.glutton = self
+		king.tree_exiting.connect(king._spot.queue_free)
+		if not foe and not arms.figures.pools.has("half"):
+			arms.figures.pool("half", King.Meshes.half_eaten(arms.figures), SPITS, false)
+	if not foe:
+		lead.glutton = self
+
+
+func leave() -> void:
+	Grabs.free_person(_prey)
+	lead.glutton = null
+	lead.pace = 1.0
+	lead.leap_left = 0.0
+	lead.set_bulk(1.0)
+	if _stage >= 0 and not arms.effects.amount("glass"):
+		var bonus := 3.0 * (_stage + 1)
+		lead.max_health = maxf(1.0, lead.max_health - bonus)
+		lead.health = maxf(1.0, lead.health - bonus)
+	if king:
+		king.queue_free()
+		arms.scene.figure = _lead_figure
+		if _lead_figure:
+			_lead_figure.show()
 
 
 func awake() -> bool:

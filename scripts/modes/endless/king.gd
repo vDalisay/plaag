@@ -98,6 +98,8 @@ func _ready() -> void:
 	add_child(_slurp)
 	_yaw = lead._visual.rotation.y
 	_seen = lead.global_position
+	if lead is Exterminator:
+		return # In Wrath the Maw King stands apart from the Lead Rat.
 	lead._model.root.hide()
 	var scene: Node = logic.arms.scene
 	if "figure" in scene:

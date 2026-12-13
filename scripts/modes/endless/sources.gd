@@ -16,6 +16,8 @@ var game: Node
 var upgrades := {}
 var count := {}
 var rings := {}
+## The inventory still opens Rings while one Patron's effects sleep.
+var sleeping := ""
 
 
 static func mark(source: String) -> String:
@@ -38,11 +40,52 @@ func setup(round_node: Node) -> void:
 
 func owns_signature(form: String) -> bool:
 	var family: Variant = Abominations.OFFERED.find_key(form)
-	return family != null and game.stacks.has(mark(family))
+	return family != null and active(mark(family))
 
 
 func active(id: String) -> bool:
-	return game.stacks.has(id) and (game.perks[id].upgrade_hook == "" or upgrades.has(id))
+	return game.stacks.has(id) and game.perks[id].source != sleeping and (game.perks[id].upgrade_hook == "" or upgrades.has(id))
+
+
+## Suspend the contributions to effects.amount(), including the derived stats
+## applied to the Lead Rat and native Colony. Never replay a litter on waking.
+func sleep(patron: String) -> void:
+	sleeping = patron
+	for id: String in game.stacks:
+		var p: PerkDef = game.perks[id]
+		if p.source == patron:
+			game.rites.Forsaking.withdraw(game, p, game.stacks[id])
+	refresh()
+
+
+func wake() -> void:
+	var patron := sleeping
+	sleeping = ""
+	for id: String in game.stacks:
+		var p: PerkDef = game.perks[id]
+		if p.source != patron:
+			continue
+		var changes := p.effects.duplicate()
+		for key in game.rites.Forsaking.ONCE:
+			changes.erase(key)
+		for level in range(1, int(game.stacks[id]) + 1):
+			game.effects.apply(changes)
+			if p.custom_hook != "":
+				game.effects.call(p.custom_hook, level)
+	refresh()
+
+
+func trophy(patron: String) -> PerkDef:
+	var level: PerkDef
+	for ring in range(1, 5):
+		for p: PerkDef in rings[patron][ring]:
+			if not game.open_perk(p):
+				continue
+			if not game.stacks.has(p.id):
+				return p
+			if not level:
+				level = p
+	return level
 
 
 func totals(held: Dictionary) -> Dictionary:
@@ -157,11 +200,11 @@ func wrath_line(p: PerkDef, patron: String) -> String:
 
 func refresh() -> void:
 	count = totals(game.stacks)
-	game._colony.giants_from = 200 if game.stacks.has("giants_table") else game._colony.GIANTS_FROM
+	game._colony.giants_from = 200 if active("giants_table") else game._colony.GIANTS_FROM
 	var next := {}
 	for id: String in game.stacks:
 		var p: PerkDef = game.perks[id]
-		if p.upgrade_hook != "" and game.stacks.has(p.prerequisite):
+		if p.source != sleeping and p.upgrade_hook != "" and game.stacks.has(p.prerequisite):
 			next[id] = p.upgrade_hook
 	for id: String in upgrades:
 		if not next.has(id):

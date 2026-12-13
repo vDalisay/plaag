@@ -118,6 +118,10 @@ func _exit_tree() -> void:
 			WorkerThreadPool.wait_for_task_completion(task)
 
 
+func arriving() -> bool:
+	return _boss_t >= 0.0 or not round_node.announce._due.is_empty()
+
+
 func exterminator(head: String, title: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

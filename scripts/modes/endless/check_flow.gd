@@ -2734,6 +2734,9 @@ func check_fights() -> void:
 	vigil._last_elite = -INF
 	vigil._last_journeyman = -INF
 	scene._spawner._next_hunt = scene._spawner._elapsed + 120.0
+	# Forced Temptations also queue bosses that bar Elites and Journeymen.
+	for patron: String in scene.wrath:
+		scene.wrath_due[patron] = scene.director.elapsed + 120.0
 	var spawn_at: Vector3 = lead.position + Vector3(8.0, 0.0, 0.0)
 	check(vigil._due(10.0) == "" and not vigil._may("elite", 10.0) and not vigil._may("journeyman", 10.0)
 		and scene.rites.roster.bring(spawn_at, false) == null and not scene.rites.roster.promote()

@@ -110,6 +110,15 @@ func _release_carried(_reason := "") -> void:
 	_carried.clear()
 
 
+func rest() -> void:
+	_release_carried()
+	state = WHEEL
+	_t = 0.0
+	_trail.clear()
+	if _veil:
+		_veil.hide()
+
+
 func tick(delta: float, strike: bool) -> void:
 	var st: int = clampi(titan.stage, 0, STAGE_SCALE.size() - 1)
 	var girth: float = titan.girth()

@@ -99,6 +99,23 @@ static func drown(arms_node: Node, p: Person, kind: String) -> void:
 	arms_node.cause = ""
 
 
+static func free_person(p: Person) -> void:
+	if is_instance_valid(p) and p.held and p.state != Person.AWAY:
+		p.held = false
+		p.position.y = 0.0
+		p.infection.gain_multiplier = float(p.get_meta("gain", 1.0))
+		p.add_to_group("townsfolk")
+
+
+func release() -> void:
+	for g in _grabs:
+		free_person(g.who)
+		if g.limb:
+			deep.limbs.give(g.limb)
+	_grabs.clear()
+	most = MOST
+
+
 func tick(delta: float) -> void:
 	for i in range(_grabs.size() - 1, -1, -1):
 		var g := _grabs[i]

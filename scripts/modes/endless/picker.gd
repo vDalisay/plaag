@@ -307,10 +307,19 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 		spoken += " of %d" % perk.max_stacks
 	var hint := ""
 	var game := _round()
+	var renouncing := perk.id.begins_with("renounce_")
+	if renouncing:
+		info.tab = "The " + perk.source
+		spoken = info.tab
 	if game and game.get("sources") != null and perks.has(perk.id):
 		var taking: bool = not info.inspect and _terms.get("action") != "burn" and game.first_night == null
 		hint = game.sources.describe(perk, stacks, taking)
 		var details := hint.split("\n")
+		if game.sources.sleeping == perk.source:
+			info.asleep = true
+			info.tab = "Asleep  ·  " + Emblems.ring_label(perk)
+			hint += "  ·  Asleep until the " + perk.source + " falls"
+			details.append("Asleep until the " + perk.source + " falls")
 		if taking and game.sources.oath(perk, game.patrons):
 			info.tab = details[0]
 		if taking and game.sources.temptation(perk, game.patrons):
@@ -338,7 +347,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 			rows.append([part, note[1]])
 	_notes.append(rows)
 	var b := _plain_button(Vector2.ZERO)
-	if _terms.has("preview"):
+	if _terms.has("preview") and not renouncing:
 		spoken = "Offer one held stack for a trade."
 	if perk.cursed:
 		spoken += ", Cursed"

@@ -82,14 +82,18 @@ func prepare(boss) -> bool:
 		return false
 	if start.distance_to(finish) < 6.0:
 		return false
-	lane_half_width = HALF
+	mark(boss, HALF, DRAW)
+	return true
+
+
+func mark(boss, half: float, seconds: float) -> void:
+	lane_half_width = half
 	arc_dir = direction
 	set_meta(&"priority_telegraph", true)
 	boss.get_parent().add_child(self)
 	global_rotation.y = atan2(direction.x, direction.z)
-	_warn(start, DRAW)
+	_warn(start, seconds)
 	activate()
-	return true
 
 
 func _edge(boss, view: Rect2, dir: Vector3) -> Vector3:
@@ -123,24 +127,35 @@ func danger_contains(p: Vector3) -> bool:
 func _inside(p: Vector3, a: Vector3, b: Vector3) -> bool:
 	var d := p - a
 	var along := d.dot(direction)
-	return along >= 0.0 and along <= (b - a).dot(direction) and absf(d.x * direction.z - d.z * direction.x) <= HALF
+	return along >= 0.0 and along <= (b - a).dot(direction) and absf(d.x * direction.z - d.z * direction.x) <= lane_half_width
+
+
+func nearest(lead: Node3D) -> Vector3:
+	# Use the nearest side of an enlarged Lead, measured across the lane.
+	var along := clampf((lead.global_position - start).dot(direction), 0.0, start.distance_to(finish))
+	return lead.damage_point(start + direction * along)
 
 
 func step(boss, lead: Node3D, time: float, last: float) -> void:
-	# Use the nearest side of an enlarged Lead, measured across the lane.
-	var along := clampf((lead.global_position - start).dot(direction), 0.0, start.distance_to(finish))
-	var here: Vector3 = lead.damage_point(start + direction * along)
 	if time < DRAW:
-		last_lead = here
+		last_lead = nearest(lead)
 		boss.global_position = from.lerp(start, smoothstep(0.0, 0.78, time))
 		danger_time_left = maxf(0.01, DRAW - time)
 		return
 	var before := start.lerp(finish, clampf((last - DRAW) / RUN, 0.0, 1.0))
 	var after := start.lerp(finish, clampf((time - DRAW) / RUN, 0.0, 1.0))
 	boss.global_position = after
+	cross_front(boss, lead, before, after, 1.35, "axe")
+	trail.follow(self, lead, start, finish, after, HALF, 0.54)
+	if last < DRAW + RUN and time >= DRAW + RUN:
+		Impact.land(lead, finish, 0.38, direction)
+
+
+func cross_front(boss, lead: Node3D, before: Vector3, after: Vector3, damage: float, cause: String) -> void:
+	var here := nearest(lead)
 	_warn(after, 0.01)
 	if boss.colony:
-		boss.colony.kill_followers_in_lane(before, after, HALF)
+		boss.colony.kill_followers_in_lane(before, after, lane_half_width)
 	# Catch a Lead that crosses the moving front between two physics samples.
 	var old_gap := (last_lead - before).dot(direction)
 	var new_gap := (here - after).dot(direction)
@@ -148,8 +163,5 @@ func step(boss, lead: Node3D, time: float, last: float) -> void:
 		var crossing := last_lead.lerp(here, old_gap / maxf(0.000001, old_gap - new_gap))
 		if _inside(crossing, start, finish) and lead.can_take_hit():
 			hit = true
-			lead.hit(1.35, before, "axe")
+			lead.hit(damage, before, cause)
 	last_lead = here
-	trail.follow(self, lead, start, finish, after, HALF, 0.54)
-	if last < DRAW + RUN and time >= DRAW + RUN:
-		Impact.land(lead, finish, 0.38, direction)

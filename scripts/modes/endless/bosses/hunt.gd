@@ -168,8 +168,9 @@ func held() -> bool:
 	return Hourglass.held() and not is_beaten and not raid.active and raid.exhausted <= 0.0 and not raid.shrug.active and action not in UNHELD
 
 
-func enter(pose: String, seconds: float, exposed := false) -> void:
-	clear_zone()
+func enter(pose: String, seconds: float, exposed := false, keep_zone := false) -> void:
+	if not keep_zone:
+		clear_zone()
 	action = pose
 	duration = seconds
 	remaining = seconds

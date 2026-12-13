@@ -227,7 +227,7 @@ func wanted() -> int:
 ## others as there is.
 func reserve(kind: String, heading := Vector3.ZERO) -> Site:
 	var family := "" if kind in ["bonfire", "gallows"] else _family_for(kind)
-	if kind == "altar" and family == "":
+	if kind == "altar" and family == "" and scene.patrons.is_empty():
 		return null
 	var best := Vector2i.ZERO
 	var best_score := -INF
@@ -293,7 +293,7 @@ func _next_kind() -> String:
 		return "landmark"
 	if now > 65.0 and not live.has("gallows") and now - _last_gallows > 110.0:
 		return "gallows"
-	if now > ALTAR_FROM and not live.has("altar") and now - _last_altar > 70.0 and not Forsaking.givable(scene).is_empty():
+	if now > ALTAR_FROM and not live.has("altar") and now - _last_altar > 70.0 and _can_offer():
 		return "altar"
 	if now > BONFIRE_FROM and not live.has("bonfire") and now - _last_fire > 95.0:
 		return "bonfire"
@@ -561,6 +561,10 @@ func _can_collect() -> bool:
 			and not scene.awakening.playing() and not scene.church.holds_page() and scene.director.elapsed >= scene.quiet_until
 
 
+func _can_offer() -> bool:
+	return not scene.patrons.is_empty() or not Forsaking.givable(scene).is_empty()
+
+
 func _hold(s: Site, gap: float, delta: float) -> void:
 	if gap > radius(s) or s.away or not _can_collect() or not Input.is_action_pressed("door"):
 		s.progress = 0.0
@@ -568,7 +572,7 @@ func _hold(s: Site, gap: float, delta: float) -> void:
 	s.progress = minf(1.0, s.progress + delta / HOLD)
 	if s.progress < 0.99999:
 		return
-	if Forsaking.givable(scene).is_empty():
+	if not _can_offer():
 		_fail(s, "No Perk to trade")
 		return
 	s.state = "takes"
@@ -747,15 +751,29 @@ func dress_boss(boss: Node3D) -> String:
 	var options: Array = scene.trophy_pool()
 	if options.is_empty():
 		return ""
+	return _boss_trophy(boss, options[0][1]).perk
+
+
+func _boss_trophy(boss: Node3D, perk: PerkDef) -> Trophy:
 	var t := Trophy.new()
-	t.perk = options[0][1].id
-	t.family = options[0][1].archetype
+	t.perk = perk.id
+	t.family = perk.archetype
 	t.boss = boss
 	t.of_boss = true
 	t.tall = 7.6
 	_board(t, 2.6)
 	trophies.append(t)
-	return t.perk
+	return t
+
+
+## The Ring is decided at death, after any hands taken during the fight.
+func drop_wrath(boss: Node3D, perk: PerkDef) -> void:
+	if not perk:
+		scene.grant_trophy("") # Every eligible Perk is at its limit.
+		return
+	var t := _boss_trophy(boss, perk)
+	t.at = boss.position
+	t.state = "falls"
 
 
 ## A Journeyman wears a Perk as an Elite does, not a rare one (elite_roster.gd).
@@ -1049,6 +1067,8 @@ func quest_line() -> String:
 				return "%s   ·   Kill the keepers   %d / %d" % [s.family, s.shown, KEEPER_COUNT]
 			return "%s more likely here   ·   Hold   %.1f / 2 s" % [s.family, 2.0 * s.progress]
 		"altar":
+			if not scene.patrons.is_empty():
+				return "Hold %s   ·   Trade or renounce   ·   %d%%" % [UiKit.prompt("door"), floori(100 * s.progress)]
 			return "Hold %s   ·   Preview %s trades   ·   %d%%" % [UiKit.prompt("door"), s.family, floori(100 * s.progress)]
 		"bonfire":
 			return "Hold the ring   %d%%" % floori(100 * s.progress)

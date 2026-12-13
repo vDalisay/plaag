@@ -261,6 +261,14 @@ func _roll_on(delta: float, strike: bool) -> void:
 		_put_away()
 
 
+func leave() -> void:
+	_put_away()
+	_crushed.clear()
+	_leaps.clear()
+	crests.clear()
+	_held = false
+
+
 func _put_away() -> void:
 	t = -1.0
 	_homing.clear()
