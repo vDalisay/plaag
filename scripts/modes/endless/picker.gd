@@ -16,6 +16,7 @@ signal locked(id: String)
 
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const Leaf := preload("res://scripts/modes/endless/picker_leaf.gd")
+const BlightInk := preload("res://scripts/modes/endless/picker_ink.gd")
 const Heap := preload("res://scripts/modes/endless/picker_heap.gd")
 const Arsenal := preload("res://scripts/modes/endless/arsenal.gd")
 
@@ -30,10 +31,13 @@ const STRIKE := 0.42            # the red block on a weighty hand
 const COMMIT := 0.26            # ordinary exits resume the street early
 const LEAVE := 0.78             # ordinary exit, including the last scrap
 # Blight holds the street until the last fleck reaches the Lead Rat.
-const POP := 0.50
+const LIFT := 0.20
+const TENSION := 1.0
+const SPRING := 0.065
+const POP := LIFT + TENSION + SPRING
 const ROT := POP + 0.06
 const ROT_END := ROT + 0.40
-const TRANSFER := ROT + 0.64
+const TRANSFER := POP + BlightInk.FLIGHT
 const KICK := [Vector2(-3, 5), Vector2(2, -3), Vector2(-1, 1)]
 const TEAR := 0.30
 const SCRIM := 0.80
@@ -880,18 +884,23 @@ func _blight_pose(leaf: Node2D) -> void:
 	var t := _out
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
-	var lift := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
-	var push := smoothstep(0.17, POP - 0.13, t)
-	var shake := push * (1.0 - smoothstep(POP - 0.10, POP, t)) * UiKit.shake_scale()
+	var lift := 1.0 - pow(1.0 - clampf(t / LIFT, 0.0, 1.0), 3.0)
+	var tension := clampf((t - LIFT) / TENSION, 0.0, 1.0)
+	var push := smoothstep(0.0, 1.0, tension)
+	# A faint shiver turns into a hard rattle. Only the card moves until the pop.
+	var shake := (0.20 + 0.80 * tension * tension) * UiKit.shake_scale() if t >= LIFT else 0.0
+	shake *= 1.0 - smoothstep(0.96, 1.0, tension)
 	var frame := floorf(t * FPS * 2.0)
-	var tilt := Vector2(sin(frame * 2.71), cos(frame * 5.32))
+	var beat := maxf(0.0, frame / (FPS * 2.0) - LIFT)
+	var phase := TAU * (4.5 * beat + 3.1 * beat * beat)
+	var tilt := Vector2(sin(phase + 0.65), 0.78 * cos(phase * 0.76))
 	var from: Vector2 = leaf.home - Vector2.DOWN * 8.0 * leaf.unit * leaf.lift
-	leaf.position = from.lerp(view * 0.5, lift) + tilt * (6.2 * k * shake)
+	leaf.position = from.lerp(view * 0.5, lift) + tilt * (8.5 * k * shake)
 	leaf.rotation = leaf.lean * (1.0 - leaf.lift) * (1.0 - lift) + tilt.x * shake * 0.027
 	var size_at_pick: float = leaf.unit * (1.0 + 0.035 * leaf.lift)
 	var reach := lerpf(size_at_pick, 1.17 * k, lift) + 0.13 * k * push
-	var brace := smoothstep(POP - 0.13, POP - 0.065, t) - smoothstep(POP - 0.065, POP, t)
-	var spring := smoothstep(POP - 0.065, POP, t)
+	var spring := smoothstep(POP - SPRING, POP, t)
+	var brace := smoothstep(POP - 2.0 * SPRING, POP - SPRING, t) - spring
 	# Hold the peak for a sliver of time so it survives a slower frame.
 	var since := maxf(0.0, t - POP - 0.02)
 	spring *= cos(since * TAU / 0.16) * exp(-14.0 * since)
@@ -900,52 +909,20 @@ func _blight_pose(leaf: Node2D) -> void:
 	leaf.param("shade", 1.0)
 	leaf.param("boil", 1.2 + 3.0 * shake)
 	leaf.param("pose", frame)
+	leaf.param("taint", smoothstep(0.25, 1.0, tension))
 	leaf.param("rot", smoothstep(ROT, ROT_END, t))
 	leaf.visible = t < ROT_END
 
 
-# Fixed positions keep the screen effect independent of gameplay dice.
 func _draw_blight() -> void:
-	var t := _out
-	if t < ROT or t >= TRANSFER:
+	if _out < LIFT or _out >= TRANSFER:
 		return
 	var view := get_viewport_rect().size
 	var k := view.y / 720.0
-	var centre := view * 0.5
-	var goal := _lead_at() - _root.position
-	var ink := Color("#110e10")
-	var blood := Color("#a51b26")
-	for i in 118:
-		var grain := fposmod(i * 0.618034, 1.0)
-		var layer := fposmod(i * 0.414214, 1.0)
-		var turn := float(i) * 2.399963
-		var born := ROT + 0.028 + 0.275 * layer + sin(i * 47.0) * 0.028
-		var age := (t - born) / (0.32 + grain * 0.106 - layer * 0.108)
-		if age < 0 or age >= 1:
-			continue
-		var direction := Vector2.from_angle(turn)
-		var start := centre + direction * Vector2(162, 256) * k * (1.0 - 0.81 * layer)
-		var arc := sin(age * PI)
-		var side := 1.0 if i % 4 else -1.0
-		var pull := age * age
-		var sweep := direction.rotated(side * (0.45 + 1.9 * age))
-		var at := start.lerp(goal, pull) + sweep * arc * k * (44 + 106 * grain)
-		var tangent := (goal - start) * (2.0 * age) + (sweep * PI * cos(age * PI) + Vector2(-sweep.y, sweep.x) * (1.9 * side * arc)) * k * (44 + 106 * grain)
-		var axis := tangent.normalized() * k
-		var tip := axis * (3.0 + 8.0 * grain + pull * 19.0) * minf(1, arc * 4.0)
-		var rib := axis.orthogonal() * (1.7 + 4.0 * grain) * minf(1, arc * 4.0)
-		var fleck := PackedVector2Array([at + tip, at + rib, at - tip * 1.35 - rib * 0.3, at - rib])
-		_fx.draw_colored_polygon(fleck, blood if i % 6 == 1 else ink)
-		if i % 3 == 0:
-			_fx.draw_line(at + rib, at - tip * 1.35 - rib * 0.3, blood, 1.5 * k)
-	# Two offset arcs leave the player legible at the point of contact.
-	var hit := smoothstep(ROT_END - 0.02, TRANSFER, t)
-	if hit > 0.0:
-		for i in 2:
-			var begin := float(i) * PI + 1.3 * hit
-			var radius := k * (22.0 + hit * 61.0)
-			_fx.draw_arc(goal, radius, begin, begin + 2.65 * (1.0 - hit), 18, ink, k * (7.0 - 6.0 * hit))
-			_fx.draw_arc(goal, radius - 4.0 * k, begin, begin + 2.4 * (1.0 - hit), 18, blood, k * (4.0 - 3.0 * hit))
+	if _out < POP:
+		BlightInk.gather(_fx, _picked.transform, k, (_out - LIFT) / TENSION)
+	else:
+		BlightInk.scatter(_fx, view * 0.5, _lead_at() - _root.position, k, _out - POP)
 
 
 func _pose_leaving(leaf: Node2D, calm: bool) -> void:

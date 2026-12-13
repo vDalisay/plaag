@@ -11,6 +11,7 @@ uniform float fade = 1.0;                // the whole leaf, for reduced motion
 uniform float half_side = 0.0;           // -1 or 1 keeps one side of the rip
 uniform int bite_count = 0;
 uniform vec3 bites[28];                  // x, y, radius in leaf units
+uniform float taint = 0.0;               // ink seeps in before the leaf tears
 uniform float rot = 0.0;
 uniform float burn = 0.0;                // Bonfire eats the leaf from below
 uniform float invert = 0.0;              // one struck frame: ink for bone
@@ -68,16 +69,16 @@ void fragment() {
 			c.rgb = BONE;
 		}
 	}
-	if (rot > 0.0 && c.a > 0.0) {
+	if ((taint > 0.0 || rot > 0.0) && c.a > 0.0) {
 		vec2 off = abs(uv - 0.5) * 2.0;
 		float rim = max(off.x, off.y) * 0.75 + length(off) * 0.25;
 		float mould = noise(p * 0.036 + 13.0) * 0.34 + noise(p * vec2(0.16, 0.08)) * 0.19;
 		float torn = 1.62 - rim - mould - rot * 1.67 + 0.065 * grain;
-		float stain = 1.0 - smoothstep(0.08, 0.41, torn);
+		float stain = 1.0 - smoothstep(0.14, 0.46, torn + 0.42 * (1.0 - taint));
 		float fibre = step(0.57, grain) * 0.085;
 		vec3 red = mix(vec3(0.23, 0.01, 0.035), vec3(0.85, 0.085, 0.105), clamp(lum + fibre, 0.0, 1.0));
 		c.rgb = mix(c.rgb, red, stain);
-		if (torn < 0.085) {
+		if (rot > 0.0 && torn < 0.085) {
 			c.rgb = torn < 0.035 + fibre * 0.27 ? INK : vec3(0.86, 0.075, 0.115);
 		}
 		c.a *= smoothstep(0.0, 0.022, torn) * (1.0 - smoothstep(0.84, 1.0, rot));
