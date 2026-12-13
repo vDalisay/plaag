@@ -178,7 +178,7 @@ func _gout(frame: int) -> void:
 	var jaw := at + heading * JAW
 	var cut := {"from": jaw, "to": jaw + heading * reach()}
 	var width: float = arms.effects.SWORD_HALF * (2 if _wide else 1)
-	var power: float = arms.effects.SWORD_FIRE * (1.0 + 0.01 * held * arms.effects.amount("wyrm_hoard"))
+	var power: float = arms.effects.SWORD_FIRE * (1.0 + held * (0.005 + 0.01 * arms.effects.amount("wyrm_hoard")))
 	arms.effects.burn_line(cut, power, width, _hit)
 	if not arms.effects.amount("wyrm_embers"):
 		return

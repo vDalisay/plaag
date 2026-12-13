@@ -323,7 +323,9 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 		if taking and game.sources.oath(perk, game.patrons):
 			info.tab = details[0]
 			if perk.source == "Bone Wyrm":
-				info.summary = Emblems.short_text(perk) + "\nSacrifice replaces Movement."
+				info.summary = Emblems.short_text(perk) + ("\nTap to Pounce. Hold 0.4 s to Sacrifice." if stacks.has("pounce") else "\nSacrifice replaces Movement.")
+		if perk.id == "pounce" and game.patrons.has("Bone Wyrm"):
+			info.summary = "Tap to Pounce every 3 s. Hold 0.4 s to Sacrifice."
 		if taking and game.sources.temptation(perk, game.patrons):
 			info.summary = "\n".join(details.slice(-2))
 			info.banner = "Temptation"

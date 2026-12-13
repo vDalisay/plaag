@@ -1,9 +1,9 @@
 ## The Lead Rat's wound on the page: red cuts in from the edge nearest the blow, a
-## torn black lip outside them, five drawings and gone in 0.4 s. A blow from nowhere
+## torn black lip outside them, five drawings and gone in 0.25 s. A blow from nowhere
 ## (ZERO) nicks every edge. Reduced motion and effects hold one thin drawing.
 extends Control
 
-const FPS := 12.0
+const FPS := 20.0
 const REACH := [0.72, 1.0, 0.82, 0.48, 0.20]
 const LIP := [1.0, 1.0, 0.86, 0.60, 0.30]
 

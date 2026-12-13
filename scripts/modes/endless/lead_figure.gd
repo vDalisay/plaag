@@ -110,7 +110,9 @@ func _ready() -> void:
 		mat.render_priority = ORDER - 1
 		_wound_materials.append(mat)
 	lead.hurt.connect(func(_hp: float) -> void:
-		_wound_until = Run.now_ms() + 250
+		if UiKit.shake_scale() <= 0.0:
+			return
+		_wound_until = Run.now_ms() + roundi(1000.0 / 12.0)
 		_flash_wound())
 	for part: MeshInstance3D in lead._model.root.find_children("*", "MeshInstance3D", true, false):
 		part.visible = false
@@ -159,14 +161,14 @@ func _process(delta: float) -> void:
 	else:
 		_lantern_at = _lantern_at.lerp(feet, 1.0 - exp(-28.0 * delta))
 	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", _lantern_at)
+	if _flash_pose >= 0:
+		_flash_wound()
 	# The Glutton hides this drawing. The lantern still follows the real feet.
 	if not visible:
 		return
 	_clock += delta
 	scale = lead._model.root.scale * SCALE
 	_pose(delta)
-	if _flash_pose >= 0:
-		_flash_wound()
 
 
 ## Short bone flash when the Colony shields the Lead Rat from an end boss's blow
@@ -183,12 +185,14 @@ func _flash_wound() -> void:
 	var now := Run.now_ms()
 	var remaining := _wound_until - now
 	if remaining > 0:
-		pose = 2 if UiKit.reduce_motion() or Settings.effects_level == 0 else clampi(3 - ceili(remaining * 0.012), 0, 2)
+		pose = 2
 	elif _shield_until > now:
 		pose = 0
 	if _flash_pose == pose:
 		return
 	_flash_pose = pose
+	if lead.glutton and lead.glutton.king:
+		lead.glutton.king._body.material_overlay = _wound_materials[pose] if pose == 2 else null
 	for drawing in _poses:
 		(drawing.get_child(0) as MeshInstance3D).material_overlay = _wound_materials[pose] if pose >= 0 else null
 

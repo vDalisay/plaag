@@ -166,6 +166,7 @@ var _shiver_left := 0.0
 var _flies := false
 var _fall_side := 1.0
 var _dead := false
+var _down_left := 0.0
 var _corpse_age := 0.0
 var _dissolving := false
 var _mode := Mode.WANDER
@@ -326,6 +327,11 @@ func _physics_process(delta: float) -> void:
 		_held = false
 		if _model != null:
 			_model.player.speed_scale = 1.0
+	if _down_left > 0.0:
+		_down_left = maxf(0.0, _down_left - delta)
+		if _down_left > 0.0:
+			return
+		_model.cancel_action(&"death")
 	if is_indoors:
 		_inside_left -= delta
 		if _inside_left <= 0.0:
@@ -691,7 +697,7 @@ func _on_infected() -> void:
 
 
 func _on_bitten(_chunk: float) -> void:
-	if not _dead and not is_indoors:
+	if not _dead and not is_indoors and _down_left <= 0.0:
 		_model.action(&"hurt")
 		_shiver_left = SHIVER_TIME
 		GameFeel.flash(get_tree(), _visual, Color(1.0, 0.84, 0.78), 0.085)
@@ -882,6 +888,20 @@ func _stamp_body(amount: float) -> void:
 
 func is_dead() -> bool:
 	return _dead
+
+
+## Residents have an individual rig. Play the existing fall as a temporary
+## action, leaving the living person and their Infection in the street.
+func knock_down(seconds: float) -> void:
+	if _dead or is_indoors or _door_left > 0.0:
+		return
+	_down_left = seconds
+	velocity = Vector3.ZERO
+	_weapon.cancel()
+	_weapon.enabled = false
+	if _contact:
+		_contact.cancel()
+	_model.action(&"death", 0.25)
 
 
 ## Pecked by crows: drops any held tool for a while, cancels attacks and stumbles.

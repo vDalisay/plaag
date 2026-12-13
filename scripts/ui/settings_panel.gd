@@ -30,7 +30,8 @@ const SettingsScript := preload("res://scripts/ui/settings.gd")
 const MARGIN := 72.0
 const NAME_Y := 112.0
 const FIRST_Y := 196.0
-const LINE := 42.0
+const LINE := 38.0
+const CONTROLS_Y := FIRST_Y + 9 * LINE
 const BACK_GAP := 24.0
 const SIZE := 23
 const NAME_SIZE := 44
@@ -228,14 +229,16 @@ func _build() -> void:
 	y += LINE
 	_toggle_row("Boss announcements", "boss_announcements", 0, y)
 	y += LINE
-	_toggle_row("Leaps break a gorge", "leaps_break_gorge", 0, y)
-	y += LINE
 	_toggle_row("Colony count over the Lead Rat", "lead_count", 0, y)
 	y += LINE
 	if not OS.has_feature("web"):
 		_toggle_row("Fullscreen", "fullscreen", 0, y)
 		y += LINE
-	y += BACK_GAP
+	y = CONTROLS_Y + LINE
+	_slider_row("Cursor speed", "cursor_speed", 0.5, 2.0, 0.05, 0, y)
+	y += LINE
+	_toggle_row("Leaps break a gorge", "leaps_break_gorge", 0, y)
+	y += LINE + BACK_GAP
 	_back = _plain(Button.new()) as Button
 	_back.pressed.connect(close)
 	_add_row(_back, "", "Back", 0, y)
@@ -983,6 +986,7 @@ func _draw_page() -> void:
 	var x0 := -_half + MARGIN
 	var xp := x0 + PAL_X
 	p.draw_string(font, Vector2(x0, NAME_Y), "Settings", HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, MenuArt.BONE_COLOR)
+	p.draw_string(font, Vector2(x0, CONTROLS_Y), "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, GROUP_SIZE, MenuArt.BONE_COLOR)
 	p.draw_string(font, Vector2(xp, PAL_HEAD_Y), "Palette", HORIZONTAL_ALIGNMENT_LEFT, -1, GROUP_SIZE, MenuArt.BONE_COLOR)
 	# a paw pointing at each heading, the Palette's dipped in red
 	_draw_mark(p, "mark_paw", Vector2(x0 - 10.0, NAME_Y - 16.0), 1.0)

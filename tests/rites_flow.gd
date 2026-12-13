@@ -16,6 +16,9 @@ func exercise(host: Node) -> void:
 	game.next_hand = INF
 	game._spawner.set_physics_process(false)
 	game._spawner.set_process(false)
+	if "--colony-check" in OS.get_cmdline_user_args():
+		await colony_check()
+		return
 	if "--beasts-check" in OS.get_cmdline_user_args():
 		await beasts()
 		return
@@ -892,3 +895,100 @@ func beasts() -> void:
 	await frames(24)
 	Input.action_release("surge")
 	test.check(struck.fallen and not aside.fallen, "The Rider cuts the pointed line and spares the bystander")
+
+
+## One live street. Supply the Perks and the people, then use the normal
+## Movement input, clocks, births and oath changes.
+func colony_check() -> void:
+	move.offered = true
+	move.choose("scurry")
+	game.vigil.on = false
+	game.church.next = game.church.ORDER.size()
+	game.crowd._next_band = INF
+	lead.god_mode = true
+	lead.position = game.squares.take(game)
+	game._camera.snap()
+	await frames(36)
+	var colony = game._colony
+	var sim: ColonySim = colony.sim
+	var hud = game.get_node("HUD")
+	var giants = game.effects.arms.giants
+	var action: String = move.ACTION
+	var hz := Engine.physics_ticks_per_second
+	game.grant_perk("pounce")
+	var maw = lead.glutton
+	lead.aim_override = lead.position + Vector3.RIGHT * 4.0
+	var start := lead.position
+	Input.action_press(action)
+	await frames(2)
+	Input.action_release(action)
+	test.check(maw.move == "pounce" and is_equal_approx(move.pounce_max, 3.0), "Movement Pounces on a three-second clock")
+	await frames(hz)
+	Input.action_press(action)
+	await frames(2)
+	Input.action_release(action)
+	test.check(lead.position.x > start.x + 3.5 and maw.moves == 1, "Pointed leap lands, second press refused")
+
+	game.grant_perk("bellow")
+	game.finds.Hourglass.start()
+	var targets := []
+	for side in [-1, 1]:
+		var at: Vector3 = lead.position + Vector3.RIGHT * 3.0 * side
+		var b = game.crowd.place_band("ratters" if side < 0 else "men_at_arms", at, 3)
+		for z in [-1, 0, 1]:
+			targets.append(game.crowd.recruit(b, at + Vector3.BACK * z * 1.5, Vector2.ZERO))
+	var wearer = game.rites.roster.wear(null, game.perks.heart, "Knight", lead.position + Vector3.FORWARD * 3.0)
+	var knight = wearer.person
+	var positions := targets.map(func(p): return p.position)
+	await frames(hz * 3)
+	test.check(maw.move != "pounce" and knight.state == knight.POST and knight.infection.value == 0.0
+			and targets.all(func(p): return p.state == p.REEL and p.velocity == Vector3.ZERO and is_equal_approx(p.wait, 1.5))
+			and targets.map(func(p): return p.position) == positions, "Automatic bellow drops both Bands in place and spares the Knight")
+	for person in targets:
+		game.crowd.leave(person)
+	game.crowd.leave(knight)
+	game.rites._unwear(wearer)
+
+	game.grant_perk("wyrm")
+	game.grant_perk("wyrm_embers")
+	var wyrm = game.effects.arms.wyrm
+	await frames(4)
+	lead.aim_override = lead.position + Vector3.LEFT * 4.0
+	Input.action_press(action)
+	await frames(4)
+	Input.action_release(action)
+	await frames(2)
+	test.check(maw.move == "pounce" and move.pounce_left > 2.8 and wyrm.sacrifice_left == 0, "Tap Pounces with both held")
+	colony.spawn_adult_at(wyrm.at)
+	Input.action_press(action)
+	await frames(roundi(0.4 * hz) + 1)
+	Input.action_release(action)
+	await frames(2)
+	test.check(wyrm.held > 0 and wyrm.sacrifice_left > 4.8 and move.pounce_left < 2.7, "Hold Sacrifices during Pounce cooldown")
+
+	game.effects.apply({"adults_now": 160})
+	await test.get_tree().process_frame
+	await test.get_tree().process_frame
+	test.check(sim.rat_count() == 140 and hud._marks.followers == 140 and hud._marks.cap == 140, "Two blue levels fill to 140 / 140")
+	game.renounce("Bone Wyrm")
+	game.renounce("Maw King")
+	test.check(move.slot_state().held == "scurry" and sim.rat_count() == 100 and colony.follower_cap == 100, "Renounce restores Movement and the baseline cap")
+	for i in 3:
+		game.grant_perk("crown")
+	game.effects.apply({"adults_now": 240})
+	var bones: int = game.director.bones
+	game.effects.birth(30)
+	game.grant_perk("heel")
+	test.check(sim.rat_count() == 340 and giants.mass == 20 and game.director.bones == bones, "Only births 321 to 340 feed Giants. Excess grants pay nothing")
+	game.sources.sleep("Rat King")
+	test.check(colony.follower_cap == 100 and sim.rat_count() == 100, "Wrath cuts the cap")
+	game.sources.wake()
+	test.check(colony.follower_cap == 340 and sim.rat_count() == 100, "Waking restores places only")
+	for id in ["king", "giants_table", "manifest_rat_king"]:
+		game.grant_perk(id)
+	test.check(colony.follower_cap == 620, "Blue and purple birth Perks earn both raises")
+	test.check(giants.king and giants.SPIN == 2.0 and is_equal_approx(giants.PERIOD, 4.88), "Two seconds sawing and the original rest")
+	for id in ["press", "numbers", "upgrade_press", "manifest_tide"]:
+		game.grant_perk(id)
+	game.effects.apply({"adults_now": 1450})
+	test.check(sim.rat_count() == 1400 and colony.follower_cap == colony.FOLLOWER_LIMIT, "Living Tide fills to the engine limit")

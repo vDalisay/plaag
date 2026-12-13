@@ -25,6 +25,7 @@ const STICK_DEADZONE := 0.35
 
 ## 0..1, scales every camera shake. 0 = off.
 var screen_shake := 1.0
+var cursor_speed := 1.0
 ## Floating Bite numbers over townsfolk.
 var damage_numbers := true
 ## Shorter, smaller UI animations: no punch scales, no shakes, no flying icons
@@ -49,7 +50,7 @@ var palette_look := PaletteScript.LOOK
 ## A boss is announced over the whole page; off, its card alone is shown.
 var boss_announcements := true
 
-## Automatic movement moves (Glutton's Pounce) break a gorge; off, they wait.
+## Allow Pounce during a gorge.
 var leaps_break_gorge := false
 
 ## Show the Colony's abbreviated count over the Lead Rat's crown.
@@ -160,7 +161,7 @@ func set_palette(ink: Color, bone: Color, red: Color, enemy: Color) -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	for key in ["screen_shake", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "leaps_break_gorge", "lead_count", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_look"]:
+	for key in ["screen_shake", "cursor_speed", "damage_numbers", "reduce_motion", "fullscreen", "hud_scale", "effects_level", "enemy_ink", "boss_announcements", "leaps_break_gorge", "lead_count", "story_seen", "palette_ink", "palette_bone", "palette_red", "palette_enemy", "palette_look"]:
 		cfg.set_value("settings", key, get(key))
 	cfg.save(save_path)
 
@@ -169,6 +170,7 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(save_path) != OK:
 		return
+	cursor_speed = clampf(float(cfg.get_value("settings", "cursor_speed", cursor_speed)), 0.5, 2.0)
 	screen_shake = clampf(float(cfg.get_value("settings", "screen_shake", screen_shake)), 0.0, 1.0)
 	damage_numbers = bool(cfg.get_value("settings", "damage_numbers", damage_numbers))
 	reduce_motion = bool(cfg.get_value("settings", "reduce_motion", reduce_motion))

@@ -149,6 +149,7 @@ static func exercise(flow: Node, town: Node) -> void:
 		"Both legendary Perks appear within two hands. Millwheel brings Tail Flail and Plague-bearers cap at five")
 	for id: String in ["manifest_great_bubo", "manifest_rat_wheel", "march"]:
 		town.grant_perk(id)
+	var cap: int = town._colony.follower_cap
 	var angered: Array = town.wrath.duplicate()
 	var manifested: Array = town.forms
 	var sworn: Array = town.patrons.duplicate()
@@ -167,6 +168,7 @@ static func exercise(flow: Node, town: Node) -> void:
 	await flow.get_tree().physics_frame
 	await flow.get_tree().physics_frame
 
+	flow.check(cap > 100 and harbour._colony.follower_cap == cap, "Walk on restores the cap from the carried Perks (%d)" % cap)
 	flow.check(not harbour.stacks.has("swift") and harbour.effects.amount("black_fog") == 1
 			and harbour.rites.cost(PerkDef.Tier.RARE) == 8 and harbour.lean.liked == favourites and harbour.forms == manifested
 			and harbour.patrons == sworn and manifested.size() == 2 and sworn.size() == 2

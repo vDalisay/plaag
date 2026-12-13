@@ -2,7 +2,7 @@ extends RefCounted
 ## The Glutton: the Lead Rat eats the Colony and fights for himself. Pups past
 ## what the Colony can spare run into his mouth by themselves; whoever stands and
 ## holds Surge calls the rest. A mouthful is out of the Colony at once and pays
-## when it reaches the jaws. His moves come round by themselves, each a row of
+## when it reaches the jaws. Only Pounce needs the Movement input. Each move has
 ## drawings (king_poses.gd) with its blow on one of them. king.gd draws him.
 
 const Poses := preload("res://scripts/modes/endless/king_poses.gd")
@@ -10,7 +10,7 @@ const King := preload("res://scripts/modes/endless/king.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Grabs := preload("res://scripts/modes/endless/grabs.gd")
 const FRAME := 1.0 / 12.0
-const MOVES := ["pounce", "haunch", "bellow", "retch"]
+const MOVES := ["haunch", "bellow", "retch"]
 ## What he leaves the Colony: Pups when he snaps for himself, followers when called.
 const SPARED_PUPS := 1
 const SPARED := 6
@@ -23,6 +23,7 @@ const SCAN := 90
 const SPITS := 5
 const SHOVES := 26
 const STUN := 20
+const DOWN := 1.5
 
 var arms: Node
 var lead: CharacterBody3D
@@ -425,6 +426,22 @@ func _moves(delta: float) -> void:
 		_rest = maxf(_rest, (0.45 if awake() else 1.5) * arms.haste())
 
 
+## A deliberate leap takes precedence over an automatic move. Keep the
+## pointed distance within the old leap range, even on an empty street.
+func pounce(aim: Vector3) -> bool:
+	if lead.gorging() and not _leaps_break_gorge():
+		return false
+	var spot: Vector3 = lead.pointed_spot()
+	var offset: Vector3 = (spot - lead.global_position).slide(Vector3.UP) if spot.is_finite() else Vector3.ZERO
+	var reach: float = (7.5 if arms.effects.amount("pounce_evolved") else 5.0) + 0.4 * lead.bulk
+	if offset.length_squared() < 0.01:
+		var forward := aim if not aim.is_zero_approx() else lead._visual.global_basis.z as Vector3
+		offset = forward.slide(Vector3.UP).normalized() * reach
+	_leap = clampf(offset.length(), 2.0, reach)
+	_begin("pounce", offset.normalized())
+	return true
+
+
 func _choose() -> void:
 	_rest = 0.2
 	for k in MOVES.size():
@@ -432,9 +449,7 @@ func _choose() -> void:
 		var which: String = MOVES[i]
 		if not awake() and not arms.effects.amount(which):
 			continue
-		if which == "pounce" and lead.gorging() and not _leaps_break_gorge():
-			continue
-		var span: float = {"pounce": 6.0 + 1.2 * lead.bulk, "haunch": 1.5 + 1.2 * lead.bulk, "bellow": 2.5 + 1.8 * lead.bulk, "retch": 9.0 + lead.bulk}[which]
+		var span: float = {"haunch": 1.5 + 1.2 * lead.bulk, "bellow": 2.5 + 1.8 * lead.bulk, "retch": 9.0 + lead.bulk}[which]
 		var target: Node3D = arms._nearest(lead.position, span * _reach())
 		if not target:
 			continue
@@ -442,13 +457,6 @@ func _choose() -> void:
 		dir.y = 0.0
 		var far := dir.length()
 		dir = dir.normalized() if far > 0.05 else colony.heading
-		if which == "pounce":
-			# Where he is steered, never against it.
-			if lead.wish != Vector3.ZERO:
-				dir = (dir + (lead.wish as Vector3) * 1.4).normalized()
-				if dir.dot(lead.wish) < 0.2:
-					continue
-			_leap = clampf(far, 2.0, (7.5 if arms.effects.amount("pounce_evolved") else 5.0) + 0.4 * lead.bulk)
 		_next = (i + 1) % MOVES.size()
 		_rest = 0.0
 		_begin(which, dir)
@@ -498,8 +506,7 @@ func _strike() -> void:
 				GameFeel.shake_camera(tree, 0.05 + 0.02 * lead.bulk)
 		"bellow":
 			var wide: float = (3.0 + 1.9 * lead.bulk) * _reach()
-			_blow(at, wide, _power(0.55 + 0.25 * stacks), "bellow", 12.0, 2)
-			_stun(at, wide * 1.25, 1.6, 9.0)
+			_knock_down(at, wide * 1.25, wide, _power(0.55 + 0.25 * stacks), "bellow")
 			if king:
 				arms.InkEffects.play(tree, &"endless_wave", at + _look() * lead.bulk, _look(), wide)
 				GameFeel.shake_camera(tree, 0.10 + 0.03 * lead.bulk)
@@ -507,8 +514,7 @@ func _strike() -> void:
 		"retch":
 			_spit(stacks)
 		"wake":
-			_blow(at, 11.0, _power(2.0), "maw", 14.0, 4)
-			_stun(at, 18.0, 2.2, 10.0)
+			_knock_down(at, 18.0, 11.0, _power(2.0), "maw")
 			if king:
 				arms.thud_left = 0.0
 				arms.thud(at, 8.0, 1, 0.4)
@@ -554,7 +560,34 @@ func _shove(at: Vector3, radius: float, distance: float) -> void:
 		moved += 1
 
 
-## Bowled over where they stand.
+## A roar reaches the whole street in range, even past the weapon target
+## budget. Whoever ranks below a Knight is bitten where they stand (within
+## hurt), never thrown, and drops into the landed part of REEL. Knights, Elites,
+## Journeymen and Exterminators are untouched (feedback_beta C6).
+func _knock_down(at: Vector3, radius: float, hurt: float, power: float, kind: String) -> void:
+	for p: Node3D in arms.get_tree().get_nodes_in_group("townsfolk"):
+		var far: float = p.global_position.distance_squared_to(at)
+		if far > radius * radius or p.is_in_group("exterminator"):
+			continue
+		if not (p is Townsperson or _loose(p) and p.band and p.band.kind != "elite"):
+			continue
+		if far <= hurt * hurt:
+			arms._hit(p, power, kind, 0)
+			if not is_instance_valid(p) or (p.get_node("Infection") as InfectionComponent).is_dead():
+				continue
+		if p is Townsperson:
+			p.knock_down(DOWN)
+		elif _loose(p) and p.band and p.band.kind != "elite" and p.state not in [Person.AWAY, Person.STEP]:
+			p.state = Person.REEL
+			p.velocity = Vector3.ZERO
+			p.wait = DOWN
+			p.cooldown = maxf(p.cooldown, DOWN)
+			p.touch_left = maxf(p.touch_left, DOWN)
+			p.flight = 0.35
+			p.flown = arms.scene.crowd._clock - p.flight
+
+
+## The landing and the fat still throw people.
 func _stun(at: Vector3, radius: float, seconds: float, speed: float) -> void:
 	var told := 0
 	for p in arms.around(at, radius):
@@ -587,7 +620,7 @@ func _make_room(delta: float) -> void:
 	for p in arms.around(lead.position, along + 1.0):
 		if moved == SHOVES:
 			break
-		if not _loose(p):
+		if not _loose(p) or p.state == Person.REEL:
 			continue
 		var off: Vector3 = p.position - lead.position
 		off.y = 0.0

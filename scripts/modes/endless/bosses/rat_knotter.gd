@@ -373,7 +373,7 @@ func release_knot() -> int:
 			var ang: float = TAU * float(i) / float(maxi(1, count))
 			var rad: float = 1.1 + 0.35 * float(i % 3)
 			var spot: Vector3 = _resolve_open(center + Vector3(cos(ang), 0.0, sin(ang)) * rad)
-			var rid: int = sim.add_rat(is_pup, spot, breed)
+			var rid: int = colony.return_follower(is_pup, spot, breed)
 			if rid >= 0:
 				sim.set_rat_hp(rid, maxf(1.0, float(entry.get("hp", 1.0))))
 				if is_pup:
