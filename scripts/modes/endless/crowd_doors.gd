@@ -58,9 +58,10 @@ func tick(delta: float) -> void:
 			crowd.forget_hidden(p)
 		elif p.door.fallen:
 			inside.remove_at(i)
+			var killer: StringName = p.door.get_meta("fell_by", &"colony")
 			_give_up(p)
 			crowd.bring_back(p)
-			p.infection.bite(1000.0, 0.0)
+			p.infection.bite(1000.0, 0.0, killer)
 		elif p.hidden_left <= 0.0:
 			_peek(p, i)
 

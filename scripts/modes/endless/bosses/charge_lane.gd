@@ -142,8 +142,8 @@ func step(boss, lead: Node3D, time: float, last: float) -> void:
 		boss.global_position = from.lerp(start, smoothstep(0.0, 0.78, time))
 		danger_time_left = maxf(0.01, DRAW - time)
 		return
-	var before := start.lerp(finish, clampf((last - DRAW) / RUN, 0.0, 1.0))
-	var after := start.lerp(finish, clampf((time - DRAW) / RUN, 0.0, 1.0))
+	var before := start.lerp(finish, pow(clampf((last - DRAW) / RUN, 0.0, 1.0), 2.5))
+	var after := start.lerp(finish, pow(clampf((time - DRAW) / RUN, 0.0, 1.0), 2.5))
 	boss.global_position = after
 	cross_front(boss, lead, before, after, 1.35, "axe")
 	trail.follow(self, lead, start, finish, after, HALF, 0.54)

@@ -6,6 +6,7 @@ const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
 # Range to begin, casting pose, recovery pose.
+const SLASH_WARN := 0.85
 const TURNS := {
 	"catcher": [10.0, "rage", "taunt"],
 	"doctor": [14.0, "flask", "bow"],
@@ -79,7 +80,10 @@ func prepare(boss, lead: Node3D) -> bool:
 				lane.free()
 				lane = null
 				return false
-			length = Charge.DRAW + Charge.RUN
+			# Face back down the lane. The slash has its own tell and hit.
+			var slash := _wave(Charge.DRAW + Charge.RUN, SLASH_WARN, [lane.finish], 5.3, "", &"swipe")
+			slash.dir = -lane.direction
+			slash.half = 1.48
 		"doctor":
 			# Four snapshots, never a homing flask after the mark appears.
 			for i in 4:
@@ -184,7 +188,7 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 	for z in wave.zones:
 		if not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
 			hit = true
-			lead.hit(1.0, z.danger_center, boss.kind)
+			lead.hit(1.0, z.danger_center, "executioner_arc" if boss.kind == "executioner" else boss.kind)
 		Vfx.play(boss.get_tree(), wave.effect, z.danger_center, wave.dir, 1.2)
 		if lead.global_position.distance_squared_to(z.danger_center) < lead.global_position.distance_squared_to(nearest):
 			nearest = z.danger_center
@@ -200,7 +204,10 @@ func step(boss, lead: Node3D, delta: float) -> void:
 	elapsed += delta
 	if lane:
 		lane.step(boss, lead, elapsed, last)
-		return
+		if elapsed < Charge.DRAW + Charge.RUN:
+			return
+		lane.retire()
+		lane = null
 	for wave in waves:
 		if elapsed < wave.delay:
 			continue

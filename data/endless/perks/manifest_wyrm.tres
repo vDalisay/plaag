@@ -8,6 +8,6 @@ id = "manifest_wyrm"
 source = "Bone Wyrm"
 ring = 4
 title = "The Bone Wyrm"
-text = "The Wyrm takes flight and sweeps hellfire where Surge points."
+text = "Surge aims the hellfire. With 300 Adults held, the Wyrm flies."
 archetype = "Contagion"
 prerequisite = "wyrm"

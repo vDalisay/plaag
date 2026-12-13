@@ -70,7 +70,7 @@ func advance(lead: Node3D) -> void:
 			enter("bow", 1.8, true)
 		"bleed":
 			if patient_ok():
-				patient.infection.bite(101.0 / maxf(0.001, patient.infection.gain_multiplier), 0)
+				patient.infection.bite(101.0 / maxf(0.001, patient.infection.gain_multiplier), 0, &"town")
 				infection.cleanse(7.0)
 				bled += 1
 				Vfx.play(get_tree(), &"heal", global_position)

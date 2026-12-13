@@ -2,7 +2,14 @@ extends RefCounted
 ## Held Adults belong to this Run, including before Manifest and during Wrath.
 const Figures := preload("res://scripts/modes/endless/beast_figures.gd")
 const RADIUS := 6.0
-const SACRIFICE := 5.0
+const STAGE_SCALE := [0.30, 0.50, 0.75, 1.10]
+const TURN_RATE := 5.0
+const SPACING := 0.25
+const SAMPLES := 80
+var _trail: Array[Vector3] = []
+var _travel := 0.0
+var _tail := 0.0
+var _turning := false
 const JAW := 1.4
 const LIFT := 4.0
 const GATHER := 3
@@ -18,8 +25,7 @@ var held := 0
 var stage: int:
 	get: return 3 if held >= 300 else 2 if held >= 120 else 1 if held >= 40 else 0
 var flying: bool:
-	get: return arms.forms.has("wyrm")
-var sacrifice_left := 0.0
+	get: return stage == 3 and arms.forms.has("wyrm")
 var wait := 0.0
 var breath := -1.0
 var _moving := false
@@ -38,17 +44,20 @@ func _init(owner: Node) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"held": held, "wait": wait, "sacrifice": sacrifice_left}
+	return {"held": held, "wait": wait}
 
 
 func restore(data: Dictionary) -> void:
 	held = int(data.get("held", 0))
 	wait = float(data.get("wait", 0.0))
-	sacrifice_left = float(data.get("sacrifice", 0.0))
+	if at.is_finite():
+		_seed()
 
 
 func leave() -> void:
 	at = Vector3.INF
+	_trail.clear()
+	_turning = false
 	breath = -1.0
 	_frame = -1
 	_moving = false
@@ -63,6 +72,7 @@ func gain() -> void:
 	if not at.is_finite():
 		heading = arms.scene._colony.heading
 		at = _beside()
+		_seed()
 		wait = period()
 	else:
 		wait = minf(wait, period())
@@ -81,55 +91,120 @@ func _beside() -> Vector3:
 	return arms.lead.position.slide(Vector3.UP) + Vector3(-h.z, 0, h.x) * 3.2 - h * 0.8
 
 
+func _seed() -> void:
+	_trail.clear()
+	_travel = 0.0
+	_tail = 0.0
+	for i in SAMPLES:
+		_trail.append(at - heading * SPACING * i)
+
+
+## +Z faces the skull. Distances are world metres behind its pivot.
+func trail_at(distance: float) -> Transform3D:
+	if _trail.is_empty():
+		return Transform3D.IDENTITY
+	var pos := at
+	var forward := heading
+	if distance > 0.0 and distance < _tail:
+		pos = at.lerp(_trail[0], distance / _tail)
+	elif distance > 0.0:
+		var u := minf((distance - _tail) / SPACING, SAMPLES - 1.0)
+		var i := mini(floori(u), SAMPLES - 2)
+		pos = _trail[i].lerp(_trail[i + 1], u - i)
+		forward = _trail[i + 1].direction_to(_trail[i])
+	return Transform3D(Basis(Vector3.UP, atan2(forward.x, forward.z)), pos + Vector3.UP * (LIFT if flying else 0.0))
+
+
+func _steer(goal: Vector3, delta: float) -> void:
+	var turn := heading.signed_angle_to(goal, Vector3.UP)
+	heading = heading.rotated(Vector3.UP, clampf(turn, -TURN_RATE * delta, TURN_RATE * delta)).normalized()
+
+
+func _follow(delta: float) -> void:
+	var goal := _beside()
+	var gap := at.distance_to(goal)
+	_moving = gap > 0.35
+	if not _moving:
+		return
+	var curve := 0.09 if stage == 2 else 0.44
+	var wave := sin(_travel * (0.62 if flying else 1.35)) * curve
+	var target := at.direction_to(goal)
+	_steer(target.rotated(Vector3.UP, wave), delta)
+	var step := minf(11.0, gap * 4.0) * delta * maxf(0.0, heading.dot(target))
+	_travel += step
+	_tail += step
+	at += heading * step
+	while _tail >= SPACING:
+		_tail -= SPACING
+		_trail.pop_back()
+		_trail.push_front(at - heading * _tail)
+
+
 func sacrifice() -> bool:
-	if sacrifice_left > 0.0 or not arms.effects.amount("wyrm"):
+	if not arms.effects.amount("wyrm") or not arms.scene.patrons.has("Bone Wyrm"):
 		return false
-	var taken: PackedVector3Array = arms.scene._colony.sacrifice(at, RADIUS)
-	if taken.is_empty():
+	var taken: Vector3 = arms.scene._colony.sacrifice(at, RADIUS)
+	if not taken.is_finite():
 		return false
-	sacrifice_left = SACRIFICE
 	_hold(taken)
 	return true
 
 
 func fell(pos: Vector3) -> void:
 	if arms.effects.amount("wyrm_pyre") and not arms.effects.breeds.sacrificing and pos.distance_squared_to(at) <= RADIUS * RADIUS:
-		_hold(PackedVector3Array([pos]))
+		_hold(pos)
 
 
-func _hold(taken: PackedVector3Array) -> void:
+func _hold(taken: Vector3) -> void:
 	var before := stage
-	held += taken.size()
+	held += 1
 	if arms.figures:
-		for p in taken:
-			_running.append(p)
+		_running.append(taken)
 	if stage != before:
-		if flying:
+		if arms.forms.has("wyrm"):
 			arms.forms.wyrm.stage = stage
 		arms.scene.get_node("HUD").toast("%d held · %s" % [held, ["", "Ribs", "Legs", "Wings"][stage]])
 
 
 func tick(delta: float) -> void:
-	sacrifice_left = maxf(0.0, sacrifice_left - delta)
+	if at.distance_to(_beside()) > 30.0:
+		heading = arms.scene._colony.heading
+		at = _beside()
+		_seed()
+		_turning = false
+		breath = -1.0
+		_asked = Vector3.ZERO
+		_hit.clear()
+		_running.clear()
 	wait = maxf(0.0, wait - delta)
 	_embers(delta)
-	# A tap between breaths still points the next gout.
-	if flying and arms.lead.surging:
-		_asked = arms.scene._colony.surge_heading()
+	if arms.forms.has("wyrm") and arms.lead.surging:
+		_asked = at.direction_to(arms.lead.surge_goal().slide(Vector3.UP))
 	if breath < 0:
-		var goal := _beside()
-		var old := at
-		at = goal if at.distance_to(goal) > 30.0 else at.move_toward(goal, delta * 11.0)
-		_moving = old.distance_squared_to(at) > 0.00001
-		if _moving:
-			heading = old.direction_to(at)
 		_seek -= delta
 		if wait <= 0.0 and (_seek <= 0.0 or not _asked.is_zero_approx()):
 			_seek = 0.12
 			_gather()
+		if not _turning:
+			_follow(delta)
+		else:
+			_moving = false
+			var start := _aim.rotated(Vector3.UP, -ARC * 0.5 if _wide else 0.0)
+			_steer(start, delta)
+			if heading.is_equal_approx(start):
+				_turning = false
+				breath = 0.0
+				_frame = 0
+				wait = period()
 	else:
 		breath += delta
 		var frame := floori(breath * 12.0)
+		if frame < GATHER + GOUT:
+			if not _asked.is_zero_approx():
+				_aim = _asked
+				_asked = Vector3.ZERO
+			var turn := ARC * (clampf((breath * 12.0 - GATHER) / (GOUT - 1), 0.0, 1.0) - 0.5) if _wide else 0.0
+			_steer(_aim.rotated(Vector3.UP, turn), delta)
 		if frame >= GATHER + GOUT + ROAR:
 			breath = -1.0
 			_hit.clear()
@@ -151,7 +226,7 @@ func _gather() -> void:
 		_aim = _asked
 		_asked = Vector3.ZERO
 	else:
-		var closest := reach() + JAW
+		var closest: float = reach() + JAW * STAGE_SCALE[stage]
 		_aim = Vector3.ZERO
 		for p in arms.around(at, closest):
 			if not is_instance_valid(p) or not p.is_in_group("townsfolk") or p.is_in_group("prey") or p.get_node("Infection").is_dead():
@@ -161,21 +236,14 @@ func _gather() -> void:
 				closest = offset.length()
 				_aim = offset.normalized() if closest > 0.01 else heading
 		if _aim.is_zero_approx():
+			_turning = false
 			return
-	heading = _aim
-	breath = 0.0
-	_frame = 0
-	wait = period()
+	_turning = true
 	_wide = arms.effects.amount("wyrm_brimstone") > 0.0
 
 
 func _gout(frame: int) -> void:
-	if not _asked.is_zero_approx():
-		_aim = _asked
-		_asked = Vector3.ZERO
-	var turn := ARC * (float(frame) / (GOUT - 1) - 0.5) if _wide else 0.0
-	heading = _aim.rotated(Vector3.UP, turn)
-	var jaw := at + heading * JAW
+	var jaw: Vector3 = at + heading * JAW * STAGE_SCALE[stage]
 	var cut := {"from": jaw, "to": jaw + heading * reach()}
 	var width: float = arms.effects.SWORD_HALF * (2 if _wide else 1)
 	var power: float = arms.effects.SWORD_FIRE * (1.0 + held * (0.005 + 0.01 * arms.effects.amount("wyrm_hoard")))
@@ -185,9 +253,10 @@ func _gout(frame: int) -> void:
 	if frame == 0 or _ashes.is_empty():
 		_ashes.append({"lines": [], "left": 3.0, "next": arms.effects.SWORD_FIRE_EVERY, "width": width, "power": power})
 	var ash: Dictionary = _ashes.back()
-	ash.left = 3.0
 	if not ash.lines.is_empty() and ash.lines.back().to.distance_squared_to(cut.to) < width * width:
 		return
+	ash.left = 3.0
+	cut.left = 3.0
 	ash.lines.append(cut)
 	if arms.figures:
 		var n := ceili(reach() / (width * 1.5))
@@ -199,6 +268,8 @@ func _embers(delta: float) -> void:
 	for i in range(_ashes.size() - 1, -1, -1):
 		var ash := _ashes[i]
 		ash.left -= delta
+		for cut: Dictionary in ash.lines:
+			cut.left -= delta
 		ash.next -= delta
 		if ash.left <= 0.0:
 			_ashes.remove_at(i)
@@ -206,21 +277,23 @@ func _embers(delta: float) -> void:
 			ash.next += arms.effects.SWORD_FIRE_EVERY
 			var hit := {}
 			for cut: Dictionary in ash.lines:
+				if cut.left <= 0.0:
+					continue
 				arms.effects.burn_line(cut, ash.power * arms.effects.amount("wyrm_embers"), ash.width, hit)
 				if arms.figures:
 					arms.InkEffects.play(arms.get_tree(), &"flame", cut.from.lerp(cut.to, 0.65), heading)
 
 
 func show_form() -> void:
-	var step := floori(arms.clock * 12.0) % 4
+	var step := floori(arms.clock * 12.0 if flying else _travel * 2.0) % 4
 	var pose := "fly%d" % step if flying else "crawl%d" % (step if _moving else 0)
-	var pos := at + Vector3.UP * (LIFT if flying else 0.0)
+	var pos := trail_at(0.0).origin
 	if breath >= 0.0:
 		var frame := _frame - GATHER
 		pose = "gather" if frame < 0 else "roar" if frame >= GOUT else "gape"
 		if frame >= 0 and frame < GOUT:
-			Figures.gout(arms.figures, pos + heading * JAW, heading, reach(), _wide, frame, GOUT)
-	Figures.wyrm(arms.figures, Figures.Wyrm.WINGS if flying else stage, pose, pos, heading)
+			Figures.gout(arms.figures, pos + heading * JAW * STAGE_SCALE[stage], heading, reach(), _wide, frame, GOUT)
+	Figures.wyrm(arms.figures, stage, pose, pos, heading, STAGE_SCALE[stage])
 	for rat in _running:
 		var out := rat - pos - heading * 0.5
 		arms.figures.draw_body("rat", rat, atan2(out.x, out.z), 0, 1.0)

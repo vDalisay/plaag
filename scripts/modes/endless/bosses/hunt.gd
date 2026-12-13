@@ -140,11 +140,18 @@ func _physics_process(delta: float) -> void:
 			advance(lead)
 	if figure:
 		var pose := pose_action()
+		var phase := 1.0 - remaining / duration
 		if barrage:
 			pose = Barrage.TURNS[kind][1]
+			if kind == "executioner":
+				if barrage.lane:
+					phase = barrage.elapsed / (duration - Barrage.SLASH_WARN)
+				else:
+					pose = "arc"
+					phase = 1.0 - remaining / Barrage.SLASH_WARN
 		elif action == "barrage_rest":
 			pose = Barrage.TURNS[kind][2]
-		figure.pose(global_position, heading, age, pose, 1.0 - remaining / duration, clampf(velocity.length() / 3.0, 0.0, 1.0))
+		figure.pose(global_position, heading, age, pose, phase, clampf(velocity.length() / 3.0, 0.0, 1.0))
 
 
 func attack_reach() -> float:

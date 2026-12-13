@@ -7,8 +7,8 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
-func catch_plague(rate: float, chunk := 1.0) -> void:
-	super(rate, chunk)
+func catch_plague(rate: float, chunk := 1.0, source := &"colony") -> void:
+	super(rate, chunk, source)
 	if (slow_rate > 0.0 or gain_cap > 0.0) and not _dead:
 		set_physics_process(true)
 
@@ -25,4 +25,6 @@ func renew(gain: float, limit := 0.0) -> void:
 	gain_multiplier = gain
 	_was_infected = false
 	_dead = false
+	killed_by = &""
+	_pending_source = &"colony"
 	set_physics_process(limit > 0.0)

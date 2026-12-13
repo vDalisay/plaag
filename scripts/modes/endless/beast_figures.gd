@@ -6,17 +6,30 @@ const Rider := preload("res://scripts/modes/endless/rider_meshes.gd")
 static var _meshes := {}
 
 
+static func _above_marks(mesh: ArrayMesh) -> void:
+	for surface in mesh.get_surface_count():
+		var ink := mesh.surface_get_material(surface) as ShaderMaterial
+		while ink:
+			match ink.shader.resource_path.get_file():
+				"ink_titan.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator.gdshader")
+				"ink_titan_flat.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator_flat.gdshader")
+				"ink_titan_rim.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator_rim.gdshader")
+			ink.set_shader_parameter("window_radius", 0.0)
+			ink = ink.next_pass as ShaderMaterial
+
+
 static func clear_cache() -> void:
 	_meshes.clear()
 
 
-static func wyrm(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3) -> void:
+static func wyrm(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3, size := 1.0) -> void:
 	var key := Wyrm.key(stage, pose)
 	if not f.pools.has(key):
 		if not _meshes.has(key):
 			_meshes[key] = Wyrm.wyrm(f, stage, Wyrm.POSES[pose])
+			_above_marks(_meshes[key])
 		f.add_pool(key, _meshes[key], 1)
-	f.place(key, Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)), at))
+	f.place(key, Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)).scaled(Vector3.ONE * size), at))
 
 
 static func gout(f: Node, at: Vector3, heading: Vector3, reach: float, wide: bool, frame: int, frames: int) -> void:
@@ -28,6 +41,7 @@ static func gout(f: Node, at: Vector3, heading: Vector3, reach: float, wide: boo
 	if not f.pools.has(key):
 		if not _meshes.has(key):
 			_meshes[key] = Wyrm.gout(f, drawing)
+			_above_marks(_meshes[key])
 		f.add_pool(key, _meshes[key], 1)
 	var size := Vector3(2.0 if wide else 1.0, 1.0, reach / Wyrm.GOUT)
 	var basis := Basis(Vector3.UP, atan2(heading.x, heading.z)) * Basis.from_scale(size)
@@ -41,6 +55,7 @@ static func rider(f: Node, pose: String, at: Vector3, heading: Vector3) -> void:
 	if not f.pools.has(key):
 		if not _meshes.has(key):
 			_meshes[key] = Rider.rider(f, Rider.POSES[pose])
+			_above_marks(_meshes[key])
 		f.add_pool(key, _meshes[key], 1)
 	var stand := Basis(Vector3.RIGHT, -0.42) * Basis(Vector3.UP, atan2(heading.x, heading.z))
 	f.place(key, Transform3D(stand * Basis.from_scale(Vector3.ONE * 1.3), at))

@@ -134,6 +134,8 @@ static func exercise(flow: Node, town: Node) -> void:
 	# The King's signet, once taken, rides with the run until the Hanged King's tree.
 	town.signet.carried = true
 	# Walk on must restore a purchased upgrade without restoring the Altar tribute.
+	town.grant_perk("wyrm")
+	town.sources.colony_kill()
 	town.grant_perk("swift")
 	town.rites.Forsaking.give_up(town, "swift")
 	town.grant_perk("miasma")
@@ -153,6 +155,7 @@ static func exercise(flow: Node, town: Node) -> void:
 	var angered: Array = town.wrath.duplicate()
 	var manifested: Array = town.forms
 	var sworn: Array = town.patrons.duplicate()
+	var incubated: int = town.sources.egg_kills
 	var last_boss: float = town.arrivals.last
 	t_walk_btn.pressed.emit()
 	var harbour: Node = await _wait_for_new_round(flow, round_path, town, 20000)
@@ -160,6 +163,7 @@ static func exercise(flow: Node, town: Node) -> void:
 		"Areas: Walk on loads the Harbour through LoadingScreen (area=%s)" % (str(harbour.get("area_id")) if harbour != null else "null"))
 	if harbour == null or harbour == town:
 		return
+	flow.check(incubated > 0 and harbour.sources.egg_kills == incubated and harbour.stacks.wyrm == 1 and not harbour.effects.amount("wyrm"), "Walk on keeps an unhatched Egg")
 	flow.check(bool(harbour.signet.carried) and not bool(harbour.signet.beaten),
 		"Areas: the King's signet rides through Walk on (carried=%s)" % str(harbour.signet.carried))
 	flow.check(harbour.arrivals.last == last_boss and not harbour.announce.first_arrival("reliquary"), "Walk on keeps the arrival time and the Reliquary intro")

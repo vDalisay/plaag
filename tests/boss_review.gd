@@ -115,7 +115,21 @@ func run(flow: Node) -> void:
 	b.enter("walk", 0.0)
 	b.turns_to_barrage = 0
 	if b._try_barrage(lead):
-		b.barrage.step(b, lead, b.barrage.length)
+		var rush = b.barrage
+		rush.step(b, lead, rush.length - 0.6)
+		var stop := b.position
+		f.check(not rush.lane and rush.waves[0].zones[0].arc_half > 1.4, "Dash ends in a separate wide tell")
+		if film:
+			lead.position = stop + b.heading * 3.0 + Vector3.BACK * 1.7
+			b.remaining = 0.6
+			b._physics_process(0.0)
+			cam.least_view = 22
+			cam.snap()
+			await frames(3)
+			await shot("executioner_slash")
+			cam.least_view = 13
+		rush.step(b, lead, 0.6)
+		f.check(b.position == stop and rush.waves.is_empty(), "Slash resolves without sliding")
 	observe("dash", lead._knock_left > 0 and lead._knock_vel.length() >= 32)
 	b.clear_zone()
 	b.queue_free()

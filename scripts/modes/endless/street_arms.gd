@@ -99,6 +99,7 @@ func _exit_tree() -> void:
 		pox.close()
 
 func setup(owner_effects: Node) -> void:
+	add_to_group("street_arms")
 	effects = owner_effects
 	scene = effects.round_node
 	lead = effects.lead
@@ -127,6 +128,16 @@ func setup(owner_effects: Node) -> void:
 	scene.director.round_ended.connect(func(_reason): press.release())
 	houses.setup(self)
 	giants.setup(self)
+
+const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
+
+
+func colony_kill(victim: Node, source: StringName) -> void:
+	if victim is StreetWalker or victim is Townsperson or victim is Encounter.Soul or victim is Encounter or victim.is_in_group("prey") or victim.is_in_group("exterminator"):
+		scene.sources.colony_kill()
+		if source == &"hellmouth":
+			rider.claim(victim)
+
 
 func gain(key: String) -> void:
 	if key == "wyrm":
@@ -165,8 +176,6 @@ func manifest(key: String) -> void:
 	forms[key] = prepare_form(key)
 	if key == "wyrm":
 		forms[key].stage = wyrm.stage
-	elif key == "rider":
-		rider.rest = 0.0
 
 
 ## The Great Crow and Living Tide prepare their own figures asynchronously.

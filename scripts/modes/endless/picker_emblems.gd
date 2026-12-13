@@ -191,7 +191,7 @@ const SHORT := {
 	"wyrm_embers": "Hellfire burns on the ground.",
 	"wyrm_pyre": "The Wyrm takes fallen Adults.",
 	"wyrm_brimstone": "Hellfire sweeps a wider arc.",
-	"rider": "Surge sends Death riding.",
+	"rider": "Death guards you or rides on Surge.",
 	"hell_follows": "His dead come back as Pups.",
 	"rider_sickle": "The sickle cuts a wider line.",
 	"upgrade_runner": "A kill sends more Pups charging.",
@@ -211,7 +211,7 @@ const SHORT := {
 	"corpse": "A finished Corpse bursts.", "crown": "More Adults, harder Bites.", "death": "Plague falls on all around.",
 	"fang": "Far harder Bites.", "feeding": "The Colony Feeds itself.", "fleas": "Fleas Bite for you.", "flung": "The thrown dead strike too.", "knot": "Births feed giants twice.",
 	"deep": "Limbs drag people under.", "star": "A comet falls. Unaimed.", "locusts": "A cloud eats all.", "vitus": "They dance till they drop.", "hunt": "The Hunt takes a street.",
-	"cow": "Dead cows fall. Unaimed.", "piper": "Half again the Crowd.", "rosary": "The Chain holds longer.", "tally": "Each Chain tier fires all.",
+	"cow": "The plague-dead fall. Unaimed.", "piper": "Half again the Crowd.", "rosary": "The Chain holds longer.", "tally": "Each Chain tier fires all.",
 	"foul": "Fleas jump farther.", "frenzy": "A Corpse quickens Bites.", "fuse": "Pups now, grown sooner.",
 	"glass": "Triple blows. One health.", "gnaw": "Bites land sooner.", "gorge": "Feed faster.",
 	"crow_call": "1, 2, then 4 crows. Each dives every 2 s.", "crow_wings": "Crows carry plague from roof to roof.",
@@ -254,6 +254,8 @@ static func recipe(perk: PerkDef) -> Array:
 
 
 static func short_text(perk: PerkDef) -> String:
+	if perk.id == "wyrm" and perk.max_stacks == 1:
+		return "Hatches after 500 kills."
 	if perk.ring == 4:
 		return "Manifest for this Run."
 	if perk.id == "giants_table":

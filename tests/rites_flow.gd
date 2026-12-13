@@ -19,6 +19,9 @@ func exercise(host: Node) -> void:
 	if "--colony-check" in OS.get_cmdline_user_args():
 		await colony_check()
 		return
+	if "--beasts-town" in OS.get_cmdline_user_args():
+		await beasts_town()
+		return
 	if "--beasts-check" in OS.get_cmdline_user_args():
 		await beasts()
 		return
@@ -111,6 +114,8 @@ func wrath() -> void:
 		for id in kit + next.slice(0, 2):
 			if not game.stacks.has(id):
 				game.grant_perk(id)
+			if id == "wyrm" and not game.sources.hatched:
+				hatch()
 		if i == 1:
 			test.check(game.patrons == [patron, gods[2]], "The next blue Perk swore a new oath after the Rat Altar")
 		var effect: String = game.perks[kit[0]].effects.keys()[0]
@@ -162,6 +167,12 @@ func wrath() -> void:
 		boss.infection.bite(120.0, 0.5)
 		await frames(42)
 		var t: RefCounted = null if game.rites.trophies.is_empty() else game.rites.trophies.back()
+		if form == "wyrm":
+			test.check(game.wrath.is_empty() and not game.sources.hatched and not game.effects.amount(effect) and form not in game.forms and game.stacks.wyrm == 1, "Wrath returns the Egg")
+			hatch()
+			test.check(form in game.forms and game.effects.amount(effect) == 1, "Rehatching restores the form once")
+			game.renounce(patron)
+			continue
 		test.check(game.wrath.is_empty() and form in game.forms and game.effects.amount(effect) > 0 and t and game.perks[t.perk].source == patron, patron + " falls, returns and drops its Trophy")
 		if not t:
 			return
@@ -873,6 +884,77 @@ func payment() -> void:
 	test.check(lead.health <= 1 and not game.open_perk(game.perks.heart), "Trading health respects Porcelain Teeth")
 
 
+## One replenished Square, with Rider counts at one game minute. Only live damage advances the Egg.
+func beasts_town() -> void:
+	move.offered = true
+	move.choose("scurry")
+	lead.god_mode = true
+	lead.position = game.squares.take(game)
+	game.vigil.on = false
+	game.church.next = game.church.ORDER.size()
+	await frames(24)
+	game.locked_perk = "wyrm"
+	game.current_offer = "Blight 1"
+	game._offer()
+	await test.wait_seconds(0.9)
+	game.picker.select("wyrm")
+	await test.wait_seconds(0.7)
+	test.check(game.stacks.has("wyrm"), "Took the Egg from a Blight hand")
+	game.grant_perk("rider")
+	game.effects.apply({"adults_now": 90})
+	var start: float = game.director.elapsed
+	var rider = game.effects.arms.rider
+	var wyrm = game.effects.arms.wyrm
+	var next := 0
+	var hatch_at := -1.0
+	var ribs := -1.0
+	var retry := 0.0
+	var crowd_peak := 0
+	while game.director.elapsed - start < 300.0 and (next <= 60 or ribs < 0):
+		var t: float = game.director.elapsed - start
+		if t >= next:
+			if next == 60:
+				print("RIDER Town seconds=60 strikes=", rider.strikes, " rides=", rider.rides, " peak_people=", crowd_peak)
+			if next % 10 == 0:
+				print("EGG Town t=%.1f kills=%d/500 held=%d crowd=%d" % [t, game.sources.egg_kills, wyrm.held, game.crowd.people.size()])
+			var count := mini(36, 320 - game.crowd.people.size())
+			if count > 0:
+				var band = game.crowd.place_band("market", lead.position, count)
+				for k in count:
+					var offset := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU) * dice.randf_range(1.0, 7.0)
+					game.crowd.recruit(band, lead.position + offset, Vector2(offset.x, offset.z))
+			crowd_peak = maxi(crowd_peak, game.crowd.people.size())
+			if next % 7 == 0:
+				lead.aim_override = lead.position + Vector3.RIGHT * 8
+				Input.action_press("surge")
+			else:
+				Input.action_release("surge")
+			next += 1
+		if hatch_at < 0 and game.sources.hatched:
+			hatch_at = t
+			print("HATCH Town kills=500 t=%.2f level=%d" % [t, game.stacks.wyrm])
+			game.grant_perk("wyrm_embers")
+		if hatch_at >= 0 and ribs < 0:
+			if wyrm.stage:
+				ribs = t
+				print("RIBS Town t=%.2f held=%d" % [t, wyrm.held])
+				Input.action_release(move.ACTION)
+			elif not Input.is_action_pressed(move.ACTION):
+				Input.action_press(move.ACTION)
+				retry = t + 1.0
+			elif t >= retry and not move._feeding:
+				Input.action_release(move.ACTION)
+		await frames(1)
+	Input.action_release(move.ACTION)
+	Input.action_release("surge")
+	test.check(ribs >= 0 and rider.strikes > 0 and rider.rides > 0, "Town Egg, growth and both scythe spends")
+
+
+func hatch() -> void:
+	game.sources.egg(499)
+	game.prey.flock("hen", lead.position + Vector3.RIGHT * 11.0, 1)[0].infection.bite(100.0, 0.0)
+
+
 ## A mixed Colony on either side of the six-metre limit, then a short
 ## Surge past two market folk. Staged positions, live Perks and Infection.
 func beasts() -> void:
@@ -880,32 +962,77 @@ func beasts() -> void:
 	move.choose("scurry")
 	lead.god_mode = true
 	lead.position = game.squares.take(game)
+	await frames(150)
 	game.finds.Hourglass.start()
 	await frames(24)
-	game.grant_perk("fire")
+	var camera := game.get_viewport().get_camera_3d()
+	camera.least_view = 19.0
+	camera.snap()
+	game.grant_perk("wyrm")
 	var wyrm = game.effects.arms.wyrm
-	test.check(game.effects.amount("wyrm") == 1.0 and wyrm.at.is_finite(), "Saint Anthony's Fire alone brings the Wyrm")
-	game.burnt["wyrm"] = 1
-	var open_blue: bool = game.sources.accepts(game.perks.wyrm_embers, game.stacks)
-	game.burnt.erase("wyrm")
+	game.grant_perk("fire")
 	game.grant_perk("wyrm_hoard")
-	test.check(open_blue and not game.stacks.has("wyrm"), "Fire stands in for the Skull: a blue Wyrm Perk is open with the Skull burnt, and brings no Skull")
+	game.grant_perk("wyrm")
+	test.check(game.stacks == {"wyrm": 1} and not game.effects.amount("wyrm") and not game.sources.accepts(game.perks.wyrm_embers, game.stacks), "Only one Egg, no second green, blue or direct grant")
+	var at := lead.position + Vector3.RIGHT * 5.0
+	var band = game.crowd.place_band("market", at, 2)
+	var victim = game.crowd.recruit(band, at, Vector2.ZERO)
+	game.sources.egg(499)
+	game.crowd.siege._crush(at, 0.5, 0.0)
+	test.check(victim.infection.killed_by == &"town" and game.sources.egg_kills == 499, "Trebuchet does not hatch the Egg")
+	var hens: Array = game.prey.flock("hen", at, 2)
+	var rooster = game.prey._put("rooster", at, 0.2)
+	rooster.infection.bite(8.0, 0.0)
+	hens[0].infection.bite(100.0, 0.0)
+	test.check(game.sources.egg_kills == 500 and game.effects.amount("wyrm") == 1 and not move.sworn() and not rooster.enraged, "Kill 500 hatches once without swearing")
+	hens[1].infection.bite(100.0, 0.0)
+	rooster.infection.bite(8.0, 0.0)
+	test.check(rooster.enraged and rooster.infection.value == 30.0, "Last hen doubles remaining and maximum Health")
+	await frames(3)
+	await test.capture_frame("hatchling")
+	game.grant_perk("wyrm_hoard")
 	var sim: ColonySim = game._colony.sim
 	var pup := sim.add_rat(true, wyrm.at)
 	var far := sim.add_rat(false, wyrm.at + Vector3.RIGHT * 6.1)
-	for i in 40:
-		sim.add_rat(false, wyrm.at + Vector3.RIGHT * 6.0)
-	test.check(move.slot_state().held == "sacrifice" and move.activate(Vector3.ZERO) and wyrm.held == 40
-			and wyrm.stage == 1 and sim.has_rat(pup) and sim.has_rat(far) and wyrm.sacrifice_left == 5.0,
-			"The oath brings the skull. Sacrifice takes just the forty nearby Adults and grows ribs")
+	var close := sim.add_rat(false, wyrm.at)
+	for i in 39:
+		sim.add_rat(false, wyrm.at + Vector3.LEFT)
+	test.check(move.slot_state().held == "sacrifice" and move.activate(Vector3.ZERO) and wyrm.held == 1 and not sim.has_rat(close) and sim.has_rat(pup) and sim.has_rat(far), "One tap takes only the nearest Adult")
+	Input.action_press(move.ACTION)
+	await frames(Engine.physics_ticks_per_second * 2)
+	Input.action_release(move.ACTION)
+	await frames(1)
+	test.check(wyrm.held >= 6 and wyrm.held <= 10, "Held Sacrifice takes several Adults")
+	while wyrm.held < 40 and move.activate(Vector3.ZERO):
+		pass
+	test.check(wyrm.stage == 1, "Forty held grow ribs")
 	var first: Vector2 = Vector2(wyrm.reach(), wyrm.period())
 	for i in 4:
 		game.grant_perk("wyrm")
 	test.check(first == Vector2(6, 4) and Vector2(wyrm.reach(), wyrm.period()).is_equal_approx(Vector2(10, 2.4)),
 			"Five levels lengthen the gout and shorten its wait")
+	lead.position += Vector3.RIGHT * 4
+	await frames(14)
+	await test.capture_frame("wyrm_turn")
+	game.grant_perk("wyrm_embers")
+	var spot: Vector3 = wyrm.at + wyrm.heading * 4.0
+	var ember = game.crowd.recruit(game.crowd.place_band("market", spot, 1), spot, Vector2.ZERO)
+	game.effects.arms._index()
+	wyrm._gout(0)
+	var first_burn: float = ember.infection.value
+	wyrm._embers(0.36)
+	test.check(first_burn > 0 and is_equal_approx(ember.infection.value, 2 * first_burn), "Embers repeat the gout's damage on the ground")
+	game.crowd.leave(ember)
+	game.renounce("Bone Wyrm")
+	game.grant_perk("wyrm")
+	game.sources.colony_kill()
+	game.rites.Forsaking.give_up(game, "wyrm")
+	test.check(game.sources.egg_kills == 0 and game.open_perk(game.perks.wyrm) and wyrm.held == 40, "Trade returns a fresh Egg and preserves Adults")
 	game.grant_perk("rider")
-	var at := lead.position + Vector3.RIGHT * 5.0
-	var band = game.crowd.place_band("market", at, 2)
+	game.grant_perk("hell_follows")
+	var rider = game.effects.arms.rider
+	at = lead.position + Vector3.RIGHT * 5.0
+	band = game.crowd.place_band("market", at, 2)
 	var struck = game.crowd.recruit(band, at, Vector2.ZERO)
 	var aside = game.crowd.recruit(band, at + Vector3.BACK * 2.0, Vector2.ZERO)
 	game.effects.arms._index()
@@ -913,21 +1040,43 @@ func beasts() -> void:
 	Input.action_press("surge")
 	await frames(24)
 	Input.action_release("surge")
-	test.check(struck.fallen and not aside.fallen, "The Rider cuts the pointed line and spares the bystander")
+	test.check(rider.rides == 1 and struck.fallen and not aside.fallen, "The Rider cuts the pointed line and spares the bystander")
 	# On a pad the stick alone Surges and its circle glides out from the Lead Rat; the
 	# Rider still rides where the stick points, not the way the Colony walks.
 	lead.aim_override = Vector3.INF
-	await frames(30)
+	await frames(65)
+	test.check(rider.jaw.swallowed == 1, "The jaw swallows the one lethal cut once across both passes")
 	var pad: Node = UiKit.settings()
 	var device: int = pad.last_device
 	pad.last_device = 1    # Device.GAMEPAD
-	game.effects.arms.rider.rest = 0.0
+	rider.load_fraction = 1.0
 	Input.action_press("aim_up", 1.0)
 	await frames(2)
 	var ride: Vector3 = game.effects.arms.rider.destination - lead.position
+	await frames(Engine.physics_ticks_per_second * 4)
+	rider.load_fraction = 1.0
+	var near = game.crowd.recruit(game.crowd.place_band("market", lead.position, 1), lead.position + Vector3.LEFT * 3.5, Vector2.ZERO)
+	game.effects.arms._index()
+	await frames(6)
+	test.check(rider.rides == 2 and rider.load_fraction == 1.0 and not near.fallen, "Holding a tilted stick keeps the next load")
 	Input.action_release("aim_up")
 	pad.last_device = device
-	await frames(30)
+	game._colony.ring_bell(8.0)
+	await frames(7)
+	test.check(rider.rides == 2 and rider.strikes > 0 and near.fallen, "Guard strikes near the Lead Rat, Bell never rides")
+	await test.capture_frame("rider_guard")
+	game._colony.bell_left = 0.0
+	game.renounce("Pale Rider")
+	var siege = game.crowd.siege
+	var stone: Vector3 = lead.position + Vector3.BACK * 4.0
+	camera.snap()
+	siege._land({"shot": "boulder", "to": stone, "yaw": 0.0, "zone": null})
+	siege._step_stones(0.0)
+	await frames(25)
+	test.check(game._colony.nav.is_blocked_xy(stone.x, stone.z) and siege.stones.back().has("wall"), "Stone blocks both Colony and Lead Rat")
+	await test.capture_frame("stone")
+	siege._step_stones(10.0)
+	test.check(siege.stones.is_empty() and not game._colony.nav.is_blocked_xy(stone.x, stone.z), "Stone gone at ten seconds")
 	test.check(ride.z < -3.0 and absf(ride.x) < -ride.z * 0.5, "On a pad the Rider rides where the stick points at once")
 
 
@@ -984,6 +1133,7 @@ func colony_check() -> void:
 	game.rites._unwear(wearer)
 
 	game.grant_perk("wyrm")
+	hatch()
 	game.grant_perk("wyrm_embers")
 	var wyrm = game.effects.arms.wyrm
 	await frames(4)
@@ -992,13 +1142,13 @@ func colony_check() -> void:
 	await frames(4)
 	Input.action_release(action)
 	await frames(2)
-	test.check(maw.move == "pounce" and move.pounce_left > 2.8 and wyrm.sacrifice_left == 0, "Tap Pounces with both held")
+	test.check(maw.move == "pounce" and move.pounce_left > 2.8 and wyrm.held == 0, "Tap Pounces with both held")
 	colony.spawn_adult_at(wyrm.at)
 	Input.action_press(action)
 	await frames(roundi(0.4 * hz) + 1)
 	Input.action_release(action)
 	await frames(2)
-	test.check(wyrm.held > 0 and wyrm.sacrifice_left > 4.8 and move.pounce_left < 2.7, "Hold Sacrifices during Pounce cooldown")
+	test.check(wyrm.held == 1 and move.pounce_left > 0 and move.pounce_left < 2.7, "Hold Sacrifices during Pounce cooldown")
 	await test.capture_frame("colony_paired")
 
 	game.effects.apply({"adults_now": 160})
