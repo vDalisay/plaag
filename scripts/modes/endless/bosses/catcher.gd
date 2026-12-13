@@ -48,18 +48,19 @@ func _lost_dog() -> void:
 		return
 	var lead := lead_rat()
 	if lead:
-		aim(lead.global_position)
+		aim(defence.target(lead.global_position))
 	enter("rage", 1.3)
 	arc(SWEEP_REACH, 1.05)
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "walk":
-			if flat_dist(global_position, lead.global_position) > 10:
+			if flat_dist(global_position, target_at) > 10:
 				enter("walk", 0.5)
 				return
-			aim(lead.global_position)
+			aim(target_at)
 			beat_count += 1
 			match beat_count % 3:
 				1:
@@ -80,20 +81,24 @@ func advance(lead: Node3D) -> void:
 			enter("walk", 2.8)
 		"bait":
 			clear_bait()
-			bait_at = flat(lead.global_position) + heading.cross(Vector3.UP) * 2.5
+			bait_at = defence.target(flat(lead.global_position) + heading.cross(Vector3.UP) * 2.5)
 			bait_time = 5.0
 			if bait:
 				bait.global_position = bait_at + Vector3.UP * 0.36
 				bait.show()
 			enter("walk", 2.0)
 		"taunt":
-			aim(lead.global_position)
+			aim(target_at)
 			enter("rage", 1.05)
 			arc(SWEEP_REACH, 1.05)
 		"rage":
 			if colony:
-				Impact.sweep(colony, global_position, SWEEP_REACH, 5.4, 5.0 + lost, 1.0, heading, 1.05, true)
+				Impact.sweep(colony, global_position, SWEEP_REACH, 5.4, 5.0 + lost, 1.0, heading, 1.05, true, "rage_sweep")
 			enter("walk", 2.3)
+
+
+func attack_reach() -> float:
+	return SWEEP_REACH
 
 
 func travel(delta: float, lead: Node3D) -> void:

@@ -67,7 +67,7 @@ func _wave(delay: float, warn: float, points: PackedVector3Array, radius: float,
 
 
 func prepare(boss, lead: Node3D) -> bool:
-	boss.aim(lead.global_position)
+	boss.aim(boss.defence.target(lead.global_position))
 	var at: Vector3 = boss.focus
 	var origin: Vector3 = boss.flat(boss.global_position)
 	var dir: Vector3 = boss.heading
@@ -140,7 +140,7 @@ func prepare(boss, lead: Node3D) -> bool:
 
 func _show(boss, lead: Node3D, wave: Wave) -> void:
 	if wave.track:
-		wave.points[0] = boss.flat(lead.global_position)
+		wave.points[0] = boss.flat(boss.defence.target(lead.global_position))
 		boss.aim(wave.points[0])
 	if wave.half > 0.0:
 		boss.heading = wave.dir

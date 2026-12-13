@@ -142,10 +142,11 @@ func _physics_process(_delta: float) -> void:
 	var off: Vector3 = game._rat.global_position - middle
 	off.y = 0.0
 	if off.length() > CALL_R or game._rat.is_dead:
+		game.arrivals.waiting.erase("forsworn")
 		return
-	var church: Node = game.church
-	if not church.active.is_empty() or church.archangel_warning or church.page.visible:
+	if not game.arrivals.ready("forsworn") or game.church.page.visible:
 		return
+	game.arrivals.arrived("forsworn")
 	call_him()
 
 

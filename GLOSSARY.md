@@ -7,7 +7,7 @@ A plague roguelite: you play a rat colony spreading the Black Death through a me
 ### Player
 
 **Lead Rat**:
-The single rat the player steers directly, the one that ate the **Starstone** and wears the **Hanged King**'s crown. The rest of the Colony follows it.
+The single rat the player steers directly, the one that ate the **Starstone** and wears the **Hanged King**'s crown. The rest of the Colony follows it. While stunned, it cannot steer, **Surge** or use its **Movement ability** for up to 0.8 seconds. It then resists stuns for three seconds. A bleeding wound costs it more health over the next three seconds.
 _Avoid_: Player rat, hero, avatar
 
 **Colony**:
@@ -206,7 +206,7 @@ A **Perk** of an **Abomination** that is not one of the player's **Patrons**, on
 _Avoid_: Heresy, off-path Perk
 
 **Wrath**:
-A **Patron** turned against the player by a **Temptation**. After twenty seconds it comes for the **Lead Rat** as its own **Abomination**, waiting for a free street if needed. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**.
+A **Patron** turned against the player by a **Temptation**. After twenty seconds it joins the queue to come for the **Lead Rat** as its own **Abomination**. Like an **Exterminator**, a **Journeyman**, an **Elite** or a boss of **The Church**, it waits for the fight to end and for a minute to pass since the last arrival. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**.
 _Avoid_: Anger, jealousy, betrayal
 
 **Renounce**:
@@ -379,7 +379,7 @@ Burning one **Perk** offered in a hand, so that it is not offered again during t
 _Avoid_: Ban, remove, Plague Bonfire
 
 **Trophy**:
-A **Perk** worn by an **Elite**, an **Exterminator** or a **Patron** in **Wrath** in an **Endless** run and dropped when it dies. If taking it would **Swear** an oath or risk **Wrath**, the player can leave it.
+A **Perk** dropped by a fallen **Elite**, **Journeyman**, **Exterminator** or **Patron** in **Wrath**. The **Lead Rat** stops to gnaw it before the Perk or its choice appears. If taking it would **Swear** an oath or risk **Wrath**, the player can leave it.
 _Avoid_: Drop, loot
 
 **The Press**:
@@ -403,7 +403,7 @@ The only **Perk** with which the **Colony** brings houses down in **Endless**. A
 _Avoid_: Demolition
 
 **The Church**:
-The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch, the Cherub and the Archangel. Each is the **End boss** of an **Area**. Where its light falls the page is bare.
+The enemies who come late in an **Endless** run to wash the plague away: the Reliquary, the Inquisitor, the Bell of Saint Roch, the Cherub and the Archangel. Each is the **End boss** of an **Area**. Where its light falls the page is bare. The Inquisitor warns of his crosses, chains and pyre in the same ink as the **Exterminators**.
 _Avoid_: Holy faction, paladins, crusaders
 
 **Reliquary**:

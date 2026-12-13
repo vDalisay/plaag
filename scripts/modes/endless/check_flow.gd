@@ -521,6 +521,14 @@ func check_clock() -> void:
 		"Area end boss waits for its 15:00 warning window in town-time")
 	# Inside [900 - ARCHANGEL_WARN, 900): announcement fires with toast before landing.
 	set_town_seconds.call(900.0 - float(church.ARCHANGEL_WARN) + 1.0)
+	if scene.boss_fight_on():
+		var earned: float = scene.vigil.earned
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(not church.archangel_warning and earned == scene.vigil.earned, "Church waits and credit stops during the hunt")
+		for hunter in get_tree().get_nodes_in_group("exterminator"):
+			hunter.queue_free()
+		await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var hud: Node = scene.get_node("HUD")
@@ -561,6 +569,13 @@ func check_clock() -> void:
 	d.vigilance = saved_vigilance
 	d.step = saved_step
 	d.dead_count = saved_dead
+	var gate: RefCounted = scene.arrivals
+	gate.last = d.elapsed - 59.9
+	check(not gate.ready("hunt"), "Hold an overdue hunt inside the minute")
+	gate.last = d.elapsed - 60.0
+	check(not gate.ready("elite") and gate.ready("hunt"), "Oldest due first at one minute")
+	gate.waiting.clear()
+	gate.last = -gate.GAP
 	church.next = saved_next
 	church.began = saved_began
 	church.pilgrimages = saved_pilgrimages
@@ -2759,6 +2774,13 @@ func check_fights() -> void:
 		if rid >= 0:
 			test_ids.append(rid)
 	colony.settle()
+	var far := boss_at + Vector3.RIGHT * 18.0
+	boss.defence.step(3.9, colony, boss_at, far, boss.attack_reach())
+	check(not boss.defence.knot.is_finite(), "No defence before four seconds")
+	boss.defence.step(0.1, colony, boss_at, far, boss.attack_reach())
+	check(boss.defence.knot.distance_to(boss_at) < 2.0, "Defend against the nearby knot")
+	boss.defence.step(0.1, colony, boss_at, boss_at, boss.attack_reach())
+	check(not boss.defence.knot.is_finite(), "Lead Rat in reach resets defence")
 	var total_before: int = colony.adult_count + colony.pup_count
 	var ceiling: int = ShrugScript.max_seared(total_before)
 	var inside_before := 0
@@ -4265,6 +4287,8 @@ func exercise() -> void:
 	await wait_seconds(0.4)
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
+	boss.presented.emit()
+	check(not scene.announce.first_arrival(boss.dress_kind()) and scene.snapshot_run().intros.has(boss.dress_kind()), "Only the first entrance earns the page, including across Walk on")
 	var trophy = scene.rites.trophies.back()
 	var held := int(scene.stacks.get(trophy.perk, 0))
 	check(scene.district_def.exterminator_scene != scene.hunters.SCENES[boss.kind], "Alternating hunt")
@@ -4287,7 +4311,9 @@ func exercise() -> void:
 	var boss_toasts_before: int = (drop_hud.get("_toasts") as Array).size()
 	var oath: bool = scene.sources.oath(scene.perks[trophy.perk], scene.patrons)
 	scene._rat.position = trophy.at
-	await wait_seconds(0.25)
+	await wait_seconds(0.35)
+	check(scene._rat.gnawing and scene._rat.is_feeding and not picker.visible and int(scene.stacks.get(trophy.perk, 0)) == held, "Gnaw before Trophy or choice")
+	await wait_seconds(0.8)
 	if oath:
 		check(picker.visible and picker.offers == [scene.perks[trophy.perk]], "See the oath before taking a Trophy")
 		picker.select(trophy.perk)
@@ -4338,8 +4364,16 @@ func exercise() -> void:
 	var hp: float = scene._rat.health
 	var bite: float = scene._colony.bite_chunk
 	scene._chosen("hollow")
-	scene._rat.hit(1)
+	scene._rat.hit(1, Vector3.ZERO, "executioner_arc")
 	check(is_equal_approx(scene._rat.health, hp - 1.5) and is_equal_approx(scene._colony.bite_chunk, bite + 35), "Hollow Fangs: health %.2f -> %.2f, Bite %.2f -> %.2f" % [hp, scene._rat.health, bite, scene._colony.bite_chunk])
+	scene._rat.hit(1, Vector3.ZERO, "net")
+	check(scene._rat.stun_left == 0.0, "Protection blocks the net")
+	scene._rat._invulnerable_left = 0.0
+	scene._rat._bleed(3.0)
+	check(is_equal_approx(scene._rat.health, hp - 2.1) and scene._rat.can_take_hit(), "Bleed adds 40% of the scaled hit without protection")
+	scene._rat.stun(1.0)
+	check(scene.snapshot_run().wounds.stun == 0.8, "Stun capped in the Run snapshot")
+	scene._rat.restore_wounds({})
 	var seen := []
 	scene.awakened.connect(func(kind, title, _text): seen.append([kind, title]))
 	for form: String in ["rat_wheel", "danse"]:
@@ -4664,7 +4698,7 @@ func check_drop_cards() -> void:
 		var toasts_pre_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var cards_pre_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 		lead.position = elite_trophy.at
-		await wait_seconds(0.25)
+		await wait_seconds(1.15)
 		var cards_post_elite: int = (1 if card != null and bool(card.call("is_showing")) else 0) + (int(card.call("queued_count")) if card != null else 0)
 		var toasts_post_elite: int = _pickup_toasts(hud, elite_perk.title)
 		var elite_kind: String = String(card.call("current_kind")) if card != null else ""

@@ -98,7 +98,94 @@ func set_bulk(value: float) -> void:
 		colony.configure_bite(_bite)
 
 
+const MAX_STUN := 0.8
+const STUN_REST := 3.0
+const BLEED_TIME := 3.0
+const BLEED_SHARE := 0.4
+const BLEED_TICKS := 6
+
+var stun_left := 0.0
+var stun_rest := 0.0
+var bleed_ticks := 0
+var bleed_next := 0.0
+var bleed_damage := 0.0
+var gnawing := false
+
+
+func wounds() -> Dictionary:
+	return {"stun": stun_left, "rest": stun_rest, "ticks": bleed_ticks, "next": bleed_next, "damage": bleed_damage}
+
+
+func restore_wounds(data: Dictionary) -> void:
+	stun_left = clampf(data.get("stun", 0.0), 0.0, MAX_STUN)
+	stun_rest = data.get("rest", 0.0)
+	bleed_ticks = data.get("ticks", 0)
+	bleed_next = data.get("next", 0.0)
+	bleed_damage = data.get("damage", 0.0)
+
+
+func begin_gnaw(at: Vector3) -> void:
+	_stop_controls()
+	gnawing = true
+	is_feeding = true
+	var to := (at - position).slide(Vector3.UP)
+	if to.length_squared() > 0.01:
+		_visual.rotation.y = atan2(to.x, to.z)
+	trigger_violent_bite(at, -to)
+	Vfx.play(get_tree(), &"gnawed", at)
+
+
+func _stop_controls() -> void:
+	surging = false
+	wish = Vector3.ZERO
+	velocity = Vector3.ZERO
+	_knock_left = 0.0
+
+
+func stun(seconds: float) -> void:
+	if stun_left > 0.0 or stun_rest > 0.0 or is_dead or is_hidden or god_mode or (movement and movement.untouchable()):
+		return
+	if movement and movement.left > 0.0:
+		movement._finish()
+	stun_left = clampf(seconds, 0.0, MAX_STUN)
+	_stop_controls()
+
+
+func _bleed(delta: float) -> void:
+	if bleed_ticks == 0 or is_dead:
+		return
+	bleed_next -= delta
+	while bleed_ticks > 0 and bleed_next <= 0.00001:
+		bleed_ticks -= 1
+		bleed_next += BLEED_TIME / BLEED_TICKS
+		# The original wound already paid for armour and the Area multiplier.
+		if god_mode or is_hidden or (movement and movement.untouchable()) or leap_left > 0.0:
+			continue
+		health = maxf(0.0, health - bleed_damage)
+		hurt.emit(health)
+		if health <= 0.0:
+			_die()
+			return
+
+
 func _physics_process(delta: float) -> void:
+	_bleed(delta)
+	stun_rest = maxf(0.0, stun_rest - delta)
+	if not is_dead and (stun_left > 0.0 or gnawing):
+		if stun_left > 0.0:
+			stun_left = maxf(0.0, stun_left - delta)
+			if stun_left <= 0.00001:
+				stun_left = 0.0
+				stun_rest = STUN_REST
+		_stop_controls()
+		if movement:
+			movement.cooldown = maxf(0.0, movement.cooldown - delta)
+		_update_invulnerable(delta)
+		_update_surge_ring(delta)
+		_flinch(delta)
+		is_feeding = gnawing
+		_model.gait(&"feed" if gnawing else &"idle")
+		return
 	quiet_time = 0.0 if surging or Input.is_action_pressed("surge") else minf(2.0, quiet_time + delta)
 	burst_left = maxf(0.0, burst_left - delta)
 	if movement and movement.step(delta):
@@ -159,7 +246,26 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "") -> void:
 	wound_origin = origin
 	wound_cause = cause
 	combat()
-	super(damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * area_damage * (1.0 - armour))
+	var wound := damage * (1.0 + 0.65 * pressure) * incoming_damage_scale * area_damage * (1.0 - armour)
+	var survived := health > wound
+	super(wound)
+	if not survived:
+		return
+	match cause:
+		"executioner_arc", "butcher_charge":
+			bleed_ticks = BLEED_TICKS
+			bleed_next = BLEED_TIME / BLEED_TICKS
+			bleed_damage = wound * BLEED_SHARE / BLEED_TICKS
+		"cave_in":
+			stun(0.6)
+		"net":
+			stun(MAX_STUN)
+		"knight_arc":
+			stun(0.5)
+		"axe":
+			knockback(origin, 5.0)
+		"feral_cat":
+			knockback(origin, 2.5)
 	# Endless has no Hide. The shared bot otherwise suppresses Surge after a low-health hit.
 	if bot_mode:
 		_bot_want_hide = false
@@ -171,6 +277,8 @@ func knockback(from: Vector3, strength: float) -> void:
 
 
 func _die() -> void:
+	bleed_ticks = 0
+	stun_left = 0.0
 	var burst_node: Node = get_tree().get_first_node_in_group("rat_burst")
 	if burst_node != null:
 		burst_node.call("burst", global_position, 2.2)

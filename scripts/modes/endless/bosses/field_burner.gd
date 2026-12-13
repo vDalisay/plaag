@@ -89,16 +89,17 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover":
 			enter("walk", 1.45)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 16.0:
+			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
 			var pincer: bool = (beat_count % 2 == 0)
-			if not begin_fire_lines(lead.global_position, pincer, false):
+			if not begin_fire_lines(target_at, pincer, false):
 				enter("walk", 0.7)
 		"mark_line":
 			_ignite_pending_lines()

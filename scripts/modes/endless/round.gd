@@ -49,6 +49,7 @@ var awakened_at := -1.0
 var next_feel := 0
 var arrival_pending := false
 var arrival_large := false
+var arrivals := preload("res://scripts/modes/endless/arrivals.gd").new(self)
 var escort_at := INF
 var sending_escort := false
 var profile_frames := false
@@ -898,12 +899,12 @@ func _process(delta: float) -> void:
 		return
 	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
-	if director.elapsed >= escort_at and first_night == null and not get_tree().has_group("archangel"):
-		escort_at = INF
-		if hunters_out() < 2:
-			sending_escort = true
-			_spawner.spawn_exterminator()
-			sending_escort = false
+	if director.elapsed >= escort_at and first_night == null and arrivals.ready("escort", escort_at):
+		sending_escort = true
+		if _spawner.spawn_exterminator():
+			escort_at = INF
+			arrivals.arrived("escort")
+		sending_escort = false
 	if light_frame and not reinforcement_queue.is_empty():
 		var cell: Vector2i = reinforcement_queue.pop_front()
 		if chunks.has(cell) and not fallen.has(cell):
@@ -1260,7 +1261,7 @@ func _tempt(p: PerkDef) -> void:
 
 func _try_wrath() -> void:
 	var patron := wrath[0]
-	if director.elapsed < float(wrath_due[patron]) or waking or plates.arriving() or boss_fight_on():
+	if director.elapsed < float(wrath_due[patron]) or not arrivals.ready("wrath", wrath_due[patron]) or waking or plates.arriving():
 		return
 	for site in rites.sites:
 		if site.kind == "landmark" and site.sent and site.state == "stands":
@@ -1275,6 +1276,7 @@ func _try_wrath() -> void:
 	wrath_boss.title = "The " + patron
 	wrath_boss.position = wrath_boss.Cast.reachable(self, _rat.position, PI, 8.0)
 	add_child(wrath_boss)
+	arrivals.arrived("wrath")
 	wrath_boss.infection.died.connect(_wrath_beaten.bind(patron), CONNECT_ONE_SHOT)
 	wrath_boss.beaten.connect(wrath_boss.queue_free, CONNECT_ONE_SHOT)
 	var line: String = wrath_boss.title + " turns on you"
@@ -1313,6 +1315,8 @@ func renounce(patron: String) -> bool:
 	effects.arms.forget(form)
 	missed_legendary.erase("manifest_" + form)
 	patrons.erase(patron)
+	if not wrath.is_empty() and wrath[0] == patron:
+		arrivals.waiting.erase("wrath")
 	wrath.erase(patron)
 	wrath_due.erase(patron)
 	if patron == "Great Crow":
@@ -1419,6 +1423,8 @@ func snapshot_run() -> Dictionary:
 			order_out.append(pid)
 	return {
 		"elapsed": director.elapsed,
+		"last_arrival": arrivals.last, "intros": announce.seen.duplicate(),
+		"wounds": _rat.wounds(),
 		"pestilence": director.pestilence,
 		"bones": director.bones,
 		"dead_count": director.dead_count,
@@ -1499,6 +1505,9 @@ func snapshot_run() -> Dictionary:
 func _restore_run(data: Dictionary) -> void:
 	_restoring = true
 	director.elapsed = float(data.get("elapsed", 0.0))
+	arrivals.last = float(data.get("last_arrival", -arrivals.GAP))
+	announce.seen = data.get("intros", {}).duplicate()
+	_rat.restore_wounds(data.get("wounds", {}))
 	var start_v := 0.0
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--vigilance="):

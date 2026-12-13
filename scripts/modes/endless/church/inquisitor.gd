@@ -4,6 +4,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## breaks when it is outrun, or when its links are bitten through; then he is on
 ## his knees, and only then is he open. Halberdiers walk with him.
 
+const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd")
 const BIG := 3.1                # a boss at the Church's usual 55-70 m view (8-14 % of its height)
 const PACE := 2.9
 const ARM := 9.5                # of a burning cross
@@ -88,7 +89,7 @@ func step(delta: float) -> void:
 	_hit = maxf(0.0, _hit - delta)
 	keep_up()
 	_step_crosses(delta)
-	var off := to_lead()
+	var off := to_lead() if state == HAUL else attack_point() - position
 	var face := atan2(off.x, off.z)
 	left -= delta
 	match state:
@@ -104,7 +105,7 @@ func step(delta: float) -> void:
 				him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
 			if great != null and great.ready():
 				_begin_great()
-			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < 13.5:
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < attack_reach():
 				turns += 1
 				if turns % 3 == 0:
 					_aim_chain()
@@ -118,7 +119,7 @@ func step(delta: float) -> void:
 			if left > CAST_LOCK / haste():
 				aim = aim.lerp(off.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
 			him.yaw = lerp_angle(him.yaw, atan2(aim.x, aim.z), 1.0 - exp(-12.0 * delta))
-			lane.put(position + aim * 1.2, aim, Vector2(LENGTH, 0.75))
+			lane.put(position + aim * 0.6, aim, Vector2(LENGTH, 0.85))
 			lane.warn(1.0 - left / ((CAST_AIM + CAST_LOCK) / haste()))
 			danger_lane(position + aim, aim, LENGTH, 0.8, maxf(0.05, left))
 			if left <= 0.0:
@@ -152,7 +153,7 @@ func step(delta: float) -> void:
 func _raise() -> void:
 	state = RAISE
 	left = CROSS_WARN / haste()
-	var ahead: Vector3 = lead.global_position + (lead.velocity as Vector3).limit_length(6.0) * 0.5
+	var ahead := defence.target(lead.global_position + (lead.velocity as Vector3).limit_length(6.0) * 0.5)
 	var refuge := raid.Cast.reachable(game, lead.global_position, clock, minf(4.0, left * lead.max_speed * 0.75))
 	var many := 1 + int(him.infection.value >= 50.0 or pilgrimage > 0)
 	for k in many:
@@ -171,7 +172,7 @@ func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3) -> void:
 		c.at = refuge + (c.dir + side) * (HALF + 0.8)
 	c.wait = when
 	c.t = when
-	c.patch = light.open(Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
+	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
 	crosses.append(c)
 
 
@@ -216,14 +217,14 @@ func _cross_zones(c: Cross, when: float) -> void:
 
 func _begin_great() -> void:
 	var vel: Vector3 = lead.velocity as Vector3
-	var center := Vector3(lead.global_position.x, 0.0, lead.global_position.z) + Vector3(vel.x, 0.0, vel.z).limit_length(4.0) * 0.35
+	var center := defence.target(Vector3(lead.global_position.x, 0.0, lead.global_position.z) + Vector3(vel.x, 0.0, vel.z).limit_length(4.0) * 0.35)
 	if great == null or not great.begin_charge(center, GREAT_BURN):
 		return
 	state = GREAT
 	_great_at = great.origin
 	var turn := 0.0 if (great.casts % 2 == 1) else PI * 0.25
 	_great_dir = Vector3(cos(turn), 0.0, sin(turn))
-	_great_patch = light.open(Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), 4)
+	_great_patch = PrintedMark.new(self, Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF))
 	_great_patch.warn(0.0)
 
 
@@ -307,8 +308,8 @@ func _in_lane(p: Vector3) -> bool:
 func _aim_chain() -> void:
 	state = CASTING
 	left = (CAST_AIM + CAST_LOCK) / haste()
-	aim = to_lead().normalized()
-	lane = light.open(Light.LANE, position, aim, Vector2(LENGTH, 0.75))
+	aim = (attack_point() - position).normalized()
+	lane = PrintedMark.new(self, Light.LANE, position + aim * 0.6, aim, Vector2(LENGTH, 0.85))
 
 
 func _throw() -> void:
@@ -333,7 +334,7 @@ func _throw() -> void:
 	end = lead.global_position
 	lead.hit(0.5, global_position, "chain")
 	GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
-	pyre = light.open(Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
+	pyre = PrintedMark.new(self, Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
 	for k in LINKS:
 		var s := Soul.new("link", 42.0 / haste())
 		s.infection.cleanse_rate = 4.0

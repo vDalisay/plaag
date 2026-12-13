@@ -40,6 +40,7 @@ const WORD_RIM := 21.0
 signal done
 
 var game: Node
+var seen := {}  # One page per print across the Run, including sealed versions.
 var calm := false
 ## For a film: the clock is set from outside and the page never ends by itself.
 var held := -1.0
@@ -91,12 +92,19 @@ static func wanted() -> bool:
 	return DisplayServer.get_name() != "headless" and settings != null and bool(settings.get("boss_announcements"))
 
 
+func first_arrival(plate: String) -> bool:
+	if seen.has(plate):
+		return false
+	seen[plate] = true
+	return true
+
+
 ## `boss` is here; `card` is what is shown instead where announcements are off.
 func arrive(kind: String, title: String, boss: Node3D, card: Callable) -> void:
 	# A sealed End boss shares its Church print. Keep its actual key in the
 	# queue so the check for a defeated or departed actor uses the live fight.
 	var plate := kind.trim_suffix("_end")
-	if not wanted() or not PLATES.has(plate) or get_tree().get_first_node_in_group("endless_flow_check"):
+	if not first_arrival(plate) or not wanted() or not PLATES.has(plate) or get_tree().get_first_node_in_group("endless_flow_check"):
 		card.call()
 		return
 	_due.append({"kind": kind, "plate": plate, "title": title, "boss": weakref(boss), "card": card, "waited": 0.0})

@@ -36,11 +36,12 @@ func _build() -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "bow":
 			enter("walk", 1.65)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 14:
+			if flat_dist(global_position, target_at) > 14:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
@@ -48,7 +49,7 @@ func advance(lead: Node3D) -> void:
 				1, 3:
 					var runner := lead as CharacterBody3D
 					_second_dose = beat_count % 4 == 3
-					begin_flask(lead.global_position + runner.velocity * 0.38)
+					begin_flask(defence.target(lead.global_position + runner.velocity * 0.38))
 				0:
 					enter("vapour", 2.0)
 					circle(global_position, PURGE_RADIUS)
@@ -59,7 +60,7 @@ func advance(lead: Node3D) -> void:
 			if _second_dose:
 				# A second dose cuts off the escape path, with its own full tell.
 				_second_dose = false
-				begin_flask(lead.global_position + (lead as CharacterBody3D).velocity * 0.32)
+				begin_flask(defence.target(lead.global_position + (lead as CharacterBody3D).velocity * 0.32))
 			else:
 				enter("bow", 1.75, true)
 		"vapour":

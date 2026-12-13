@@ -95,11 +95,12 @@ func pose_action() -> String:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "tie", "recover":
 			enter("walk", 1.35)
 		"walk":
-			var dist: float = flat_dist(global_position, lead.global_position)
+			var dist: float = flat_dist(global_position, target_at)
 			var reach: float = swing_reach()
 			if dist > maxf(9.5, reach + 3.0):
 				enter("walk", 0.45)
@@ -108,10 +109,10 @@ func advance(lead: Node3D) -> void:
 			var has_followers: bool = colony != null and colony.sim != null and colony.sim.rat_count() > 0
 			var wants_snatch: bool = has_followers and knot_size() < MAX_KNOT_RATS and (knot_size() < 2 or beat_count % 2 == 1)
 			if wants_snatch:
-				var spot: Vector3 = _pick_snatch_spot(lead.global_position)
+				var spot: Vector3 = target_at if defence.knot.is_finite() else _pick_snatch_spot(target_at)
 				begin_snatch_mark(spot)
 			else:
-				begin_swing_mark(lead.global_position, false)
+				begin_swing_mark(target_at, false)
 		"mark_snatch":
 			_land_snatch()
 		"mark_swing":

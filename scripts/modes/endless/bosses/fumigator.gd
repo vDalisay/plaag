@@ -115,21 +115,22 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover":
 			enter("walk", 1.55)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 15.0:
+			if flat_dist(global_position, target_at) > 15.0:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
 			if beat_count % 3 == 2:
-				aim(lead.global_position)
+				aim(target_at)
 				enter("prime", CLOUD_WARN)
 				circle(global_position, CLOUD_RADIUS)
 				return
 			var count: int = 2 if beat_count % 3 == 0 else 1
-			begin_pot_mark(lead.global_position, count)
+			begin_pot_mark(target_at, count)
 		"prime":
 			var at := zone.danger_center
 			enter("fumigate", CLOUD_LIFE)

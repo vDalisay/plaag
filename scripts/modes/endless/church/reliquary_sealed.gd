@@ -323,7 +323,7 @@ func _open_ward1_arms() -> void:
 	b.reach = reach
 	b.hole = WARD1_HOLE
 	# Lead Rat starts in the dark between two arms.
-	b.angle = _lead_angle(position) + PI / float(WARD1_ARMS)
+	b.angle = _lead_angle(position) + (0.0 if defence.knot.is_finite() else PI / float(WARD1_ARMS))
 	b.spin = spin * (WARD1_TURN + WARD1_TURN_STEP * float(bearers_bitten)) * haste()
 	b.reverse = false
 	var cone := light.open(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)
@@ -371,7 +371,7 @@ func _cast_seal_rays() -> void:
 	b.at = ring_at
 	b.half = RAY_HALF
 	var lead_a := _lead_angle(ring_at)
-	var target_at: Vector3 = lead.global_position
+	var target_at := attack_point()
 	target_at.y = 0.0
 	for k in RAY_COUNT:
 		var a := lead_a + (float(k) - 1.0) * (TAU / float(RAY_COUNT)) + dice.randf_range(-0.18, 0.18)
@@ -535,7 +535,7 @@ func _open_ward2_arms() -> void:
 	b.half = arm_half
 	b.reach = ring_r
 	b.hole = WARD2_HOLE
-	b.angle = _lead_angle(ring_at) + PI / float(WARD2_ARMS)
+	b.angle = _lead_angle(ring_at) + (0.0 if defence.knot.is_finite() else PI / float(WARD2_ARMS))
 	b.spin = spin * WARD2_TURN * haste()
 	b.reverse = true
 	var cone := light.open(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)

@@ -73,6 +73,7 @@ var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
 var shrug := Shrug.new()
 var great: GreatBlow = null
 var church: Node
+var defence := preload("res://scripts/modes/endless/defence.gd").new()
 var game: Node
 var crowd: Node
 var colony: Node
@@ -187,6 +188,7 @@ func tick(delta: float) -> void:
 			souls.remove_at(i)
 	if over or not raid.tick(delta):
 		if not over:
+			defence.step(delta, colony, position, lead.global_position, attack_reach())
 			shrug.tick(delta)
 			if great != null:
 				great.sync_timers(delta)
@@ -345,6 +347,16 @@ func along(from: Vector3) -> Vector3:
 		dir.y = 0.0
 		dir = dir.normalized() if dir.length_squared() > 0.01 else Vector3.ZERO
 	return dir
+
+
+## Sealed foes can reach across the arena. Use the same engagement
+## distance as the street Inquisitor for their aimed attacks.
+func attack_reach() -> float:
+	return 13.5
+
+
+func attack_point() -> Vector3:
+	return defence.target(lead.global_position)
 
 
 func to_lead() -> Vector3:

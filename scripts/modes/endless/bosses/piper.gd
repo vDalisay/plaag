@@ -71,12 +71,13 @@ func time_until_impact() -> float:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "walk":
-			if flat_dist(global_position, lead.global_position) > 16:
+			if flat_dist(global_position, target_at) > 16:
 				enter("walk", 0.6)
 				return
-			aim(lead.global_position)
+			aim(target_at)
 			music_from = flat(global_position)
 			tune_dir = heading
 			width = 1.0 + dancers.size() * 0.055

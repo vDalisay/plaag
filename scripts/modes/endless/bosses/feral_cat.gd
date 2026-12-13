@@ -245,6 +245,11 @@ func _step_spring(delta: float) -> void:
 func _land_pounce() -> void:
 	_clear_pounce_mark()
 	var sim: ColonySim = colony.sim if colony != null else null
+	var lead := _lead_rat()
+	# With followers present the cat still takes its prey, but a Lead Rat
+	# under the landing gets knocked aside too. Only a solo pounce wounds.
+	if lead and sim and sim.rat_count() > 0 and lead.can_take_hit() and DangerZone.circle_contains(_pounce_spot, POUNCE_RADIUS, lead.global_position):
+		lead.knockback(_spring_from, 2.5)
 	var caught_id := -1
 	if sim != null and sim.rat_count() > 0:
 		var catch_r2: float = CATCH_RADIUS * CATCH_RADIUS
@@ -288,13 +293,12 @@ func _land_pounce() -> void:
 		mode = Mode.CARRY
 		return
 	# Solo Lead Rat fallback if no Followers exist.
-	var lead := _lead_rat()
 	if (sim == null or sim.rat_count() == 0) and lead != null:
 		var lp: Vector3 = lead.global_position
 		var dx: float = lp.x - _pounce_spot.x
 		var dz: float = lp.z - _pounce_spot.z
 		if dx * dx + dz * dz <= POUNCE_RADIUS * POUNCE_RADIUS:
-			lead.call("hit", 1.0, _pounce_spot, "feral_cat")
+			lead.call("hit", 1.0, _spring_from, "feral_cat")
 	mode = Mode.PAUSE
 	_pause_left = PAUSE_TIME
 

@@ -505,7 +505,7 @@ func _cast_done() -> void:
 
 
 func _lead_angle(from := Vector3.INF) -> float:
-	var off: Vector3 = lead.global_position - (position if from == Vector3.INF else from)
+	var off := attack_point() - (position if from == Vector3.INF else from)
 	return atan2(off.z, off.x)
 
 
@@ -515,7 +515,7 @@ func _dir(a: float) -> Vector3:
 
 ## Where the Lead Rat will be, a little on.
 func _lead_soon(t: float) -> Vector3:
-	var at: Vector3 = lead.global_position + (lead.velocity as Vector3).limit_length(7.0) * t * 0.5
+	var at := defence.target(lead.global_position + (lead.velocity as Vector3).limit_length(7.0) * t * 0.5)
 	at.y = 0.0
 	return at
 

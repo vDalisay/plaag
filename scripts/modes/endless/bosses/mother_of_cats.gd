@@ -73,11 +73,12 @@ func pose_action() -> String:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover":
 			enter("walk", 1.5)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 16.0:
+			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
@@ -86,7 +87,7 @@ func advance(lead: Node3D) -> void:
 			if room <= 0:
 				enter("recover", 1.4, true)
 				return
-			aim(lead.global_position)
+			aim(target_at)
 			begin_skirt_pour(mini(want, room), false)
 		"mark_pour":
 			_release_pending_pour()

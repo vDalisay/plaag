@@ -92,24 +92,25 @@ func travel(delta: float, lead: Node3D) -> void:
 
 
 func advance(lead: Node3D) -> void:
+	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover":
 			enter("walk", 1.55)
 		"walk":
-			if flat_dist(global_position, lead.global_position) > 16.0:
+			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
 			beat_count += 1
 			# If a moored boat has rats aboard, prioritise setting it alight.
-			var target_boat: Dictionary = find_target_boat(lead.global_position, true)
-			if not target_boat.is_empty():
+			var target_boat: Dictionary = find_target_boat(target_at, true)
+			if not defence.knot.is_finite() and not target_boat.is_empty():
 				if begin_burn_boat(target_boat):
 					return
-			var pen_target: Vector3 = _pick_swarm_focus(lead.global_position)
+			var pen_target: Vector3 = target_at if defence.knot.is_finite() else _pick_swarm_focus(target_at)
 			if begin_pen_mark(pen_target, lead.global_position, false):
 				return
 			# Fallback: if no pen could safely close, ignite a nearby boat if any stands.
-			var any_boat: Dictionary = find_target_boat(lead.global_position, false)
+			var any_boat: Dictionary = find_target_boat(target_at, false)
 			if not any_boat.is_empty() and begin_burn_boat(any_boat):
 				return
 			enter("walk", 0.8)
@@ -498,6 +499,10 @@ func _finish_pending_pens(ward_only := false) -> void:
 		pending_pens.remove_at(i)
 		var spec: Dictionary = m["spec"] as Dictionary
 		_dispose_pending_pen(m)
+		# The warned chains catch it here, even if the walls must go elsewhere
+		# to keep a way out. The pen has no direct damage.
+		if lead and lead.can_take_hit() and point_in_pen(lead_pos, spec, CHAIN_BLOCK_HALF):
+			lead.stun(0.6)
 		# Re-check pocket safety right as the chain closes (Lead Rat may have stepped inside).
 		if not can_place_pen(spec, lead_pos):
 			var fallback: Dictionary = choose_safe_pen(spec["center"] as Vector3, lead_pos)

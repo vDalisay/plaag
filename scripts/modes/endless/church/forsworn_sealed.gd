@@ -618,7 +618,7 @@ func _begin_pattern() -> void:
 func _start_drag(warn: float) -> void:
 	act = "drag"
 	var from := _inside(position, 2.0)
-	var here := _flat(lead.global_position)
+	var here := _flat(attack_point())
 	var u := here - from
 	u = u.normalized() if u.length() > 1.0 else _dir(_lead_angle(ring_at) + PI)
 	var span := maxf(2.0, _to_ring_edge(from, u, ring_r - 1.2))
@@ -671,7 +671,7 @@ func _cut_lane(at: Vector3, a: float, warn: float, index: int) -> Blow:
 ## to the hooks. Raised again, the saltire follows.
 func _plant(saltire: bool) -> void:
 	act = "plant"
-	var here := _flat(lead.global_position)
+	var here := _flat(attack_point())
 	var off := here - _flat(position)
 	var ahead := off.normalized() if off.length() > 0.5 else _dir(_lead_angle(ring_at))
 	var at := _inside(_flat(position) + ahead * PLANT_AHEAD, ring_r - PLANT_MOST)
@@ -747,7 +747,7 @@ func _hoist() -> void:
 ## The tree lets down nooses: on the Lead Rat, on the Colony's middle and on the
 ## stake most bitten, and one more for each rope bitten through.
 func _nooses() -> void:
-	var here := _flat(lead.global_position)
+	var here := _flat(attack_point())
 	var spots: Array[Vector3] = []
 	spots.append(here)
 	spots.append(_colony_middle(here))
