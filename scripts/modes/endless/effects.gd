@@ -96,9 +96,9 @@ func apply_nest_start() -> void:
 	if Nest.rank("running_feed") > 0:
 		lead.feed_on_touch = true
 
-func deepen_miasma(stack: int) -> void:
+func deepen_miasma(stack: int, change := 1.0) -> void:
 	if stack > 1:
-		apply({"miasma_radius": 0.5, "miasma_strength": 2, "miasma_interval":-0.10})
+		apply({"miasma_radius": 0.5 * change, "miasma_strength": 2 * change, "miasma_interval": -0.10 * change})
 
 func amount(key: String) -> float:
 	return float(totals.get(key, 0))
@@ -107,7 +107,8 @@ func apply(changes: Dictionary) -> void:
 	for key in changes:
 		var n := float(changes[key])
 		totals[key] = amount(key) + n
-		arms.gain(key)
+		if n > 0.0:
+			arms.gain(key)
 		match key:
 			"glass":
 				lead.health = minf(1, lead.health)
@@ -129,7 +130,8 @@ func apply(changes: Dictionary) -> void:
 				for id in sim.rat_ids():
 					if sim.rat_is_pup(id) == (key == "pup_health"):
 						sim.set_rat_hp(id, sim.rat_hp(id) + n)
-			"miasma_unlocked", "feed_on_touch": lead.set(key, true)
+			"miasma_unlocked": lead.miasma_unlocked = amount(key) > 0
+			"feed_on_touch": lead.feed_on_touch = true
 			"miasma_radius", "miasma_strength": lead.set(key, lead.get(key) + n)
 			"miasma_interval": lead.miasma_interval = maxf(0.35, lead.miasma_interval + n)
 			"pup_maturity":
@@ -186,7 +188,7 @@ func _bite(target: Node3D, chunk: float) -> void:
 		if bite_counter >= 18 / amount("tide"):
 			bite_counter = 0
 			if colony.spawn_adult_at(target.position) >= 0 and amount("jaw"):
-				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true})
+				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true, "form": "rat_wheel"})
 
 func _queue_area(area: Dictionary) -> void:
 	# Delayed death bursts inherit their source, even across a one-second tick.
@@ -226,7 +228,7 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		# Queue bursts so neighbouring deaths cannot recurse inside a Bite.
 		var orchard := amount("orchard") > 0
 		_queue_area({"pos": pos, "radius": 2.0 + amount("burst"), "power": amount("burst_power"),
-			"burst": true, "life": 3 if orchard else 1, "spread": 1 if orchard else 0, "cloud": orchard})
+			"burst": true, "life": 3 if orchard else 1, "spread": 1 if orchard else 0, "cloud": orchard, "form": "great_bubo"})
 
 ## A Chain of deaths reached a tier: births, and the weapons keep a little of it.
 func chain_tier(tier: int, first: bool) -> void:
@@ -412,7 +414,7 @@ func _physics_process(delta: float) -> void:
 	if director.elapsed < round_node.RIPE_SECONDS + 1.0:
 		apply({})
 	if amount("echo") and ticks % 2 == 0:
-		_queue_area({"pos": lead.position, "radius": 5, "power": 28, "life": 3, "cloud": true, "mend": true})
+		_queue_area({"pos": lead.position, "radius": 5, "power": 28, "life": 3, "cloud": true, "mend": true, "form": "drowned"})
 	lead.health = minf(lead.max_health, lead.health + 0.14 * amount("regen"))
 	# The Nest's Recovery: a whole wound closes after its seconds spent wounded.
 	if recovery > 0.0:

@@ -251,6 +251,15 @@ func _draw_cart(cart: Cart) -> void:
 
 
 # ------------------------------------------------------------------ Quarantine
+func unboard() -> void:
+	for b in boarded:
+		if is_instance_valid(b.house):
+			b.house.remove_meta("boarded")
+			if is_instance_valid(b.house.visual):
+				b.house.visual.rotation.z = 0.0
+	boarded.clear()
+
+
 func _quarantine(delta: float) -> void:
 	_board_left -= delta
 	if _board_left <= 0.0:

@@ -195,7 +195,7 @@ To make an **Abomination** a **Patron** by taking its first blue **Perk** while 
 _Avoid_: Pledge, commit, worship
 
 **Manifest**:
-An **Abomination** taking form in the street for the rest of a **Run**, by its legendary **Perk**. Each **Patron** can manifest, and so can a third Abomination climbed through **Temptations**.
+An **Abomination** taking form in the street through its legendary **Perk**. Each **Patron** can manifest, and so can a third Abomination climbed through **Temptations**. The form stays for the **Run** unless its Patron turns against the **Colony** or the player **Renounces** it.
 _Avoid_: Awaken, transform, evolve
 
 **Temptation**:
@@ -203,11 +203,11 @@ A **Perk** of an **Abomination** that is not one of the player's **Patrons**, on
 _Avoid_: Heresy, off-path Perk
 
 **Wrath**:
-A **Patron** turned against the player by a **Temptation**. It comes for the **Lead Rat** as its own **Abomination**, and its **Perks** sleep until it is killed.
+A **Patron** turned against the player by a **Temptation**. After twenty seconds it comes for the **Lead Rat** as its own **Abomination**, waiting for a free street if needed. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**.
 _Avoid_: Anger, jealousy, betrayal
 
 **Renounce**:
-To give up a **Patron** at a **Rat Altar**: its **Perks** burn and its place is free.
+To give up a **Patron** at a **Rat Altar**. Its **Perks** burn, its form leaves even in **Wrath**, and its place is free for a new oath.
 _Avoid_: Abandon, unswear
 
 **Bone Wyrm**:

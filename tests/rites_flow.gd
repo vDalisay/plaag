@@ -16,6 +16,9 @@ func exercise(host: Node) -> void:
 	game.next_hand = INF
 	game._spawner.set_physics_process(false)
 	game._spawner.set_process(false)
+	if "--wrath-check" in OS.get_cmdline_user_args():
+		await wrath()
+		return
 	if "--trade-check" in OS.get_cmdline_user_args():
 		await payment()
 		return
@@ -65,6 +68,106 @@ func exercise(host: Node) -> void:
 func frames(n: int) -> void:
 	for i in n:
 		await test.get_tree().physics_frame
+
+
+## One transaction repeated with each Patron. Choose a draft roll that turns
+## only the first. Shorten repeat waits and start the final Bite near 100%.
+func wrath() -> void:
+	move.offered = true
+	game.church.next = game.church.ORDER.size()
+	game.vigil.on = false
+	game.crowd.set_physics_process(false)
+	lead.god_mode = true
+	var camera := game.get_viewport().get_camera_3d()
+	camera.least_view = 24.0
+	var square: Vector3 = game.squares.take(game)
+	var gods: Array = game.Abominations.OFFERED.keys()
+	for i in gods.size():
+		lead.position = square
+		lead.velocity = Vector3.ZERO
+		camera.snap()
+		await frames(45)
+		var patron: String = gods[i]
+		var form: String = game.Abominations.OFFERED[patron]
+		var kit: Array = game.sources.sample(form)
+		var next: Array = game.sources.sample(game.Abominations.OFFERED[gods[(i + 1) % gods.size()]])
+		var bait: String = game.sources.mark(gods[(i + 2) % gods.size()])
+		for id in kit + next.slice(0, 2):
+			if not game.stacks.has(id):
+				game.grant_perk(id)
+		if i == 1:
+			test.check(game.patrons == [patron, gods[2]], "The next blue Perk swore a new oath after the Rat Altar")
+		var effect: String = game.perks[kit[0]].effects.keys()[0]
+		var took: float = game.director.elapsed
+		var chance: float = game.sources.wrath_chance(game.perks[bait])
+		for attempt in 1024:
+			game.draft_dice.state = dice.state
+			if dice.randf() < chance and dice.randf() >= chance:
+				break
+		game.grant_perk(bait)
+		test.check(game.wrath == [patron] and form in game.forms and game.effects.amount(effect) > 0, patron + " in Wrath, still fighting for the Colony")
+		if i or "--film-check" in OS.get_cmdline_user_args():
+			game.director.elapsed += 19.5
+		for tick in 1320:
+			if game.wrath_boss:
+				break
+			await frames(1)
+		var boss: Node = game.wrath_boss
+		var wait: float = game.director.elapsed - took
+		test.check(boss != null and boss.kind == form and wait >= 20.0 and wait < 20.2 and form not in game.forms and game.effects.amount(effect) == 0, patron + " turns, Perks sleep")
+		if not boss:
+			return
+		var tell := 1.06 if form in ["great_crow", "great_bubo"] else 0.42
+		for tick in 540:
+			if boss.zone and boss.remaining < tell:
+				break
+			await frames(1)
+		test.check(boss.zone != null and boss.zone.danger_contains(lead.position), patron + " warns the Lead Rat")
+		await test.capture_frame("wrath_" + form)
+		lead.health = lead.max_health
+		var before: float = lead.health
+		lead.god_mode = false
+		lead._invulnerable_left = 0.0
+		await frames(125)
+		lead.god_mode = true
+		test.check(lead.health < before, patron + " hits a stationary Lead Rat")
+		print("BLOW ", form, " wound=", lead.wound_cause, " loss=", before - lead.health, " Infection=", boss.infection.value)
+		if i == 0 and "--film-check" in OS.get_cmdline_user_args():
+			game.picker.present([game.perks.lash, game.perks.crow_call, game.perks.pox], game.stacks, "Blight", 0, 0, game.recipes, game.perks)
+			await test.wait_seconds(0.9)
+			await test.capture_frame("sleeping")
+			game.picker.select("")
+			await test.wait_seconds(0.8)
+		boss.infection._set_value(99.6)
+		boss.infection.bite(120.0, 0.5)
+		await frames(42)
+		var t: RefCounted = null if game.rites.trophies.is_empty() else game.rites.trophies.back()
+		test.check(game.wrath.is_empty() and form in game.forms and game.effects.amount(effect) > 0 and t and game.perks[t.perk].source == patron, patron + " falls, returns and drops its Trophy")
+		if not t:
+			return
+		var held := int(game.stacks.get(t.perk, 0))
+		lead.position = t.at
+		await frames(10)
+		test.check(int(game.stacks.get(t.perk, 0)) == held + 1, "Took " + t.perk)
+		print("WRATH ", form, " bait=", bait, " delay=", snappedf(wait, 0.01), " Trophy=", t.perk)
+		if i == 0:
+			var altar := await stage("altar")
+			if not altar:
+				return
+			street(altar, Vector3.BACK * 3.2)
+			camera.snap()
+			Input.action_press("door")
+			await frames(60)
+			Input.action_release("door")
+			await test.wait_seconds(0.9)
+			await test.capture_frame("renounce")
+			game.picker.select("renounce_" + form)
+			game.picker.select("renounce_" + form)
+			await test.wait_seconds(1.0)
+			square = game.squares.take(game)
+		else:
+			game.renounce(patron)
+		test.check(not game.sources.count.has(patron) and form not in game.forms and game.patrons == [gods[(i + 1) % gods.size()]], "Renounced " + patron)
 
 ## Reproduce the playtest-three reference separately from the continuous gate stress course.
 ## Two ten-second squares, a settled 45 m view and a half-second population top-up.

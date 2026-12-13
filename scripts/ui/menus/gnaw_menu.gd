@@ -493,11 +493,11 @@ func _open_expanded(i: int) -> void:
 	_expanded_id = id
 	_expanded_opened_frame = Engine.get_process_frames()
 	_expanded_awake = _run_game != null and _run_game.get("sources") != null and _run_game.sources.upgrades.has(id)
-	var key := "%s#%d" % [id, have]
+	var info := _leaf_info(id, have)
+	var key := "%s#%d#%s" % [id, have, info.awakens]
 	_expanded_tex = _expanded_cache.get(key) as ImageTexture
 	_wait_expanded_task()
 	if _expanded_tex == null and DisplayServer.get_name() != "headless" and is_inside_tree():
-		var info := _leaf_info(id, have)
 		var perk: PerkDef = info["perk"]
 		Emblems.prime(perk.title + Emblems.short_text(perk) + String(info.get("awakens", "")))
 		var k := clampf(size.y / 720.0, 0.5, 2.0)
@@ -562,7 +562,8 @@ func _leaf_info(id: String, have: int) -> Dictionary:
 		"inspect": true,
 	}
 	if _run_game != null and _run_game.get("sources") != null and not _run_game.sources.active(id):
-		info.awakens = "Dormant"
+		info.asleep = _run_game.sources.sleeping == perk.source
+		info.awakens = "Asleep" if info.asleep else "Dormant"
 	return info
 
 
@@ -575,7 +576,9 @@ func _perk_notes(id: String) -> Array:
 	if _run_game != null and _run_game.get("sources") != null:
 		var sources: RefCounted = _run_game.sources
 		var text: String = sources.describe(perk, _stacks, false)
-		if not sources.active(id):
+		if sources.sleeping == perk.source:
+			text = "Asleep until the " + perk.source + " falls"
+		elif not sources.active(id):
 			text = "Dormant  ·  Restore " + _perks[perk.prerequisite].title
 		elif id == sources.FORK:
 			text = "Sky Swarm  ·  8 divers" if _run_game.crow_branch == "sky" else "Dive-bombers  ·  4 birds"

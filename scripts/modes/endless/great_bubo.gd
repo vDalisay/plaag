@@ -45,12 +45,14 @@ var _root_left := 0.0
 var _roof_left := 1.5
 
 
-func _init(owner: Node) -> void:
+func _init(owner: Node, plant := true) -> void:
 	titan = owner
 	arms = titan.arms
 	scene = titan.scene
 	lead = titan.lead
 	pox = arms.pox
+	if not plant:
+		return
 	pox.bubo = self
 	_plant()
 	pox.rewrite()

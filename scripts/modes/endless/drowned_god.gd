@@ -78,6 +78,25 @@ func _init(owner: Node) -> void:
 	_pools.append({"at": lead.position, "r": 0.6, "want": FLOOD[0], "pace": 6.0})
 
 
+func leave() -> void:
+	arms.tree_exiting.disconnect(_let_go)
+	for g in cult + _going:
+		Grabs.free_person(g.who)
+	for p in scene.crowd.people:
+		if _wade.has(p.get_instance_id()) and not p.held:
+			p.position.y = 0.0
+	for great in limbs:
+		if is_instance_valid(great.house) and great.house.has_meta("wrapped"):
+			great.house.remove_meta("wrapped")
+			if is_instance_valid(great.house.visual):
+				great.house.visual.position = great._rest
+				great.house.visual.rotation = great._turn
+		great.end()
+	_let_go()
+	if deep:
+		deep.flood(lead.position, PackedVector3Array(), PackedVector4Array(), PackedVector4Array(), PackedVector4Array())
+
+
 ## The limbs hold the god that holds them.
 func _let_go() -> void:
 	for great in limbs:

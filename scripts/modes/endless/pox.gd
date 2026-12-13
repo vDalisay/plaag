@@ -462,7 +462,15 @@ func _draw() -> void:
 func close() -> void:
 	for s: Sore in sores + husks:
 		s.links.clear()
-	veins.clear()
+		if is_instance_valid(s.house) and s.house.has_meta("bubo"):
+			s.house.remove_meta("bubo")
+			if is_instance_valid(s.house.visual):
+				s.house.visual.scale = Vector3.ONE
+	for v in veins:
+		v.until = clock
+	_prune()
+	sores.clear()
+	husks.clear()
 	if bubo:
 		bubo.heart.links.clear()
 	bubo = null
