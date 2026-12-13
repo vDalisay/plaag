@@ -153,7 +153,7 @@ class Band extends RefCounted:
 	var weight_on := 0.0
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
-	var last_contact := -1     # count each follower once across overlapping ranks
+	var reach_squared := 0.0
 	var bearer: Node3D         # who carries its Standard, Tier 3 and up
 	var style := ""
 	var plated := false
@@ -1412,7 +1412,6 @@ func _look(delta: float) -> void:
 		band.breakable = band.tier > 0 and colony_weight >= band.break_line
 		band.rats_on = 0
 		band.weight_on = 0.0
-		band.last_contact = -1
 		band.adults_on.clear()
 		band.middle = Vector3.ZERO
 		band.bitten = 0
@@ -1464,7 +1463,12 @@ func _look(delta: float) -> void:
 
 
 func _contact_reach(p: Person) -> float:
-	return HarbourFolk.PIKE_SWING_REACH if harbour and HarbourFolk.is_watch(p) else CONTACT
+	if harbour:
+		if HarbourFolk.is_sailor(p):
+			return HarbourFolk.BOATHOOK_HOOK_REACH
+		if HarbourFolk.is_watch(p):
+			return HarbourFolk.PIKE_SWING_REACH
+	return CONTACT
 
 
 ## The native follower hash cheaply rejects empty stretches of street. Mark the
@@ -1474,12 +1478,16 @@ func _mark_contact(cells: Dictionary, p: Person) -> void:
 	var at := p.position
 	if effects.arms.giants.beasts.is_empty() and not colony.sim.nearest_follower(at, reach).is_finite():
 		return
+	# All fighters of a Band have the same reach. Keep their positions together
+	# so a rat in overlapping ranks needs only the nearest fighter of each Band.
+	var band: Band = p.band
+	band.reach_squared = reach * reach
 	for x in range(floori((at.x - reach) / CONTACT_CELL), floori((at.x + reach) / CONTACT_CELL) + 1):
 		for z in range(floori((at.z - reach) / CONTACT_CELL), floori((at.z + reach) / CONTACT_CELL) + 1):
 			var cell := Vector2i(x, z)
-			if not cells.has(cell):
-				cells[cell] = []
-			cells[cell].append(p)
+			var ranks: Dictionary = cells.get_or_add(cell, {})
+			var points: PackedVector3Array = ranks.get_or_add(band, PackedVector3Array())
+			points.append(at)
 
 
 ## One pass over stable ids for all Bands and the Lead Rat. Pups count for
@@ -1490,31 +1498,45 @@ func _weigh_contacts(cells: Dictionary) -> void:
 		return
 	var sim := colony.sim
 	var weights: Array = effects.breeds.WEIGHT
-	for id in sim.rat_ids():
-		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
-			continue
-		var weight: float = 0.0 if sim.rat_is_pup(id) or scattered.has(id) else weights[sim.rat_breed(id)]
-		_count_contact(cells, sim.rat_position(id), id, weight)
+	var check_state := sim.outdoor_count() != sim.rat_count()
+	var surging := colony.surging
+	var center := lead.position
 	var giants: Node = effects.arms.giants
+	var ids := sim.rat_ids()
+	# Negative IDs mark Giants. They add weight without counting towards blows.
 	for i in giants.beasts.size():
-		var at: Vector3 = giants.king_at if giants.king else giants.beasts[i].pos
-		_count_contact(cells, at, -2 - i, effects.breeds.GIANT_WEIGHT)
+		ids.append(-1 - i)
+	var empty := {}
+	for id in ids:
+		var at: Vector3
+		if id >= 0:
+			at = sim.rat_position(id)
+		else:
+			at = giants.king_at if giants.king else giants.beasts[-1 - id].pos
+		var near_lead := surging and at.distance_squared_to(center) <= SURGE_RADIUS * SURGE_RADIUS
+		var cell := Vector2i(floori(at.x / CONTACT_CELL), floori(at.z / CONTACT_CELL))
+		var ranks: Dictionary = cells.get(cell, empty)
+		if not near_lead and ranks.is_empty():
+			continue
+		var weight := 0.0
+		if id < 0:
+			weight = effects.breeds.GIANT_WEIGHT
+		elif check_state and sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+			continue
+		elif not sim.rat_is_pup(id) and not scattered.has(id):
+			weight = weights[sim.rat_breed(id)]
+		if near_lead:
+			surge_weight += weight
+		if not ranks.is_empty():
+			_count_contact(ranks, at, id, weight)
 
 
-func _count_contact(cells: Dictionary, at: Vector3, id: int, weight: float) -> void:
-	if colony.surging and at.distance_squared_to(lead.position) <= SURGE_RADIUS * SURGE_RADIUS:
-		surge_weight += weight
-	var cell := Vector2i(floori(at.x / CONTACT_CELL), floori(at.z / CONTACT_CELL))
-	if not cells.has(cell):
-		return
-	for p: Person in cells[cell]:
-		var band: Band = p.band
-		if band.last_contact == id:
+func _count_contact(ranks: Dictionary, at: Vector3, id: int, weight: float) -> void:
+	for band: Band in ranks:
+		var points: PackedVector3Array = ranks[band]
+		var nearest := TownTargets.nearest_slot(points, at)
+		if at.distance_squared_to(points[nearest]) > band.reach_squared:
 			continue
-		var reach := _contact_reach(p)
-		if at.distance_squared_to(p.position) > reach * reach:
-			continue
-		band.last_contact = id
 		band.weight_on += weight
 		if id >= 0:
 			band.rats_on += 1

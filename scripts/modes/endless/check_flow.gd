@@ -3059,6 +3059,8 @@ func check_gnaws() -> void:
 	# (the Elite's band, the market's stragglers) so whatever piles there is his.
 	_clear_street(at)
 	await _gnaws_settle(g)
+	# A Trebuchet's barrel can still be burning where the Adults are about to stand.
+	_put_out_fires()
 	var boss: Node3D = scene.call_hunter("catcher")
 	var on_him := 0
 	var lesser := 0
