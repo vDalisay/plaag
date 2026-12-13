@@ -15,11 +15,11 @@ const TOSSED := 6
 const PLACE := [0.00, 0.06, -0.07, 0.04, -0.03, 0.08, -0.05, 0.02]
 const BUILD := [1.00, 0.86, 0.96, 1.10, 0.92, 1.02, 0.88, 1.14]
 const TURNS := [0, 5, 2, 7, 4, 1, 6, 3]      # whose bite it is
-## A full turn in less than a second. Only the four tooth beats deal
+## One turn, then the original 2.88 seconds of rest. Only the four tooth beats deal
 ## damage. Their power carries the old contact ticks, including haste.
 const HUB := 2.3
-const SPIN := 0.72
-const PERIOD := 3.6
+const SPIN := 2.0
+const PERIOD := SPIN + 2.88
 const TEETH := 4
 
 var arms: Node

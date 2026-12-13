@@ -14,6 +14,9 @@ _Avoid_: Player rat, hero, avatar
 All of the player's rats, the **Lead Rat** included. The Lead Rat can start a **Run** alone and Feed to produce **Pups**.
 _Avoid_: Swarm, horde, pack
 
+**Colony cap**:
+The most followers the **Colony** can hold, counting **Adults** and **Pups** together and leaving out the **Lead Rat** and **Giants**. It starts at 100. Each level of a god's blue or purple **Perk** adds 20. Each level of any Ring of the Living Tide, Black Mother, Rat King or Pale Rider adds another 80. The Living Tide's legendary sets the cap to 1,400. Sleeping and burned Perks give no places. Births with no place are lost.
+
 **Adult**:
 A full-grown rat. Only Adults fight (Bite), and only Adults produce Pups.
 _Avoid_: Grown rat, soldier
@@ -214,12 +217,15 @@ _Avoid_: Abandon, unswear
 The **Abomination** that is a dragon of bare bones. It crawls beside the **Colony** as a skull and a spine, grows with every **Adult** given to it by **Sacrifice**, and in the end flies and sweeps hellfire where **Surge** points.
 _Avoid_: Dragon, skeleton, Charnel Wyrm
 
+**Pounce**:
+The Maw King's leap on the **Movement ability** input. The **Lead Rat** jumps where the player points and strikes on landing. It recovers in three seconds before cooldown bonuses. With **Sacrifice** too, tap to Pounce or hold for 0.4 seconds to Sacrifice. Each recovers separately.
+
 **Sacrifice**:
 Giving the **Bone Wyrm** every Adult follower within 6 m of it. A **Lead Rat** sworn to it can do this once every five seconds in place of its **Movement ability**. The Adults leave the **Colony**.
 _Avoid_: Feed (rats Feed on corpses), tithe, offering
 
 **held**:
-Said of the **Adults** the **Bone Wyrm** keeps through **Sacrifice** or The Pyre for the rest of the **Run**. At 40 held it grows ribs, at 120 legs and at 300 wings. Charnel Hoard strengthens its **hellfire** for each Adult held.
+Said of the **Adults** the **Bone Wyrm** keeps through **Sacrifice** or The Pyre for the rest of the **Run**. At 40 held it grows ribs, at 120 legs and at 300 wings. Each Adult held strengthens its **hellfire**, and Charnel Hoard raises that gain.
 _Avoid_: Fed, eaten
 
 **hellfire**:
@@ -327,7 +333,7 @@ An engine a crew wheels into an **Endless** street to throw stones, burning barr
 _Avoid_: Catapult, siege engine, mortar
 
 **Giant**:
-A great rat in **Endless** fed by births once the **Colony** holds 320 followers, while the player holds a **Perk** of the **Rat King**. The Giants' Table lowers the threshold to 200 followers. There can be six Giants of growing size.
+A great rat in **Endless** fed by births after the first 320 followers and up to the **Colony cap**, while the player holds a **Perk** of the **Rat King**. The Giants' Table lowers the threshold to 200 followers. There can be six Giants of growing size.
 
 **Rat King**:
 The **Abomination** of the **Giants**, who knot together by their tails when it **Manifests**. It goes where the **Lead Rat** is heading and charges with the **Surge**.
@@ -498,7 +504,7 @@ A place in an **Endless** street where the player has half a minute to kill as m
 _Avoid_: Challenge, kill rush
 
 **Movement ability**:
-The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap. A Lead Rat sworn to the **Bone Wyrm** gives it up for **Sacrifice**.
+The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap. Taking **Pounce** or swearing to the **Bone Wyrm** replaces it with Pounce or **Sacrifice**. The chosen move returns when neither takes its place.
 _Avoid_: Dash, skill, active
 
 **Nest**:

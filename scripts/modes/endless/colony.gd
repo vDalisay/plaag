@@ -2,7 +2,10 @@ extends Colony
 
 const ColonyCut := preload("res://scripts/modes/endless/colony_cut.gd")
 
-## Followers the Colony can hold. Births past it feed the giants alone.
+## Only followers take places. Giants feed on successful births while there is room.
+const BASE_CAP := 100
+const BIRTH_GODS := ["Living Tide", "Black Mother", "Rat King", "Pale Rider"]
+var follower_cap := BASE_CAP
 const FOLLOWER_LIMIT := 1400
 ## With a Rat King Perk, births from this many followers also feed Giants.
 const GIANTS_FROM := 320
@@ -209,35 +212,77 @@ func gorge_near(at: Vector3, first: Node3D) -> int:
 			lead.call("trigger_violent_bite", big_at, big_at - at, 1.0)
 	return eaten
 
+
+## Rebuild on every inventory change, including Wrath. A lost place is
+## neither a death nor a Sacrifice. Keep the fighters when the cap falls.
+func refresh_cap(game: Node) -> void:
+	var cap := BASE_CAP
+	for id: String in game.stacks:
+		var perk: PerkDef = game.perks[id]
+		if perk.source == game.sources.sleeping or perk.ring == 0:
+			continue
+		if id == "manifest_tide":
+			cap = FOLLOWER_LIMIT
+			break
+		var levels: int = game.stacks[id]
+		if perk.ring in [2, 3]:
+			cap += 20 * levels
+		if perk.source in BIRTH_GODS:
+			cap += 80 * levels
+	follower_cap = mini(cap, FOLLOWER_LIMIT)
+	if sim.rat_count() <= follower_cap:
+		return
+	settle()
+	var ids := sim.rat_ids()
+	for pups_first in [true, false]:
+		for id in ids:
+			if sim.rat_count() <= follower_cap:
+				break
+			if sim.has_rat(id) and sim.rat_is_pup(id) == pups_first:
+				sim.kill_rat(id)
+	sim.flush_events()
+	_emit_counts_changed()
+
+
+## Walk on and rescues bring back existing rats. Neither feeds Giants.
+func return_follower(pup: bool, at: Vector3, breed: int) -> int:
+	return sim.add_rat(pup, at, breed) if sim.rat_count() < follower_cap else -1
+
+
 func _spawn_start() -> void:
-	var requested := start_adults + start_pups
-	var room := maxi(0, FOLLOWER_LIMIT - sim.rat_count())
+	var before := sim.rat_count()
+	var room := maxi(0, follower_cap - before)
 	start_adults = clampi(start_adults, 0, room)
 	start_pups = clampi(start_pups, 0, room - start_adults)
 	super()
-	if requested > giants_from:
-		overflow_birth.emit(requested - giants_from)
+	var fed := sim.rat_count() - maxi(before, giants_from)
+	if fed > 0:
+		overflow_birth.emit(fed)
 
-func _overflow() -> bool:
-	var followers := sim.rat_count()
-	if followers >= giants_from:
+
+func _born(id: int) -> int:
+	if id >= 0 and sim.rat_count() > giants_from:
 		overflow_birth.emit(1)
-	return followers >= FOLLOWER_LIMIT
+	return id
+
 
 func spawn_adult_at(pos: Vector3) -> int:
-	return -1 if _overflow() else super(pos)
+	return _born(super(pos)) if sim.rat_count() < follower_cap else -1
+
 
 func spawn_adult(pos: Vector3) -> int:
-	return -1 if _overflow() else super(pos)
+	return _born(super(pos)) if sim.rat_count() < follower_cap else -1
+
 
 func spawn_pup(pos: Vector3) -> int:
-	if _overflow() or _litter < 1.0:
+	if sim.rat_count() >= follower_cap or _litter < 1.0:
 		return -1
 	_litter -= 1.0
-	var id := super(pos)
+	var id := _born(super(pos))
 	if id >= 0 and births % 4 == 0:
 		fourth_pup_born.emit(pos)
 	return id
+
 
 # Avoid the shared 3D slerp's degenerate axis on nearly parallel street turns.
 func _physics_process(delta: float) -> void:

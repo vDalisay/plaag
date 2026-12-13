@@ -9,6 +9,7 @@ extends Control
 
 const CAP_GAP := 6.0
 const CAP_HEIGHT := 20.0
+const PROMPT_WIDTH := 200.0
 const BOTTOM_MARGIN := 18.0
 const READY_FLASH_TIME := 0.42
 const BLOCK := Vector2(84, 70)
@@ -27,6 +28,7 @@ var cooldown_max := 0.0
 var active := false
 var action := "endless_movement"
 var caption := ""
+var _side := 0
 
 var _last_held := ""
 var _was_cooling := false
@@ -70,7 +72,7 @@ func cooldown_share() -> float:
 	return clampf(cooldown / cooldown_max, 0.0, 1.0)
 
 
-func apply_state(state: Dictionary) -> void:
+func apply_state(state: Dictionary, side := 0) -> void:
 	var next_held := String(state.get("held", ""))
 	if next_held == "":
 		clear()
@@ -80,8 +82,8 @@ func apply_state(state: Dictionary) -> void:
 	var next_max := maxf(0.0, float(state.get("cooldown_max", 0.0)))
 	var next_active := bool(state.get("active", false))
 	var next_action := String(state.get("action", "endless_movement"))
-	var next_caption := String(state.get("title", "")) if next_held == "sacrifice" else ""
-	var changed := caption != next_caption or next_held != held or next_stamp != stamp or next_active != active \
+	var next_caption := String(state.get("title", "")) if next_held in ["sacrifice", "pounce"] else ""
+	var changed := _side != side or caption != next_caption or next_held != held or next_stamp != stamp or next_active != active \
 		or next_action != action or not is_equal_approx(next_cd, cooldown) or not is_equal_approx(next_max, cooldown_max)
 	if next_held != _last_held:
 		_last_held = next_held
@@ -102,6 +104,7 @@ func apply_state(state: Dictionary) -> void:
 	active = next_active
 	action = next_action
 	caption = next_caption
+	_side = side
 	if changed:
 		queue_redraw()
 
@@ -120,7 +123,7 @@ func _process(delta: float) -> void:
 func slot_rect() -> Rect2:
 	var view := size if size.x > 1.0 and size.y > 1.0 else Vector2(1280.0, 720.0)
 	var wide := BLOCK * UNIT
-	var x := (view.x - wide.x) * 0.5
+	var x := (view.x - wide.x) * 0.5 + _side * (PROMPT_WIDTH * 0.5 + 6.0)
 	var y := view.y - BOTTOM_MARGIN - CAP_HEIGHT - CAP_GAP - wide.y
 	return Rect2(Vector2(x, y), wide)
 
@@ -162,6 +165,6 @@ func _draw() -> void:
 	var cap_font := UiKit.body_font()
 	var cap_size := 14
 	var baseline := base_box.end.y + CAP_GAP + CAP_HEIGHT * 0.72
-	var from := Vector2(base_box.position.x - 40.0, baseline)
-	draw_string_outline(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, base_box.size.x + 80.0, cap_size, 5, Woodcut.INK_COLOR)
-	draw_string(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, base_box.size.x + 80.0, cap_size, Woodcut.BONE_COLOR)
+	var from := Vector2(base_box.get_center().x - PROMPT_WIDTH * 0.5, baseline)
+	draw_string_outline(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, PROMPT_WIDTH, cap_size, 5, Woodcut.INK_COLOR)
+	draw_string(cap_font, from, prompt, HORIZONTAL_ALIGNMENT_CENTER, PROMPT_WIDTH, cap_size, Woodcut.BONE_COLOR)

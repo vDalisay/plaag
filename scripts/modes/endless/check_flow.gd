@@ -2833,7 +2833,7 @@ func check_fights() -> void:
 		jm_after.queue_free()
 	await get_tree().physics_frame
 
-	# C. Glutton Pounce skips while gorging with setting off, and fires with setting on.
+	# C. Pounce only answers Movement, respecting the gorge setting.
 	if scene.effects.amount("pounce") <= 0.0:
 		scene._chosen("pounce")
 	var called := []
@@ -2850,17 +2850,12 @@ func check_fights() -> void:
 	glutton.drawing = -1
 	glutton._next = 0
 	glutton._choose()
-	var move_when_off: String = glutton.move
+	var automatic: String = glutton.move
+	var move = scene.rites.movement
+	var blocked: bool = not move.activate(Vector3.RIGHT)
 	Settings.leaps_break_gorge = true
-	glutton.move = ""
-	glutton.drawing = -1
-	glutton._next = 0
-	scene.effects.arms.tests = 0
-	scene.effects.arms.place(called)
-	glutton._choose()
-	var move_when_on: String = glutton.move
-	check(move_when_off != "pounce" and move_when_on == "pounce",
-		"Fights: Pounce skips while gorging with setting off and fires with it on (off=%s, on=%s)" % [move_when_off, move_when_on])
+	check(automatic != "pounce" and blocked and move.activate(Vector3.RIGHT) and glutton.move == "pounce",
+		"Fights: Pounce only on Movement and the gorge setting respected")
 	glutton.move = ""
 	glutton.drawing = -1
 	lead.is_feeding = false

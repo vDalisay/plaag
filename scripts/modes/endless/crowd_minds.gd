@@ -88,7 +88,7 @@ func tick(delta: float) -> void:
 ## Rat, holds those who only wait, and makes room and headway afterwards.
 func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 	var slow := 1.0 - 0.3 * p.infection.value * 0.01
-	if p.blind_left > 0.0:
+	if p.blind_left > 0.0 and p.state != Person.REEL:
 		p.blind_left = maxf(0.0, p.blind_left - delta)
 		if p.blind_left <= 0.0:
 			if p.dropped_prop != "":
@@ -100,8 +100,7 @@ func act(p: Person, delta: float, to_lead: Vector3, gap: float) -> void:
 			p.cooldown = maxf(p.cooldown, 0.35)
 			p.touch_left = maxf(p.touch_left, 0.35)
 			p.wait = 0.0
-			if p.state != Person.REEL:
-				p.state = Person.PANIC
+			p.state = Person.PANIC
 			var wobble := sin(crowd._clock * 5.2 + p.seed_value * 3.1) * 1.4
 			var yaw := p.yaw + wobble * delta * 3.0
 			var dir := Vector3(sin(yaw), 0.0, cos(yaw))
@@ -245,7 +244,7 @@ func stuck(p: Person, gap: float) -> void:
 
 ## Nobody stands in an Exterminator's way, and nobody crowds him.
 func give_way(p: Person) -> void:
-	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.STEP, Person.ESCORT]:
+	if p.state in [Person.STRIKE, Person.SWING, Person.JAB, Person.STEP, Person.ESCORT, Person.REEL]:
 		return
 	var cell := Vector2i(floori(p.position.x / BOSS_CELL), floori(p.position.z / BOSS_CELL))
 	for at: Vector3 in _boss_cells.get(cell, EMPTY_CELL):
@@ -285,7 +284,7 @@ func any_room() -> bool:
 
 
 func make_room(p: Person, delta: float) -> void:
-	if p.state == Person.STEP or p.state == Person.ESCORT:
+	if p.state in [Person.STEP, Person.ESCORT, Person.REEL]:
 		return
 	var cell := Vector2i(floori(p.position.x / BOSS_CELL), floori(p.position.z / BOSS_CELL))
 	if not _boss_cells.has(cell):

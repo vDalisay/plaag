@@ -560,8 +560,6 @@ func _ready() -> void:
 			game.effects.arms.wyrm.held = maxi(0, int(a.trim_prefix("--wyrm-held=")))
 		if a.begins_with("--perf-crowd="):
 			perf_crowd = int(a.trim_prefix("--perf-crowd="))
-		if a.begins_with("--perf-adults="):
-			game.effects.apply({"adults_now": maxi(0, int(a.trim_prefix("--perf-adults=")))})
 		if a.begins_with("--draft-sim=") and not Engine.has_meta("draft_sim_done"):
 			draft_runs = int(a.trim_prefix("--draft-sim="))
 		if a.begins_with("--hunter="):
@@ -652,6 +650,11 @@ func _ready() -> void:
 			var dive_film := preload("res://scripts/modes/endless/crow_dive_film.gd").new()
 			add_child(dive_film)
 			dive_film.setup(game, self)
+	# Grant the kit first so its places are available to the staged Colony.
+	for a in args:
+		if a.begins_with("--perf-adults="):
+			game.effects.apply({"adults_now": maxi(0, int(a.trim_prefix("--perf-adults=")))})
+			print("PERF_ADULTS ", game._colony.sim.adult_count(), " cap=", game._colony.follower_cap)
 	# Compare two granted builds without borrowing further Perks from either pool.
 	if args.has("--fixed-kit"):
 		game.next_hand = INF
@@ -1201,7 +1204,7 @@ func _put_by_tree(r: float, resolve: bool) -> void:
 ## must not charge the measured frame for hundreds of HUD changes.
 func _stock(total: int, spread: float) -> void:
 	var colony: Colony = game._colony
-	var missing := total - colony.adult_count - colony.pup_count
+	var missing := mini(total, colony.follower_cap) - colony.sim.rat_count()
 	if missing <= 0:
 		return
 	colony._sync_params()

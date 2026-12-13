@@ -33,12 +33,18 @@ func exercise(host: Node) -> void:
 	for recall in [false, true]:
 		_grant(26)
 		await _thin(recall)
+	# Two Needle Teeth levels leave room for the line, its meals and the Breed check.
+	game.grant_perk("milk")
+	game.grant_perk("milk")
 	_grant(200)
+	flow.check(colony.sim.adult_count() == 200, "Full line staged with 200 Adults")
 	await _arrival(6, "men_at_arms")
-	var line := _band("men_at_arms", 3.0, 15)
-	var broken: int = crowd.broken_ranks
+	# Rally the Adults around the Lead Rat before advancing on the line.
 	lead.aim_override = lead.position
 	Input.action_press("surge")
+	await flow.wait_seconds(0.6)
+	var line := _band("men_at_arms", 3.0, 15)
+	var broken: int = crowd.broken_ranks
 	Input.action_press("move_right")
 	for i in 150:
 		await flow.get_tree().physics_frame

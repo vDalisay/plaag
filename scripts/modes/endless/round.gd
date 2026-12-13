@@ -1015,7 +1015,7 @@ func offer_weight(perk: PerkDef) -> float:
 
 
 func open_perk(perk: PerkDef, held: Dictionary = stacks) -> bool:
-	if rites.movement.sworn() and (perk.id.begins_with("practice_") or perk.id.begins_with("mastery_")):
+	if rites.movement.replaced() and (perk.id.begins_with("practice_") or perk.id.begins_with("mastery_")):
 		return false
 	if burnt.has(perk.id) or not sources.accepts(perk, held):
 		return false
@@ -1222,14 +1222,14 @@ func grant_perk(id: String) -> void:
 			_tempt(p)
 		elif sources.oath(p, patrons):
 			patrons.append(p.source)
-			if p.source == "Bone Wyrm" and requests.has("Movement"):
-				requests.erase("Movement")
-				rites.movement.offered = false
 		lean.take(p)
 		for base in sources.brings(p, stacks):
 			_apply_level(base)
 	_apply_level(p)
 	sources.refresh()
+	if not _restoring and requests.has("Movement") and rites.movement.replaced():
+		requests.erase("Movement")
+		rites.movement.offered = false
 	if not _restoring and p.ring == 4 and p.source != sources.sleeping:
 		_manifest(Abominations.OFFERED[p.source])
 
@@ -1239,6 +1239,9 @@ func _apply_level(p: PerkDef) -> void:
 	perk_order.append(p.id)
 	if p.source == sources.sleeping:
 		return
+	# A litter on the card can use the places that very level opens.
+	if p.effects.has("pups_now") or p.effects.has("adults_now"):
+		_colony.refresh_cap(self)
 	effects.apply(p.effects)
 	if p.custom_hook != "":
 		effects.call(p.custom_hook, int(stacks[p.id]))
@@ -1452,6 +1455,8 @@ func snapshot_run() -> Dictionary:
 		"awakened_at": awakened_at,
 		"wyrm": effects.arms.wyrm.snapshot(),
 		"rider": effects.arms.rider.snapshot(),
+		"pounce_left": rites.movement.pounce_left,
+		"pounce_max": rites.movement.pounce_max,
 		"movement_cooldown": rites.movement.cooldown,
 		"movement_max": rites.movement.cooldown_max,
 		"movement_held": rites.movement.held,
@@ -1591,6 +1596,8 @@ func _restore_run(data: Dictionary) -> void:
 	temptations = data.get("temptations", {}).duplicate()
 	missed_legendary = data.get("missed_legendary", {}).duplicate()
 	awakened_at = float(data.get("awakened_at", awakened_at))
+	rites.movement.pounce_left = float(data.get("pounce_left", 0.0))
+	rites.movement.pounce_max = float(data.get("pounce_max", 0.0))
 	rites.movement.cooldown = float(data.get("movement_cooldown", 0.0))
 	rites.movement.cooldown_max = float(data.get("movement_max", 0.0))
 	effects.arms.wyrm.restore(data.get("wyrm", {}))
@@ -1659,7 +1666,7 @@ func _restore_run(data: Dictionary) -> void:
 			var r: float = spread * sqrt(float(k + 1) / float(total_rats))
 			var raw_pos := origin + Vector3(cos(a) * r, 0.0, sin(a) * r)
 			var flat: Vector2 = _colony.nav.resolve_xy(Vector2(raw_pos.x, raw_pos.z))
-			var rid: int = sim.add_rat(is_pup, Vector3(flat.x, 0.0, flat.y), breed)
+			var rid: int = _colony.return_follower(is_pup, Vector3(flat.x, 0.0, flat.y), breed)
 			if rid >= 0:
 				sim.set_rat_hp(rid, maxf(0.1, hp))
 				if is_pup:

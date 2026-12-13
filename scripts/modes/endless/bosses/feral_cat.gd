@@ -409,7 +409,7 @@ func force_die(notify_master: bool) -> void:
 		if colony.nav != null:
 			var flat: Vector2 = colony.nav.resolve_xy(Vector2(drop.x, drop.z))
 			drop = Vector3(flat.x, 0.0, flat.y)
-		var rid: int = colony.sim.add_rat(is_pup, drop, breed)
+		var rid: int = colony.return_follower(is_pup, drop, breed)
 		if rid >= 0:
 			colony.sim.set_rat_hp(rid, maxf(1.0, float(carried_rat.get("hp", 1.0))))
 			if is_pup:

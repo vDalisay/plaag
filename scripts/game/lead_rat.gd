@@ -539,7 +539,9 @@ func _glide_pad_circle(delta: float) -> void:
 	var reach := pad_reach()
 	var want := Vector3(s.x, 0.0, s.y) * reach
 	var d := pad_circle.distance_to(want)
-	pad_circle = pad_circle.move_toward(want, clampf(d * 4.5, 2.5, maxf(SURGE_PAD_GLIDE, reach * 0.85)) * SURGE_PAD_SPEED * delta)
+	var settings := UiKit.settings()
+	var speed := float(settings.get("cursor_speed")) if settings else 1.0
+	pad_circle = pad_circle.move_toward(want, clampf(d * 4.5, 2.5, maxf(SURGE_PAD_GLIDE, reach * 0.85)) * SURGE_PAD_SPEED * speed * delta)
 
 
 ## Neutral ends stick steering even before the next physics step.
@@ -971,7 +973,10 @@ func _kill_move_tween() -> void:
 func hit(damage := 1.0, _origin := Vector3.INF, _cause := "") -> void:
 	if god_mode or is_dead or is_hidden or _invulnerable_left > 0.0:
 		return
+	var lost := minf(health, damage)
 	health = maxf(health - damage, 0.0)
+	# The camera applies the player's shake and reduced-motion settings once.
+	GameFeel.shake_camera(get_tree(), clampf(0.45 * sqrt(maxf(lost, 0.0)), 0.0, 0.8))
 	_flash_ring()
 	GameFeel.hitstop(get_tree(), 0.10, 0.03, 3, GameFeel.Stop.WOUND)
 	var c := _get_colony()

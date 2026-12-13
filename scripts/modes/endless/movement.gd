@@ -22,6 +22,11 @@ const MASTERY := {
 	"leap": ["Forward Rank", "Four more rats leap with you, 1.5 m farther."],
 }
 const ACTION := "endless_movement"
+const POUNCE_WAIT := 3.0
+const HOLD := 0.4
+var pounce_left := 0.0
+var pounce_max := 0.0
+var _pressed_for := -1.0
 var game: Node
 var lead: CharacterBody3D
 var sim: ColonySim
@@ -126,17 +131,56 @@ func sworn() -> bool:
 	return game.patrons.has("Bone Wyrm")
 
 
+func has_pounce() -> bool:
+	return game.effects.amount("pounce") > 0.0
+
+
+func replaced() -> bool:
+	return sworn() or has_pounce()
+
+
+func paired() -> bool:
+	return has_pounce() and sworn() and game.effects.amount("wyrm") > 0.0
+
+
+func _read_action(delta: float) -> void:
+	if game.picker.visible:
+		_pressed_for = -1.0
+		return
+	if not paired():
+		_pressed_for = -1.0
+		if Input.is_action_just_pressed(ACTION):
+			activate(lead._input_direction())
+		return
+	# Commit once, even if the chosen action is cooling. Never turn a
+	# refused hold into a leap when the button comes up.
+	if Input.is_action_just_pressed(ACTION):
+		_pressed_for = 0.0
+	if _pressed_for < 0.0:
+		return
+	if not Input.is_action_pressed(ACTION):
+		_pressed_for = -1.0
+		activate(lead._input_direction())
+		return
+	_pressed_for += delta
+	if _pressed_for >= HOLD or is_equal_approx(_pressed_for, HOLD):
+		_pressed_for = -1.0
+		if left <= 0.0:
+			game.effects.arms.wyrm.sacrifice()
+
+
 func step(delta: float) -> bool:
-	if not offered and not sworn() and game.director.elapsed >= 90.0 and not game.director.has_ended():
+	if not offered and not replaced() and game.director.elapsed >= 90.0 and not game.director.has_ended():
 		offered = true
 		game.requests.append("Movement")
 	cooldown = maxf(0.0, cooldown - delta)
+	pounce_left = maxf(0.0, pounce_left - delta)
 	if lead.is_dead or lead.is_hidden:
+		_pressed_for = -1.0
 		if left > 0.0:
 			_finish()
 		return false
-	if Input.is_action_just_pressed(ACTION) and not game.picker.visible:
-		activate(lead._input_direction())
+	_read_action(delta)
 	if left <= 0.0:
 		return false
 	var dt := minf(delta, left)
@@ -191,6 +235,12 @@ func step(delta: float) -> bool:
 func activate(aim: Vector3) -> bool:
 	if left > 0.0 or lead.is_dead or lead.is_hidden:
 		return false
+	if has_pounce():
+		if pounce_left > 0.00001 or not lead.glutton.pounce(aim):
+			return false
+		pounce_max = POUNCE_WAIT * _recovery()
+		pounce_left = pounce_max
+		return true
 	if sworn():
 		return game.effects.arms.wyrm.sacrifice()
 	if held == "" or cooldown > 0.0:
@@ -252,7 +302,7 @@ func activate(aim: Vector3) -> bool:
 	if untouchable():
 		_could_bite = lead._bite.enabled
 		lead._bite.enabled = false
-	cooldown = MOVES[held][3] * (1.0 - 0.15 * int(game.stacks.get("practice_" + held, 0))) * game.effects.cool
+	cooldown = MOVES[held][3] * _recovery()
 	cooldown_max = cooldown
 	_bite_in = 0
 	lead._knock_left = 0
@@ -260,6 +310,11 @@ func activate(aim: Vector3) -> bool:
 	lead.is_feeding = false
 	lead.surging = false
 	return true
+
+
+func _recovery() -> float:
+	return (1.0 - 0.15 * int(game.stacks.get("practice_" + held, 0))) * game.effects.cool
+
 
 func _bite_near(at: Vector3, reach: float, power: float) -> void:
 	for target in game.effects.arms.around(at, reach):
@@ -298,15 +353,26 @@ func show_travel(figures: Node3D) -> void:
 	art.draw(self, figures)
 
 
+func sacrifice_state() -> Dictionary:
+	var wyrm = game.effects.arms.wyrm
+	return {
+		"held": "sacrifice", "stamp": "move_sacrifice", "action": ACTION,
+		"title": "Hold · Sacrifice" if paired() else "Sacrifice" if game.effects.amount("wyrm") else "Asleep",
+		"cooldown": wyrm.sacrifice_left, "cooldown_max": wyrm.SACRIFICE,
+		"active": false,
+	}
+
+
 func slot_state() -> Dictionary:
-	if sworn():
-		var wyrm = game.effects.arms.wyrm
+	if has_pounce():
 		return {
-			"held": "sacrifice", "stamp": "move_sacrifice", "action": ACTION,
-			"title": "Sacrifice" if game.effects.amount("wyrm") else "Asleep",
-			"cooldown": wyrm.sacrifice_left, "cooldown_max": wyrm.SACRIFICE,
-			"active": false,
+			"held": "pounce", "stamp": "move_leap", "action": ACTION,
+			"title": "Tap · Pounce" if paired() else "Pounce",
+			"cooldown": pounce_left, "cooldown_max": pounce_max,
+			"active": lead.glutton.move == "pounce",
 		}
+	if sworn():
+		return sacrifice_state()
 	return {
 		"held": held,
 		"stamp": String(PRINT.get(held, "")),

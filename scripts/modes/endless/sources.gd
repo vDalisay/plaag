@@ -183,7 +183,10 @@ func describe(p: PerkDef, held: Dictionary, taking := true) -> String:
 	var lines := PackedStringArray([name + "  ·  " + p.ring_name()])
 	if taking:
 		if p.source == "Bone Wyrm" and oath(p, game.patrons):
-			lines.append("Sacrifice replaces Movement. Give the Wyrm every Adult within 6 m every 5 s.")
+			var input := "Tap to Pounce. Hold 0.4 s to Sacrifice." if held.has("pounce") else "Sacrifice replaces Movement."
+			lines.append(input + " Give the Wyrm every Adult within 6 m every 5 s.")
+		elif p.id == "pounce" and game.patrons.has("Bone Wyrm"):
+			lines.append("Tap to Pounce. Hold 0.4 s to Sacrifice.")
 		for base in brings(p, held):
 			lines.append("Brings " + base.title)
 		if temptation(p, game.patrons):
@@ -203,6 +206,7 @@ func wrath_line(p: PerkDef, patron: String) -> String:
 
 func refresh() -> void:
 	count = totals(game.stacks)
+	game._colony.refresh_cap(game)
 	game._colony.giants_from = 200 if active("giants_table") else game._colony.GIANTS_FROM
 	var next := {}
 	for id: String in game.stacks:

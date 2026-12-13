@@ -44,7 +44,6 @@ const TOAST_TOP := 96.0
 const TOASTS := {
 	"house": ["house", "A house has fallen", "%d houses have fallen"],
 }
-const HIT_SHAKE := 0.45
 const HITSTOP_SCALE := 0.05
 const HITSTOP_TIME := 0.06
 ## The title card's second line: the year the plague came.
@@ -61,6 +60,7 @@ var _root: Control
 var _marks: HudMarks
 var _drop_card: DropCard
 var _skill_slot: SkillSlot
+var _hold_slot: SkillSlot
 var _boss: Node3D
 var _bosses_seen := {}        # instance id -> true (one banner each)
 var _shown_p := -1
@@ -200,13 +200,14 @@ func _refresh_wallet(d: RoundDirector) -> void:
 		_shown_b = b
 
 
-## Adults with the birth pulse, and the Lead Rat's ribs, by property name.
+## Followers with the birth pulse, and the Lead Rat's ribs, by property name.
 func _refresh_colony() -> void:
 	var colony := get_tree().get_first_node_in_group("colony")
-	var adults: Variant = colony.get("adult_count") if colony != null else null
+	var cap: Variant = colony.get("follower_cap") if colony != null else null
 	var pups: Variant = colony.get("pup_count") if colony != null else null
 	var matured: Variant = colony.get("maturings") if colony != null else null
-	_marks.adults = adults if adults is int else -1
+	_marks.followers = colony.sim.rat_count() if cap is int and colony.sim else -1
+	_marks.cap = cap if cap is int else -1
 	var grown := 0
 	if matured is int:
 		if _maturings_seen >= 0 and matured > _maturings_seen:
@@ -231,9 +232,14 @@ func _refresh_skill() -> void:
 	var rat := _lead if _lead != null and is_instance_valid(_lead) else null
 	var mv: Variant = rat.get("movement") if rat != null else null
 	if mv != null and mv.has_method("slot_state"):
-		_skill_slot.apply_state(mv.call("slot_state") as Dictionary)
+		var paired: bool = mv.paired()
+		_skill_slot.apply_state(mv.slot_state(), -1 if paired else 0)
+		if paired:
+			_hold_slot.apply_state(mv.sacrifice_state(), 1)
+			return
 	else:
 		_skill_slot.clear()
+	_hold_slot.clear()
 
 
 func _refresh_alarm(d: RoundDirector) -> void:
@@ -372,7 +378,6 @@ func _on_lead_hurt(health: float) -> void:
 	_marks.max_health = _lead.max_health
 	_marks.wounded.emit(health, _lead.max_health)
 	_marks.hurt()
-	GameFeel.shake_camera(get_tree(), HIT_SHAKE)
 	GameFeel.hitstop(get_tree(), HITSTOP_TIME, HITSTOP_SCALE, 2)
 
 
@@ -392,6 +397,7 @@ func _on_round_ended(reason: String) -> void:
 		_drop_card.hide()
 	if _skill_slot != null:
 		_skill_slot.hide()
+		_hold_slot.hide()
 	for control in _mode_controls:
 		control.hide()
 	var d := _director
@@ -1000,6 +1006,9 @@ func _build() -> void:
 	_skill_slot = SkillSlot.new()
 	_skill_slot.name = "SkillSlot"
 	_root.add_child(_skill_slot)
+	_hold_slot = SkillSlot.new()
+	_hold_slot.name = "HoldSlot"
+	_root.add_child(_hold_slot)
 
 	# Bottom centre: the once-a-session Surge prompt.
 	_hint_panel = PanelContainer.new()

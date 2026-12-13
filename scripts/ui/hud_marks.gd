@@ -64,14 +64,20 @@ const BOSS_GOUGES := [[0.17, 0.80], [0.43, 0.55], [0.71, 0.92]]
 const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
 # The Colony
-var adults := -1:
+var followers := -1:
 	set(v):
-		if v > adults and adults >= 0:
-			_adult_pop = 1.0
-		adults = v
+		if v > followers and followers >= 0:
+			_follower_pop = 1.0
+		followers = v
+var cap := -1:
+	set(v):
+		if v > cap and cap >= 0:
+			_cap_pop = 1.0
+		cap = v
+var _cap_pop := 0.0
 var born := 0              # Pups in the current birth pulse
 var _born_left := 0.0
-var _adult_pop := 0.0
+var _follower_pop := 0.0
 # Contextual counts: kind -> [value, seconds left, pop]
 var rows := {}
 # Alarm
@@ -168,13 +174,15 @@ func hurt() -> void:
 
 ## The Lead Rat's wound, drawn. `from_dir` points on the page from the
 ## Lead Rat to where the blow came from; ZERO when it came from nowhere. The rim is
-## cut in from that side, the health mark cracks and jolts. Call it at the blow; the
+## cut on all four edges, the health mark still cracks towards the blow. Call it at the blow; the
 ## hurt() of the same blow then adds nothing.
 func struck(from_dir := Vector2.ZERO) -> void:
 	if mark == null:
 		return
 	_struck_at = RunClock.now_ms()
-	rim.struck(from_dir)
+	var settings := UiKit.settings()
+	if settings == null or float(settings.get("screen_shake")) > 0.0:
+		rim.struck()
 	mark.struck(from_dir)
 
 
@@ -340,7 +348,8 @@ func _process(delta: float) -> void:
 		_year_t += delta
 		if _year_t > YEAR_COUNT + YEAR_HOLD + YEAR_FADE:
 			_year_t = -1.0
-	_adult_pop = maxf(0.0, _adult_pop - delta * 5.0)
+	_cap_pop = maxf(0.0, _cap_pop - delta * 5.0)
+	_follower_pop = maxf(0.0, _follower_pop - delta * 5.0)
 	_bell_pop = maxf(0.0, _bell_pop - delta * 3.0)
 	_ribs_pop = maxf(0.0, _ribs_pop - delta * 3.5)
 	_boss_pop = maxf(0.0, _boss_pop - delta * 2.5)
@@ -579,16 +588,21 @@ func _bell_at() -> Vector2:
 
 
 func _draw_colony() -> void:
-	if adults < 0:
+	if followers < 0:
 		return
 	var at := _colony_at()
 	Woodcut.draw(self, "rat", at, 1.65 * UNIT)
-	var s := 1.28 * UNIT * _pop(_adult_pop, 0.12)
-	var w := Woodcut.number(self, str(adults), at + Vector2(95, 0) * UNIT - Vector2(0, 15.0 * (s - 1.28 * UNIT)), s)
+	var base := 1.28 * UNIT
+	var next := at + Vector2(95, 0) * UNIT
+	var s := base * _pop(_follower_pop, 0.12)
+	next.x += Woodcut.number(self, str(followers), next - Vector2(0, 15.0 * (s - base)), s)
+	next.x += Woodcut.number(self, " / ", next, base)
+	s = base * _pop(_cap_pop, 0.12)
+	next.x += Woodcut.number(self, str(cap), next - Vector2(0, 15.0 * (s - base)), s)
 	if _born_left > 0.0:
 		var k := 1.0 - _born_left / BIRTH_SHOW
 		var lift := 0.0 if UiKit.reduce_motion() else -10.0 * k
-		Woodcut.number(self, "+%d" % born, at + Vector2(95, -9.0 + lift) * UNIT + Vector2(w + 10.0 * UNIT, 0), 0.96 * UNIT, _fade(_born_left))
+		Woodcut.number(self, "+%d" % born, next + Vector2(10.0, -9.0 + lift) * UNIT, 0.96 * UNIT, _fade(_born_left))
 
 
 func _row_at(kind: String) -> Vector2:
