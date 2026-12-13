@@ -37,6 +37,11 @@ const POSES := {
 	"past": {"bend": [10, 22, 46, 94], "twist": 64, "step": 0.9, "sink": 0.36, "wide": 0.40, "grip": Vector3(2.25, 1.45, 1.45), "axis": Vector3(0.95, -0.16, 0.30), "edge": Vector3(0.15, 0.1, -1), "off": -0.75},
 	"stuck0": {"bend": [-14, -14, 2, 60], "twist": 10, "step": 0.95, "sink": 0.30, "wide": 0.50, "fore": -0.45, "grip": Vector3(1.15, 1.55, 1.75), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "off": -0.75, "lodged": true},
 	"stuck1": {"bend": [14, 26, 44, 92], "twist": 30, "step": 0.85, "sink": 0.35, "wide": 0.45, "fore": -0.1, "grip": Vector3(1.0, 1.55, 2.0), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "left": Vector3(2.55, 3.35, -0.9), "open": 0.2, "lodged": true},
+	# The dash: coiled low with the axe dragged behind, then thrown down the lane after it.
+	"drag0": {"bend": [24, 38, 58, 98], "twist": -40, "step": -0.7, "sink": 0.6, "wide": 0.5, "grip": Vector3(-1.9, 1.05, -0.9), "axis": Vector3(-0.35, -0.30, -0.88), "edge": Vector3(-0.2, -1, 0), "left": Vector3(1.9, 1.6, 1.25), "open": 0.2},
+	"drag1": {"bend": [28, 42, 62, 100], "twist": -46, "step": -0.75, "sink": 0.68, "wide": 0.55, "grip": Vector3(-2.0, 0.95, -1.0), "axis": Vector3(-0.38, -0.28, -0.88), "edge": Vector3(-0.2, -1, 0), "left": Vector3(2.0, 1.45, 1.35), "open": 0.25},
+	"lunge0": {"bend": [32, 48, 68, 104], "twist": -24, "step": 0.95, "sink": 0.35, "fore": 0.5, "wide": 0.3, "grip": Vector3(-1.8, 1.15, -0.8), "axis": Vector3(-0.30, -0.34, -0.89), "edge": Vector3(-0.2, -1, 0), "left": Vector3(1.4, 2.3, 1.95), "open": 0.5},
+	"lunge1": {"bend": [36, 52, 70, 106], "twist": -14, "step": -0.95, "sink": 0.28, "bob": 0.22, "fore": 0.6, "wide": 0.3, "grip": Vector3(-1.75, 1.45, -0.6), "axis": Vector3(-0.28, -0.24, -0.93), "edge": Vector3(-0.2, -1, 0), "left": Vector3(1.5, 2.1, 2.1), "open": 0.5},
 	# The leap: down on his haunches, up with the axe over him, through the stone.
 	"crouch": {"bend": [16, 30, 48, 92], "twist": -22, "step": 0.2, "sink": 0.72, "wide": 0.75, "grip": Vector3(-2.75, 1.75, -0.2), "axis": Vector3(-0.50, 0.80, -0.30), "edge": Vector3(-0.9, 0.2, 0.2), "left": Vector3(2.35, 0.30, 1.35), "open": 0.1},
 	"leap": {"bend": [-18, -16, -2, 50], "twist": -14, "step": 0.75, "air": 1.0, "wide": 0.55, "grip": Vector3(-2.05, 4.75, -0.4), "axis": Vector3(-0.42, 0.88, -0.25), "edge": Vector3(0.6, 0.5, 0.3), "left": Vector3(2.95, 3.25, 0.5), "open": 0.1},
@@ -75,6 +80,13 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["gather" if t < 0.2 else "roar" if beat % 4 < 2 else "hold", 0.0, 0.8]
 		"arc":
 			return ["gather" if t < 0.34 else "raise" if t < 0.46 else ("hold" if beat % 3 else "raise"), 0.0, 1.0]
+		"dash":
+			# charge_lane.gd: 1.65 s drawn back (0.71 of it), then 0.68 s down the lane.
+			if t < 0.30:
+				return ["gather", 0.0, 1.0]
+			if t < 0.71:
+				return ["drag%d" % posmod(beat / 2, 2), 0.0, 1.0]
+			return ["lunge%d" % posmod(beat, 2), 0.0, 1.0]
 		"stuck":
 			if since < 0.10:
 				return ["hit", 0.0, 1.0]

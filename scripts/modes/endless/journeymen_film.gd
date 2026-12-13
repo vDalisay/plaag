@@ -18,7 +18,7 @@ const JOURNEYMAN_SCALE := 0.8
 const ACTIONS := {
 	"catcher": {"walk": 1.0, "entrance": 2.0, "whistle": 1.0, "bait": 1.0, "taunt": 2.4, "rage": 1.05, "death": 1.3},
 	"doctor": {"walk": 1.0, "entrance": 2.0, "flask": 1.35, "vapour": 2.0, "bleed": 2.55, "bow": 1.75, "death": 1.3},
-	"executioner": {"walk": 1.0, "entrance": 2.0, "arc": 1.1, "stuck": 0.95, "block": 1.55, "land": 3.3, "death": 1.3},
+	"executioner": {"walk": 1.0, "entrance": 2.0, "arc": 1.1, "dash": 2.33, "stuck": 0.95, "block": 1.55, "land": 3.3, "death": 1.3},
 	"piper": {"walk": 1.0, "entrance": 2.0, "note": 1.65, "curtsy": 2.5, "death": 1.3},
 }
 ## His warning and the phase of it to film, then his blow and its phase.

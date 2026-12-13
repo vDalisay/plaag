@@ -10,6 +10,8 @@ const Limb := preload("res://scripts/modes/endless/great_limb.gd")
 const Beasts := preload("res://scripts/modes/endless/beast_figures.gd")
 const Wyrm := preload("res://scripts/modes/endless/bone_wyrm.gd")
 const Rider := preload("res://scripts/modes/endless/pale_rider.gd")
+const BossFigure := preload("res://scripts/modes/endless/bosses/figure.gd")
+const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const WRATH_MULT := 1.25
 const DAMAGE := 1.35 * WRATH_MULT # Lead Rat.hit applies Area and Vigilance
 const WIDTH := {"rat_wheel": 2.45, "great_crow": 3.0, "tide": 3.5, "drowned": 1.65, "danse": 2.65, "rat_king": 5.8,
@@ -27,6 +29,14 @@ var slam: Slam
 var bulk := 2.8
 var is_feeding := false
 var _knock_left := 0.0
+## The enemy's one badge on a god turned against the Colony: the bosses' star in
+## the enemy's ink, standing over the form, struck larger as each blow begins.
+var _badge := MeshInstance3D.new()
+var _badge_from := -100
+## How high over its feet the star stands, by form (metres).
+const BADGE_PX := 56.0            # steady, at 1080p: the star's long arm across, about 60 px
+const BADGE_SPAN := 0.8           # metres the star reads across at scale one (figure.gd _star), as filmed
+const BADGE_HIGH := {"great_crow": 4.5, "tide": 3.0, "drowned": 4.0, "rat_king": 3.5, "wyrm": 3.2, "rider": 4.6}
 
 
 ## Let the Drowned God's limb run its own rise, hang, slam and recovery.
@@ -46,6 +56,18 @@ class Slam extends RefCounted:
 
 func _build() -> void:
 	arms = get_parent().effects.arms
+	_badge.mesh = BossFigure._star()
+	var badge_ink: StandardMaterial3D = _badge.mesh.surface_get_material(0).duplicate()
+	badge_ink.billboard_keep_scale = true    # a billboard drops the node's scale otherwise
+	# Printed after the page pass, over the finished picture, as the danger marks are
+	# (vfx_layers.gd): an opaque star under the page would be printed over as paper.
+	badge_ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	badge_ink.render_priority = Layers.TELEGRAPH + 1    # over its own danger mark, as the bosses' glint is
+	_badge.material_override = badge_ink
+	_badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_badge.top_level = true
+	_badge.visible = false
+	add_child(_badge)
 	arms.active = true
 	colony = arms.effects.colony
 	aim(arms.lead.position)
@@ -199,6 +221,7 @@ func _progress(left: float) -> float:
 func show_form(delta: float) -> void:
 	var u := 1.0 - remaining / duration
 	var drawing := floori(arms.clock * 12.0)
+	_show_badge(drawing)
 	match kind:
 		"wyrm":
 			var pose := "crawl%d" % (drawing % 4)
@@ -261,6 +284,26 @@ func show_form(delta: float) -> void:
 			giants._draw_king(giants.king_size())
 
 
+## Steady and small while it hunts; the bosses' twinkle when it warns and when it strikes.
+## Sized on the screen, about 56 px at 1080p steady, at any view.
+func _show_badge(tick: int) -> void:
+	if is_beaten:
+		_badge.visible = false
+		return
+	if action in ["warn", "rush"] and tick - _badge_from >= BossFigure.TWINKLE_AGAIN:
+		_badge_from = tick
+	var f := tick - _badge_from
+	var size := 1.0 if f >= BossFigure.TWINKLE.size() else 1.0 + 1.2 * float(BossFigure.TWINKLE[f])
+	var cam := get_viewport().get_camera_3d()
+	var at := global_position + Vector3.UP * float(BADGE_HIGH.get(kind, 2.6))
+	if cam and not cam.is_position_behind(at):
+		var per_metre := cam.unproject_position(at).distance_to(cam.unproject_position(at + cam.global_basis.x))
+		var tall := get_viewport().get_visible_rect().size.y
+		size *= BADGE_PX * tall / 1080.0 / maxf(1.0, per_metre * BADGE_SPAN)
+	_badge.visible = true
+	_badge.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), at)
+
+
 func _on_beaten() -> void:
 	super()
 	_release()
@@ -282,6 +325,7 @@ func _exit_tree() -> void:
 
 
 func _release() -> void:
+	_badge.visible = false
 	if kind == "great_crow":
 		body.god.rest()
 	if kind == "tide" and body.god.page:

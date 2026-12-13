@@ -101,6 +101,15 @@ func _head(head: String) -> Image:
 	return Emblems.image(Emblems.svg(Portraits.BOX, Portraits.svg(head, "#" + EnemyInk.bright().to_html(false))), 6.0)
 
 
+## A god turned on the Colony (Wrath) wears its own legendary emblem for a head,
+## cut with the portraits' bone line and its red gone over to the enemy's ink.
+func _god_head(god: String) -> Image:
+	var enemy := "#" + EnemyInk.bright().to_html(false)
+	var body := Emblems.figure(Emblems.EMBLEMS["manifest_" + god], Vector2(50, 50), 1.0, Emblems.INK, Emblems.BONE, enemy)
+	body = body.replace('<path fill="%s"' % Emblems.INK, '<path stroke="%s" stroke-width="2.2" stroke-linejoin="round" fill="%s"' % [Emblems.BONE, Emblems.INK])
+	return Emblems.image(Emblems.svg(Rect2(0, 0, 100, 100), body), 6.0)
+
+
 func _on_resized() -> void:
 	_death.cut(_page_pixels())
 
@@ -132,6 +141,16 @@ func exterminator(head: String, title: String) -> void:
 		_ink = EnemyInk.current
 		for each: String in HEADS:
 			_cut[each] = ImageTexture.create_from_image(_head(each))
+		for each: String in _cut.keys():
+			if each.begins_with("god_"):
+				_cut.erase(each)
+	if Emblems.EMBLEMS.has("manifest_" + head):
+		if not _cut.has("god_" + head):
+			_cut["god_" + head] = ImageTexture.create_from_image(_god_head(head))
+		head = "god_" + head
+	elif not HEADS.has(head):
+		head = "skull"
+	_boss_head = head
 	_hits = 0
 	_word_print = null
 	if _word_task >= 0:

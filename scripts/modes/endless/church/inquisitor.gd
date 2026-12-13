@@ -4,7 +4,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## breaks when it is outrun, or when its links are bitten through; then he is on
 ## his knees, and only then is he open. Halberdiers walk with him.
 
-const BIG := 2.35
+const BIG := 3.1                # a boss at the Church's usual 55-70 m view (8-14 % of its height)
 const PACE := 2.9
 const ARM := 9.5                # of a burning cross
 const HALF := 1.15

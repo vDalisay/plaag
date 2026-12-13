@@ -1276,7 +1276,7 @@ func _try_wrath() -> void:
 	wrath_boss.beaten.connect(wrath_boss.queue_free, CONNECT_ONE_SHOT)
 	var line: String = wrath_boss.title + " turns on you"
 	$HUD.toast(line)
-	announce.arrive(form, line, wrath_boss, plates.exterminator.bind("skull", line))
+	announce.arrive(form, line, wrath_boss, plates.exterminator.bind(form, line))    # the god's own head (plates.gd _god_head)
 
 
 func _wrath_beaten(patron: String) -> void:

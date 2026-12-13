@@ -72,7 +72,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["point" if t < 0.6 else "show", 0.0, 0.9]
 		"rage":
 			return ["gather" if t < 0.2 else "show" if beat % 4 < 2 else "hold", 0.0, 0.8]
-		"arc":
+		"arc", "dash":
 			return ["gather" if t < 0.34 else "raise" if t < 0.46 else ("hold" if beat % 3 else "raise"), 0.0, 1.0]
 		"stuck":
 			if since < 0.10:

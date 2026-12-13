@@ -45,6 +45,9 @@ var render_gpu: Array[float] = []
 var run_count := 1
 var both := false
 var rite_spec := []
+## --hunter=<kind>: the rite film's boss is this Exterminator, not the roster's next.
+var rite_hunter := ""
+var _rite_pin := Vector3.INF     # where --hunter keeps the Lead Rat, so the hunter comes to it
 var tableau_wait := 0.0
 var tableau := false              # exercise a rite up close on its own street
 ## The bot fires Rage when its meter is full (not with --no-rage, nor when a film
@@ -561,6 +564,8 @@ func _ready() -> void:
 			game.effects.apply({"adults_now": maxi(0, int(a.trim_prefix("--perf-adults=")))})
 		if a.begins_with("--draft-sim=") and not Engine.has_meta("draft_sim_done"):
 			draft_runs = int(a.trim_prefix("--draft-sim="))
+		if a.begins_with("--hunter="):
+			rite_hunter = a.trim_prefix("--hunter=")
 		if a.begins_with("--rites="):
 			var specs := a.trim_prefix("--rites=").split("+")
 			run_count = specs.size()
@@ -1242,8 +1247,11 @@ func _stage_rite(d: RoundDirector) -> void:
 					rite_who = rites.wear(p, game.perks[rite_spec[1]])
 					break
 		elif rite_spec[0] == "boss":
-			var boss: Node3D = game._spawner.spawn_exterminator()
+			var boss: Node3D = game.call_hunter(rite_hunter) if rite_hunter != "" else game._spawner.spawn_exterminator()
 			boss.position = game._rat.position + Vector3(7, 0, -2)
+			if rite_hunter != "":
+				boss.set("turns_to_barrage", 0)    # his first blow in reach is his barrage
+				_rite_pin = game._rat.position
 			for t: RefCounted in rites.trophies:
 				if t.of_boss and t.boss == boss:
 					rite_who = t
@@ -1262,6 +1270,8 @@ func _stage_rite(d: RoundDirector) -> void:
 		rite_next = rite_from
 		if rite_site == null and rite_who == null:
 			rite_site = RefCounted.new()
+	if _rite_pin.is_finite():
+		game._rat.position = _rite_pin
 	if tableau and rite_next > 0.0:
 		_tableau(d.elapsed - rite_from)
 	if rite_next > 0.0 and d.elapsed >= rite_next:
