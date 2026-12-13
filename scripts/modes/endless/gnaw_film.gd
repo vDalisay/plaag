@@ -1,4 +1,4 @@
-## Opt-in film of the Colony's three gnaws (--endless-probe --gnaw-film), in a
+## Opt-in film of death feedback and the live boss pile (--endless-probe --gnaw-film), in a
 ## real street with a Colony at the Lead Rat's heel: the least (a townsperson, a
 ## cat), the lesser (a Journeyman, an Elite), a busy street of twelve townspeople
 ## killed at once, and last the big one, an Executioner stunned with the Surge
@@ -97,7 +97,7 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	_sheets()
 	var g: Node = Gnaws.of(get_tree())
-	_notes.append("totals:lesser=%d,least=%d,dropped=%d,jolts=%d,peak_rats=%d" % [g.started[Gnaws.LESSER], g.started[Gnaws.LEAST], g.dropped, g.jolts, g.peak_rats])
+	_notes.append("spills=%s jolts=%d" % [g.started, g.jolts])
 	print("GNAW_FILM ok=%s %s" % [_ok, " ".join(_notes)])
 	get_tree().quit(0 if _ok else 1)
 
@@ -146,8 +146,7 @@ func _least_cat(spot: Vector3) -> void:
 	var before: int = g.started[Gnaws.LEAST]
 	c.infection.bite(1000.0, 0.0)
 	await _reel("least_cat", 16)
-	_check(g.started[Gnaws.LEAST] == before + 1 and int(g.last.step) == Gnaws.LEAST, "least_cat_piled")
-	_notes.append("least_cat:rats=%d" % int(g.last.get("rats", 0)))
+	_check(g.started[Gnaws.LEAST] == before + 1, "least_cat_spill")
 
 
 func _lesser_journeyman(spot: Vector3) -> void:
@@ -174,8 +173,7 @@ func _lesser_journeyman(spot: Vector3) -> void:
 	inf.gain_cap = 0.0
 	inf.bite(100000, 1000)
 	await _reel("lesser_journeyman", 18)
-	_check(g.started[Gnaws.LESSER] == before + 1 and int(g.last.step) == Gnaws.LESSER, "lesser_journeyman_piled")
-	_notes.append("lesser_journeyman:rats=%d" % int(g.last.get("rats", 0)))
+	_check(g.started[Gnaws.LESSER] == before + 1, "lesser_journeyman_spill")
 	await _until(func() -> bool: return not is_instance_id_valid(id), 3.0)
 
 
@@ -193,7 +191,7 @@ func _lesser_elite(spot: Vector3) -> void:
 	await _meal("lesser_elite", [p], Gnaws.LESSER, 18)
 
 
-## Twelve come to market and die at once: the street keeps to a few piles and one jolt.
+## Twelve come to market and die at once: each spills blood, with one shared jolt.
 func _busy(spot: Vector3) -> void:
 	await _scene(spot, 3.0, 70)
 	var folk := _people(spot + Vector3(-1.6, 0.0, -0.5), 6) + _people(spot + Vector3(1.6, 0.0, -0.5), 6)
@@ -202,22 +200,15 @@ func _busy(spot: Vector3) -> void:
 	await _wait(0.2)
 	var g: Node = Gnaws.of(get_tree())
 	var jolts: int = g.jolts
-	var dropped: int = g.dropped
 	var started: int = g.started[Gnaws.LEAST]
-	var most := [0, 0]
 	var dead := 0
 	for p: Variant in folk:
 		if is_instance_valid(p) and not p.infection.is_dead():
 			p.infection._set_value(100.0)
 			dead += 1
-	var sample := func() -> void:
-		most[0] = maxi(int(most[0]), g.count(Gnaws.LEAST))
-		most[1] = maxi(int(most[1]), g.drawn())
-	await _reel("busy", 16, sample, 12.0)
-	var piled: int = g.started[Gnaws.LEAST] - started
-	_check(dead >= 10 and piled >= 2 and int(most[0]) <= int(Gnaws.STEPS[Gnaws.LEAST].most) and g.jolts - jolts <= 1,
-		"busy_street_calm")
-	_notes.append("busy:dead=%d,piles=%d,dropped=%d,most_at_once=%d,rats_at_once=%d,jolts=%d" % [dead, piled, g.dropped - dropped, most[0], most[1], g.jolts - jolts])
+	await _reel("busy", 16, Callable(), 12.0)
+	var spilled: int = g.started[Gnaws.LEAST] - started
+	_check(dead >= 10 and spilled >= dead and g.jolts - jolts <= 1, "busy_street_calm")
 
 
 ## The big one: an Executioner's ward broken, the Surge held on him, the Colony
@@ -248,11 +239,11 @@ func _boss(spot: Vector3) -> void:
 	await _reel("boss", 50, sample)
 	Input.action_release(&"surge")
 	_spare = null
-	_check(int(most[0]) > int(Gnaws.STEPS[Gnaws.LESSER].rats), "boss_pile_biggest")
+	_check(int(most[0]) > 16, "boss_pile_biggest")
 	_notes.append("boss:rats_within_1.9m=%d,shrugs=%d" % [most[0], int(boss.raid.shrug.strikes) if is_instance_id_valid(id) else -1])
 
 
-## `who` die at once, the view on the first of them, and the reel runs; the pile
+## `who` die at once, the view on the first of them, and the reel runs; the spill
 ## is checked to be of `step`.
 func _meal(tag: String, who: Array, step: int, frames: int) -> void:
 	var g: Node = Gnaws.of(get_tree())
@@ -262,8 +253,7 @@ func _meal(tag: String, who: Array, step: int, frames: int) -> void:
 		if is_instance_valid(p) and not p.infection.is_dead():
 			p.infection._set_value(100.0)
 	await _reel(tag, frames)
-	_check(g.started[step] == before + who.size() and int(g.last.step) == step, tag + "_piled")
-	_notes.append("%s:rats=%d" % [tag, int(g.last.get("rats", 0))])
+	_check(g.started[step] == before + who.size(), tag + "_spill")
 
 # ------------------------------------------------------------------ filming
 ## A frame every STEP s of the street's time, `count` of them from now, the street

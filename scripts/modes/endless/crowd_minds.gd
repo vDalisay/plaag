@@ -306,7 +306,10 @@ func make_room(p: Person, delta: float) -> void:
 
 # ------------------------------------------------------------------ the column
 func _march(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
-	if p.band.roused:
+	if not p.may_fight and p.kind in crowd.HOSTILE and (gap < FLEEING_ALARM or p.infection.is_infected()):
+		startle(p, true)
+		return
+	if p.band.roused and p.may_fight:
 		p.state = Person.CHARGE
 		p.wait = 0.0
 		return
@@ -385,14 +388,14 @@ func startle(p: Person, call: bool) -> void:
 func _brave(p: Person) -> bool:
 	if crowd.fields != null and FieldFolk.is_peasant(p):
 		return false
-	if p.fleeing_role() or p.band.style != "market" or crowd.scene.director.elapsed < 75.0 or p.infection.value > 40.0:
+	if not p.may_fight or p.band.style != "market" or crowd.scene.director.elapsed < 75.0 or p.infection.value > 40.0:
 		return false
 	return fposmod(p.seed_value * 13.7, 1.0) < BRAVE and crowd.hostiles < crowd.hostile_cap()
 
 
 ## A fork off the nearest cart, and they turn round.
 func arm(p: Person) -> void:
-	if p.fleeing_role():
+	if not p.may_fight:
 		scare(p)
 		return
 	if p.prop not in ["fork", "torch"] and not p.band.plated and p.band.kind not in ["guards", "retinue"]:
@@ -467,6 +470,9 @@ func _run(p: Person) -> void:
 
 # ------------------------------------------------------------------ the hostile
 func _charge(p: Person, to_lead: Vector3, gap: float, slow: float) -> void:
+	if not p.may_fight:
+		scare(p)
+		return
 	var late: float = crowd.late()
 	var base_pace: float = p.band.speed if p.band != null else 2.75
 	if p.band != null and p.band.hue_and_cry:

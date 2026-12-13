@@ -148,6 +148,8 @@ func _rat_in_reach() -> Node3D:
 
 
 func _begin(at: Vector3) -> void:
+	if _host.get("may_fight") == false:
+		return
 	_point = Vector3(at.x, 0.0, at.z)
 	_origin = Vector3(global_position.x, 0.0, global_position.z)
 	_dir = _point - _origin
@@ -160,6 +162,9 @@ func _begin(at: Vector3) -> void:
 
 
 func _strike() -> void:
+	if _host.get("may_fight") == false:
+		cancel()
+		return
 	_windup_left = 0.0
 	_cooldown_left = weapon.cooldown * (0.77 if Contact.applies(self) else 1.0)
 	_free_ring()

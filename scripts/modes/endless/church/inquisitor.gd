@@ -377,7 +377,7 @@ func _light_pyre(at: Vector3) -> void:
 	_unhook()
 	pyre.burn()
 	_burnt = 1.1
-	Impact.boom(colony, at, PYRE, PYRE + 1.6, 9.0, 1.75, -1, true)
+	Impact.boom(colony, at, PYRE, PYRE + 1.6, 9.0, 1.75, -1, true, "pyre", self)
 	for k in 10:
 		church.bits.spear(at + Vector3(0, 0.4, 0), TAU * k / 10, PYRE * 1.4, 0.3)
 	var gone := pyre

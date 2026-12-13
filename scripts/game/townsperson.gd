@@ -108,7 +108,8 @@ var def: TownsfolkDef
 ## Guards attack whatever their Fear: they never turn UNEASY or FLEE.
 var always_fight := false
 ## Non-combatants (baker, water carrier, washerwoman, market seller) never attack and flee on sight.
-var never_fight := false
+var never_fight := true
+var may_fight := false # house and gate residents, even in a guard uniform
 ## Concept-sheet trade picked for this resident (empty if fallback model).
 var role := ""
 ## The house this person lives in (set by the spawner before add_child; may be null).
@@ -264,7 +265,7 @@ func _ready() -> void:
 		var h := _start_house
 		_start_house = null
 		_enter(h, _rng.randf_range(START_STAY.x, START_STAY.y))
-	if Contact.applies(self) and not never_fight and (always_fight or def != null and def.weapon != null and def.weapon.kind != &"stomp"):
+	if may_fight and Contact.applies(self) and not never_fight and (always_fight or def != null and def.weapon != null and def.weapon.kind != &"stomp"):
 		_contact = Contact.new(self, 1.2, 0.85 if always_fight else 0.0)
 	# M7: townsfolk pass the plague on once Contagion is unlocked.
 	Contagion.ensure_for(self)
@@ -278,8 +279,8 @@ func setup(type_def: TownsfolkDef) -> void:
 	if def == null:
 		return
 	look = def.look
-	always_fight = def.always_fight
-	never_fight = def.never_fight
+	always_fight = may_fight and def.always_fight
+	never_fight = not may_fight or def.never_fight
 	walk_speed = def.walk_speed
 	if is_node_ready():
 		_apply_setup()
@@ -288,9 +289,9 @@ func setup(type_def: TownsfolkDef) -> void:
 ## Pushes the setup() numbers into the components (once they exist).
 func _apply_setup() -> void:
 	if def == null:
-		never_fight = not always_fight and (role == "" or role in FLEEING_ROLES)
+		never_fight = not may_fight or not always_fight and (role == "" or role in FLEEING_ROLES)
 	else:
-		never_fight = def.never_fight and not always_fight
+		never_fight = not may_fight or def.never_fight and not always_fight
 		if def.weapon != null and not never_fight:
 			_weapon.weapon = def.weapon
 			if not always_fight:
@@ -304,6 +305,7 @@ func _apply_setup() -> void:
 		if (hm is float or hm is int) and float(hm) > 0.0:
 			_infection.gain_multiplier /= float(hm)
 	if never_fight:
+		_weapon.cancel()
 		_weapon.enabled = false
 		_weapon.set_physics_process(false)
 		_fear.radius = FLEEING_FEAR_RADIUS
@@ -369,9 +371,9 @@ func _physics_process(delta: float) -> void:
 	_slam_left = maxf(0.0, _slam_left - delta)
 	_reenter_left = maxf(0.0, _reenter_left - delta)
 	var prev := _mode
-	if always_fight:
+	if may_fight and always_fight:
 		_mode = Mode.FIGHT if _fear.rats_near > 0 else Mode.WANDER
-	elif never_fight:
+	elif not may_fight or never_fight:
 		if _fear.rats_near > 0:
 			_flee_left = maxf(_flee_left, FLEEING_MIN)
 		_mode = Mode.FLEE if (_fear.rats_near > 0 or _flee_left > 0.0) else Mode.WANDER
@@ -383,11 +385,11 @@ func _physics_process(delta: float) -> void:
 		_mode = Mode.FIGHT
 	else:
 		_mode = Mode.WANDER
-	_weapon.enabled = _mode == Mode.FIGHT and not never_fight
+	_weapon.enabled = may_fight and _mode == Mode.FIGHT and not never_fight
 	if _mode != Mode.FIGHT and _weapon.is_winding_up():
 		_weapon.cancel()
 		_model.cancel_action(_attack_clip)
-	if _contact != null and _contact.step(delta, _mode == Mode.FIGHT and not _weapon.is_winding_up()):
+	if may_fight and _contact != null and _contact.step(delta, _mode == Mode.FIGHT and not _weapon.is_winding_up()):
 		_model.action(_attack_clip, Contact.WINDUP / 0.61)
 	if prev != Mode.WANDER and _mode == Mode.WANDER:
 		_pick_target()

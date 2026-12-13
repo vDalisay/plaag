@@ -247,7 +247,7 @@ func steer_milling_peasant(p: Person, gap: float) -> bool:
 		return false
 	if gap >= PEASANT_ALARM and p.infection.value <= 0.0 and not bool(p.band.roused):
 		return false
-	if peasant_stands(p.band):
+	if p.may_fight and peasant_stands(p.band):
 		rally_peasant_band(p.band)
 		return true
 	break_peasant(p)
@@ -262,7 +262,7 @@ func rally_peasant_band(band: RefCounted) -> void:
 		_rallied_bands[band] = true
 		peasant_rallies += 1
 	for m: Person in crowd.people:
-		if m.band != band or m.state == Person.AWAY or m.held or m.infection.is_dead():
+		if not m.may_fight or m.band != band or m.state == Person.AWAY or m.held or m.infection.is_dead():
 			continue
 		m.task = Person.LEAD if (m.order % 6 == 0) else Person.RATS
 		if m.prop == "":
@@ -347,6 +347,8 @@ func _pick_scythe_target(p: Person, gap: float, radius: float) -> Vector3:
 
 
 func _begin_scythe_sweep(p: Person, target: Vector3, is_harvest: bool) -> void:
+	if not p.may_fight:
+		return
 	var pid: int = p.get_instance_id()
 	var origin := Vector3(p.position.x, 0.0, p.position.z)
 	var raw_dir := Vector3(target.x - origin.x, 0.0, target.z - origin.z)
@@ -418,7 +420,7 @@ func _step_sweeps(delta: float) -> void:
 		var pid: int = int(s["pid"])
 		var p: Person = s["person"] as Person
 		var zone: DangerZone = s["zone"] as DangerZone
-		if p == null or not is_instance_valid(p) or p.state == Person.AWAY or p.held or p.blind_left > 0.0 or p.infection.is_dead():
+		if p == null or not is_instance_valid(p) or not p.may_fight or p.state == Person.AWAY or p.held or p.blind_left > 0.0 or p.infection.is_dead():
 			_sweeping.erase(pid)
 			_give_back_sweep_zone(zone)
 			active_sweeps.remove_at(i)

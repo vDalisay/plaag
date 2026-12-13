@@ -417,7 +417,7 @@ func share(part: float, least := 2) -> int:
 func sear(inside: Callable, _most: int, lead_damage := 0.0, rest := 0.9) -> int:
 	if lead_damage > 0.0 and _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
-		lead.hit(lead_damage, global_position, "Church light")
+		lead.hit(lead_damage, global_position, "Church light", self)
 	if colony.sim == null:
 		return 0
 	var result: Vector2i = colony.sear_followers(inside, -1, dice, ash)

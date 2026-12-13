@@ -1158,7 +1158,7 @@ func _step_burning_boats(delta: float, lead: Node3D) -> void:
 			_lead_boat_dwell += delta
 			if _lead_boat_dwell >= LEAD_BOAT_GRACE and _lead_boat_cd <= 0.0:
 				_lead_boat_cd = LEAD_BOAT_TICK
-				lead.hit(1.0, global_position, "fire")
+				lead.hit(1.0, global_position, "fire", self)
 		else:
 			_lead_boat_dwell = maxf(0.0, _lead_boat_dwell - delta * 2.0)
 

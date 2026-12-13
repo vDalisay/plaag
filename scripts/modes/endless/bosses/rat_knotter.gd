@@ -338,7 +338,7 @@ func _land_swing() -> void:
 
 	var killed := 0
 	if colony != null:
-		killed = Impact.sweep(colony, origin, reach, reach + 1.2, 5.5 + 0.35 * float(knot_size()), 1.25, dir, half, true)
+		killed = Impact.sweep(colony, origin, reach, reach + 1.2, 5.5 + 0.35 * float(knot_size()), 1.25, dir, half, true, "impact", self)
 	swings_landed += 1
 	swing_kills += killed
 	last_swing_reach = reach

@@ -1013,11 +1013,15 @@ func kill_one_follower_near(center: Vector3, radius: float) -> bool:
 	return true
 
 
-func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0, origin := Vector3.INF, cause := "circle") -> int:
+func hit_rats_in_circle(center: Vector3, radius: float, pups_only := false, damage := 1.0, origin := Vector3.INF, cause := "circle", source: Node = null) -> int:
 	var hits := hit_followers_in_circle(center, radius, pups_only, damage) if sim else 0
 	if not pups_only and _lead_ok() and not lead.get("is_dead") and not lead.get("is_hidden"):
 		if DangerZone.circle_contains(center, radius, _lead_damage_point(center)):
-			lead.call("hit", damage, center if not origin.is_finite() else origin, cause)
+			var from := center if not origin.is_finite() else origin
+			if source:
+				lead.call("hit", damage, from, cause, source)
+			else:
+				lead.call("hit", damage, from, cause)
 			hits += 1
 	return hits
 

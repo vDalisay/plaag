@@ -342,6 +342,12 @@ func _refresh_boss() -> void:
 				return da < db
 			return int(a["id"]) < int(b["id"])
 		)
+	var scene := get_tree().current_scene
+	if scene and scene.get("announce") != null:
+		for i in range(entries.size() - 1, -1, -1):
+			var actor := instance_from_id(entries[i].id) as Node3D
+			if actor == null or not scene.announce.bar_visible(actor):
+				entries.remove_at(i)
 	_marks.set_boss_bars(entries)
 
 

@@ -37,7 +37,6 @@ var sources := preload("res://scripts/modes/endless/sources.gd").new()
 var crow_branch := ""
 var patrons: Array[String] = []
 var wrath: Array[String] = []
-const WRATH_DELAY := 20.0
 const Wrath := preload("res://scenes/modes/endless/bosses/wrath.tscn")
 var wrath_due := {} # Run seconds, in the same clock Walk on carries
 var wrath_boss: Node3D
@@ -50,8 +49,6 @@ var next_feel := 0
 var arrival_pending := false
 var arrival_large := false
 var arrivals := preload("res://scripts/modes/endless/arrivals.gd").new(self)
-var escort_at := INF
-var sending_escort := false
 var profile_frames := false
 var stream_us := 0
 var reinforcement_us := 0
@@ -114,7 +111,7 @@ var meter := preload("res://scripts/modes/endless/meter.gd").new()
 const RageMark := preload("res://scripts/modes/endless/rage_mark.gd")
 var rage := preload("res://scripts/modes/endless/rage.gd").new()
 var director: RoundDirector
-## The Vigilance director (vigilance_director.gd): spends what Vigilance earns.
+## Ordinary Band accounting and scheduled Elite placement.
 var vigil: Node
 var dice := RandomNumberGenerator.new()
 var draft_dice := RandomNumberGenerator.new()
@@ -338,10 +335,7 @@ func _ready() -> void:
 	crowd.setup(self)
 	var crowd_ms := Time.get_ticks_msec() - t_crowd
 	LoadingScreen.pump()
-	# The Nest's Curse: under the Vigilance director it quickens Vigilance (once,
-	# vigilance_director.gd), which thickens and hardens the town; the old clocks
-	# thickened the Crowd and hardened each person with it directly.
-	crowd.curse = 1.0 + Nest.boost("curse") if director.old_clocks else 1.0
+	crowd.curse = 1.0 + Nest.boost("curse")
 	var t_prey := Time.get_ticks_msec()
 	add_child(prey)
 	prey.scripted = first_night != null
@@ -899,12 +893,6 @@ func _process(delta: float) -> void:
 		return
 	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
-	if director.elapsed >= escort_at and first_night == null and arrivals.ready("escort", escort_at):
-		sending_escort = true
-		if _spawner.spawn_exterminator():
-			escort_at = INF
-			arrivals.arrived("escort")
-		sending_escort = false
 	if light_frame and not reinforcement_queue.is_empty():
 		var cell: Vector2i = reinforcement_queue.pop_front()
 		if chunks.has(cell) and not fallen.has(cell):
@@ -1258,14 +1246,15 @@ func _tempt(p: PerkDef) -> void:
 	for patron in patrons:
 		if not wrath.has(patron) and draft_dice.randf() < chance:
 			wrath.append(patron)
-			wrath_due[patron] = director.elapsed + WRATH_DELAY
+			wrath_due[patron] = director.elapsed
+			arrivals.waiting.get_or_add("wrath", director.elapsed)
 			patron_in_wrath.emit(patron)
 			$HUD.toast("The " + patron + " is in Wrath")
 
 
 func _try_wrath() -> void:
 	var patron := wrath[0]
-	if director.elapsed < float(wrath_due[patron]) or not arrivals.ready("wrath", wrath_due[patron]) or waking or plates.arriving():
+	if not arrivals.ready("wrath", wrath_due[patron]) or waking or plates.arriving():
 		return
 	for site in rites.sites:
 		if site.kind == "landmark" and site.sent and site.state == "stands":
@@ -1575,7 +1564,6 @@ func _restore_run(data: Dictionary) -> void:
 	choice_after = director.elapsed + 2.0
 	quiet_until = director.elapsed + 2.0
 	rites._next = director.elapsed + rites.FIRST
-	rites._next_elite = director.elapsed + rites.ELITE_FIRST
 
 	var lean_data: Variant = data.get("lean", {})
 	if lean_data is Dictionary:
@@ -1612,7 +1600,7 @@ func _restore_run(data: Dictionary) -> void:
 	wrath.assign(data.get("wrath", []))
 	wrath_due = data.get("wrath_due", {}).duplicate()
 	for patron in wrath:
-		wrath_due.get_or_add(patron, director.elapsed + WRATH_DELAY)
+		wrath_due.get_or_add(patron, director.elapsed)
 	sources.sleeping = str(data.get("sleeping", ""))
 	effects.arms.absent = data.get("absent_form", {}).duplicate(true)
 	sources.egg(int(data.get("egg_kills", 0)))
@@ -1721,8 +1709,6 @@ func _restore_run(data: Dictionary) -> void:
 
 func _hunt(boss: Node3D) -> void:
 	hunts += 1
-	if not forms.is_empty() and not sending_escort:
-		escort_at = director.elapsed + 12.0
 	boss.wander_bounds = Rect2()
 	if rites.dress_boss(boss) != "":
 		boss.set_meta(&"had_trophy", true)
@@ -1746,7 +1732,7 @@ func hunters_out() -> int:
 ## A boss fight is on while any Church encounter is active, a real Exterminator
 ## lives, or the Archangel (or its seal) stands.
 func boss_fight_on() -> bool:
-	if church != null and not church.active.is_empty():
+	if wrath_boss != null or (church != null and not church.active.is_empty()):
 		return true
 	var tree := get_tree()
 	if tree == null:
@@ -1835,10 +1821,6 @@ func _add_reinforcement(chunk: Chunk) -> void:
 		if houses.size():
 			person.start_indoors(houses[dice.randi() % houses.size()])
 			person._inside_left = dice.randf_range(0.3, 2.5)
-	if not forms.is_empty():
-		person.get_node("Visual").scale *= 1.25
-		person.walk_speed *= 1.22
-		person.get_node("Infection").gain_multiplier *= 0.60
 	if profile_frames:
 		reinforcement_us = Time.get_ticks_usec() - started
 
@@ -1906,6 +1888,8 @@ func configure_results(result: Dictionary, info: Dictionary) -> void:
 	info.district_title = "Endless"
 	info.area_id = area_id
 	info.area_name = str(area_def.get("name", Areas.name_of(area_id)))
+	result.stats["first_area"] = Run.started_in
+	result.stats["slain_by"] = _rat.slain_by.duplicate()
 	result.stats.merge({"area_id": area_id, "area_name": info.area_name, "forms": forms, "patrons": patrons.duplicate(), "wrath": wrath.duplicate(), "distance": roundi(distance), "perks": stacks.duplicate(), "landmarks": fallen.size(), "exterminators": beaten, "chain": chain.longest, "best_second": crowd.best_second})
 	info.rows = [{"label": "Distance walked", "value": "%d m" % roundi(distance)}, {"label": "Landmarks fallen", "value": fallen.size()}, {"label": "Exterminators beaten", "value": beaten}]
 	info.dead_label = "Death Toll"

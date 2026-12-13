@@ -130,17 +130,17 @@ func check_pressure() -> void:
 	var pressure: Node = scene.crowd.pressure
 	var ladder: PressureLadder = pressure.ladder
 	# Turnover ladder: 3-kind steady window over 15 minutes and 60 s fade-out.
-	check(ladder.active_kinds(0.5).is_empty(), "No hostile ladder rungs in the first minute")
-	check(",".join(ladder.active_kinds(5.0)) == "ratters,mob,guards", "Three early hostile rungs active at minute 5")
-	check(",".join(ladder.active_kinds(7.6)) == "mob,guards,pikemen" and ladder.is_retired("ratters", 7.6), "Ratters retire after 60 s once pikemen arrive")
+	check(ladder.active_kinds(0.0) == ["ratters", "mob"], "Opening street")
+	check(",".join(ladder.active_kinds(4.0)) == "ratters,mob,guards", "Three early hostile rungs active at minute 4")
+	check(",".join(ladder.active_kinds(6.0)) == "mob,guards,pikemen" and ladder.is_retired("ratters", 7.6), "Ratters retire after 60 s once pikemen arrive")
 	check(ladder.spawner_factor("broom", 7.6) == 0.0 and ladder.spawner_factor("club_guard", 7.6) > 0.0, "Spawner broom retires with ratters")
 	check(",".join(ladder.active_kinds(10.6)) == "guards,pikemen,firewatch" and ladder.spawner_factor("club", 10.6) == 0.0, "Torch mob and club retire once firewatch arrives")
 	check(",".join(ladder.active_kinds(13.6)) == "pikemen,firewatch,men_at_arms" and ladder.is_retired("guards", 13.6), "Watch retires once men-at-arms arrive")
-	# Fairness: no Cordon during a boss fight or the first 2 minutes (Doctor is alive here).
-	check(not pressure.cordon_allowed(), "Cordon blocked during a boss fight and the first 2 minutes")
+	# Fairness: no Cordon during a boss fight or before the Watch (Doctor is alive here).
+	check(not pressure.cordon_allowed(), "Cordon blocked during a boss fight and before the Watch")
 	var was_god: bool = scene._rat.god_mode
 	scene._rat.god_mode = true
-	# Hue and Cry: spawns out of sight and chases the Lead Rat with the LEAD task.
+	# A Hue and Cry cannot license the mob to attack.
 	var hues_before: int = pressure.hue_and_cries
 	check(pressure.trigger_hue_and_cry("mob", true, false), "Hue and Cry raised")
 	await wait_seconds(0.35)
@@ -149,16 +149,19 @@ func check_pressure() -> void:
 		if b.hue_and_cry and b.kind == "mob":
 			hue_band = b
 			break
-	var lead_chaser := false
+	var harmless_mob := false
 	for p in scene.crowd.people:
-		if p.band == hue_band and p.task == Person.LEAD and p.state == Person.CHARGE:
-			lead_chaser = true
+		if p.band == hue_band and not p.may_fight and not p.hostile():
+			harmless_mob = true
 			break
-	check(pressure.hue_and_cries == hues_before + 1 and hue_band != null and (lead_chaser or hue_band.waiting > 0), "Hue and Cry chases the Lead Rat")
+	check(pressure.hue_and_cries == hues_before + 1 and hue_band != null and (harmless_mob or hue_band.waiting > 0), "Mob flees even on a Hue and Cry")
 	# Cordon: forms a ring, breaks when a gap is bitten through it, rest return to normal minds.
 	var cordons_before: int = pressure.cordons
 	var broken_before: int = pressure.cordons_broken
-	check(pressure.trigger_cordon("guards", true), "Cordon formed")
+	var area_start: float = scene.director.area_started_at
+	scene.director.area_started_at = scene.director.elapsed - 210.0
+	check(pressure.trigger_cordon("guards", true), "Cordon formed after the Watch")
+	scene.director.area_started_at = area_start
 	var cordon: RefCounted = pressure.active_cordon
 	var cordon_band: RefCounted = cordon.band if cordon != null else null
 	check(pressure.cordons == cordons_before + 1 and pressure.cordon_active() and cordon != null and cordon.spawned >= 10, "Cordon ring active")
@@ -484,7 +487,8 @@ func check_clock() -> void:
 		await wait_seconds(0.2)
 	if church.page.visible or church.page.modal:
 		church.page._dismiss()
-	check(church.HOURS == [450.0, 570.0, 690.0, 900.0], "Church hours stretched for 15-minute Area: %s" % str(church.HOURS))
+	check(church.HOURS == [320.0, 560.0, 800.0, 900.0], "Church hours stretched for 15-minute Area: %s" % str(church.HOURS))
+	var saved_start: float = d.area_started_at
 	var saved_v_from: float = d._v_from
 	var saved_t_from: float = d._t_from
 	var saved_vigilance: float = d.vigilance
@@ -498,6 +502,7 @@ func check_clock() -> void:
 		announced_events.append([at, warn_s])
 	church.archangel_announced.connect(on_announced)
 	var set_town_seconds := func(target_s: float) -> void:
+		d.area_started_at = d.elapsed - target_s
 		var target_v: float = target_s / 60.0
 		d._t_from = d.elapsed
 		d._v_from = target_v
@@ -525,7 +530,7 @@ func check_clock() -> void:
 		var earned: float = scene.vigil.earned
 		await get_tree().process_frame
 		await get_tree().process_frame
-		check(not church.archangel_warning and earned == scene.vigil.earned, "Church waits and credit stops during the hunt")
+		check(not church.active.has(end_kind) and earned == scene.vigil.earned, "Church waits and credit stops during the hunt")
 		for hunter in get_tree().get_nodes_in_group("exterminator"):
 			hunter.queue_free()
 		await get_tree().process_frame
@@ -564,6 +569,7 @@ func check_clock() -> void:
 	if DisplayServer.get_name() != "headless":
 		church.seraph.open(Vector3.ZERO)
 		church.seraph.finish()
+	d.area_started_at = saved_start
 	d._v_from = saved_v_from
 	d._t_from = saved_t_from
 	d.vigilance = saved_vigilance
@@ -2245,8 +2251,10 @@ func check_forsworn() -> void:
 		"Forsworn: the Lead Rat takes the signet up, and the run's snapshot carries it through Walk on (carried=%s, in snapshot=%s)" % [
 			str(sig.carried), str(snap.get("signet"))])
 
-	# With it, under the tree, he is called, and his hooks seal the lea round the tree.
+	# The signet replaces the next Elite. The tree waits for the slot.
 	await _fsw_put(middle + Vector3(-2.0, 0.0, 0.0))
+	check(not church.active.has("forsworn") and sig.carried, "The signet waits for the next Elite minute")
+	scene.director.area_started_at = scene.director.elapsed - 80.0
 	var start := Run.now_ms()
 	while not church.active.has("forsworn") and Run.now_ms() - start < 4000:
 		_cherub_tend()
@@ -2712,10 +2720,6 @@ func check_fights() -> void:
 	var was_rites_paused: bool = scene.rites.paused
 	var was_vigil: float = scene.director.vigilance
 	var was_bank: float = vigil.bank
-	var was_chest: float = vigil.chest
-	var was_target: String = vigil.target
-	var was_last_elite: float = vigil._last_elite
-	var was_last_jm: float = vigil._last_journeyman
 	var was_next_hunt: float = scene._spawner._next_hunt
 	var was_leaps: bool = Settings.leaps_break_gorge
 	lead.god_mode = true
@@ -2744,17 +2748,12 @@ func check_fights() -> void:
 	scene.rites.paused = false
 	scene.director.vigilance = 10.0
 	vigil.bank = vigil.BANK_MOST
-	vigil.chest = vigil.CHEST_MOST
-	vigil.target = "journeyman"
-	vigil._last_elite = -INF
-	vigil._last_journeyman = -INF
 	scene._spawner._next_hunt = scene._spawner._elapsed + 120.0
 	# Forced Temptations also queue bosses that bar Elites and Journeymen.
 	for patron: String in scene.wrath:
 		scene.wrath_due[patron] = scene.director.elapsed + 120.0
 	var spawn_at: Vector3 = lead.position + Vector3(8.0, 0.0, 0.0)
-	check(vigil._due(10.0) == "" and not vigil._may("elite", 10.0) and not vigil._may("journeyman", 10.0)
-		and scene.rites.roster.bring(spawn_at, false) == null and not scene.rites.roster.promote()
+	check(scene.rites.roster.bring(spawn_at, false) == null and not scene.rites.roster.promote()
 		and vigil.bring_journeyman(spawn_at, true, "catcher") == null,
 		"Fights: no Elite bought and no Journeyman sent while a boss fight is on")
 
@@ -2908,10 +2907,6 @@ func check_fights() -> void:
 	# Restore live scene state cleanly for the checks that follow.
 	Settings.leaps_break_gorge = was_leaps
 	scene._spawner._next_hunt = was_next_hunt
-	vigil._last_elite = was_last_elite
-	vigil._last_journeyman = was_last_jm
-	vigil.target = was_target
-	vigil.chest = was_chest
 	vigil.bank = was_bank
 	scene.director.vigilance = was_vigil
 	scene.rites.paused = was_rites_paused
@@ -2920,9 +2915,7 @@ func check_fights() -> void:
 	await wait_seconds(0.2)
 
 
-## Lesser gnaws (gnaws.gd, Decision 11): a stunned boss keeps the full pile, a
-## Journeyman or an Elite gets the shorter one, a cat or a townsperson the least,
-## and many small meals at once stay under the cap.
+## Kills still spill and shake without decorative rats. The Ward pile is real.
 func check_gnaws() -> void:
 	var colony: Colony = scene._colony
 	var sim: ColonySim = colony.sim
@@ -2947,113 +2940,16 @@ func check_gnaws() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var called := []
-	# The fights before may have left their own small piles at the most the street keeps.
-	_clear_street(at)
-	await _gnaws_settle(g)
-
-	# The least: a townsperson, then a cat once it lies still.
-	var folk := _market(at, called)
-	_gather(folk, at, true)
-	_clear_street(at, folk)
-	await get_tree().physics_frame
-	var before: int = g.started[Gnaws.LEAST]
-	var dropped: int = g.dropped
-	# Where they fall: once down, a townsperson goes back to the pool.
-	var fell_at: Vector3 = folk[0].position
-	folk[0].infection._set_value(100.0)
-	await wait_seconds(0.25)
-	var pile: Dictionary = _gnaw_near(g, fell_at, Gnaws.LEAST)
-	check(int(g.started[Gnaws.LEAST]) > before and int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() >= 5 and (pile.rats as Array).size() <= 8
-		and float(Gnaws.STEPS[Gnaws.LEAST].hold) <= 0.6,
-		"Gnaws: a townsperson gets the least pile, a handful of rats and a quick tug (%d rats; %d piled, %d dropped: %s)" % [(pile.get("rats", []) as Array).size(), int(g.started[Gnaws.LEAST]) - before, g.dropped - dropped, g.why_dropped])
-	var prey: Node = scene.prey
-	prey._flocks += 1
-	await _gnaws_settle(g)
-	_clear_street(at, folk)
-	# The street keeps so many least piles at once: while the cat falls nobody else may
-	# die of the plague and take the last of them first (anywhere in the street).
-	var warded := {}
-	for p: Variant in scene.crowd.people:
-		if is_instance_valid(p) and not p.infection.is_dead():
-			warded[p] = p.infection.ward_left
-			p.infection.ward_left = INF
-	var cat: Node3D = prey._put("cat", at + Vector3(0.0, 0.0, 1.0), 0.0)
-	pile = {}
-	dropped = g.dropped
-	var carcass: Dictionary = {}
-	if cat != null:
-		cat.state = prey.AWAY
-		cat.velocity = Vector3.ZERO
-		cat.infection.bite(1000.0, 0.0)
-		for f: Dictionary in prey._carcasses:
-			if f.kind == "cat" and f.t == 0.0:
-				carcass = f
-		# Tossed, it bounces once and lies still: then the rats come.
-		var waited := 0.0
-		while waited < 2.0 and pile.is_empty():
-			_unpick()
-			await get_tree().physics_frame
-			waited += get_physics_process_delta_time()
-			if not carcass.is_empty() and carcass.vel == Vector3.ZERO:
-				pile = _gnaw_near(g, carcass.pos, Gnaws.LEAST)
-	check(int(pile.get("step", -1)) == Gnaws.LEAST and (pile.rats as Array).size() <= 8,
-		"Gnaws: a cat that lies still gets the least pile (%d rats; carcass %s, %d dropped: %s)" % [(pile.get("rats", []) as Array).size(), not carcass.is_empty(), g.dropped - dropped, g.why_dropped])
-	for p: Variant in warded:
-		if is_instance_valid(p):
-			p.infection.ward_left = warded[p]
-
-	# The lesser: an Elite and a Journeyman.
-	pile = {}
-	_clear_street(at, folk)
-	var trophy: RefCounted = scene.rites.roster.bring(at + Vector3(0.0, 0.0, -1.0), false)
-	if trophy != null and trophy.person != null:
-		var elite: Variant = trophy.person
-		elite.infection.ward_left = INF
-		await get_tree().physics_frame
-		var elite_at: Vector3 = elite.position
-		elite.infection._set_value(100.0)
-		await wait_seconds(0.2)
-		pile = _gnaw_near(g, elite_at, Gnaws.LESSER)
-		scene.rites._unwear(trophy)
-	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10 and float(Gnaws.STEPS[Gnaws.LESSER].hold) < Gnaws.BOSS_HOLD
-		and float(Gnaws.STEPS[Gnaws.LESSER].shake) < Gnaws.BOSS_SHAKE,
-		"Gnaws: an Elite gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
-	while scene.picker.visible or get_tree().paused:
-		if scene.picker.visible:
-			scene.picker.select("")
-		await wait_seconds(0.15)
-	pile = {}
-	var jm: Node3D = scene.vigil.bring_journeyman(at + Vector3(1.0, 0.0, 0.0), true, "catcher")
-	if jm != null:
-		await get_tree().physics_frame
-		var jm_at := jm.global_position
-		var inf := jm.get_node("Infection") as InfectionComponent
-		inf.gain_cap = 0.0
-		inf.bite(100000, 1000)
-		await wait_seconds(0.3)
-		pile = _gnaw_near(g, jm_at, Gnaws.LESSER)
-		if is_instance_valid(jm):
-			jm.remove_from_group("exterminator")
-			jm.queue_free()
-	check(int(pile.get("step", -1)) == Gnaws.LESSER and (pile.rats as Array).size() >= 10,
-		"Gnaws: a Journeyman gets the shorter pile (%d rats)" % (pile.get("rats", []) as Array).size())
-
-	# Reduced motion: the pile still comes, and lands without a shake.
-	await _gnaws_settle(g)
-	var was_calm: bool = Settings.reduce_motion
+	var calm: bool = Settings.reduce_motion
 	Settings.reduce_motion = true
-	var calm_jolts: int = g.jolts
-	# Use the living Colony's current location after the Journeyman fight.
-	var calm_at := Vector3(lead.position.x, 0.0, lead.position.z)
-	var calm_rats: int = g.gnaw(calm_at, Gnaws.LESSER, 0.5)
-	await wait_seconds(0.3)
-	check(calm_rats >= 10 and g.jolts == calm_jolts and not _gnaw_near(g, calm_at, Gnaws.LESSER).is_empty(),
-		"Gnaws: in Reduced motion the pile still shows and lands without a shake (%d rats, %d jolts)" % [calm_rats, g.jolts - calm_jolts])
-	Settings.reduce_motion = was_calm
+	var quiet: int = g.jolts
+	var before: int = g.started[Gnaws.LESSER]
+	check(g.gnaw(at, Gnaws.LESSER, 0.5) == 0 and g.started[Gnaws.LESSER] == before + 1 and g.jolts == quiet,
+		"Elite spill without a ring or reduced-motion shake")
+	Settings.reduce_motion = calm
 
 	# Many small meals at once: a few piles, one jolt.
 	_clear_street(at)
-	await _gnaws_settle(g)
 	_stage_pile(colony, ids, at)
 	var many := _market(at + Vector3(-2.0, 0.0, 0.0), called) + _market(at + Vector3(2.0, 0.0, 0.0), called)
 	_gather(many, at, true)
@@ -3065,25 +2961,17 @@ func check_gnaws() -> void:
 		if is_instance_valid(p) and not p.infection.is_dead():
 			p.infection._set_value(100.0)
 			dead += 1
-	var most := 0
-	var rats := 0
-	for i in 40:
-		_unpick()
-		await get_tree().physics_frame
-		most = maxi(most, g.count(Gnaws.LEAST))
-		rats = maxi(rats, g.drawn())
-	check(dead >= 10 and int(g.started[Gnaws.LEAST]) - started >= 2 and most <= int(Gnaws.STEPS[Gnaws.LEAST].most) and rats <= Gnaws.CAP and g.jolts - jolts <= 1,
-		"Gnaws: %d dying at once stay under the cap (%d piles, %d at once, %d rats, %d jolts)" % [dead, int(g.started[Gnaws.LEAST]) - started, most, rats, g.jolts - jolts])
+	await wait_seconds(0.3)
+	check(dead >= 10 and g.started[Gnaws.LEAST] - started >= dead and g.jolts - jolts <= 1 and g.get_child_count() == 0,
+		"Every death spills without a decorative pile and simultaneous deaths share one jolt")
 
 	# The big one: a stunned boss with the Surge on him, the street about him cleared
 	# (the Elite's band, the market's stragglers) so whatever piles there is his.
 	_clear_street(at)
-	await _gnaws_settle(g)
 	# A Trebuchet's barrel can still be burning where the Adults are about to stand.
 	_put_out_fires()
 	var boss: Node3D = scene.call_hunter("catcher")
 	var on_him := 0
-	var lesser := 0
 	if boss != null:
 		await get_tree().physics_frame
 		boss.global_position = at
@@ -3101,16 +2989,13 @@ func check_gnaws() -> void:
 			waited += get_physics_process_delta_time()
 			boss.infection._set_value(0.0)
 			on_him = maxi(on_him, int(colony.query_crowd(at, 1.9).count))
-			if not _gnaw_near(g, at, Gnaws.LESSER).is_empty():
-				lesser += 1
 		colony.bell_left = 0.0
 		if is_instance_valid(boss):
 			boss.raid.cancel_shrug()
 			boss.is_beaten = true
 			boss.remove_from_group("exterminator")
 			boss.queue_free()
-	check(on_him > int(Gnaws.STEPS[Gnaws.LESSER].rats) and lesser == 0,
-		"Gnaws: a stunned boss still gets the full pile (%d rats on him, a lesser pile draws %d; %d frames with a lesser pile on him)" % [on_him, int(Gnaws.STEPS[Gnaws.LESSER].rats), lesser])
+	check(on_him > 16, "Stunned boss still gets the full pile (%d)" % on_him)
 
 	for id: int in ids:
 		if sim.has_rat(id):
@@ -3151,32 +3036,11 @@ func _stage_pile(colony: Colony, ids: Array[int], at: Vector3) -> void:
 	colony.settle()
 
 
-## The street's piles run out (at most three seconds), no Perk pick holding them.
-func _gnaws_settle(g: Node) -> void:
-	var settling := 0.0
-	while settling < 3.0 and (g.count(Gnaws.LEAST) + g.count(Gnaws.LESSER) > 0 or get_tree().paused):
-		_unpick()
-		await get_tree().physics_frame
-		settling += get_physics_process_delta_time()
-
-
-## A Perk pick that came up mid-check is waved away: a paused street holds its piles.
 func _unpick() -> void:
 	if scene.picker.visible:
 		scene.picker.select("")
 
 
-## The newest gnaw pile within a metre and a half of `at` (of `step`, -1 any), or {}.
-func _gnaw_near(g: Node, at: Vector3, step := -1) -> Dictionary:
-	for i in range(g.piles.size() - 1, -1, -1):
-		var p: Dictionary = g.piles[i]
-		if (step < 0 or int(p.step) == step) and Vector2((p.at as Vector3).x - at.x, (p.at as Vector3).z - at.z).length() <= 1.5:
-			return p
-	return {}
-
-
-## Passers-by within twelve metres of `at` sent home, but `keep`: the swarm here
-## would eat them, and their piles are not the check's.
 func _clear_street(at: Vector3, keep: Array = []) -> void:
 	for p: Variant in scene.crowd.people.duplicate():
 		if is_instance_valid(p) and not keep.has(p) and p.position.distance_to(at) < 12.0 and not p.infection.is_dead():
@@ -3725,7 +3589,11 @@ func check_breeds() -> void:
 	var hits: int = breeds.burst_hits
 	var bloater := sim.add_rat(false, victim.position + Vector3(0.6, 0, 0), Breeds.BLOATER)
 	sim.kill_rat(bloater)
-	await wait_seconds(0.5)
+	# Observe the hit before the Crowd can reuse a fallen victim.
+	for i in 30:
+		await get_tree().physics_frame
+		if breeds.bursts > bursts:
+			break
 	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %.1f to %.1f)" % [breeds.bursts - bursts, shot, victim.infection.value])
 	victim = _breeds_victim(lead.position, called)
@@ -3734,7 +3602,11 @@ func check_breeds() -> void:
 		var cloud_hits: int = breeds.cloud_hits
 		shot = victim.infection.value
 		colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position, Vector3.FORWARD)
-		await wait_seconds(1.2)
+		# As with the Bloater, read the first tick while the target is here.
+		for i in 72:
+			await get_tree().physics_frame
+			if breeds.cloud_hits > cloud_hits:
+				break
 		check(breeds.clouds == clouds + 1 and breeds.cloud_hits >= cloud_hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 			"Breeds: a Plague-bearer's Bite leaves a cloud of Infection (%d ticks reached)" % (breeds.cloud_hits - cloud_hits))
 	victim = _breeds_victim(lead.position, called)
@@ -4049,7 +3921,7 @@ func _breeds_victim(at: Vector3, called: Array) -> Person:
 func _living_person_near(at: Vector3, reach: float) -> Person:
 	for p in scene.crowd.people:
 		if is_instance_valid(p) and p.infection != null and not p.infection.is_dead() and p.state not in [Person.AWAY, Person.STEP, Person.REEL] \
-				and not p.held and p.perch.y <= 0.0 and p.position.distance_to(at) <= reach:
+				and p.is_in_group("townsfolk") and p.infection.ward_left <= 0.0 and not p.held and p.perch.y <= 0.0 and p.position.distance_to(at) <= reach:
 			return p
 	return null
 
@@ -4149,6 +4021,11 @@ func exercise() -> void:
 	reparent(get_tree().root)
 	scene.rites.paused = true
 	await wait_seconds(1)
+	if "--clock-review" in OS.get_cmdline_user_args():
+		await _clock_review()
+		print("CLOCK_REVIEW checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--boss-review" in OS.get_cmdline_user_args():
 		await preload("res://tests/boss_review.gd").new().run(self)
 		print("BOSS_REVIEW checks=", checks, " failed=", failures)
@@ -4505,7 +4382,7 @@ func exercise() -> void:
 		held_by += "untouchable " if rat.movement and rat.movement.untouchable() else ""
 		held_by += "leaping " if rat.leap_left > 0.0 else ""
 		held_by += "invulnerable " if rat._invulnerable_left > 0.0 else ""
-		rat.hit(10000)
+		rat.hit(10000, Vector3.ZERO, "executioner_arc")
 		blows += 1
 		if scene._rat.is_dead:
 			break
@@ -4542,8 +4419,8 @@ func exercise() -> void:
 	var opened: Array[String] = plates.death_stages().duplicate()
 	check(panel and panel.visible and d.has_ended(), "Results (dead %s after %d blows, last held by [%s], health %.1f, panel %s, shown %s, ended %s, waited %.1f s)" % [
 		scene._rat.is_dead, blows, held_by, float(scene._rat.health), panel != null, panel != null and panel.visible, d.has_ended(), waited])
-	check(early and opened == ["blow", "torn", "crown_landed", "stone_out", "scurry", "gnawed", "fight", "stone_taken", "covered"] and plates.dying() and panel._held and panel.is_tallying(),
-		"Death: the blow tears him, the crown falls, the stone pops out, the pack tears into him and fights for the stone, one takes it and the horde covers the street before the Results open beneath, and they wait; a key in the first second did nothing (%s, early %s, dying %s, held %s)" % [
+	check(early and opened == ["blow", "torn", "crown_landed", "stone_out", "scurry", "covered"] and plates.dying() and panel._held and panel.is_tallying(),
+		"Death: the blow tears him, the crown falls, the stone pops out, the body lies untouched as the horde covers the street before the Results open beneath, and they wait; a key in the first second did nothing (%s, early %s, dying %s, held %s)" % [
 		opened, early, plates.dying(), panel._held])
 	# A key after the first second skips the rest of the death to the Results, and
 	# reaches nothing on them: not even Continue's skip of the tally.
@@ -4582,19 +4459,19 @@ func exercise() -> void:
 	panel.skip()
 	await wait_seconds(0.3)
 	await capture_frame("results")
+	var runs := Run.rounds_played
+	var paid_wallet := Run.bones + int(d.result.bones)
+	check(panel._retry.visible and panel._slayer.name == "the Executioner", "Ordinary death offers retry and names the killer")
 	panel._on_continue_pressed()
-	await wait_seconds(1.6)
-	# The Results' way home is the Shire (docs/adr/0011); its Nest is bitten from there.
-	var home := get_tree().current_scene
-	check(home != null and home.scene_file_path.contains("shire"), "Continue to the Shire (%s)" % (home.scene_file_path if home else "none"))
-	Run.open_nest()
+	panel._on_continue_pressed(true)
+	check(Run.rounds_played == runs + 1 and Run.bones == paid_wallet, "Results settle once")
 	var nest: Node = null
 	for i in 40:
 		await wait_seconds(0.25)
 		nest = get_tree().current_scene
 		if nest != null and nest.scene_file_path == "res://scenes/nest.tscn":
 			break
-	check(nest != null and nest.scene_file_path == "res://scenes/nest.tscn", "Down from the Shire to the Nest")
+	check(nest != null and nest.scene_file_path == "res://scenes/nest.tscn", "Death opens the Nest")
 	await capture_frame("nest")
 	# An old save's Nest becomes boosts once: the same ids kept, the rest paid back.
 	var kept: Dictionary = Run.mode_progress.duplicate()
@@ -4613,25 +4490,23 @@ func exercise() -> void:
 	check(Run.bones == balance - price and Run.mode_progress.get("max_health") == 1, "Buy rank")
 	Run.load_run()
 	check(Run.bones == balance - price and Run.mode_progress.get("max_health") == 1, "Reload rank")
+	var first_area := Run.retry_area
+	var reveals := Run.pending_reveals()
+	check(first_area == "town" and nest._retrying(), "Retry destination survives a Nest purchase and reload")
 	nest.choose("play")
-	await wait_seconds(1.6)
-	var shire_up := get_tree().current_scene
-	check(shire_up != null and shire_up.scene_file_path.contains("shire"), "The Nest's Play goes up to the Shire (%s)" % (shire_up.scene_file_path if shire_up else "none"))
-	# A Run begins from the Shire's Town door.
-	Run.start_round()
 	var next: Node = null
 	for i in 80:
 		await wait_seconds(0.25)
 		next = get_tree().current_scene
 		if next != null and next.scene_file_path.ends_with("endless/round.tscn") and next.get("_rat") != null:
 			break
-	check(next.scene_file_path.ends_with("endless/round.tscn") and next._rat.max_health == next.START_HEALTH + 1.0 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
+	check(next.scene_file_path.ends_with("endless/round.tscn") and next._rat.max_health == next.START_HEALTH + 1.0 and next.area_id == first_area and Run.pending_reveals() == reveals and Run.rounds_played == runs + 1 and next.stacks.is_empty(), "Play with permanent rank and fresh Perks")
 	# Revival: the blow that would end the Run is shaken off once, at half the wounds.
 	next._rat.revivals = 1
 	next._rat._invulnerable_left = 0.0
 	next._rat.leap_left = 0.0
 	next._rat.hit(10000)
-	check(not next._rat.is_dead and next._rat.health == maxf(1.0, ceilf(next._rat.max_health * 0.5)) and next._rat.revivals == 0, "Revival raises the Lead Rat once")
+	check(not next._rat.is_dead and next._rat.health == maxf(1.0, ceilf(next._rat.max_health * 0.5)) and next._rat.revivals == 0 and next._rat.slain_by.is_empty(), "Revival raises the Lead Rat once")
 	# Banish: the leaf chosen while Banish is held burns, and the hand is dealt again.
 	next.banishes = 1
 	next.current_offer = "Blight"
@@ -4768,3 +4643,118 @@ func _stir(scene: Node) -> String:
 	if scene.get_node("HUD")._pause.is_open():
 		out += "pause "
 	return out
+
+
+## Optional short review in the real Round. The two attacks are staged at
+## fixed distances, then a different blow intervenes before a fatal bleed.
+func _clock_review() -> void:
+	var lead: Node3D = scene._rat
+	scene.rites.movement.offered = true
+	scene.next_hand = INF
+	lead.god_mode = true
+	await wait_seconds(4.0)
+	var home := lead.position
+	var t: RefCounted = scene.rites.wear(null, scene.perks["reach"], "Houndmaster", home + Vector3.RIGHT * 3)
+	for distance in [3.0, 7.0]:
+		t.fight.clear()
+		t.person.position = home + Vector3.RIGHT * distance
+		t.fight._warn(lead.position - t.person.position)
+		await wait_seconds(0.35 if distance == 3 else 0.52)
+		check(t.fight.marks.size() == 3, "Three Cerberus warnings")
+		await capture_frame("cerberus_" + t.fight.hound_move)
+		t.fight._strike()
+	t.person.infection._set_value(100.0)
+	var boss: Node3D = scene.call_hunter("executioner")
+	var hud := scene.get_node("HUD")
+	boss.position = home + Vector3.RIGHT * 100.0
+	hud._refresh_boss()
+	check(hud._marks.boss_bars.is_empty(), "Offscreen boss")
+	boss.position = home + Vector3.RIGHT * 5
+	boss.set_meta(&"intro_pending", true)
+	hud._refresh_boss()
+	check(hud._marks.boss_bars.is_empty(), "Intro pending")
+	boss.set_meta(&"intro_pending", false)
+	hud._refresh_boss()
+	boss.position = home + Vector3.RIGHT * 100.0
+	hud._refresh_boss()
+	check(hud._marks.boss_bars.size() == 1, "Bar stays once shown")
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.hit(1.0, home, "executioner_arc", boss)
+	boss.queue_free()
+	# Walk on while the wound is open, then take another hit in the Harbour.
+	const Road := preload("res://scripts/modes/endless/check_areas.gd")
+	scene.grant_perk("milk")
+	Run.walk_on_to("harbour", scene.snapshot_run())
+	scene = await Road._wait_for_new_round(self, scene.scene_file_path, scene, 60000)
+	if not scene:
+		check(false, "Walk on reached Harbour")
+		return
+	lead = scene._rat
+	hud = scene.get_node("HUD")
+	scene.rites.paused = true
+	check(scene.area_id == "harbour" and Run.started_in == "town" and lead.bleed_ticks > 0 and not scene.stacks.is_empty(), "Walk on carries build and wound, preserves start")
+	# Keep the fatal tick for the visible street, past the loading overlay.
+	lead.bleed_next = 20.0
+	for i in 600:
+		if not get_tree().root.get_children().any(func(n): return n is LoadingScreen):
+			break
+		await get_tree().process_frame
+	await wait_seconds(1.5)
+	lead.god_mode = false
+	lead._invulnerable_left = 0.0
+	lead.hit(0.5, lead.position, "arrow")
+	lead.bleed_next = 0.1
+	lead.health = lead.bleed_damage
+	if "--film-check" in OS.get_cmdline_user_args():
+		scene.plates.film_step = 1.0 / 30.0
+	lead._bleed(1.0)
+	check(lead.is_dead and lead.slain_by.get("name") == "the Executioner" and lead.slain_by.get("bleed", false), "Bleed retains the opener")
+	if not lead.is_dead:
+		return
+	var panel: ResultsPanel
+	for child in hud.get_children():
+		if child is ResultsPanel:
+			panel = child
+	await wait_seconds(0.78)
+	await capture_frame("death_landed")
+	if "--film-check" in OS.get_cmdline_user_args():
+		var plate: RefCounted = scene.plates._death
+		for i in 100:
+			if int(plate.t * plate.FPS) == plate.COVER - 1:
+				await capture_frame("death_last")
+				break
+			await get_tree().process_frame
+	else:
+		await wait_seconds(1.17)
+	await wait_seconds(3.0)
+	panel.skip()
+	await wait_seconds(0.2)
+	await capture_frame("slain_by")
+	var runs := Run.rounds_played
+	var first := Run.started_in
+	var pending := Run.pending_reveals()
+	Run.nest_taught = true
+	var direct := "--film-check" not in OS.get_cmdline_user_args()
+	panel._on_continue_pressed(direct)
+	panel._on_continue_pressed(not direct)
+	if not direct:
+		await wait_seconds(3.2)
+		var nest := get_tree().current_scene
+		check(Run.rounds_played == runs + 1 and Run.retry_area == first and nest.has_method("_retrying"), "One settlement into the Nest")
+		if not nest.has_method("_retrying"):
+			return
+		await capture_frame("retry_nest")
+		nest.choose("play")
+	var filmed := false
+	for i in 900:
+		await get_tree().process_frame
+		var current := get_tree().current_scene
+		if current is LoadingScreen and not filmed and current._fade >= 1.0 and not current._tex.is_empty():
+			await capture_frame("loading")
+			filmed = true
+		if current and current.get("area_id") == first and current.get("_rat") != null:
+			await wait_seconds(1.0)
+			check(current.stacks.is_empty() and Run.rounds_played == runs + 1 and Run.carry.is_empty() and pending.has("harbour") and Run.pending_reveals() == pending, "Fresh retry preserves Shire reveals")
+			return
+	check(false, "Retry reached the starting Area")

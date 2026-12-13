@@ -368,8 +368,7 @@ func _lie(d: Fallen, delta: float) -> bool:
 		d.block.mesh = mesh
 	if last < Play.FALL[1] and d.t >= Play.FALL[1]:
 		d.block.set_instance_shader_parameter(&"lift_scale", 0.0)
-		# The Colony's shorter pile, landing on him as he hits the street (gnaws.gd),
-		# above the grounded body but below the Lead Rat.
+		# The Elite's spill and jolt belong to the landing.
 		Gnaws.pile(get_tree(), d.halves[0].lerp(d.halves[1], 0.5), Gnaws.LESSER, 0.6 * d.size, 0.0, -1, (d.halves[1] - d.halves[0]) * 1.3 * d.size, 0.35)
 	if last < Play.FALL[2] and d.t >= Play.FALL[2]:
 		for at in d.halves:

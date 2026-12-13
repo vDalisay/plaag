@@ -54,6 +54,7 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	var was_god: bool = bool(lead.god_mode)
 	var was_next_hand: float = float(field_scene.next_hand)
 	var was_rites_paused: bool = bool(field_scene.rites.paused)
+	var area_start := float(d.area_started_at)
 	var was_elapsed: float = float(d.elapsed)
 	var was_vigil: float = float(d.vigilance)
 	var was_v_from: float = float(d._v_from)
@@ -85,7 +86,7 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		rung_ids.append(str(r.get("id", "")))
 	flow.check(kinds_only_fields and rung_ids == COUNTRYSIDE_HOSTILES,
 		"Field folk: Crowd and pressure ladder hold only Countryside kinds (rungs=%s)" % str(rung_ids))
-	flow.check(ladder.active_kinds(0.5).is_empty()
+	flow.check(ladder.active_kinds(0.5) == ["pitchfork_levy"]
 		and ",".join(ladder.active_kinds(6.0)) == "pitchfork_levy,reapers,flail_men"
 		and ",".join(ladder.active_kinds(10.5)) == "reapers,flail_men,harvest_reapers"
 		and ladder.is_retired("pitchfork_levy", 10.5),
@@ -100,7 +101,7 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 			picked_seen[picked] = true
 			if not COUNTRYSIDE_KINDS.has(picked) or NON_COUNTRYSIDE_KINDS.has(picked):
 				pick_only_fields = false
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	var spawner_only_fields := true
 	var test_rng := RandomNumberGenerator.new()
 	test_rng.seed = 43
@@ -121,6 +122,8 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 		"Field folk: only Countryside kinds spawn (picked=%s, spawner=%s, bands=%s)" % [
 			str(picked_seen.keys()), str(spawner_only_fields), str(existing_only_fields)])
 
+	# Stage the fighters in the Watch minute, before recruitment.
+	_set_town_minutes(d, 3.5)
 	# 2. Peasants: a large Band stands and fights, and breaks to flee once thinned below threshold;
 	#    a small Band flees on sight.
 	var base_xy: Vector2 = nav.resolve_xy(Vector2(lead.position.x, lead.position.z))
@@ -481,7 +484,6 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	# 6. Countryside Hue and Cry and Cordon (ring of pitchforks closing in).
 	lead.position = Vector3(base_pos.x, lead.position.y, base_pos.z)
 	lead.velocity = Vector3.ZERO
-	_set_town_minutes(d, 3.5)
 	# At 3.5 minutes pitchfork_levy and reapers are due; the staged clock skips announcements.
 	pressure.announced["pitchfork_levy"] = true
 	pressure.announced["reapers"] = true
@@ -577,7 +579,7 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 					crowd.leave(p)
 	for sb: RefCounted in staged_bands:
 		sb.waiting = 0
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	field_scene.next_hand = was_next_hand
 	field_scene.rites.paused = was_rites_paused
 	lead.god_mode = was_god
@@ -658,12 +660,14 @@ static func _ensure_ring_followers(sim: ColonySim, nav: NavField, center: Vector
 static func _set_town_minutes(d: RoundDirector, target_min: float) -> void:
 	d._t_from = d.elapsed
 	d._v_from = target_min
+	d.area_started_at = d.elapsed - target_min * 60.0
 	d.vigilance = target_min
 	d.step = floori(target_min)
 
 
-static func _restore_clock(d: RoundDirector, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
+static func _restore_clock(d: RoundDirector, area_start: float, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
 	d.elapsed = elapsed
+	d.area_started_at = area_start
 	d.vigilance = vigil
 	d._v_from = v_from
 	d._t_from = t_from

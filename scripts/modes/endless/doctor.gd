@@ -65,7 +65,7 @@ func advance(lead: Node3D) -> void:
 				enter("bow", 1.75, true)
 		"vapour":
 			if colony:
-				Impact.boom(colony, global_position, PURGE_RADIUS, 5.8, 4.0, 1.0, -1, true)
+				Impact.boom(colony, global_position, PURGE_RADIUS, 5.8, 4.0, 1.0, -1, true, "impact", self)
 			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, PURGE_RADIUS)
 			enter("bow", 1.8, true)
 		"bleed":
@@ -134,7 +134,7 @@ func _finish_flask() -> void:
 	fire.position = focus
 	get_parent().add_child(fire)
 	if colony:
-		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0, -1, true)
+		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0, -1, true, "impact", self)
 
 
 func during(delta: float, _lead: Node3D) -> void:

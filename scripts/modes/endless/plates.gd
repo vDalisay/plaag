@@ -81,6 +81,7 @@ func setup(owner_node: Node) -> void:
 		var kind: String = boss.dress_kind()
 		# An Exterminator with his own head wears it; one not yet cut wears his stand-in's.
 		var head: String = kind if Portraits.HEADS.has(kind) or not boss.has_method("art_kind") else str(boss.call("art_kind"))
+		boss.set_meta(&"intro_pending", round_node.announce.wanted() and round_node.announce.PLATES.has(kind) and not round_node.announce.seen.has(kind))
 		boss.presented.connect(func() -> void:
 			round_node.announce.arrive(kind, title, boss, exterminator.bind(head, title)), CONNECT_ONE_SHOT))
 	owner_node.chain.tier_reached.connect(chain)
@@ -129,6 +130,16 @@ func _exit_tree() -> void:
 
 func arriving() -> bool:
 	return _boss_t >= 0.0 or not round_node.announce._due.is_empty()
+
+
+## Reuse the arrival portrait. The HUD stamps cover the Church.
+func killer_head(id: String) -> Texture2D:
+	var key := id.trim_prefix("journeyman_")
+	if HEADS.has(key):
+		return ImageTexture.create_from_image(_head(key))
+	if Emblems.EMBLEMS.has("manifest_" + key):
+		return ImageTexture.create_from_image(_god_head(key))
+	return null
 
 
 func exterminator(head: String, title: String) -> void:

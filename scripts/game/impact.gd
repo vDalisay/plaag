@@ -42,13 +42,13 @@ static func share(core: float) -> float:
 ## `core` and `ring` in metres; the rats next to the core fly `strength` metres.
 ## `lead_damage` is only dealt inside the core. `most` bounds the dead instead of
 ## share(). When `lethal` is true, every follower in `core` dies immediately.
-static func boom(colony: Node, at: Vector3, core: float, ring: float, strength := 9.0, lead_damage := 1.0, most := -1, lethal := false) -> int:
-	return _blow(colony, at, core, ring, strength, lead_damage, most, Vector3.ZERO, 0.0, lethal)
+static func boom(colony: Node, at: Vector3, core: float, ring: float, strength := 9.0, lead_damage := 1.0, most := -1, lethal := false, cause := "impact", source: Variant = null) -> int:
+	return _blow(colony, at, core, ring, strength, lead_damage, most, Vector3.ZERO, 0.0, lethal, cause, source)
 
 
 ## The same for a sweep: only within `half` radians of `ahead`.
-static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false, cause := "impact") -> int:
-	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal, cause)
+static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false, cause := "impact", source: Variant = null) -> int:
+	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal, cause, source)
 
 
 ## An arrow, a trap, a single claw: the nearest follower within `reach` dies at
@@ -64,7 +64,7 @@ static func pin(colony: Node, at: Vector3, reach: float, _keep: float) -> bool:
 	return true
 
 
-static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float, lethal: bool, cause := "impact") -> int:
+static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, most: int, ahead: Vector3, half: float, lethal: bool, cause := "impact", source: Variant = null) -> int:
 	at = Vector3(at.x, 0.0, at.z)
 	var tree := colony.get_tree()
 	var lead: Node3D = colony.get("lead")
@@ -92,7 +92,10 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	# core can take the controls away from the Lead Rat.
 	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
 		var health: float = lead.health
-		lead.call("hit", lead_damage, at, cause)
+		if source == null:
+			lead.call("hit", lead_damage, at, cause)
+		else:
+			lead.call("hit", lead_damage, at, cause, source)
 		if lead.health < health and not lead.is_dead:
 			lead.call("knockback", at, 3.0 if cause == "rage_sweep" else minf(strength * 0.25, LEAD_THROW))
 	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":

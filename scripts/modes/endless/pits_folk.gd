@@ -297,6 +297,8 @@ func steer_gravedigger(p: Person, _to_lead: Vector3, gap: float, pace: float) ->
 
 
 func _try_throw_earth(p: Person) -> bool:
+	if not p.may_fight:
+		return false
 	var pid: int = p.get_instance_id()
 	if _earth_cd.has(pid) or earth_flights.size() >= MAX_EARTH_THROWS:
 		return false
@@ -329,6 +331,7 @@ func _try_throw_earth(p: Person) -> bool:
 	zone.activate()
 	var launch := Vector3(p.position.x, 1.2, p.position.z)
 	earth_flights.append({
+		"thrower": p, "band": p.band,
 		"from": launch,
 		"to": target,
 		"pos": launch,
@@ -408,7 +411,8 @@ func _step_earth(delta: float) -> void:
 		if t >= dur:
 			earth_flights.remove_at(i)
 			_give_back_earth_zone(zone)
-			_land_earth(to_p, float(f["radius"]), int(f["max_kills"]))
+			if is_instance_valid(f.thrower) and f.thrower.may_fight and f.thrower.band == f.band:
+				_land_earth(to_p, float(f["radius"]), int(f["max_kills"]))
 
 
 ## Lands a spadeful of earth: buries/kills up to `max_kills` exposed Followers
@@ -458,7 +462,7 @@ func clear_earth() -> void:
 ## LASH_RADIUS back away from the Flagellant, and spreads frenzy to nearby
 ## Flagellants so they move and lash faster for FRENZY_DURATION seconds.
 func try_flagellant_lash(p: Person) -> bool:
-	if p == null or p.held or p.blind_left > 0.0 or p.infection.is_dead():
+	if p == null or not p.may_fight or p.held or p.blind_left > 0.0 or p.infection.is_dead():
 		return false
 	var pid: int = p.get_instance_id()
 	if _lash_cd.has(pid):

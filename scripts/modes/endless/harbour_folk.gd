@@ -400,7 +400,7 @@ func steer_sailor(p: Person, _to_lead: Vector3, gap: float, pace: float) -> bool
 
 func _try_boathook(p: Person, knot_active: bool) -> bool:
 	var pid: int = p.get_instance_id()
-	if _hook_cd.has(pid) or p.band.blows < 1.0:
+	if not p.may_fight or _hook_cd.has(pid) or p.band.blows < 1.0:
 		return false
 	var sim: ColonySim = crowd.colony.sim
 	if sim == null or sim.adult_count() == 0:
@@ -437,7 +437,7 @@ func _try_boathook(p: Person, knot_active: bool) -> bool:
 	var pull_to := Vector3(flat.x, 0.0, flat.y)
 	sim.leap(rat_id, from_pos, pull_to, BOATHOOK_PULL_TIME, BOATHOOK_PULL_HEIGHT)
 	var dmg: float = BOATHOOK_KNOT_DAMAGE if knot_active else BOATHOOK_DAMAGE
-	_pending_hooks.append({"rat_id": rat_id, "left": BOATHOOK_PULL_TIME, "dmg": dmg, "at": pull_to})
+	_pending_hooks.append({"person": p, "band": p.band, "rat_id": rat_id, "left": BOATHOOK_PULL_TIME, "dmg": dmg, "at": pull_to})
 	_hook_cd[pid] = BOATHOOK_KNOT_HOOK_CD if knot_active else BOATHOOK_HOOK_CD
 	hooks_landed += 1
 	p.state = Person.SWING
@@ -463,7 +463,7 @@ func _step_hooks(delta: float) -> void:
 		if left > 0.0:
 			continue
 		var rat_id: int = int(h["rat_id"])
-		if sim != null and sim.has_rat(rat_id):
+		if is_instance_valid(h.person) and h.person.band == h.band and h.person.may_fight and sim != null and sim.has_rat(rat_id):
 			sim.damage_rat(rat_id, float(h["dmg"]))
 			damaged = true
 			if DisplayServer.get_name() != "headless":

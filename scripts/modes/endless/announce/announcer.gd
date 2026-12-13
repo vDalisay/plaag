@@ -92,6 +92,16 @@ static func wanted() -> bool:
 	return DisplayServer.get_name() != "headless" and settings != null and bool(settings.get("boss_announcements"))
 
 
+## Per-actor latch. The print ledger is shared by several different actors.
+func bar_visible(boss: Node3D) -> bool:
+	if boss.has_meta(&"bar_shown"):
+		return true
+	if boss.get_meta(&"intro_pending", false) or not game.crowd.in_sight(boss.global_position):
+		return false
+	boss.set_meta(&"bar_shown", true)
+	return true
+
+
 func first_arrival(plate: String) -> bool:
 	if seen.has(plate):
 		return false
@@ -105,8 +115,10 @@ func arrive(kind: String, title: String, boss: Node3D, card: Callable) -> void:
 	# queue so the check for a defeated or departed actor uses the live fight.
 	var plate := kind.trim_suffix("_end")
 	if not first_arrival(plate) or not wanted() or not PLATES.has(plate) or get_tree().get_first_node_in_group("endless_flow_check"):
+		boss.set_meta(&"intro_pending", false)
 		card.call()
 		return
+	boss.set_meta(&"intro_pending", true)
 	_due.append({"kind": kind, "plate": plate, "title": title, "boss": weakref(boss), "card": card, "waited": 0.0})
 	if not playing() and _due.size() == 1:
 		_begin_cutting(_due[0])
@@ -131,6 +143,7 @@ func _process(delta: float) -> void:
 		_due.pop_front()
 		_stop_cutting()
 		if not gone:
+			boss.set_meta(&"intro_pending", false)
 			next.card.call()
 		if _due.size():
 			_begin_cutting(_due[0])
@@ -431,6 +444,9 @@ func leave() -> void:
 
 
 func _finish() -> void:
+	var boss: Node3D = _now.boss.get_ref()
+	if boss:
+		boss.set_meta(&"intro_pending", false)
 	_t = -1.0
 	_stop_cutting()
 	_close_page()

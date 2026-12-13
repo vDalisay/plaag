@@ -1199,7 +1199,7 @@ func _kick() -> void:
 		var p := entry as Node3D
 		if p.is_in_group("prey") or p.is_in_group("exterminator") or p.is_in_group("raid_quarry") or not p.is_in_group("townsfolk"):
 			continue
-		if (p.has_method("fleeing_role") and p.call("fleeing_role")) or p.get("never_fight") == true:
+		if p.get("may_fight") != true:
 			continue
 		var d := p.global_position.distance_squared_to(lead.position)
 		if d < near and p.get_node("Infection").value < 45.0:
@@ -1250,7 +1250,7 @@ func _step_strikes(delta: float) -> void:
 		s.left -= delta
 		zone.danger_time_left = s.left
 		var who: Variant = s.who
-		var able: bool = is_instance_valid(who) and not who.get_node("Infection").is_dead() and (not who is Creature or who.state in [STARTLE, SPRING])
+		var able: bool = is_instance_valid(who) and not who.get_node("Infection").is_dead() and (who.state in [STARTLE, SPRING] if who is Creature else who.get("may_fight") == true)
 		if able and s.left > 0.0:
 			continue
 		if able:
@@ -1261,7 +1261,7 @@ func _step_strikes(delta: float) -> void:
 				if not lead.is_dead and not lead.is_hidden and zone.danger_contains(lead.damage_point(zone.danger_center)):
 					lead.hit(s.damage, who.global_position, kind)
 			else:
-				colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius, false, s.damage, who.global_position, kind)
+				colony.hit_rats_in_circle(zone.danger_center, zone.danger_radius, false, s.damage, who.global_position, kind, null if who is Creature else who)
 			if not who is Creature and zone.danger_contains(lead.position):
 				lead.knockback(who.global_position, 2.2)
 			if kind in ["rooster", "hen"] and figures:

@@ -75,9 +75,9 @@ const KEEP_AHEAD := 26.0        # metres out of the picture before someone is fo
 const KEEP_BEHIND := 9.0        # the Lead Rat outruns them; they come round ahead of it again
 const RETINUE := 8
 
-## Alive wanted by minute, before the kill rate thickens it (stretched across the 15-minute Area).
+## Alive wanted by minute, independent of the kill rate (stretched across the 15-minute Area).
 const WANT := [14.0, 30.0, 64.0, 120.0, 180.0, 240.0, 290.0, 330.0, 360.0, 385.0, 400.0, 410.0, 420.0]
-const RATE_WANT := 9.0          # more people for every kill per second
+const Clock := preload("res://scripts/modes/endless/area_clock.gd")
 ## kind -> [from minute, weight, least, columns, speed, Infection gain, roles, prop]
 ## Hostile baseline rungs are synced from data/endless/pressure_ladder.tres in register_ladder().
 const BASE_KINDS := {
@@ -147,6 +147,7 @@ var HOSTILE: Array[String] = ["mob", "guards", "ratters"]
 
 class Band extends RefCounted:
 	var kind := ""
+	var patrol := false
 	var tier := 0
 	var break_line := 0.0
 	var breakable := false     # the Standard reads the whole Colony, even outside a Surge
@@ -263,6 +264,8 @@ var _reserve: Array[Person] = []
 var _made := 0
 var _tick := 0
 var _next_band := 4.0
+var _opening := true
+var _patrol_at := Clock.PATROL
 var _last_kind := ""
 var _last_dead := 0
 var _rate_left := 0.5
@@ -566,7 +569,7 @@ func wanted() -> int:
 	var minute := _minute()
 	var i := mini(int(minute), WANT.size() - 2)
 	var base := lerpf(WANT[i], WANT[i + 1], clampf(minute - i, 0.0, 1.0))
-	return mini(CAP, int((base + rate * RATE_WANT * smoothstep(0.5, 3.0, minute)) * thickness * curse * _area_pressure_mult()))
+	return mini(CAP, int(base * thickness * curse * _area_pressure_mult()))
 
 
 func _direct(delta: float) -> void:
@@ -586,7 +589,25 @@ func _direct(delta: float) -> void:
 	if get_tree().has_group("archangel_seal"):
 		_next_band = maxf(_next_band, 2.0)
 		return
-	if scene.director.town_minutes() * 60.0 >= _next_feast:
+	if _opening:
+		_opening = false
+		for rung: Dictionary in pressure.ladder.rungs:
+			if rung.arrive == 0.0:
+				send(rung.id, rung.least)
+		send(default_passive_kind(), 6)
+	var now: float = scene.director.area_elapsed()
+	if now >= _patrol_at and now < Clock.WATCH and people.size() < CAP - 2:
+		if send("guards", dice.randi_range(1, 2)):
+			var patrol: Band = bands.back()
+			patrol.patrol = true
+			patrol.columns = patrol.waiting
+			patrol.ranked = false
+			if patrol.tier == 0:
+				patrol.tier = 1
+				patrol.blows = 1.0
+				patrol.base_rate = 1.0
+			_patrol_at = now + Clock.PATROL_INTERVAL
+	if now >= _next_feast:
 		_feast()
 	_next_band -= delta
 	if _next_band > 0.0:
@@ -596,7 +617,7 @@ func _direct(delta: float) -> void:
 	for band in bands:
 		coming += band.waiting
 	var room := wanted() - people.size() - coming
-	if room < 6 or minute < 0.3:
+	if room < 6:
 		_next_band = 0.5
 		return
 	# A Band the purse could not pay for yet is the one asked for again, so a dear
@@ -609,7 +630,7 @@ func _direct(delta: float) -> void:
 	var size := clampi(int(room * dice.randf_range(0.45, 0.8)), mini(least, room), 66)
 	var vigil: Node = scene.vigil
 	if vigil and vigil.on:
-		# The Vigilance director pays for it, or buys up, or it waits.
+		# The Vigilance director pays for it or it waits.
 		var asked: Array = vigil.ask(kind, size, least)
 		if asked.is_empty():
 			_unpaid = kind
@@ -627,9 +648,7 @@ func _direct(delta: float) -> void:
 		return
 	_waited_for_exit = false
 	if send(kind, size, leave if leave.is_finite() else Vector3.ZERO):
-		_next_band = clampf(6.0 - minute * 0.9 - rate * 0.35, 0.6, 6.0)
-		if vigil and vigil.on:
-			vigil.rides(bands.back())
+		_next_band = clampf(6.0 - minute * 0.9, 0.6, 6.0)
 	else:
 		_next_band = 0.6
 
@@ -677,12 +696,12 @@ func _pick_kind(minute: float) -> String:
 			var factor: float = pressure.selection_factor(kind)
 			if factor <= 0.0:
 				continue
-			weight = float(KINDS[kind][1]) * factor * scene.lean.band(kind) * (0.75 + minute * 0.22)
+			weight = float(KINDS[kind][1]) * factor * (0.75 + minute * 0.22)
 		else:
 			if minute < float(KINDS[kind][0]):
 				continue
 			# The first of a passive kind comes as soon as it can.
-			weight = float(KINDS[kind][1]) * (1.0 if seen.has(kind) else 6.0) * scene.lean.band(kind)
+			weight = float(KINDS[kind][1]) * (1.0 if seen.has(kind) else 6.0)
 		total += weight
 		options.append([kind, total])
 	var roll := dice.randf() * total
@@ -858,7 +877,7 @@ func send(kind: String, size: int, leave := Vector3.ZERO) -> bool:
 	arrivals += 1
 	heads += size
 	_last_kind = kind
-	if not seen.has(kind) and ARRIVALS.has(kind):
+	if not seen.has(kind) and ARRIVALS.has(kind) and (kind != "guards" or scene.director.area_elapsed() >= Clock.WATCH):
 		seen[kind] = scene.director.elapsed
 		scene.get_node("HUD").toast(ARRIVALS[kind])
 	return true
@@ -1049,6 +1068,17 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 				p.spot = place
 				if is_countryside() and band.kind == "peasants" and band.rank % 2 == 0:
 					p.prop = "fork"
+	# Origin takes precedence over props and shared figure roles. A patrol
+	# uses the Watch's figures but has no line or Rout.
+	p.may_fight = band.patrol or band.kind in ["elite", "keepers", "retinue", "archers", "crew"] or (
+		(band.kind in HOSTILE or band.kind == "peasants" or (band.kind == "flagellants" and pits != null)) and band.kind not in ["ratters", "mob"]
+		and scene.director.area_elapsed() >= Clock.WATCH
+		and (p.role not in Person.FLEEING_ROLES or band.kind in Person.NON_FLEEING_KINDS))
+	if band.patrol:
+		p.task = Person.LEAD
+	elif not p.may_fight and band.kind in HOSTILE:
+		p.task = Person.NOTHING
+		p.state = Person.MARCH
 	band.rank += 1
 	p.seed_value = dice.randf() * 10.0
 	p.size = dice.randf_range(0.94, 1.08) * band.body_scale
@@ -1382,7 +1412,7 @@ func _march(band: Band, delta: float) -> void:
 	if band.style == "market" or band.roused:
 		return
 	if band.route.is_empty():
-		if band.kind in HOSTILE and not pressure.is_retired(band.kind):
+		if (band.patrol or band.kind in HOSTILE) and not pressure.is_retired(band.kind):
 			band.route = _route(scene.coordinate_at(band.anchor), scene.coordinate_at(lead.position))
 			if band.route.is_empty():
 				band.route.append(lead.position)
@@ -1398,7 +1428,7 @@ func _march(band: Band, delta: float) -> void:
 	if pits != null and band.kind == "flagellants" and pits.band_has_frenzy(band):
 		march_speed *= 1.35
 	band.anchor += band.heading * march_speed * delta
-	if band.kind in HOSTILE and band.anchor.distance_squared_to(lead.position) < 15.0 * 15.0:
+	if (band.patrol or band.kind in HOSTILE) and band.anchor.distance_squared_to(lead.position) < 15.0 * 15.0:
 		band.roused = true
 
 
@@ -1656,6 +1686,8 @@ func _step_rout() -> void:
 
 ## Asked by the native step when its time has come: a swing or a jab comes down; who stood idle with a task takes it up again.
 func _resolve(p: Person) -> void:
+	if not p.may_fight:
+		return
 	match p.state:
 		Person.STRIKE:
 			var to := lead.position - p.position
@@ -1691,7 +1723,7 @@ func _resolve(p: Person) -> void:
 				p.state = return_state(p)
 				var jab_r: float = HarbourFolk.PIKE_JAB_REACH if harbour != null and HarbourFolk.is_watch(p) else JAB_REACH
 				if p.position.distance_squared_to(lead.damage_point(p.position)) < jab_r * jab_r:
-					touch(p.position)
+					touch(p)
 		Person.MILL:
 			if p.hostile():
 				p.state = Person.CHARGE
@@ -1707,11 +1739,14 @@ func _resolve(p: Person) -> void:
 				p.yaw = atan2(lead.position.x - p.position.x, lead.position.z - p.position.z)
 
 
-func touch(from: Vector3) -> void:
+func touch(p: Person) -> void:
+	if not p.may_fight:
+		return
+	var from := p.position
 	if lead._invulnerable_left > 0.0 or lead.is_dead or lead.movement.untouchable():
 		return
 	touches += 1
-	lead.hit(TOUCH, from, "armed jab")
+	lead.hit(TOUCH, from, "armed jab", p)
 	lead.knockback(from, 1.5)
 	InkEffects.play(get_tree(), &"stomp", lead.position)
 
@@ -1729,7 +1764,7 @@ func _stand_in_the_way(delta: float) -> void:
 	var at := lead.position
 	var push := Vector3.ZERO
 	for p in _near:
-		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile() or p.band.tier == 0:
+		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile() or p.band.tier == 0 or p.band.patrol:
 			continue
 		var keep := _body_space(p)
 		var off := at - p.position
@@ -1823,7 +1858,7 @@ func _counterbite(p: Person, radius: float) -> float:
 
 ## A swing spends one blow from this person's Band, even if it misses.
 func begin_swing(p: Person, at: Vector3) -> bool:
-	if p.fleeing_role() or not p.band.spend_blow():
+	if not p.may_fight or not p.band.spend_blow():
 		return false
 	p.state = Person.SWING
 	p.wait = SWING_TIME
@@ -1842,7 +1877,7 @@ func late() -> float:
 
 
 func begin_strike(p: Person) -> void:
-	if p.fleeing_role() or _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
+	if not p.may_fight or _strike_gap > 0.0 or _strikes.size() >= STRIKES + int(late()):
 		return
 	var zone: DangerZone = _free_zones.pop_back() if _free_zones.size() else new_zone(STRIKE_RADIUS)
 	var reach: float = STRIKE_REACH
@@ -1879,14 +1914,14 @@ func _step_strikes(delta: float) -> void:
 		s.left -= delta
 		zone.danger_time_left = s.left
 		var p: Person = s.person
-		var alive: bool = p.state == Person.STRIKE
+		var alive: bool = p.may_fight and p.state == Person.STRIKE
 		if alive and s.left > 0.0:
 			var t := 1.0 - float(s.left) / STRIKE_TIME
 			var grow := lerpf(0.08, 1.0, t * t)
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			p.band.strike_losses += Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + float(s.get("dmg_bonus", 0.0)) + floorf(late() / 2.5))
+			p.band.strike_losses += Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + float(s.get("dmg_bonus", 0.0)) + floorf(late() / 2.5), -1, false, "strike", p)
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)
@@ -2040,9 +2075,7 @@ func _fall(p: Person) -> void:
 	if not meal.is_in_group("corpses"):
 		meal.add_to_group("corpses")
 	if not figures:
-		# The Colony piles on as the body goes down (gnaws.gd): an Elite gets the
-		# shorter pile, anyone else a handful and a quick tug. Drawn, it comes when
-		# the body lies (_rest(), stage.gd); with nothing drawn, now.
+		# Without a rendered fall the spill and shake happen here.
 		var elite: bool = p.band.kind == "elite"
 		Gnaws.pile(get_tree(), at, Gnaws.LESSER if elite else Gnaws.LEAST, (0.62 if elite else 0.42) * p.size, 0.12)
 		return
@@ -2109,7 +2142,7 @@ func _step_flung(delta: float, redraw: bool) -> void:
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
 	bodies.lay(role, xf, seed_value, meal)
 	if gnaw and bodies._middle.has(role):
-		# A handful of the Colony on the body as it lies, along it (gnaws.gd).
+		# The spill and shake follow the body to its landing spot.
 		var halves: Array = bodies._middle[role]
 		var head: Vector3 = xf * (halves[0] as Vector3)
 		var feet: Vector3 = xf * (halves[1] as Vector3)

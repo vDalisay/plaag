@@ -305,8 +305,7 @@ func _on_died() -> void:
 	_shape.set_deferred("disabled", true)
 	_on_beaten()
 	if has_meta("journeyman"):
-		# A lesser Exterminator gets the shorter pile and its smaller shake
-		# (gnaws.gd); the boss's own fall keeps the big one.
+		# Keep the Journeyman's smaller death shake and blood spill.
 		Gnaws.pile(get_tree(), global_position, Gnaws.LESSER, 0.55, 0.2)
 	else:
 		GameFeel.shake_camera(get_tree(), 0.34)

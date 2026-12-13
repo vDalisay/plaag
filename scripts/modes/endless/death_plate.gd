@@ -11,15 +11,13 @@ extends RefCounted
 ##   8     the crown lands, the stone is struck out of it; its arc, its hop
 ##   10-   the scurry: a loose pack of rats of every size runs in from the left ahead of
 ##         the black of the horde; huge ones go by near the glass and one great maw
-##         passes across the screen; the pack runs over the body and tears it open, two
-##         stay on it feeding; three rear up over the stone and fight for it, and one
-##         gets it away in its teeth
+##         passes across the screen. The corpse and the crown stay where they fell.
 ##   25    the street is covered: the Results open under the black (covered()); the
 ##         dark is full of eyes opening
 ##   30-39 the tail of the horde runs off the right and the Results are behind it
 ## and the death is over at END (3.3 s). Any key, button or click after SKIP_AFTER
 ## skips to the Results (skip()). Reduced motion: no hitstop, shake or flicker; the
-## blow is held, then the picked body with the crown lying by it, then the Results
+## blow is held, then the fallen body with the crown lying by it, then the Results
 ## cut in. No scurry.
 ## Nothing else moves meanwhile: plates.gd holds every key and button while it runs.
 
@@ -33,7 +31,7 @@ const COUNT := 40
 const END := COUNT / FPS
 ## The street is covered from this drawing on: the Results open beneath.
 const COVER := 25
-## Reduced motion: the blow held CALM_BLOW drawings, the picked body until CALM_COUNT.
+## Reduced motion: the blow held CALM_BLOW drawings, the fallen body until CALM_COUNT.
 const CALM_BLOW := 6
 const CALM_COUNT := 14
 const CALM_END := CALM_COUNT / FPS
@@ -96,21 +94,9 @@ const RUN_H := 170.0
 const FEET := 32.0
 ## The runners are printed this tall (of the page); none is drawn much larger.
 const RUN_PRINT := 0.30
-## The carrier: its height (of the page), and where the stone sits in its four
-## drawings (death.py), runner units from its middle; it runs off this much faster.
-const CARRIER := 0.36
-const CARRY_STONE := [Vector2(100.0, -21.7), Vector2(94.7, -2.8), Vector2(89.8, -34.5), Vector2(95.7, -22.1)]
-const CARRY_RUN := 1.4
-## The carrier's drawing as it takes the stone: the one with its head lowest.
-const SNATCH_POSE := 1
+const CARRIER := 0.36 # scale of the loose stone
 ## The stone's lowest point below its middle, runner units.
 const STONE_FOOT := 10.0
-## The fight over the stone: this many drawings; the fighters this tall (of the page).
-const FIGHT := 4
-const REAR_TALL := 0.40
-## The feeders on him: this tall (of the page); [kin set, feet x, feet y (his box units), flipped, phase].
-const FEED_TALL := 0.30
-const FEEDERS := [[0, -8.0, -44.0, false, 0], [1, 128.0, -40.0, true, 2]]
 ## How many runners there are and where they run: the loose pack, the black, its tail.
 const LOOSE_RATS := 20
 const BAND_RATS := 46
@@ -128,7 +114,7 @@ const MAW_FEET := 1.18
 ## the height), feet (of the height), speed (of SPEED), pose phase].
 const BIG := [[12, 0.56, 1.06, 1.55, 0], [15, 0.70, 1.14, 1.75, 2]]
 ## What the death has come to, in order, for the checks.
-const STAGES := ["blow", "torn", "crown_landed", "stone_out", "scurry", "gnawed", "fight", "stone_taken", "skipped", "covered", "clear"]
+const STAGES := ["blow", "torn", "crown_landed", "stone_out", "scurry", "skipped", "covered", "clear"]
 
 var plate: Control
 var t := -1.0
@@ -149,10 +135,6 @@ var _cam: Camera3D
 var _cam_was := Vector2.ZERO
 var _rats: Array = []           # [behind (of the width), feet (of the height), tall (of the height), kin, phase, tilt]
 var _eyes: Array = []           # [behind the black's front (of the width), y (of the height), size (of the height), opens at, blink]
-var _gnaw := 99                 # the drawing the pack reaches him
-var _fight := 99                # the drawing the fight over the stone starts
-var _snatch := 99               # the drawing the carrier takes the stone at
-var _carry_phase := 0
 var _since := 0.0               # real seconds since the death began
 var _skipped := false
 ## What cutting the drawings cost, for the film: ms on the worker, bytes of texture.
@@ -196,20 +178,14 @@ func _cut_all(high: float) -> void:
 	for kin in 3:
 		for k in 4:
 			out["death_run%d_%d" % [kin, k]] = [MenuArt.image("death_run%d_%d" % [kin, k], run_px), {}]
-	for k in 4:
-		out["death_carry%d" % k] = [MenuArt.image("death_carry%d" % k, carry_px), {}]
 	for piece: String in ["death_stone", "death_stone_lit"]:
 		out[piece] = [MenuArt.image(piece, carry_px * 1.3), {}]
 	for k in 3:
 		out["death_eyes%d" % k] = [MenuArt.image("death_eyes%d" % k, 0.20 * high / 96.0), {}]
-		out["death_rear%d" % k] = [MenuArt.image("death_rear%d" % k, REAR_TALL * high / RUN_H, 0, false), {}]
 		out["death_maw%d" % k] = [MenuArt.image("death_maw%d" % k, MAW_H * MAW_CUT * high / RUN_H, 0, false), {}]
 		out["death_spat%d" % k] = [MenuArt.image("death_spat%d" % k, SPAT_CUT * 0.8 * high / SPAT_BOX, 0, false), {}]
-	for kin in 2:
-		for k in 4:
-			out["death_feed%d_%d" % [kin, k]] = [MenuArt.image("death_feed%d_%d" % [kin, k], FEED_TALL * high / RUN_H, 0, false), {}]
 	out["death_torn"] = [MenuArt.image("death_torn", TORN_H * high / CORPSE_BOX_H, 0, false), {}]
-	for piece: String in ["death_body0", "death_body1", "death_gnawed"]:
+	for piece: String in ["death_body0", "death_body1"]:
 		out[piece] = [MenuArt.image(piece, CORPSE_H * high / CORPSE_BOX_H, 0, false), {}]
 	cut_ms = (Time.get_ticks_usec() - started) / 1000.0
 	cut_bytes = 0
@@ -294,7 +270,7 @@ func skip() -> bool:
 	return true
 
 
-## True once the street is covered (or, reduced, the picked body has lain its
+## True once the street is covered (or, reduced, the fallen body has lain its
 ## moment): the Results may open beneath.
 func is_covered() -> bool:
 	return t < 0.0 or _skipped or (collapse <= 0.0 and t >= cover_time())
@@ -332,7 +308,6 @@ func advance(real: float) -> void:
 	var n := int(t * FPS)
 	if _drawn < 0:
 		plate.call("locate_death")
-		_lay_times()
 	if n != _drawn:
 		_feel(n)
 		_drawn = n
@@ -360,7 +335,6 @@ func _feel(n: int) -> void:
 	if calm:
 		if n >= CALM_BLOW:
 			_reach("crown_landed")
-			_reach("gnawed")
 		_drain(n)
 		return
 	if n >= LANDING:
@@ -368,12 +342,6 @@ func _feel(n: int) -> void:
 		_reach("stone_out")
 	if n >= SCURRY:
 		_reach("scurry")
-	if n >= _gnaw:
-		_reach("gnawed")
-	if n >= _fight:
-		_reach("fight")
-	if n >= _snatch:
-		_reach("stone_taken")
 	if n == 0:
 		GameFeel.hitstop(plate.get_tree(), 0.36, 0.03, 3, GameFeel.Stop.WOUND)
 	_drain(n)
@@ -438,22 +406,6 @@ func _lay() -> void:
 		_eyes.append([rng.randf_range(0.05, BAND - 0.05), rng.randf_range(0.05, 0.95), rng.randf_range(0.09, 0.21), rng.randi_range(17, 27), rng.randi() % 11])
 
 
-## The drawings the pack reaches him, the fight starts and the carrier gets the stone
-## away: as the front reaches each, in that order, all before the street is covered.
-func _lay_times() -> void:
-	var w := plate.size.x
-	var body := _corpse_at().x + CORPSE_MID * _corpse_u()
-	_gnaw = SCURRY
-	while _front(_gnaw) * w < body - 0.04 * w and _gnaw < COVER - 8:
-		_gnaw += 1
-	_fight = maxi(_gnaw, STONE_LAND + HOP.size())
-	var stone := _stone_rest()
-	while _front(_fight) * w < stone.x - 0.03 * w and _fight < COVER - 6:
-		_fight += 1
-	_snatch = mini(_fight + FIGHT, COVER - 2)
-	_carry_phase = posmod(SNATCH_POSE - _snatch, 4)
-
-
 ## The scurry's front at drawing `n`, of the page's width.
 func _front(n: float) -> float:
 	return FRONT0 + SPEED * (n - SCURRY)
@@ -474,15 +426,15 @@ func draw(k: float) -> void:
 	_spats()
 	if calm:
 		_floor(n)
-		_body("death_gnawed", Vector2.ZERO, 0.0)
+		_body("death_body0", Vector2.ZERO, 0.0)
 		_calm_crown()
 		return
 	if n >= LANDING:
 		_floor(n)
 		_chips(n, k)
 	_corpse(n)
-	_feeders(n)
-	_crown(n)
+	if n < SCURRY:
+		_crown(n, plate)
 	_stone(n, k)
 
 
@@ -510,8 +462,6 @@ func draw_scurry(canvas: Control, k: float) -> void:
 			continue
 		var pose := (int(r[4]) + n) % 4
 		_put(canvas, "death_run%d_%d" % [int(r[3]), pose], Vector2(x, float(r[1]) * h - FEET * u), u, float(r[5]))
-	# The fight over the stone, over the pack running past it.
-	_fighters(canvas, n)
 	# Eyes opening in the dark of it.
 	for e: Array in _eyes:
 		var x := black - float(e[0]) * w
@@ -524,12 +474,6 @@ func draw_scurry(canvas: Control, k: float) -> void:
 		if s > 3 and (n + int(e[4])) % 11 == 0:
 			key = "death_eyes0"
 		_put(canvas, key, Vector2(x, float(e[1]) * h), float(e[2]) * h / 96.0)
-	# The carrier, from the snatch: the stone in its teeth, running it off ahead of the black.
-	if n >= _snatch:
-		var cu := CARRIER * h / RUN_H
-		var cp := _carrier(n)
-		if cp.x > -170.0 * cu and cp.x < w + 180.0 * cu:
-			_put(canvas, "death_carry%d" % ((n + _carry_phase) % 4), cp, cu)
 	# The huge ones near the glass, and the great maw passing across it.
 	for b: Array in BIG:
 		var since := n - int(b[0])
@@ -544,13 +488,8 @@ func draw_scurry(canvas: Control, k: float) -> void:
 		if mx < w + 180.0 * mu:
 			_put(canvas, "death_maw%d" % (ms % 3), Vector2(mx, MAW_FEET * h - FEET * mu), mu, -0.05)
 
-
-## The carrier's middle at drawing `n`: at the snatch its teeth are on the stone.
-func _carrier(n: int) -> Vector2:
-	var u := CARRIER * plate.size.y / RUN_H
-	var at_snatch: Vector2 = CARRY_STONE[SNATCH_POSE]
-	var stone := _stone_rest()
-	return Vector2(stone.x - at_snatch.x * u + (n - _snatch) * SPEED * CARRY_RUN * plate.size.x, stone.y - at_snatch.y * u)
+	if n < COVER:
+		_crown(n, canvas)
 
 
 ## A drawing with its box's origin at `middle`, `u` pixels to its unit, turned, and
@@ -599,8 +538,6 @@ func _corpse(n: int) -> void:
 	if n < BODY_LAND:
 		var f: Array = FLING[n]
 		_body("death_torn", Vector2(float(f[0]), float(f[1])) * plate.size.y, float(f[2]))
-	elif n >= _gnaw:
-		_body("death_gnawed", Vector2.ZERO, 0.0)
 	else:
 		_body("death_body1" if KICKS.has(n) else "death_body0", Vector2.ZERO, 0.0)
 
@@ -621,32 +558,6 @@ func _spats() -> void:
 	var mid := _corpse_at() + Vector2(CORPSE_MID * u, -40.0 * u)
 	for s: Array in SPATS:
 		_put(plate, str(s[0]), mid + Vector2(float(s[1]), float(s[2])) * high, float(s[3]) * high / SPAT_BOX, float(s[4]))
-
-
-## Two of the pack stay on him, feeding: standing on his flank, their heads down in him.
-func _feeders(n: int) -> void:
-	if n < _gnaw:
-		return
-	var u := FEED_TALL * plate.size.y / RUN_H
-	var cu := _corpse_u()
-	var o := _corpse_at()
-	for f: Array in FEEDERS:
-		var feet := o + Vector2(float(f[1]), float(f[2])) * cu
-		_put(plate, "death_feed%d_%d" % [int(f[0]), (n + int(f[4])) % 4], feet - Vector2(0.0, FEET * u), u, 0.0, bool(f[3]))
-
-
-## Three rear up over the stone and fight for it until the carrier gets it away.
-func _fighters(canvas: CanvasItem, n: int) -> void:
-	if n < _fight or n >= _snatch:
-		return
-	var h := plate.size.y
-	var u := REAR_TALL * h / RUN_H
-	var stone := _stone_rest()
-	var floor_y := stone.y + STONE_FOOT * CARRIER * h / RUN_H
-	var i := n - _fight
-	_put(canvas, "death_rear%d" % ((i + 2) % 3), Vector2(stone.x + 0.02 * h, floor_y - 0.035 * h - FEET * u * 0.8), u * 0.8)
-	_put(canvas, "death_rear%d" % (i % 3), Vector2(stone.x - 0.07 * h, floor_y - FEET * u), u)
-	_put(canvas, "death_rear%d" % ((i + 1) % 3), Vector2(stone.x + 0.09 * h, floor_y - FEET * u), u, 0.0, true)
 
 
 ## The floor where the crown lies, its slivers boiling between two cuts.
@@ -705,7 +616,7 @@ func _jolt(n: int) -> Vector2:
 	return Vector2.ZERO
 
 
-func _crown(n: int) -> void:
+func _crown(n: int, canvas: CanvasItem) -> void:
 	var pose: Dictionary = _poses[mini(n, COUNT - 1)]
 	var key := "crown%d" % int(pose.cut)
 	var tex: Texture2D = _tex.get(key)
@@ -714,7 +625,7 @@ func _crown(n: int) -> void:
 	var info: Dictionary = _info[key]
 	var unit: float = float(pose.wide) * plate.size.y / Crown.FACE
 	var centre := _centre(n, pose, info, unit)
-	plate.draw_texture_rect(tex, Rect2(centre - (info.origin as Vector2) * unit, (info.size as Vector2) * unit), false)
+	canvas.draw_texture_rect(tex, Rect2(centre - (info.origin as Vector2) * unit, (info.size as Vector2) * unit), false)
 
 
 ## Where the crown's middle is: on the head, along the throw, on the floor.
@@ -755,9 +666,9 @@ func _stone_start() -> Vector2:
 
 
 ## The stone: struck out at the landing with a star of bone, its arc turning once,
-## its landing (the star again) and hop, lying still until the carrier takes it.
+## its landing (the star again) and hop, then lying still.
 func _stone(n: int, _k: float) -> void:
-	if n < LANDING or n >= _snatch:
+	if n < LANDING:
 		return
 	var u := CARRIER * plate.size.y / RUN_H
 	var spot := _stone_rest()

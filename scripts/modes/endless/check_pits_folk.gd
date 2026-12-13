@@ -49,6 +49,7 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	var was_next_hand: float = float(pits_scene.next_hand)
 	var was_rites_paused: bool = bool(pits_scene.rites.paused)
 	var was_colony_feed: bool = bool(colony.colony_feed)
+	var area_start := float(d.area_started_at)
 	var was_elapsed: float = float(d.elapsed)
 	var was_vigil: float = float(d.vigilance)
 	var was_v_from: float = float(d._v_from)
@@ -80,7 +81,7 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 		rung_ids.append(str(r.get("id", "")))
 	flow.check(kinds_only_pits and rung_ids == PITS_HOSTILES,
 		"Pits folk: Crowd and pressure ladder hold only Pits kinds (rungs=%s)" % str(rung_ids))
-	flow.check(ladder.active_kinds(0.5).is_empty()
+	flow.check(ladder.active_kinds(0.5) == ["gravediggers"]
 		and ",".join(ladder.active_kinds(6.0)) == "gravediggers,pit_watch,mattock_men"
 		and ",".join(ladder.active_kinds(10.5)) == "pit_watch,mattock_men,pyre_keepers"
 		and ladder.is_retired("gravediggers", 10.5),
@@ -95,7 +96,7 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 			picked_seen[picked] = true
 			if not PITS_KINDS.has(picked) or NON_PITS_KINDS.has(picked):
 				pick_only_pits = false
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	var spawner_only_pits := true
 	var test_rng := RandomNumberGenerator.new()
 	test_rng.seed = 43
@@ -200,6 +201,8 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	dig_band.waiting = 2
 	crowd.bands.append(dig_band)
 	staged_bands.append(dig_band)
+	# Stage the fighters in the Watch minute, before recruitment.
+	_set_town_minutes(d, 3.5)
 	var diggers: Array[Person] = []
 	for i in 2:
 		var dxy: Vector2 = nav.resolve_xy(Vector2(dig_spot.x + float(i) * 0.9, dig_spot.z))
@@ -347,7 +350,6 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	# 5. The Pit Watch: raises Hue and Cry and closes a ring of fire that burns a rat touching it.
 	lead.position = Vector3(base_pos.x, lead.position.y, base_pos.z)
 	lead.velocity = Vector3.ZERO
-	_set_town_minutes(d, 3.5)
 	# At 3.5 minutes the Pit Watch is due; the staged clock skips its announcement.
 	pressure.announced["pit_watch"] = true
 	var hue_kind: String = pressure._pick_hue_kind()
@@ -481,7 +483,7 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 					crowd.leave(p)
 	for sb: RefCounted in staged_bands:
 		sb.waiting = 0
-	_restore_clock(d, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
+	_restore_clock(d, area_start, was_elapsed, was_vigil, was_v_from, was_t_from, was_step)
 	colony.colony_feed = was_colony_feed
 	pits_scene.next_hand = was_next_hand
 	pits_scene.rites.paused = was_rites_paused
@@ -537,12 +539,14 @@ static func _mean_rat_dist(sim: ColonySim, ids: Array[int], target: Vector3) -> 
 static func _set_town_minutes(d: RoundDirector, target_min: float) -> void:
 	d._t_from = d.elapsed
 	d._v_from = target_min
+	d.area_started_at = d.elapsed - target_min * 60.0
 	d.vigilance = target_min
 	d.step = floori(target_min)
 
 
-static func _restore_clock(d: RoundDirector, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
+static func _restore_clock(d: RoundDirector, area_start: float, elapsed: float, vigil: float, v_from: float, t_from: float, step_val: int) -> void:
 	d.elapsed = elapsed
+	d.area_started_at = area_start
 	d.vigilance = vigil
 	d._v_from = v_from
 	d._t_from = t_from

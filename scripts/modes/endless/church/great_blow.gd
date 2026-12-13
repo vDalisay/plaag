@@ -283,7 +283,7 @@ func burn(inside: Callable, lead_knockback := 0.0, knock_from := Vector3.ZERO) -
 		hit_lead = true
 		foe.set("_lead_rest", LEAD_REST)
 		var from_pos: Vector3 = knock_from if knock_from != Vector3.ZERO else foe.global_position
-		lead_node.call("hit", usual_lead_damage * LEAD_MULT, from_pos, "Church light")
+		lead_node.call("hit", usual_lead_damage * LEAD_MULT, from_pos, "Church light", foe)
 		if lead_knockback > 0.0:
 			lead_node.call("knockback", from_pos, lead_knockback)
 	var col: Node = foe.get("colony") as Node

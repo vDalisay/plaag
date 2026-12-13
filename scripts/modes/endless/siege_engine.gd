@@ -509,7 +509,7 @@ func _land(f: Dictionary) -> void:
 	if f.zone:
 		_give_back(f.zone)
 	var ring: float = spec[2]
-	Impact.boom(crowd.colony, at, radius, ring, spec[3], float(spec[1]) + floorf(late() / 3.0), -1, true)
+	Impact.boom(crowd.colony, at, radius, ring, spec[3], float(spec[1]) + floorf(late() / 3.0), -1, true, f.shot)
 	_crush(at, radius, 15.0 if f.shot == "boulder" else 9.0)
 	if f.shot != "hive":
 		crowd.fling(at, ring + 0.6, float(spec[3]))

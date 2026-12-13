@@ -1,15 +1,15 @@
 ## Brings new townsfolk into the town during a run. Every `interval()`
 ## seconds (Run.config.minute_intervals: quicker each minute) it picks a type
 ## from those the street has by now (Run.config.minute_types: one more each
-## minute), weighted by base_weight * (1 + vigilance * tier) so Vigilance
+## minute), weighted by base_weight * (1 + Area minute * tier) so time
 ## favours the strong types, and spawns it at a gate (an open street end) or out
 ## of the door of a living house; never within LEAD_CLEARANCE of the Lead Rat
 ## and never while CAP outdoor townsfolk are alive. Types with look "cat" spawn
-## scenes/game/cat.tscn instead (at most MAX_CATS alive). Vigilance is read
+## scenes/game/cat.tscn instead (at most MAX_CATS alive). Area time is read
 ## from the RoundDirector. The town also asks it for the look of its residents
 ## (resident_def(): a type for RESIDENT_TYPE_CHANCE of them).
 ##
-## Exterminators: one comes every Run.config.exterminator_period seconds
+## Exterminators come by the Area clock
 ## (the scene the town's DistrictDef names), at a Square the town makes or the
 ## nearest street end out of the picture; at most two at once.
 ## --force-exterminator brings one in after FORCE_EXTERMINATOR_AFTER s instead.
@@ -62,7 +62,9 @@ var spawned := 0
 ## The Exterminator once it has arrived (stays set after it is beaten).
 var exterminator: Node3D
 
-var _next_hunt := 0.0
+const Clock := preload("res://scripts/modes/endless/area_clock.gd")
+var _hunt_index := 0
+var _next_hunt: float = Clock.HUNTS[0]
 var _minute_defs: Array[Resource] = []
 var _force_exterminator := -1.0  # s left with --force-exterminator, else < 0
 var _arrived_at := 0.0           # _elapsed when the Exterminator arrived
@@ -85,7 +87,6 @@ var townsfolk_set := "town"
 
 func _ready() -> void:
 	_rng.seed = SEED_BASE + _run.round_seed()
-	_next_hunt = _run.config.exterminator_period
 	for id in _run.config.minute_types:
 		_minute_defs.append(load("res://data/townsfolk/%s.tres" % id))
 	if ResourceLoader.exists(LADDER_PATH):
@@ -163,19 +164,11 @@ func _physics_process(delta: float) -> void:
 	spawn_one()
 
 
-## Current Vigilance by whole steps: the RoundDirector's, else one step per
-## minute this spawner has been running.
 func vigilance() -> float:
-	if _director == null or not is_instance_valid(_director):
-		_director = get_tree().get_first_node_in_group("round_director")
-	if _director:
-		var v: Variant = _director.get("vigilance")
-		if v is float:
-			return floorf(v)
-	return floorf(_elapsed / 60.0)
+	return floorf(_town_minutes())
 
 
-## Seconds until the next spawn at the current Vigilance.
+## Seconds until the next resident at this Area minute.
 func interval() -> float:
 	var curve := _run.config.minute_intervals
 	if curve.is_empty():
@@ -257,7 +250,7 @@ func _check_exterminator(delta: float) -> void:
 		_force_exterminator = maxf(0.0, _force_exterminator - delta)
 		if _force_exterminator > 0.0:
 			return
-	elif _elapsed < _next_hunt:
+	elif _town_minutes() * 60.0 < _next_hunt:
 		return
 	var arrivals: RefCounted = district.get("arrivals") if district else null
 	if arrivals and not arrivals.ready("hunt"):
@@ -269,7 +262,8 @@ func _check_exterminator(delta: float) -> void:
 	if forced:
 		_force_exterminator = -1.0
 	else:
-		_next_hunt += _run.config.exterminator_period
+		_hunt_index += 1
+		_next_hunt = Clock.HUNTS[_hunt_index] if _hunt_index < Clock.HUNTS.size() else INF
 
 
 ## Brings in the town's next Exterminator at a Square or a street end out of

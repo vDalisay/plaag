@@ -312,7 +312,7 @@ func on_corpse_consumed(pos: Vector3) -> void:
 	super(pos)
 	corpse_finished.emit(pos)
 
-## The lesser gnaws' piles (gnaws.gd), made when first wanted.
+## Shared blood and camera feedback on a death, created on demand.
 func gnaws() -> Node3D:
 	if _gnaws == null:
 		_gnaws = Gnaws.new()
@@ -322,7 +322,7 @@ func gnaws() -> Node3D:
 	return _gnaws
 
 ## The Lead Rat's Bite over the Adults' (the user's call of 2026-12-11): about five of
-## its Bites kill the first armed folk of a Run (Ratters at a minute in, Infection
+## its Bites kill the opening ratters (Infection
 ## gain 1.05), where sixteen did; the Adults' Bites are left as they were.
 const LEAD_EXTRA := 15.0
 

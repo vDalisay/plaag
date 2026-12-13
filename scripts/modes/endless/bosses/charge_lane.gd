@@ -163,5 +163,5 @@ func cross_front(boss, lead: Node3D, before: Vector3, after: Vector3, damage: fl
 		var crossing := last_lead.lerp(here, old_gap / maxf(0.000001, old_gap - new_gap))
 		if _inside(crossing, start, finish) and lead.can_take_hit():
 			hit = true
-			lead.hit(damage, before, cause)
+			lead.hit(damage, before, cause, boss)
 	last_lead = here
