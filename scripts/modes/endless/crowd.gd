@@ -44,7 +44,10 @@ const STRIKE_DAMAGE := 2.0
 const STRIKE_GAP := 0.15
 const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
 const SWING_REACH := 0.6
-const BLOWS := Vector2(0.6, 9.5)  # swings that may land each second, small Colony and large
+const CONTACT := 1.4            # metres round each fighter, as for the retinue
+const CONTACT_CELL := 2.0 * CONTACT
+const RATS_PER_RATE := 10.0
+const RATE_SCALE := Vector2(0.3, 3.0)
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
 const TOUCH := 2.0              # health
 const JAB_REACH := 1.45
@@ -52,7 +55,14 @@ const JAB_AGAIN := 1.3
 const RANK := 0.95              # the Lead Rat cannot come nearer to one of the Watch
 const BODY := 0.55              # nor quite this near to anyone else who fights
 const ESCAPE_REACH := 4.5
-const BREAK_ADULTS := 8         # a Surge with so many round it goes through a rank
+const SURGE_RADIUS := 3.2       # weight round the Lead Rat, not at a distant pointer
+const BULK_BREAK := 2.1
+const BULK_LAST_TIER := 3
+const ROUT_FIRST_TIER := 3
+const ROUT_MULT := 2.0
+const ROUT_CONTACT := 1.5
+const ROUT_RECALL := 2.0
+const ROUT_DISTANCE := 12.0
 const THROES := Vector2(0.14, 0.26)  # everyone who falls shows the plague first
 const ENTER_MIN := 22.0
 const KEEP_AHEAD := 26.0        # metres out of the picture before someone is forgotten
@@ -131,6 +141,18 @@ var HOSTILE: Array[String] = ["mob", "guards", "ratters"]
 
 class Band extends RefCounted:
 	var kind := ""
+	var tier := 0
+	var break_line := 0.0
+	var breakable := false     # the Standard reads the whole Colony, even outside a Surge
+	var base_rate := 0.0
+	var blows := 0.0
+	var swing_losses := 0
+	var strike_losses := 0
+	var rats_on := 0
+	var weight_on := 0.0
+	var adults_on := PackedInt32Array()
+	var rout_at := INF
+	var last_contact := -1     # count each follower once across overlapping ranks
 	var style := ""
 	var plated := false
 	var ranked := false
@@ -165,6 +187,20 @@ class Band extends RefCounted:
 	var host: Node              # that gives its people their places
 	var company: RefCounted     # and what it calls them
 	var price := 0.0            # credits a head the Vigilance director lent, paid back as each goes
+
+	func refill(delta: float) -> void:
+		var rate := base_rate * clampf(rats_on / RATS_PER_RATE, RATE_SCALE.x, RATE_SCALE.y)
+		# Save at most a second's blows. Even a slow Band must be able to save one.
+		blows = minf(maxf(1.0, rate), blows + rate * delta)
+
+	func spend_blow() -> bool:
+		if blows < 1.0:
+			return false
+		blows -= 1.0
+		return true
+
+	func breaks(bulk: float, surging: bool, weight: float) -> bool:
+		return tier > 0 and ((tier <= BULK_LAST_TIER and bulk >= BULK_BREAK) or (surging and weight >= break_line))
 
 
 var scene: Node
@@ -230,14 +266,16 @@ var _meal_tick := 1
 var _strikes: Array[Dictionary] = []
 var _free_zones: Array[DangerZone] = []
 var _strike_gap := 0.0
-var _blows := 0.0
 var _touch_gap := 0.0
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
 var _bitten: Dictionary[Person, bool] = {}
 var _flashed: Dictionary[Person, bool] = {}   # struck lately: printed in paper while it lasts
 var _look_left := 0.0
-var _surge_breaks := false
-var _pike_breaks := false
+var colony_weight := 0.0
+var surge_weight := 0.0
+var _was_surging := false
+var scattered: Dictionary[int, float] = {}  # stable Adult id -> last moment to call it back
+var rout_losses := 0
 var _clock := 0.0
 var _draw_clock := 0.0          # runs on while the Hourglass stops _clock
 var _calls := {}                # what the native step leaves to the scripts
@@ -643,6 +681,14 @@ func _pick_kind(minute: float) -> String:
 	return default_passive_kind()
 
 
+func _set_tier(band: Band, rung: Dictionary) -> void:
+	band.tier = rung.tier
+	band.break_line = rung.break_line
+	band.breakable = colony_weight >= band.break_line
+	band.base_rate = pressure.ladder.blow_rates[band.tier - 1]
+	band.blows = 1.0  # one ready on arrival, including a Sailor's first boathook
+
+
 func new_band(kind: String) -> Band:
 	var spec: Array
 	if KINDS.has(kind):
@@ -660,6 +706,7 @@ func new_band(kind: String) -> Band:
 	band.prop = spec[7]
 	var rung: Dictionary = pressure.ladder.rung_of(kind)
 	if not rung.is_empty():
+		_set_tier(band, rung)
 		band.style = str(rung.get("style", kind))
 		band.plated = bool(rung.get("plated", false))
 		band.ranked = bool(rung.get("ranked", false))
@@ -1044,6 +1091,16 @@ func _guard(boss: Node3D) -> void:
 		return
 	var rspec: Array = HARBOUR_RETINUE_SPEC if is_harbour() else (PITS_RETINUE_SPEC if is_pits() else (COUNTRYSIDE_RETINUE_SPEC if is_countryside() else RETINUE_SPEC))
 	var band := Band.new()
+	var escort := "guards"
+	if harbour:
+		escort = "harbour_watch"
+	elif pits:
+		escort = "pit_watch"
+	elif fields:
+		escort = "flail_men"
+	elif abbey:
+		escort = "abbey_guard"
+	_set_tier(band, pressure.ladder.rung_of(escort))
 	band.kind = "retinue"
 	band.style = "retinue"
 	band.plated = true
@@ -1188,6 +1245,9 @@ func _physics_process(delta: float) -> void:
 	if not held:
 		_tick += 1
 		_clock += delta
+	# Releasing Surge recalls even during the Hourglass. Its time doesn't run down.
+	_step_rout()
+	if not held:
 		_look(delta)
 		# The First Night (docs/adr/0013) sends its few people itself (place_band()).
 		if scene.first_night == null:
@@ -1198,7 +1258,8 @@ func _physics_process(delta: float) -> void:
 			_reserve.append(Person.new())
 		for band in bands:
 			_march(band, delta)
-		_blows = minf(BLOWS.y, _blows + clampf(BLOWS.x + 0.018 * (colony.adult_count + colony.pup_count), BLOWS.x, BLOWS.y) * delta)
+			if band.tier > 0:
+				band.refill(delta)
 		_strike_gap = maxf(0.0, _strike_gap - delta)
 		_touch_gap = maxf(0.0, _touch_gap - delta)
 		_step_strikes(delta)
@@ -1334,12 +1395,19 @@ func _look(delta: float) -> void:
 	if _look_left > 0.0:
 		return
 	_look_left = 0.2
+	colony_weight = effects.breeds.colony_weight()
+	var contacts := {}
 	bosses.clear()
 	if not get_tree().has_group("archangel"):
 		for node: Node in get_tree().get_nodes_in_group("exterminator"):
 			if node.get("is_beaten") != true:
 				bosses.append(node as Node3D)
 	for band in bands:
+		band.breakable = band.tier > 0 and colony_weight >= band.break_line
+		band.rats_on = 0
+		band.weight_on = 0.0
+		band.last_contact = -1
+		band.adults_on.clear()
 		band.middle = Vector3.ZERO
 		band.bitten = 0
 		band.share = 100.0 * band.dead
@@ -1365,12 +1433,18 @@ func _look(delta: float) -> void:
 			p.band.share += p.infection.value
 		if p.hostile():
 			hostiles += 1
+			if p.band.tier > 0 and not p.held and p.state not in [Person.STEP, Person.REEL]:
+				_mark_contact(contacts, p)
 			if p.position.distance_squared_to(lead.position) < 20.0:
 				_near.append(p)
+	_weigh_contacts(contacts)
 	for band in bands:
 		if not alive.has(band):
+			band.rout_at = INF
 			continue
 		band.middle /= float(alive[band])
+		if band.ranked and band.tier >= ROUT_FIRST_TIER:
+			_check_rout(band)
 		band.share /= 100.0 * maxi(1, band.total)
 		var out: Vector3 = band.middle - lead.position
 		out.y = 0.0
@@ -1381,9 +1455,115 @@ func _look(delta: float) -> void:
 			band.front = out / gap
 		band.front = band.front.lerp(out / gap, 0.06).normalized()
 		band.held = band.held + 0.2 if gap < 13.0 else maxf(0.0, band.held - 0.1)
-	var near_lead: int = int(colony.query_crowd(lead.position, 3.2).count) - 1
-	_surge_breaks = lead.bulk >= 2.1 or (colony.surging and near_lead >= BREAK_ADULTS)
-	_pike_breaks = lead.bulk >= 2.1 or (colony.surging and near_lead >= BREAK_ADULTS + 2)
+
+
+func _contact_reach(p: Person) -> float:
+	return HarbourFolk.PIKE_SWING_REACH if harbour and HarbourFolk.is_watch(p) else CONTACT
+
+
+## The native follower hash cheaply rejects empty stretches of street. Mark the
+## cells each fighter reaches so even a wide Cordon counts at its edge, not its middle.
+func _mark_contact(cells: Dictionary, p: Person) -> void:
+	var reach := _contact_reach(p)
+	var at := p.position
+	if effects.arms.giants.beasts.is_empty() and not colony.sim.nearest_follower(at, reach).is_finite():
+		return
+	for x in range(floori((at.x - reach) / CONTACT_CELL), floori((at.x + reach) / CONTACT_CELL) + 1):
+		for z in range(floori((at.z - reach) / CONTACT_CELL), floori((at.z + reach) / CONTACT_CELL) + 1):
+			var cell := Vector2i(x, z)
+			if not cells.has(cell):
+				cells[cell] = []
+			cells[cell].append(p)
+
+
+## One pass over stable ids for all Bands and the Lead Rat. Pups count for
+## blows only. A scattered Adult cannot help break a line on its way out.
+func _weigh_contacts(cells: Dictionary) -> void:
+	surge_weight = 0.0
+	if cells.is_empty() and not colony.surging:
+		return
+	var sim := colony.sim
+	var weights: Array = effects.breeds.WEIGHT
+	for id in sim.rat_ids():
+		if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
+			continue
+		var weight: float = 0.0 if sim.rat_is_pup(id) or scattered.has(id) else weights[sim.rat_breed(id)]
+		_count_contact(cells, sim.rat_position(id), id, weight)
+	var giants: Node = effects.arms.giants
+	for i in giants.beasts.size():
+		var at: Vector3 = giants.king_at if giants.king else giants.beasts[i].pos
+		_count_contact(cells, at, -2 - i, effects.breeds.GIANT_WEIGHT)
+
+
+func _count_contact(cells: Dictionary, at: Vector3, id: int, weight: float) -> void:
+	if colony.surging and at.distance_squared_to(lead.position) <= SURGE_RADIUS * SURGE_RADIUS:
+		surge_weight += weight
+	var cell := Vector2i(floori(at.x / CONTACT_CELL), floori(at.z / CONTACT_CELL))
+	if not cells.has(cell):
+		return
+	for p: Person in cells[cell]:
+		var band: Band = p.band
+		if band.last_contact == id:
+			continue
+		var reach := _contact_reach(p)
+		if at.distance_squared_to(p.position) > reach * reach:
+			continue
+		band.last_contact = id
+		band.weight_on += weight
+		if id >= 0:
+			band.rats_on += 1
+			if weight > 0.0 and band.ranked and band.tier >= ROUT_FIRST_TIER:
+				band.adults_on.append(id)
+
+
+func _check_rout(band: Band) -> void:
+	if not colony.surging or band.adults_on.is_empty() or band.break_line <= ROUT_MULT * band.weight_on:
+		band.rout_at = INF
+		return
+	if _clock < band.rout_at:
+		if is_inf(band.rout_at):
+			band.rout_at = _clock + ROUT_CONTACT
+		_look_left = minf(_look_left, band.rout_at - _clock)
+		return
+	band.rout_at = INF
+	var sim := colony.sim
+	for id in band.adults_on:
+		# A point lure claims only the Adult standing here. The native sim
+		# keeps it from Biting or Feeding and leaves existing lures alone.
+		var at := sim.rat_position(id)
+		var caught := sim.lure_adults(at, at, 0.0, 1)
+		if caught.is_empty():
+			continue
+		var away := at - band.middle
+		if away.is_zero_approx():
+			away = Vector3.RIGHT.rotated(Vector3.UP, id * 2.4)
+		sim.lure_goal(caught[0], at + away.normalized() * ROUT_DISTANCE)
+		scattered[caught[0]] = _clock + ROUT_RECALL
+
+
+func _step_rout() -> void:
+	if colony.surging != _was_surging:
+		_was_surging = colony.surging
+		_look_left = 0.0
+		for band in bands:
+			band.rout_at = INF
+	if scattered.is_empty():
+		return
+	var sim := colony.sim
+	var lost := 0
+	for id: int in scattered.keys():
+		if not sim.has_rat(id):
+			scattered.erase(id)
+		elif not colony.surging:
+			sim.release_lure(id)
+			scattered.erase(id)
+		elif _clock >= scattered[id]:
+			sim.kill_rat(id)
+			scattered.erase(id)
+			lost += 1
+	if lost:
+		rout_losses += lost
+		colony.settle()
 
 
 ## Asked by the native step when its time has come: a swing or a jab comes down; who stood idle with a task takes it up again.
@@ -1411,7 +1591,9 @@ func _resolve(p: Person) -> void:
 				var reply := _counterbite(p, swing_r)
 				if reply > 0.0:
 					swing_most = 1
-				swings += Impact.boom(colony, p.aim, swing_r, swing_r * 2.0, 1.4, 0.0, swing_most)
+				var lost := Impact.boom(colony, p.aim, swing_r, swing_r * 2.0, 1.4, 0.0, swing_most)
+				swings += lost
+				p.band.swing_losses += lost
 				if reply > 0.0 and p.state != Person.AWAY:
 					p.infection.bite(reply, 0.0)
 					if p.state == Person.AWAY:
@@ -1459,7 +1641,7 @@ func _stand_in_the_way(delta: float) -> void:
 	var at := lead.position
 	var push := Vector3.ZERO
 	for p in _near:
-		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile():
+		if p.state == Person.AWAY or p.state == Person.REEL or p.state == Person.STEP or not p.hostile() or p.band.tier == 0:
 			continue
 		var keep := _body_space(p)
 		var off := at - p.position
@@ -1467,8 +1649,7 @@ func _stand_in_the_way(delta: float) -> void:
 		var d := off.length()
 		if d >= keep:
 			continue
-		var breaks_now: bool = _pike_breaks if harbour != null and HarbourFolk.is_watch(p) else _surge_breaks
-		if breaks_now:
+		if p.band.breaks(lead.bulk, colony.surging, surge_weight):
 			p.state = Person.REEL
 			p.wait = 0.9
 			p.cooldown = maxf(p.cooldown, 1.2)
@@ -1552,11 +1733,10 @@ func _counterbite(p: Person, radius: float) -> float:
 	return opening * guard * (47.5 + 0.25 * colony.synced_chunk) / gain
 
 
-## A swing at followers: bounded each second, whoever asks.
+## A swing spends one blow from this person's Band, even if it misses.
 func begin_swing(p: Person, at: Vector3) -> bool:
-	if p.fleeing_role() or _blows < 1.0:
+	if p.fleeing_role() or not p.band.spend_blow():
 		return false
-	_blows -= 1.0
 	p.state = Person.SWING
 	p.wait = SWING_TIME
 	var cd: float = dice.randf_range(0.85, 1.55)
@@ -1618,7 +1798,7 @@ func _step_strikes(delta: float) -> void:
 			zone.get_child(1).scale = Vector3(grow, 1.0, grow)
 			continue
 		if alive:
-			Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + float(s.get("dmg_bonus", 0.0)) + floorf(late() / 2.5))
+			p.band.strike_losses += Impact.boom(colony, zone.danger_center, STRIKE_RADIUS, STRIKE_RADIUS * 2.0, 3.2, STRIKE_DAMAGE + float(s.get("dmg_bonus", 0.0)) + floorf(late() / 2.5))
 		zone.remove_from_group(DangerZone.GROUP)
 		zone.hide()
 		_free_zones.append(zone)

@@ -4150,6 +4150,11 @@ func exercise() -> void:
 		# The night's end goes down to the Nest or the Shire: this node may be off the tree.
 		(Engine.get_main_loop() as SceneTree).quit(int(failures > 0))
 		return
+	if "--town-check" in OS.get_cmdline_user_args():
+		await preload("res://tests/town_flow.gd").new().exercise(self)
+		print("TOWN_FLOW checks=", checks, " failed=", failures)
+		get_tree().quit(int(failures > 0))
+		return
 	if "--surge-check" in OS.get_cmdline_user_args():
 		await check_surge_point()
 		print("SURGE_POINT checks=", checks, " failed=", failures)

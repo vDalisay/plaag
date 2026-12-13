@@ -132,6 +132,8 @@ func _church(kind: String) -> void:
 
 func _refresh() -> void:
 	_state.text = "Blight %d     picks owed %d     per hand %d     rats %d     F9 closes" % [scene.level, scene.banked, scene.picks_per_hand(), scene._colony.sim.rat_count()]
+	var pressure: Node = scene.crowd.pressure
+	_state.text += "     Weight %.1f     Clock Tier %d     Coming Tier %d" % [scene.effects.breeds.colony_weight(), pressure.clock_tier, pressure.coming_tier]
 	_god.text = "Cannot be hurt: %s" % ("on" if scene._rat.god_mode else "off")
 	_arsenal.text = "Arsenal: %s" % ("all" if scene.Arsenal.all_open else "save")
 	for id: String in _perks:

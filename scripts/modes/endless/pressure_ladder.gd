@@ -1,7 +1,7 @@
 extends Resource
 ## Hostile baseline turnover ladder over an Endless Area (data/endless/pressure_ladder.tres).
-## Each rung arrives at a town-minute (Vigilance) with a Hue and Cry; once more than
-## `max_active` rungs have arrived, the weakest older rung fades out over `retire_seconds`
+## Each rung arrives with a Hue and Cry, up to one Tier ahead of Vigilance.
+## Once the clock passes `max_active` rungs, the weakest fades over `retire_seconds`
 ## and stops being chosen for both Crowd Bands and Spawner single townsfolk.
 ## Passive Bands (market, pilgrims, flagellants), Prey, Elites and bosses never count here.
 
@@ -13,6 +13,8 @@ extends Resource
 @export var cordon_base_seconds := 180.0
 @export var cordon_min_seconds := 110.0
 @export var cordon_from_seconds := 120.0
+## Blows a second against ten followers, starting at Tier 1. The Abbey has its own.
+@export var blow_rates := [0.8, 1.2, 2.0, 4.0, 4.0, 6.0]
 @export var rungs: Array = []
 
 
@@ -38,10 +40,11 @@ func rung_of(kind: String) -> Dictionary:
 
 ## 0.0 before arrival or once retired, (0..1) while fading out over `retire_seconds`
 ## (or ramping in just after arrival), 1.0 while steadily active.
-func weight_factor(index: int, town_min: float) -> float:
+func weight_factor(index: int, town_min: float, early_at := INF) -> float:
 	if index < 0 or index >= rungs.size():
 		return 0.0
-	var arrive := float(rungs[index].get("arrive", 0.0))
+	# Strength can start the ramp early. Older Tiers still retire by the clock.
+	var arrive := minf(early_at, float(rungs[index].get("arrive", 0.0)))
 	if town_min < arrive:
 		return 0.0
 	var fade_min := maxf(0.05, retire_seconds / 60.0)
@@ -56,8 +59,8 @@ func weight_factor(index: int, town_min: float) -> float:
 	return lerpf(0.45, 1.0, ramp)
 
 
-func kind_factor(kind: String, town_min: float) -> float:
-	return weight_factor(rung_index(kind), town_min)
+func kind_factor(kind: String, town_min: float, early_at := INF) -> float:
+	return weight_factor(rung_index(kind), town_min, early_at)
 
 
 func is_retired(kind: String, town_min: float) -> bool:

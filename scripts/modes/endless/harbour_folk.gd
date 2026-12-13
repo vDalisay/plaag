@@ -394,7 +394,7 @@ func steer_sailor(p: Person, _to_lead: Vector3, gap: float, pace: float) -> bool
 
 func _try_boathook(p: Person, near_rat: Vector3, knot_active: bool) -> bool:
 	var pid: int = p.get_instance_id()
-	if _hook_cd.has(pid):
+	if _hook_cd.has(pid) or p.band.blows < 1.0:
 		return false
 	var dist: float = Vector2(near_rat.x - p.position.x, near_rat.z - p.position.z).length()
 	if dist < BOATHOOK_HOOK_MIN or dist > BOATHOOK_HOOK_REACH:
@@ -407,6 +407,8 @@ func _try_boathook(p: Person, near_rat: Vector3, knot_active: bool) -> bool:
 		return false
 	var rat_id: int = picked[0]
 	sim.release_lure(rat_id)
+	# The boathook finishes in the same SWING as a blow at their feet.
+	p.band.spend_blow()
 	var from_pos: Vector3 = sim.rat_position(rat_id)
 	var toward := from_pos - p.position
 	toward.y = 0.0

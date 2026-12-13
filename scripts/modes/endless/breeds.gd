@@ -38,6 +38,9 @@ const BITE := [1.0, 0.9, 0.85, 1.6, 0.5]
 const SIZE := [1.0, 1.12, 1.0, 1.6, 1.0]
 const SPACE := [1.0, 1.2, 1.0, 1.45, 0.9]
 const DART := [0.0, 0.0, 0.0, 0.0, 7.0]
+## The town weighs Adults only. Giants live outside the native Colony.
+const WEIGHT := [1.0, 1.5, 1.5, 3.0, 1.0]
+const GIANT_WEIGHT := 10.0
 
 ## A Bloater's burst: m, Infection (times the street weapons' scale), how many
 ## fire in one frame, how many wait, and how many a second are drawn.
@@ -270,6 +273,14 @@ func _send() -> void:
 ## Living rats of each Breed (Pups with them, or Adults only).
 func counts(adults_only := false) -> PackedInt32Array:
 	return colony.sim.breed_counts(adults_only)
+
+
+func colony_weight() -> float:
+	var adults := counts(true)
+	var weight: float = effects.arms.giants.beasts.size() * GIANT_WEIGHT
+	for b in COUNT:
+		weight += adults[b] * WEIGHT[b]
+	return weight
 
 
 func _physics_process(delta: float) -> void:

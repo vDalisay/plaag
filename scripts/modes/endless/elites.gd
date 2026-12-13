@@ -236,8 +236,7 @@ func _hurt(opening := true) -> void:
 func _call_people(count: int, role: String) -> void:
 	var crowd: Node = rites.crowd
 	if not helpers or not crowd.bands.has(helpers):
-		helpers = crowd.Band.new()
-		helpers.kind = "mob"
+		helpers = crowd.new_band(crowd.default_hostile_kind())
 		helpers.roles = [role]
 		helpers.roused = true
 		helpers.anchor = goal
