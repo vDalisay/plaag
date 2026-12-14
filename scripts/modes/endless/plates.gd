@@ -26,6 +26,15 @@ const CHAIN_FROM := 4
 const RUINS := {"Carrion": "grave", "Brood": "burrow", "Contagion": "cloud", "Frenzy": "incisors", "Glutton": "maw"}
 const MOTIFS := ["skull", "crown", "house", "cross", "ring", "rat_top", "grave", "burrow", "cloud", "incisors", "maw"]
 const HEADS := ["catcher", "doctor", "executioner", "piper", "quarantine_master", "net_caster", "bone_burner", "fumigator", "gravedigger_captain", "field_burner", "mother_of_cats", "rat_knotter"]
+## The killers cut only for the death's Slain by (portraits.gd): every soldier of a
+## Watch wears the one soldier's head; the Elites and Cerberus wear their own.
+const KILLERS := {
+	"guards": "watch", "patrol": "watch", "pikemen": "watch", "men_at_arms": "watch", "firewatch": "watch",
+	"retinue": "watch", "armed jab": "watch", "kick": "watch", "Town Watch": "watch",
+	"harbour_watch": "watch", "harbour_pikemen": "watch", "harbour_wardens": "watch", "Harbour Watch": "watch",
+	"pit_watch": "watch", "pit_wardens": "watch", "abbey_guard": "watch", "Abbey Guard": "watch",
+	"keepers": "watch", "guardian": "watch",
+}
 
 var round_node: Node
 var _prints := {}
@@ -136,6 +145,9 @@ func arriving() -> bool:
 func killer_head(id: String) -> Texture2D:
 	var key := id.trim_prefix("journeyman_")
 	if HEADS.has(key):
+		return ImageTexture.create_from_image(_head(key))
+	key = KILLERS.get(key, key)
+	if Portraits.HEADS.has(key):
 		return ImageTexture.create_from_image(_head(key))
 	if Emblems.EMBLEMS.has("manifest_" + key):
 		return ImageTexture.create_from_image(_god_head(key))

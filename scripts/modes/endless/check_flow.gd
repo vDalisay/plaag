@@ -4735,6 +4735,17 @@ func _clock_review() -> void:
 	panel.skip()
 	await wait_seconds(0.2)
 	await capture_frame("slain_by")
+	if "--film-check" in OS.get_cmdline_user_args():
+		# The heads cut only for the death: an Elite, Cerberus, a soldier of the Watch.
+		var was: Dictionary = panel._slayer
+		for id: String in ["Knight", "Houndmaster", "guards"]:
+			panel._slayer = {"id": id, "name": id}
+			panel._portrait = scene.plates.killer_head(id)
+			check(panel._portrait != null, "%s has a head on the death" % id)
+			panel._page.queue_redraw()
+			await wait_seconds(0.1)
+			await capture_frame("slain_by_%s" % id.to_lower())
+		panel._slayer = was
 	var runs := Run.rounds_played
 	var first := Run.started_in
 	var pending := Run.pending_reveals()
