@@ -27,6 +27,8 @@ const RED := Color(0.72, 0.12, 0.10)
 const RED_SOFT := Color(0.80, 0.30, 0.25)
 const PALE := Color(0.93, 0.88, 0.76)
 const PALE2 := Color(0.82, 0.78, 0.70)
+## Sand on a pale street: it prints in the grey of the hatching (the tone gate's middle).
+const DUST := Color(0.44, 0.41, 0.37)
 const PLASTER := Color(0.88, 0.85, 0.78)
 const STRAW := Color(0.76, 0.68, 0.53)
 const GREEN := Color(0.30, 0.55, 0.25)
@@ -44,6 +46,8 @@ const BLOOD := Color(0.52, 0.085, 0.07)
 const PUFF_K := 2.0
 const STROKE_K := 1.6
 const STROKE_LEN_K := 1.5
+## Grains of sand and stones of grit print smaller than a puff (Recipes._grit).
+const GRIT_K := 1.5
 const FLAME_K := 1.5
 
 ## Height of each mark kind over the base (later kinds lie on top).
@@ -66,7 +70,7 @@ const LIFT := {
 	&"trap_snap": Layers.OVER_CROWD, &"cat_pounce": Layers.OVER_CROWD, &"surge": Layers.OVER_CROWD,
 	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"giant_land": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
 	&"door_dust": Layers.GROUND, &"plaster": Layers.GROUND,
-	&"great_crater": Layers.OVER_CROWD, &"axe_scar": Layers.OVER_CROWD,
+	&"great_crater": Layers.OVER_CROWD, &"axe_scar": Layers.OVER_CROWD, &"ward_swing": Layers.OVER_CROWD,
 }
 
 ## Every kind, in the order --vfx-test plays them.
@@ -86,13 +90,14 @@ const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"embers": 8.0, &"furrow": 2.4,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 9.0, &"embers": 8.0, &"furrow": 2.4,
 }
 
 var v: Node3D
 var puffs: Particles
 var strokes: Particles
 var flames: Particles
+var grit: Particles
 var areas: Areas
 var full := true
 var ground := -1.0             # the same everywhere, or below zero: ask the Vfx node
@@ -105,6 +110,7 @@ func _init(vfx: Node3D) -> void:
 	puffs = vfx.get("puffs")
 	strokes = vfx.get("strokes")
 	flames = vfx.get("flames")
+	grit = vfx.get("grit")
 	areas = vfx.get("areas")
 
 
@@ -184,6 +190,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"maul": areas.add(A.MAUL, pos, scale, 4.5 / Areas.FPS, RED, flat, clampf(extra, 0.0, 1.0) * PI * 0.5, true)
 		&"gnawed": _gnawed(pos, scale)
 		&"giant_land": _giant_land(pos, flat, scale)
+		&"ward_swing": _ward_swing(pos, flat, scale, extra if extra > 0.0 else 0.86)
 		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
@@ -589,18 +596,18 @@ func _great_crater(pos: Vector3, radius: float) -> void:
 	# Printed (vfx_area.gdshader pit()): nothing on the street hides it.
 	areas.add(A.PIT, pos, radius / PIT_SHARE, 10.0, PALE, Vector3.ZERO, 0.0, true)
 	_ink_ring(pos, radius * 0.5, radius * 3.4, _n(18), 0.34, 0.2)
-	# Pushed out low and hard, caught by the air, hung, then down.
-	for i in _n(16):
-		var a := TAU * float(i) / 16.0 + randf() * 0.3
+	# Sand and grit pushed out low and hard, along the ground, then down.
+	var sprays := _n(20)
+	for i in sprays:
+		var a := TAU * float(i) / sprays + randf() * 0.3
 		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(Vector3(pos.x, 0.22, pos.z) + o * radius * 0.7, o * randf_range(7.0, 10.0) + Vector3.UP * randf_range(0.5, 1.4),
-			radius * randf_range(0.14, 0.22), randf_range(1.7, 2.4), PALE if i % 3 else PALE2, 0.8, 3.6)
-	# The thick of it stays by the pit longest.
-	for i in _n(9):
-		var a := TAU * float(i) / 9.0 + randf() * 0.5
+		_grit(pos + o * radius * 0.65, o, 0.12, randf_range(5.0, 10.0), _n(9), 0.11, randf_range(1.1, 1.7))
+	# The fine of it hangs over the pit and the ground round it, and settles.
+	var clots := _n(12)
+	for i in clots:
+		var a := TAU * float(i) / clots + randf() * 0.5
 		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(Vector3(pos.x, 0.3, pos.z) + o * radius * randf_range(0.6, 1.1), o * randf_range(1.0, 2.2) + Vector3.UP * randf_range(0.6, 1.1),
-			radius * randf_range(0.2, 0.3), randf_range(2.4, 3.0), PALE2 if i % 2 else PALE, 0.35, 2.2)
+		_settle(pos + o * radius * randf_range(0.5, 1.25), o * randf_range(0.6, 1.8), _n(10), 0.075, randf_range(2.2, 3.0))
 	for i in _n(9):
 		var out := _rand_flat()
 		var big: float = [0.34, 0.2, 0.13][i % 3]
@@ -626,6 +633,33 @@ func _axe_scar(pos: Vector3, ahead: Vector3, scale: float) -> void:
 		var out := (dir + _rand_flat() * 0.7).normalized()
 		_se(stuck + Vector3.UP * 0.3, out * randf_range(2.5, 4.5) + Vector3.UP * randf_range(2.5, 4.0),
 			Vector3(0.12, 0.1, randf_range(0.2, 0.35)), randf_range(0.6, 0.85), C.DROP, INK if i % 3 else PALE2, 15.0, 0.4, out, _ground(stuck) + 0.03)
+
+
+## One of the three great swings of the Executioner's Ward (ward_cast.gd; the
+## user's ask of 2026-12-14: a few huge swings, more spectacular), `pos` his
+## feet, `ahead` the middle of the third of the circle it cuts, `reach` how far
+## the cut prints and `half` half its angle. The cut printed through it, and
+## what it tore up thrown on round the way it went (his right to his left):
+## sand low, stones high, dust hanging after.
+func _ward_swing(pos: Vector3, ahead: Vector3, reach: float, half: float) -> void:
+	areas.add(A.CLEAVE, pos, reach, 0.9, RED, ahead, half, true)
+	var r := reach * 0.42
+	var stuck := pos + ahead.rotated(Vector3.UP, half * 0.92) * r
+	var sprays := _n(16)
+	for i in sprays:
+		var a := lerpf(-half, half, (i + randf()) / sprays)
+		var out := ahead.rotated(Vector3.UP, a)
+		var on := Vector3.UP.cross(out)
+		_grit(pos + out * r * randf_range(0.7, 1.25), (on * 0.85 + out * 0.55).normalized(), 0.35, randf_range(5.0, 9.5), _n(5), 0.1, randf_range(0.9, 1.4))
+		if i % 4 == 1:
+			_settle(pos + out * r * randf_range(0.9, 1.3), (on + out) * 0.8, _n(6), 0.07, randf_range(1.6, 2.2))
+	var stones := _n(7)
+	for i in stones:
+		var out := ahead.rotated(Vector3.UP, lerpf(-half, half, (i + randf()) / stones))
+		var on := Vector3.UP.cross(out)
+		_se(pos + out * r * randf_range(0.8, 1.1) + Vector3.UP * 0.2, on * randf_range(3.5, 6.5) + out * randf_range(1.0, 3.0) + Vector3.UP * randf_range(3.0, 5.5),
+			Vector3(0.16, 0.13, 0.26) * randf_range(0.7, 1.4), randf_range(0.8, 1.1), C.DROP, INK if i % 3 else PALE2, 15.0, 0.3, on, _ground(pos) + 0.03)
+	_dust_ring(stuck, _n(6), 0.4, 3.2, Vector2(0.18, 0.26), 0.9)
 
 
 ## The last of a body is eaten: a burst of scraps where it lay.
@@ -673,8 +707,10 @@ func _giant_land(pos: Vector3, fwd: Vector3, size: float) -> void:
 	for i in _n(8):
 		var flank := -1.0 if i % 2 else 1.0
 		var out := (side * flank - fwd * randf_range(-0.4, 0.9)).normalized()
-		_puff(Vector3(pos.x, 0.12, pos.z) + out * size * 0.30 - fwd * size * randf_range(-0.3, 0.3), out * size * randf_range(0.8, 1.5) + Vector3.UP * randf_range(0.3, 0.9),
-			size * randf_range(0.055, 0.10), randf_range(0.34, 0.5), PALE if i % 3 else PALE2, 0.0, 4.0)
+		_grit(pos + out * size * 0.3 - fwd * size * randf_range(-0.3, 0.3), out, 0.35, size * randf_range(1.0, 1.7), _n(4), clampf(size * 0.035, 0.05, 0.11), randf_range(0.5, 0.8))
+	for i in _n(3):
+		var out := (side * (1.0 if i % 2 else -1.0) - fwd * 0.3).normalized()
+		_settle(pos + out * size * 0.4, out * size * 0.35, _n(5), clampf(size * 0.025, 0.04, 0.07), randf_range(0.8, 1.2))
 	for i in _n(5):
 		var out := (side * randf_range(-1.0, 1.0) - fwd * 0.6).normalized()
 		_se(Vector3(pos.x, 0.1, pos.z) + out * size * 0.3, out * randf_range(2.0, 4.0) + Vector3.UP * randf_range(1.6, 3.2),
@@ -836,18 +872,51 @@ func _plaster(pos: Vector3, out: Vector3) -> void:
 
 
 # ---------------------------------------------------------------------- building blocks
-## Pale dust puffs thrown out from a ring of `r0` (speed drops with drag).
+## Dust thrown out from a ring of `r0`: sand and grit along the ground
+## (speed drops with drag), and a little of it hanging that settles.
 func _dust_ring(pos: Vector3, n: int, r0: float, speed: float, size: Vector2, life: float) -> void:
+	var grain := clampf(size.y * 0.42, 0.045, 0.12)
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.4
 		var o := Vector3(cos(a), 0.0, sin(a))
-		_puff(Vector3(pos.x, 0.15, pos.z) + o * r0, o * speed * randf_range(0.8, 1.15) + Vector3.UP * randf_range(0.2, 0.5),
-			randf_range(size.x, size.y), life * randf_range(0.85, 1.0), PALE if i % 3 != 0 else PALE2, 0.0, 4.0)
+		_grit(pos + o * r0, o, 0.3, speed, 3, grain, life * 1.35)
+		if i % 3 == 0:
+			_settle(pos + o * (r0 + speed * 0.12), o * speed * 0.25, 4, grain * 0.7, life * 1.6)
 
 
 func _run_dust(pos: Vector3, fwd: Vector3, scale: float) -> void:
-	_puff(Vector3(pos.x, 0.08, pos.z) - fwd * 0.2, -fwd * 0.5 + Vector3.UP * 0.35 + _rand_flat() * 0.15,
-		randf_range(0.08, 0.12) * scale, randf_range(0.35, 0.45), PALE, 0.0, 2.0)
+	_grit(pos - fwd * 0.2, -fwd, 0.9, 0.9, 2, 0.05 * scale, randf_range(0.3, 0.42))
+
+
+## Grit (the user's ask of 2026-12-14: dust smaller and grittier, sand and
+## small stones thrown about, never balls). From `pos` along `out` (flat; ZERO
+## for every way, else up to `spread` radians off it) at about `speed`: `n`
+## grains of sand, pale and grey, every fifth a stone of ink; each goes up a
+## little, comes down, lies, and shrinks away where it fell.
+func _grit(pos: Vector3, out: Vector3, spread: float, speed: float, n: int, size: float, life: float) -> void:
+	var floor_y := _ground(pos) + 0.02
+	for i in n:
+		var o := _rand_flat() if out == Vector3.ZERO else out.rotated(Vector3.UP, randf_range(-spread, spread))
+		var stone := i % 5 == 4
+		var col := INK if stone or i % 3 == 2 else (DUST if i % 3 == 1 else PALE)
+		var b := size * randf_range(0.35, 1.0) * (2.1 if stone else 1.0)
+		var shape := Vector3(randf_range(0.7, 1.3), randf_range(0.45, 0.9), randf_range(0.8, 1.7)) * b
+		var vel := o * speed * randf_range(0.4, 1.2) + Vector3.UP * randf_range(0.5, 2.2) * (1.7 if stone else 1.0)
+		_ge(Vector3(pos.x, floor_y + 0.1, pos.z) + o * randf() * 0.3, vel, shape, life * randf_range(0.65, 1.15), C.DROP, col,
+			13.0 if stone else 8.0, 0.5 if stone else 1.5, floor_y)
+
+
+## Dust that hangs and settles: `n` specks close together, drifting on `vel`,
+## caught by the air and sinking slowly; a speckled clot, not a ball.
+func _settle(pos: Vector3, vel: Vector3, n: int, size: float, life: float) -> void:
+	var floor_y := _ground(pos) + 0.02
+	var at := Vector3(pos.x, floor_y + randf_range(0.25, 0.7), pos.z)
+	for i in n:
+		var b := size * randf_range(0.4, 1.0)
+		_ge(at + Vector3(randf_range(-0.3, 0.3), randf_range(-0.12, 0.2), randf_range(-0.3, 0.3)),
+			vel * randf_range(0.7, 1.2) + Vector3(randf_range(-0.25, 0.25), randf_range(0.0, 0.35), randf_range(-0.25, 0.25)),
+			Vector3(randf_range(0.8, 1.3), randf_range(0.5, 0.9), randf_range(0.8, 1.4)) * b, life * randf_range(0.7, 1.1),
+			C.PUFF, PALE if i % 3 == 0 else (INK if i % 5 == 4 else DUST), 0.45, 1.8, floor_y)
 
 
 ## Short ink dashes laid along a ring, flying out from `r0` to about `r1`.
@@ -897,6 +966,10 @@ func _se(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, co
 		axis := Vector3.ZERO, floor_y := -INF) -> void:
 	strokes.emit(pos, vel, Vector3(shape.x * STROKE_K, shape.y * STROKE_K, shape.z * STROKE_LEN_K) * _fleck_scale, life * _fleck_scale, curve, _lifted(color),
 		grav, drag, axis, floor_y)
+
+
+func _ge(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0, floor_y := -INF) -> void:
+	grit.emit(pos, vel, shape * GRIT_K * _fleck_scale, life * _fleck_scale, curve, _lifted(color), grav, drag, Vector3.ZERO, floor_y)
 
 
 func _fe(pos: Vector3, vel: Vector3, shape: Vector3, life: float, curve: int, color: Color, grav := 0.0, drag := 0.0) -> void:

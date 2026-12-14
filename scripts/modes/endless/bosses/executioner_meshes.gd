@@ -12,8 +12,12 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.135
+## His Ward's swings (ward_cast.gd): one every WHIRL_SWING s of the strike, each
+## cutting WHIRL_CUT s after its start.
+const WHIRL_SWING := 0.8
+const WHIRL_CUT := 0.3
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "lunge0": true, "lunge1": true, "rush": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true}
+const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "lunge0": true, "lunge1": true, "rush": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "ready0": true, "ready1": true, "ready2": true}
 const SHOWN := ["sweep", "hit", "heave", "hop", "touch", "split", "drop", "yank"]
 
 ## bend: loin, chest, hump, neck, in degrees ahead. grip: his right hand on the
@@ -73,6 +77,13 @@ const POSES := {
 	# The last heave that frees it, shaking: further back on the same haft.
 	"wrench2": {"bend": [-16, -24, 0, 56], "twist": -48, "step": 0.75, "sink": 0.34, "fore": -0.42, "wide": 0.70, "grip": Vector3(-1.85, 1.92, 2.22), "axis": Vector3(-0.44, -0.62, 0.72), "edge": Vector3(-0.9, -0.3, -0.14), "off": -0.85, "lodged": true},
 	"wrench": {"bend": [-8, -15, 6, 62], "twist": -42, "step": 0.72, "sink": 0.27, "fore": -0.28, "wide": 0.62, "grip": Vector3(-1.83, 1.98, 2.29), "axis": Vector3(-0.44, -0.62, 0.72), "edge": Vector3(-0.9, -0.3, -0.14), "off": -0.85, "lodged": true},
+	# His Ward (ward_cast.gd; the user's ask of 2026-12-14, no dance): his back to the
+	# one way out, he takes the axe up over his shoulder, plants wide, and winds it
+	# far round behind him, low, the whole of him a spring; then three great swings.
+	"lift": {"bend": [4, 14, 36, 84], "twist": -20, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(1.6, 1.5, 0.8)},
+	"ready0": {"bend": [4, 14, 36, 86], "twist": -26, "step": -0.3, "sink": 0.22, "wide": 0.55, "grip": Vector3(-1.45, 2.45, 0.35), "axis": Vector3(-0.42, 0.82, -0.40), "edge": Vector3(-0.8, 0.1, 0.5), "off": 0.85, "blow": 1.3},
+	"ready1": {"bend": [16, 30, 52, 98], "twist": -72, "step": -0.75, "sink": 0.58, "wide": 0.72, "grip": Vector3(-2.3, 1.95, -1.2), "axis": Vector3(-0.78, 0.26, -0.58), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 1.55},
+	"ready2": {"bend": [22, 36, 58, 102], "twist": -84, "step": -0.85, "sink": 0.74, "wide": 0.8, "grip": Vector3(-2.45, 1.7, -1.5), "axis": Vector3(-0.72, 0.16, -0.68), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 1.7},
 	# Wards: the axe is away round the square, and he turns with it, hands open.
 	"cast": {"bend": [12, 26, 46, 92], "twist": 34, "step": 0.9, "sink": 0.35, "wide": 0.35, "right": Vector3(-0.35, 1.25, 3.15), "left": Vector3(2.75, 3.1, -0.6), "open": 0.0, "axe": false},
 	"ward0": {"bend": [-4, 0, 16, 70], "twist": -24, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.75, 2.75, 0.6), "left": Vector3(2.65, 3.15, 0.4), "open": 0.0, "axe": false},
@@ -143,7 +154,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["rush", 0.0, 1.0, -0.29]
 		"stuck":
 			if f < 5:
-				return [["sweep", "hit", "hit", "past", "past"][f], 0.0, 1.0, -0.26 if f < 3 else -0.1]
+				# The iron stays where it bit: no follow-through past it.
+				return ["sweep" if f == 0 else "hit", 0.0, 1.0, -0.26 if f < 3 else -0.1]
 			if since / maxf(t, 0.001) - since < 0.17:
 				return ["yank", 0.0, 1.0]
 			# He fights it out of the stone: a breath with a hand off it, a
@@ -172,7 +184,33 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["wrench" if f % 2 else "wrench2", 0.0, 1.0]
 			return ["wrench" if f in [9, 10, 19, 20, 21, 30, 31, 32, 33] else "chop", 0.0, 1.0]
 		"ward":
-			return ["cast" if since < 0.28 else "ward%d" % (posmod(beat / 4, 2)), 0.0, 0.5]
+			# The Axe's tell (ward_cast.gd, 2.5 s): up over the shoulder, planted,
+			# wound round, and held, sinking, until the stone burns.
+			if f < 3:
+				return ["lift", 0.0, 1.0]
+			if f < 9:
+				return ["ready0", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.96, 1.04) if f == 3 else Vector3.ONE]
+			if f < 18:
+				return ["ready1", 0.0, 1.0]
+			return ["ready2", 0.0, 1.0, 0.0, 0.0, Vector3(1.0 + 0.004 * mini(f - 18, 12), 1.0 - 0.005 * mini(f - 18, 12), 1.0 + 0.004 * mini(f - 18, 12))]
+		"ward_wait":
+			return ["hold", 0.0, 1.0]
+		"whirl":
+			# Three great swings round him, his right to his left, each through a
+			# third of the circle (ward_cast.gd SWING); the last bites into the stone.
+			var k := mini(floori(since / WHIRL_SWING), 2)
+			var u := since - k * WHIRL_SWING
+			if u < WHIRL_CUT - 0.09:
+				if k == 0:
+					return ["ready2" if u < WHIRL_CUT - 0.18 else "hold", 0.0, 1.0]
+				return ["gather" if u < WHIRL_CUT - 0.2 else "hold", 0.0, 1.0]
+			if u < WHIRL_CUT:
+				return ["unwind", 0.0, 1.0, -0.12]
+			if u < WHIRL_CUT + 0.1:
+				return ["sweep", 0.0, 1.0, -0.26, 0.0, Vector3(1.1, 0.9, 1.1)]
+			if k == 2:
+				return ["hit" if u < WHIRL_CUT + 0.5 else "stuck1", 0.0, 1.0, -0.18]
+			return ["past", 0.0, 1.0, -0.1]
 		"exhausted":
 			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
 		"death":
@@ -336,8 +374,11 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 		# The flat of it is turned to the page: that is the picture of him.
 		var flat := axis.cross(eye).normalized()
 		edge = flat * (1.0 if flat.dot(edge) >= 0.0 else -1.0)
-		if p.get("lodged", false) and eye.z > -0.5:
-			edge += Vector3.DOWN * 0.5
+		# In the stone, the big sharp side is the side that is buried, seen
+		# from any quarter (the user's ask of 2026-12-14: the sideways edge
+		# read as the axe driven in back first).
+		if p.get("lodged", false) or p.has("split"):
+			edge = flat * (1.0 if flat.y <= 0.0 else -1.0) + Vector3.DOWN * 0.5
 	var both := p.has("off")
 	if both:
 		left = right + axis * float(p.off)
@@ -439,8 +480,11 @@ static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: flo
 		k.sliver(at * Vector3(0.04, 0.31, z), at * Vector3(0.65, 1.22, z), 0.048, face, BONE, -at.basis.x * 0.06)
 		k.sliver(at * Vector3(-0.38, 0.32, z), at * Vector3(0.11, 0.26, z), 0.061, face)
 	if lodged:
-		# The stone it went into.
+		# The stone it went into, heaved round where the edge bit.
 		var foot := at.origin
+		var down := at.basis.x
+		if down.y < -0.01:
+			foot += down * clampf(foot.y / -down.y, 0.0, 1.3)
 		foot.y = 0.0
 		for c: Array in [[0.4, 0.95, 0.15], [1.7, 0.60, 0.12], [2.9, 1.15, 0.17], [4.1, 0.55, 0.11], [5.3, 0.85, 0.14]]:
 			var dir := Vector3(cos(c[0]), 0, sin(c[0]))

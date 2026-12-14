@@ -15,6 +15,37 @@ static func puff() -> SphereMesh:
 	return s
 
 
+## A chip of stone or a clot of sand, about unit wide: six uneven points,
+## flat faces. Turned every way in its pool, its edge prints a different
+## broken polygon each time: grit, never a ball (the user's ask of 2026-12-14).
+static func grit() -> ArrayMesh:
+	var tip := [Vector3(0.52, 0.06, -0.08), Vector3(-0.30, -0.04, 0.10), Vector3(0.10, 0.27, -0.12),
+		Vector3(-0.06, -0.41, 0.05), Vector3(0.08, -0.05, 0.47), Vector3(-0.12, 0.08, -0.36)]
+	var faces := [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for f: Array in faces:
+		var a: Vector3 = tip[f[0]]
+		var b: Vector3 = tip[f[1]]
+		var c: Vector3 = tip[f[2]]
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot(a + b + c) < 0.0:
+			n = -n
+			var swap := b
+			b = c
+			c = swap
+		# Godot's front faces wind clockwise seen from outside.
+		verts.append_array([a, c, b])
+		normals.append_array([n, n, n])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
 ## A quill stroke along local Z, broad at its heel and fine at the tip.
 static func stroke() -> ArrayMesh:
 	var box := BoxMesh.new()

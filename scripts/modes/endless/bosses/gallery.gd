@@ -11,6 +11,8 @@ var driver: RefCounted
 var kinds := PackedStringArray()
 var tag := "g"
 var only := PackedStringArray()
+var quarters := false
+var gap := 6.7
 var _cam: Camera3D
 var _props: Array[Node3D] = []
 
@@ -26,6 +28,12 @@ func start(scene: Node, probe: RefCounted, of: PackedStringArray) -> void:
 			tag = a.trim_prefix("--gallery-tag=")
 		if a.begins_with("--gallery-poses="):
 			only = a.trim_prefix("--gallery-poses=").split(",", false)
+		# --gallery-quarters: each aimed drawing four times, as each quarter of the page sees it.
+		if a == "--gallery-quarters":
+			quarters = true
+		# --gallery-gap=<m>: room between drawings on a sheet, for wide strokes.
+		if a.begins_with("--gallery-gap="):
+			gap = float(a.trim_prefix("--gallery-gap="))
 	_run()
 
 
@@ -90,15 +98,23 @@ func _sheet(kind: String, home: Vector3) -> void:
 	var names: Array = Foundry.KINDS[kind].POSES.keys()
 	if not only.is_empty():
 		names = names.filter(func(n): return Array(only).any(func(o): return n.begins_with(o)))
+	var yaws := []
+	if quarters:
+		var each := []
+		for n: String in names:
+			for q in (4 if Foundry.KINDS[kind].AIMED.get(n, false) else 1):
+				each.append(n + ("@%d" % q if q else ""))
+				yaws.append(q * PI * 0.5)
+		names = each
 	Foundry.each(kind, "lift", 8.0)
 	Foundry.each(kind, "window_radius", 0.0)
-	var across := 5
+	var across := 4 if quarters else 5
 	var page := 0
 	for first in range(0, names.size(), across * 2):
 		for i in mini(across * 2, names.size() - first):
-			var at := home + Vector3((i % across - 2) * 6.7, 0, (i / across) * 8.6 - 3.0)
-			_stand(kind, names[first + i], at, [0.0, 0.5, -0.5][0])
-		_aim(home + Vector3(0, 1.4, 0), 19.0)
+			var at := home + Vector3((i % across - (across - 1) * 0.5) * gap, 0, (i / across) * gap * 1.28 - gap * 0.45)
+			_stand(kind, names[first + i], at, yaws[first + i] if quarters else 0.0)
+		_aim(home + Vector3(0, 1.4, 0), 19.0 * gap / 6.7)
 		await _shot("%s_sheet%d" % [kind, page])
 		_clear()
 		page += 1

@@ -130,6 +130,18 @@ func during(_delta: float, _lead: Node3D) -> void:
 		global_position = leap_from.lerp(focus, t)
 
 
+## In his Ward he readies the axe while its tell grows, then swings it round
+## (ward_cast.gd, executioner_meshes.gd "ward" and "whirl").
+func pose_action() -> String:
+	if action != "ward" or has_meta("journeyman"):
+		return action
+	# Another hunter's Ward still holds the street: he waits, axe on his shoulder,
+	# and only starts the tell with his own.
+	if raid.waiting_for_cast or raid.cast == null or raid.cast.kind != "executioner":
+		return "ward_wait"
+	return "whirl" if raid.cast.left <= 0.0 else "ward"
+
+
 ## The master's extra time with the axe in the stone; his Journeymen keep theirs.
 func _struggle() -> float:
 	return 0.0 if has_meta("journeyman") else STRUGGLE

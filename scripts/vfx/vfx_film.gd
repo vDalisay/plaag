@@ -710,6 +710,9 @@ func _marks() -> void:
 	var c := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
 	vfx.call("burst", &"great_crater", c + Vector3(-4.5, 0.0, 1.0), Vector3.ZERO, 1.64, 0.0)
 	vfx.call("burst", &"axe_scar", c + Vector3(2.0, 0.0, -2.5), Vector3(0.0, 0.0, 1.0), 1.0, 0.0)
+	# The dust a heavy landing and a stamp throw (Impact.land, _dust_ring).
+	vfx.call("burst", &"giant_land", c + Vector3(5.5, 0.0, 3.0), Vector3(0.0, 0.0, 1.0), 1.76, 0.0)
+	vfx.call("burst", &"stomp", c + Vector3(-0.5, 0.0, 4.5), Vector3.ZERO, 1.4, 0.0)
 	var at := 0.0
 	for when in [0.05, 0.25, 0.6, 1.2, 2.2, 3.5, 7.0, 13.0]:
 		await _wait(when - at)

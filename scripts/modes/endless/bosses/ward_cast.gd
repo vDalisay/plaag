@@ -3,6 +3,8 @@ extends RefCounted
 ## warning and the blow below use these same origins, directions and widths.
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Impact := preload("res://scripts/game/impact.gd")
+const Vfx := preload("res://scripts/vfx/vfx.gd")
+const Headsman := preload("res://scripts/modes/endless/bosses/executioner_meshes.gd")
 const REACH := 28.0
 const WIDTH := 1.35
 const PIPE_LENGTH := 26.0
@@ -24,6 +26,12 @@ var sweep_from := 0.0
 var sweep_to := 0.0
 var axe: Node3D
 var edge_angle := 0.0
+var swung := -1
+var bit := false
+## The Executioner himself swings his Ward (_whirl); his Journeymen throw it.
+var whirls := false
+## A third of the circle he swings through, the way out left untouched.
+const THIRD := (TAU - 1.12) / 3.0
 
 
 static func clear_walk(game: Node, a: Vector3, b: Vector3) -> bool:
@@ -76,11 +84,24 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 	left = 2.5
 	match kind:
 		"executioner":
-			marks.append(light.open(Light.CONE, origin, -axis, Vector2(REACH, PI - 0.56), 3))
-			marks[0].hole(1.3)
-			if DisplayServer.get_name() != "headless":
-				axe = preload("res://scripts/modes/endless/bosses/marks.gd").token(boss, "axe", 0.10)
-				axe.hide()
+			# His back to the one way out while he readies the axe; he swings it
+			# himself, three times round (the user's ask of 2026-12-14: no dance,
+			# no axe flying round on its own). His Journeymen still throw theirs.
+			boss.heading = -axis
+			whirls = not boss.has_meta("journeyman")
+			if whirls:
+				# One light for each swing: each burns as its swing lands, and the
+				# seams between them say there are three.
+				for k in 3:
+					var sector := light.open(Light.CONE, origin, axis.rotated(Vector3.UP, 0.56 + THIRD * (k + 0.5)), Vector2(REACH, THIRD * 0.5), 3)
+					sector.hole(1.3)
+					marks.append(sector)
+			else:
+				marks.append(light.open(Light.CONE, origin, -axis, Vector2(REACH, PI - 0.56), 3))
+				marks[0].hole(1.3)
+				if DisplayServer.get_name() != "headless":
+					axe = preload("res://scripts/modes/endless/bosses/marks.gd").token(boss, "axe", 0.10)
+					axe.hide()
 		"bell", "wheel":
 			marks.append(light.open(Light.RING, origin, axis, Vector2(14.5, 13.5), 3))
 			marks[0].gaps(1, [Vector4(atan2(axis.z, axis.x), 0.58, 0, 0)])
@@ -131,8 +152,15 @@ func tick(delta: float) -> bool:
 	if left > 0.0:
 		for mark in marks:
 			mark.warn(1.0 - left / 2.5)
+		# He plants his feet, then winds the axe round (executioner_meshes.gd "ward").
+		if whirls and DisplayServer.get_name() != "headless":
+			for at: float in [0.25, 0.75]:
+				if left <= 2.5 - at and left + delta > 2.5 - at:
+					Vfx.play(game.get_tree(), &"stomp", origin, -axis, 1.6 if at > 0.5 else 1.2)
 		return false
-	if not hit:
+	if not hit and whirls:
+		hit = true
+	elif not hit:
 		hit = true
 		Impact.land(game._rat, origin, 0.45, axis)
 		for mark in marks:
@@ -143,6 +171,9 @@ func tick(delta: float) -> bool:
 	var moving := kind in ["executioner", "bell", "wheel"]
 	var duration := 1.5 if moving else 0.8
 	var frame := mini(17, floori(-left / duration * 18.0))
+	if whirls:
+		duration = Headsman.WHIRL_SWING * 3.0
+		frame = _whirl(-left)
 	if frame != slice:
 		sweep_from = maxf(0, (slice + 1) / 18.0)
 		sweep_to = (frame + 1) / 18.0
@@ -159,6 +190,44 @@ func tick(delta: float) -> bool:
 	return left <= -duration
 
 
+## The Executioner's three swings, each through a third of the circle, his
+## right to his left (executioner_meshes.gd "whirl"): he turns to face each
+## before it cuts, and each cut is printed, scraped, thrown and felt. Returns the
+## last of the eighteen slices reached `after` s into the strike.
+func _whirl(after: float) -> int:
+	var swing := mini(floori(after / Headsman.WHIRL_SWING), 2)
+	var cut := after - swing * Headsman.WHIRL_SWING - Headsman.WHIRL_CUT
+	var ahead := axis.rotated(Vector3.UP, 0.56 + THIRD * (swing + 0.5))
+	if is_instance_valid(caster):
+		caster.heading = ahead
+	if cut >= 0.0 and swing > swung:
+		swung = swing
+		if swing < marks.size():
+			if UiKit.reduce_motion():
+				marks[swing].warn(1.0)
+			else:
+				marks[swing].burn()
+		if DisplayServer.get_name() != "headless":
+			Vfx.play(game.get_tree(), &"ward_swing", origin, ahead, 9.0, THIRD * 0.5)
+		Impact.shake(game._rat, origin + ahead * 4.0, 0.42 + 0.12 * swing)
+		if is_instance_valid(caster) and caster.has_method("_jolt"):
+			caster.call("_jolt", origin + ahead * 4.0, 0.8 + 0.25 * swing, ahead.rotated(Vector3.UP, PI * 0.5), 0.3)
+	# A swing's light burns for a moment, then chars and goes, and the cut it
+	# left in the stone shows through.
+	for k in range(0, swung + 1):
+		if k < marks.size() and after - k * Headsman.WHIRL_SWING - Headsman.WHIRL_CUT > 0.24:
+			marks[k].close()
+	# The last swing bites into the stone at his feet.
+	if swing == 2 and cut >= 0.17 and not bit:
+		bit = true
+		if DisplayServer.get_name() != "headless":
+			Vfx.play(game.get_tree(), &"axe_scar", origin, ahead, 1.0)
+		Impact.land(game._rat, origin + ahead * 3.0, 0.5, ahead)
+	if cut < 0.0:
+		return swing * 6 - 1
+	return swing * 6 + mini(5, floori(clampf(cut / 0.16, 0.0, 1.0) * 6.0 - 0.001))
+
+
 func _swept(p: Vector3) -> bool:
 	if not contains(p):
 		return false
@@ -170,7 +239,10 @@ func _swept(p: Vector3) -> bool:
 			return radius >= 1.0 + sweep_from * (REACH - 1.0) - 1.1 and radius <= 1.0 + sweep_to * (REACH - 1.0) + 1.1
 		"executioner":
 			var angle := fposmod(axis.signed_angle_to(d, Vector3.UP), TAU)
-			return angle >= lerpf(0.56, TAU - 0.56, sweep_from) - 0.05 and angle <= lerpf(0.56, TAU - 0.56, sweep_to) + 0.05
+			# His own three swings meet edge to edge: a pad would cut into the
+			# next third while it is still only warned.
+			var pad := 0.0 if whirls else 0.05
+			return angle >= lerpf(0.56, TAU - 0.56, sweep_from) - pad and angle <= lerpf(0.56, TAU - 0.56, sweep_to) + pad
 	return true
 
 

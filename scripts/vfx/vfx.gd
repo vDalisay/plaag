@@ -43,6 +43,8 @@ const SCRIPT_PATH := "res://scripts/vfx/vfx.gd"
 ## Pool sizes at Full (Reduced halves them).
 const PUFF_CAP := 960
 const STROKE_CAP := 480
+## Sand, grit and small stones (Recipes._grit): many and tiny.
+const GRIT_CAP := 1400
 const FLAME_CAP := 120
 const TEST_INTERVAL := 0.4
 const TEST_RADIUS := 3.2
@@ -55,6 +57,7 @@ static var _instance: Node3D
 
 var puffs: Particles
 var strokes: Particles
+var grit: Particles
 var flames: Particles
 var decals: Decals
 var flies: Flies
@@ -152,6 +155,7 @@ func _build(scene: Node) -> void:
 	ink.roughness = 1.0
 	puffs = Particles.new(self, "Puffs", Meshes.puff(), vc, PUFF_CAP, false)
 	strokes = Particles.new(self, "Strokes", Meshes.sliver(), vc, STROKE_CAP, true)
+	grit = Particles.new(self, "Grit", Meshes.grit(), vc, GRIT_CAP, true)
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())
@@ -164,7 +168,7 @@ func _build(scene: Node) -> void:
 
 func _ready() -> void:
 	_build(get_parent())
-	for pool: Particles in [puffs, strokes, flames]:
+	for pool: Particles in [puffs, strokes, flames, grit]:
 		RenderingServer.frame_pre_draw.connect(pool.flush)
 	_test = OS.get_cmdline_user_args().has("--vfx-test")
 	_grid = OS.get_cmdline_user_args().has("--vfx-grid")
@@ -195,6 +199,7 @@ func _apply_settings() -> void:
 	full = lvl == null or int(lvl) >= 1
 	puffs.set_full(full)
 	strokes.set_full(full)
+	grit.set_full(full)
 	flames.set_full(full)
 	decals.set_full(full)
 	areas.set_full(full)
@@ -305,6 +310,7 @@ func _process(delta: float) -> void:
 		_puff_elapsed = 0.0
 	if not wide or floori(previous + 0.5) != floori(_drawing_clock + 0.5):
 		strokes.update(_detail_elapsed)
+		grit.update(_detail_elapsed)
 		decals.update(_detail_elapsed)
 		flies.update(_detail_elapsed)
 		_detail_elapsed = 0.0
@@ -317,8 +323,8 @@ func _process(delta: float) -> void:
 		_perf_left -= delta
 		if _perf_left <= 0.0:
 			_perf_left = 2.0
-			print("vfx: update=%.2fms puffs=%d strokes=%d flames=%d decals=%d flies=%d" % [
-				_perf_us / 1000.0 / maxf(1.0, _perf_frames), puffs.n, strokes.n, flames.n, decals.count(), flies.count()])
+			print("vfx: update=%.2fms puffs=%d strokes=%d grit=%d flames=%d decals=%d flies=%d" % [
+				_perf_us / 1000.0 / maxf(1.0, _perf_frames), puffs.n, strokes.n, grit.n, flames.n, decals.count(), flies.count()])
 			_perf_us = 0
 			_perf_frames = 0
 	if _test or _grid:
