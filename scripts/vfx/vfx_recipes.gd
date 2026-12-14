@@ -72,14 +72,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst", &"embers",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"embers": 8.0,
 }
 
 var v: Node3D
@@ -205,6 +205,10 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
 		&"flame": _flame(pos, scale)
+		&"embers":
+			# Embers (bone_wyrm.gd): the gout's line left burning, `scale` its length
+			# and `extra` its width, for three seconds.
+			areas.add(A.EMBERS, pos, scale * 0.5, 3.0, RED, flat, extra / maxf(0.1, scale * 0.5))
 		&"egg_burst":
 			# The Wyrm's Egg bursts across its waist (bone_wyrm.gd): fire out of the
 			# break, and the shell's chips thrown either way along it, `dir`.

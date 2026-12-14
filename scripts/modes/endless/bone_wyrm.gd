@@ -37,6 +37,10 @@ var _wide := false
 var _frame := -1
 var _hit := {}
 var _running: Array[Vector3] = []
+## Rats swallowed, as how far down the body each has gone (in bones).
+var _gulps: Array[float] = []
+const GULP := 14.0              # bones a second
+const GULPS := 6                # lumps at once
 var _ashes: Array[Dictionary] = []
 ## Seconds since the Egg began to hatch; below 0 it has not, or long since.
 var hatching := -1.0
@@ -84,6 +88,7 @@ func leave() -> void:
 	_asked = Vector3.ZERO
 	_hit.clear()
 	_running.clear()
+	_gulps.clear()
 	_ashes.clear()
 
 
@@ -247,6 +252,12 @@ func tick(delta: float) -> void:
 			if _running[i].is_equal_approx(jaw):
 				_running[i] = _running[-1]
 				_running.pop_back()
+				if arms.figures and _gulps.size() < GULPS:
+					_gulps.append(0.0)
+	for i in range(_gulps.size() - 1, -1, -1):
+		_gulps[i] += GULP * delta
+		if _gulps[i] > Wyrm.BONES:
+			_gulps.remove_at(i)
 
 
 func _gather() -> void:
@@ -287,9 +298,7 @@ func _gout(frame: int) -> void:
 	cut.left = 3.0
 	ash.lines.append(cut)
 	if arms.figures:
-		var n := ceili(reach() / (width * 1.5))
-		for i in n:
-			arms.InkEffects.mark(arms.get_tree(), &"scorch", jaw.lerp(cut.to, (i + 0.5) / n), 0.0, width, 3.0)
+		arms.InkEffects.play(arms.get_tree(), &"embers", jaw.lerp(cut.to, 0.5), heading, reach(), width)
 
 
 func _embers(delta: float) -> void:
@@ -324,8 +333,23 @@ func show_form() -> void:
 		pose = "gather" if frame < 0 else "roar" if frame >= GOUT else "gape"
 		if frame >= 0 and frame < GOUT:
 			Figures.gout(arms.figures, pos + heading * JAW * STAGE_SCALE[stage], heading, reach(), _wide, frame, GOUT)
+	# Gorging: its jaws stand open on the rats coming in, and each it swallows
+	# goes down it as a lump, the bones it passes drawn fat round it.
+	var swell := {}
+	if breath < 0.0:
+		var mouth: Vector3 = pos + heading * JAW * STAGE_SCALE[stage]
+		for rat in _running:
+			if rat.distance_squared_to(mouth) < 2.2 * 2.2:
+				pose = "gape"
+				break
+		for gulp in _gulps:
+			if gulp < 0.6:
+				pose = "gather"
+	for gulp in _gulps:
+		for i in range(maxi(1, floori(gulp) - 1), mini(Wyrm.BONES, floori(gulp) + 3)):
+			swell[i] = maxf(float(swell.get(i, 1.0)), 1.0 + 0.55 * maxf(0.0, 1.0 - absf(i - gulp) / 1.6))
 	# Its pieces follow the skull's path (wyrm_meshes.gd lay()).
-	Figures.wyrm(arms.figures, stage, pose, flying, Wyrm.lay(trail_at, STAGE_SCALE[stage], _travel, stage, flying), heading, STAGE_SCALE[stage])
+	Figures.wyrm(arms.figures, stage, pose, flying, Wyrm.lay(trail_at, STAGE_SCALE[stage], _travel, stage, flying), heading, STAGE_SCALE[stage], swell)
 	for rat in _running:
 		var out := rat - pos - heading * 0.5
 		arms.figures.draw_body("rat", rat, atan2(out.x, out.z), 0, 1.0)

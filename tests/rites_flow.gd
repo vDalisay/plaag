@@ -1022,6 +1022,12 @@ func beasts() -> void:
 	while wyrm.held < 40 and move.activate(Vector3.ZERO):
 		pass
 	test.check(wyrm.stage == 1, "Forty held grow ribs")
+	if "--film-check" in OS.get_cmdline_user_args():
+		# Gorging: the jaws open on the rats running in, lumps going down it.
+		await frames(int(Engine.physics_ticks_per_second * 0.5))
+		await test.capture_frame("wyrm_gorge")
+		await frames(int(Engine.physics_ticks_per_second * 0.25))
+		await test.capture_frame("wyrm_gorge_late")
 	var first: Vector2 = Vector2(wyrm.reach(), wyrm.period())
 	for i in 4:
 		game.grant_perk("wyrm")
@@ -1044,6 +1050,21 @@ func beasts() -> void:
 	var first_burn: float = ember.infection.value
 	wyrm._embers(0.36)
 	test.check(first_burn > 0 and is_equal_approx(ember.infection.value, 2 * first_burn), "Embers repeat the gout's damage on the ground")
+	if "--film-check" in OS.get_cmdline_user_args():
+		# A whole breath: the gout at its height, then the street it leaves burning.
+		wyrm._ashes.clear()
+		wyrm._aim = wyrm.heading
+		wyrm.breath = 0.0
+		wyrm._frame = 0
+		while wyrm.breath >= 0.0 and wyrm.breath < 0.55:
+			await frames(1)
+		await test.capture_frame("wyrm_gout")
+		while wyrm.breath >= 0.0:
+			await frames(1)
+		await frames(int(Engine.physics_ticks_per_second * 0.3))
+		await test.capture_frame("wyrm_embers")
+		await frames(int(Engine.physics_ticks_per_second * 1.4))
+		await test.capture_frame("wyrm_embers_late")
 	game.crowd.leave(ember)
 	game.renounce("Bone Wyrm")
 	game.grant_perk("wyrm")

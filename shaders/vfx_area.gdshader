@@ -554,6 +554,63 @@ void fangs(inout vec4 page, vec2 p, float aa, float t) {
 	}
 }
 
+// Endless: Embers, the street the Wyrm's gout set alight (bone_wyrm.gd), along
+// +Z, `half_arc` its half width over its half length. A black scorch, ragged,
+// ash flecked in it; tongues of fire lick out of it to either side and back from
+// the way the fire went, red round a bone heart and rimmed black, boiling six
+// times a second. Late they sink to sparks; the scorch stays to the end.
+void embers(inout vec4 page, vec2 p, float aa, float t) {
+	float m = 1.0 / radius;
+	float w = half_arc;
+	// The scorch: charred patches, not a lane. Ragged, broken through, their
+	// edges bitten; ash flecked in them.
+	float wide = w * 0.50 * (0.55 + 0.9 * ink_noise(vec2(p.y * radius * 0.7, seed * 7.0)));
+	float bite = 0.25 * w * (ink_noise(vec2(p.y * radius * 3.1, p.x * radius * 2.3 + seed * 5.0)) - 0.5);
+	float ends = abs(p.y) - 1.0 + 0.6 * m * ink_noise(vec2(p.x * radius * 1.7, seed * 3.0));
+	float holes = ink_noise(p * radius * 0.9 + seed * 13.0);
+	float scorch = max(max(abs(p.x - 0.12 * w * sin(p.y * radius * 0.8 + seed * 9.0)) - wide - bite, ends), (holes - 0.58) * 2.0 * w);
+	lay(page, black_ink.rgb, inside(scorch, aa * 1.5));
+	vec2 cell = floor(p * radius * 2.2);
+	vec2 off = fract(p * radius * 2.2) - 0.5;
+	float hf = ink_hash21(cell + seed * 5.0);
+	lay(page, bone_ink.rgb, inside(length(off - vec2(hf - 0.5, fract(hf * 7.0) - 0.5) * 0.6) - 0.10, aa * radius * 2.2) * step(0.70, hf) * inside(scorch + 0.1 * w, aa));
+	// Tongues: two to the metre, licking out to either side and back from the
+	// way the fire went, as long as one another never; they boil six times a
+	// second and sink as the fire dies.
+	float boil = floor(TIME * 6.0);
+	float n = max(4.0, floor(radius * 2.0 / 0.5));
+	float here = floor((p.y + 1.0) * 0.5 * n);
+	float burning = 1.0 - smoothstep(0.50, 0.90, t);
+	for (int j = -2; j <= 3; j++) {
+		float i = here + float(j);
+		if (i < 0.0 || i >= n) {
+			continue;
+		}
+		float h = ink_hash21(vec2(i, seed * 11.0 + boil));
+		float h2 = ink_hash21(vec2(seed * 3.0 + boil, i * 1.7));
+		float side = mod(i, 2.0) < 1.0 ? -1.0 : 1.0;
+		vec2 root = vec2(side * (0.1 + 0.5 * h) * w * 0.8, ((i + 0.5) / n) * 2.0 - 1.0);
+		vec2 dir = normalize(vec2(side * (0.35 + 0.6 * h), -0.8));
+		vec2 q = p - root;
+		if (burning > 0.0) {
+			float long = (0.55 + 0.85 * h2) * m * burning;
+			float bow = (h - 0.5) * long * 0.5;
+			float fat = (0.10 + 0.05 * h) * m * burning;
+			float tongue = thorn(q, dir, 0.0, long, fat, bow, 0.0, 2.0);
+			lay(page, black_ink.rgb, inside(tongue - 0.06 * m, aa));
+			lay(page, accent, inside(tongue, aa));
+			lay(page, bone_ink.rgb, inside(thorn(q, dir, 0.02 * m, long * 0.5, fat * 0.42, bow * 0.5, 0.0, 2.0), aa));
+		}
+		// Sparks off it, more as the fire sinks.
+		if (h2 > 1.0 - 0.6 * smoothstep(0.25, 0.8, t)) {
+			vec2 at = root + dir * (0.4 + 0.9 * fract(h * 13.0)) * m + vec2(0.0, (h2 - 0.5) * 0.3 * m);
+			float spark = length(p - at) - 0.07 * m;
+			lay(page, black_ink.rgb, inside(spark - 0.04 * m, aa));
+			lay(page, accent, inside(spark, aa));
+		}
+	}
+}
+
 void maul(inout vec4 page, vec2 p, float a, float aa, float t) {
 	float hard = clamp(half_arc / (PI * 0.5), 0.0, 1.0);
 	int pose = int(clamp(floor(t * 4.5 + 0.25) - 1.0, 0.0, 3.0));
@@ -733,6 +790,7 @@ void fragment() {
 	else if (k == 20) { maul(page, p, a, aa, along); }
 	else if (k == 21) { cleave(page, p, aa, along); }
 	else if (k == 22) { fangs(page, p, aa, along); }
+	else if (k == 23) { embers(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.

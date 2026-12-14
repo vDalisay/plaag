@@ -543,6 +543,14 @@ static func gout(figures: Node, drawing: int) -> ArrayMesh:
 			var turn := s * dice.randf_range(0.5, 0.95)
 			var long := length * dice.randf_range(0.2, 0.36) * (1.0 + at)
 			tongues.append([turn, length * at, long, dice.randf_range(0.16, 0.26) * fat, torn * long * 0.6 * s, dice.randf_range(-0.2, 0.2), 0.45])
+	# Its head rolls out as wide as it burns: fat tongues fanned off the front,
+	# curling back, none alike.
+	if drawing >= 1 and drawing <= 3:
+		for j in 5:
+			var s := 1.0 if j % 2 == 0 else -1.0
+			var at := dice.randf_range(0.58, 0.74)
+			var turn := s * (0.35 + 0.11 * j) + dice.randf_range(-0.06, 0.06)
+			tongues.append([turn, length * at, length * dice.randf_range(0.20, 0.30), dice.randf_range(0.24, 0.34) * fat, torn * 0.4 * s, -s * dice.randf_range(0.15, 0.35), 0.35])
 	for t: Array in tongues:
 		_tongue(k.dark, t, 0.13, -0.07, INK)
 	for t: Array in tongues:

@@ -24,7 +24,8 @@ static func clear_cache() -> void:
 
 ## The Wyrm in its pieces along `spine` (wyrm_meshes.gd lay()): each bone on its
 ## pivot, turned toward the one before; the skull looks along `heading`.
-static func wyrm(f: Node, stage: int, pose: String, flying: bool, spine: Array[Vector3], heading: Vector3, size := 1.0) -> void:
+## `swell`: bone -> how much wider and taller it is drawn (a swallowed rat going down).
+static func wyrm(f: Node, stage: int, pose: String, flying: bool, spine: Array[Vector3], heading: Vector3, size := 1.0, swell := {}) -> void:
 	for i in Wyrm.BONES:
 		var v := Wyrm.variant(stage, i, pose, flying)
 		var key := Wyrm.piece_key(stage, i, v)
@@ -34,7 +35,8 @@ static func wyrm(f: Node, stage: int, pose: String, flying: bool, spine: Array[V
 				_above_marks(_meshes[key])
 			f.add_pool(key, _meshes[key], 2)
 		var ahead := heading if i == 0 else spine[i] - spine[i + 1]
-		f.place(key, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)).scaled(Vector3.ONE * size), spine[i]))
+		var fat: float = swell.get(i, 1.0)
+		f.place(key, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)) * Basis.from_scale(Vector3(fat, fat, 1.0) * size), spine[i]))
 
 
 ## One drawing of the Egg in the street (wyrm_meshes.gd EGG_*).
