@@ -132,7 +132,6 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 	seed(game.world_seed)
 	game.church.next = 4
 	game._spawner._next_hunt = INF
-	game.escort_at = INF
 	game.next_hand = INF
 	game.choice_after = INF
 	game.requests.clear()
