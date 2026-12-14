@@ -190,33 +190,43 @@ func draw() -> void:
 		if patch.loosed:
 			var t := 1.0 - clampf(floorf(float(patch.left) * 24.0) / 24.0 / FLIGHT, 0.0, 1.0)
 			if t >= 1.0:
-				_draw_standing(patch)
+				_draw_standing(patch, true)
 			else:
 				_draw_patch(patch, t)
 	for patch in _stuck:
 		_draw_standing(patch)
 
 
-func _draw_standing(patch: Dictionary) -> void:
+## Come down on its arc, each arrow stands leaning back the way it came, its tail
+## across the page (upright on the view axis it would be a dot). It shivers as it
+## goes in, and at the last it sinks into the street in three drawings.
+func _draw_standing(patch: Dictionary, landing := false) -> void:
 	if not crowd.in_sight(patch.at, RADIUS + 2.0):
 		return
 	if not patch.has("standing"):
-		var arrows: Array[Transform3D] = []
+		var arrows: Array[Dictionary] = []
 		for k in ARROWS:
 			var foot := _foot(patch, k)
 			var way := foot - (patch.from[k] as Vector3)
 			var a := fmod(float(patch.seed % 997) + k * 2.399963, TAU)
-			var stray := Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.18
-			var lean := (Vector3(way.x, 0, way.z).normalized() * -0.62 + Vector3.UP + stray).normalized()
-			# Near the view axis the upright shaft collapses to a dot. Keep
-			# the flight size and cant the exposed tail across the page.
-			if absf(lean.x) < 0.42:
-				lean.x = 0.55 if lean.x >= 0 else -0.55
-			var shaft := lean.normalized() * 2.3
-			arrows.append(CutFigures.bar_pose(foot + shaft * 0.9, foot - shaft * 0.1, 1.25))
+			var stray := Vector3(sin(a * 3.0), 0, cos(a * 5.0)) * 0.12
+			var lean := Vector3(way.x, 0, way.z).normalized() * -0.55 + stray
+			if absf(lean.x) < 0.38:
+				lean.x = 0.42 if lean.x >= 0 else -0.42
+			arrows.append({"foot": foot, "lean": lean, "yaw": a, "size": 1.05 + 0.2 * fmod(a * 7.0, 1.0)})
 		patch.standing = arrows
-	for xf: Transform3D in patch.standing:
-		archers.figures.place("arrow", xf)
+	var age := 0.0 if landing else LIE - float(patch.left)
+	var drawing := floorf(age * 12.0)
+	var shiver := 0.14 * (1.0 if int(drawing) % 2 else -1.0) * maxf(0.0, 1.0 - drawing / 4.0)
+	var high := 1.0
+	if not landing and patch.left < 0.25:
+		high = 1.0 - (floorf((0.25 - float(patch.left)) * 12.0) + 1.0) / 4.0
+	for arrow: Dictionary in patch.standing:
+		var lean: Vector3 = arrow.lean
+		var size: float = arrow.size
+		var tip := lean + lean.normalized() * shiver
+		var shear := Basis(Vector3.RIGHT, Vector3(tip.x, 1.0, tip.z) * high, Vector3.BACK)
+		archers.figures.place("stuck_arrow", Transform3D(shear * Basis(Vector3.UP, arrow.yaw) * Basis.from_scale(Vector3.ONE * size), arrow.foot))
 
 
 func _draw_patch(patch: Dictionary, t: float) -> void:

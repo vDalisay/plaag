@@ -171,6 +171,33 @@ static func arrow(figures: Node) -> ArrayMesh:
 	return _bind(figures, dark, pale, red, 0.035)
 
 
+## An arrow come down in the street, up +Y from its foot at the origin: no longer
+## the danger, so a black shaft with one sliver of light, only the fletching in
+## the enemy's trim, ragged, and the dirt it threw up lying flat round its foot.
+## Lean it with a shear (volleys.gd), so the clods stay on the ground.
+static func stuck_arrow(figures: Node) -> ArrayMesh:
+	var dark := Block.new()
+	var pale := Block.new()
+	var red := Block.new()
+	dark.tube([Vector3(0, -0.06, 0), Vector3(0.01, 0.50, 0), Vector3(0, 1.02, 0)], [0.075, 0.062, 0.05], INK, 5)
+	pale.tube([Vector3(0.035, 0.22, 0.035), Vector3(0.04, 0.52, 0.04), Vector3(0.035, 0.74, 0.035)], [0.004, 0.026, 0.002], BONE, 4)
+	pale.box(Vector3(0, 1.06, 0), Vector3(0.10, 0.07, 0.10), Basis(Vector3.UP, 0.5), BONE)
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.4
+		var out := Vector3(cos(a), 0, sin(a))
+		var wide: float = [0.21, 0.15, 0.24][i]
+		var low: float = [0.66, 0.72, 0.62][i]
+		for s: float in [-1.0, 1.0]:
+			red.quad(out * 0.04 + Vector3(0, low, 0), out * wide + Vector3(0, low + 0.12, 0), out * wide * 0.85 + Vector3(0, 0.99, 0), out * 0.04 + Vector3(0, 1.01, 0), TRIM, Vector3(out.z, 0, -out.x) * s * 4.0 + Vector3(0, 0.8, 0))
+	for i in 5:
+		var a := TAU * i / 5.0 + float([0.0, 0.3, -0.2, 0.5, 0.1][i])
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(out.z, 0, -out.x)
+		var far: float = [0.34, 0.22, 0.40, 0.18, 0.29][i]
+		dark.tri(out * 0.07 + side * 0.06 + Vector3(0, 0.03, 0), out * 0.07 - side * 0.06 + Vector3(0, 0.03, 0), out * far + side * 0.02 + Vector3(0, 0.03, 0), INK, Vector3(0, -1, 0))
+	return _bind(figures, dark, pale, red, 0.035)
+
+
 # ------------------------------------------------------------------ the parts
 static func _body(dark: Block, pale: Block, pose: Dictionary) -> Dictionary:
 	var kneel: float = pose.get("kneel", 0.0)

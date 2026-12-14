@@ -35,6 +35,7 @@ func _ready() -> void:
 		pool(fkey, _cached(fkey, func() -> ArrayMesh: return Meshes.flag(self, wave)), 10, true)
 	pool("pavise", _cached("pavise", func() -> ArrayMesh: return Meshes.pavise(self)), 48, true)
 	pool("arrow", _cached("arrow", func() -> ArrayMesh: return Meshes.arrow(self)), 360)
+	pool("stuck_arrow", _cached("stuck_arrow", func() -> ArrayMesh: return Meshes.stuck_arrow(self)), 360)
 	pool("streak", _cached("streak", _streak_mesh), 120)
 
 

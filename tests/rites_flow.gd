@@ -1100,6 +1100,16 @@ func beasts() -> void:
 		siege._step_stones(siege.stones.back().left - siege.CRUMBLE * 0.6)
 		await frames(3)
 		await test.capture_frame("stone_crumble")
+		# Two patches of a volley stand in the street, shot from either side.
+		var volleys = game.crowd.volleys
+		for side: float in [1.0, -1.0]:
+			var patch_at: Vector3 = lead.position + Vector3(3.2 * side, 0.0, -1.2 * side)
+			var from := []
+			for k in volleys.ARROWS:
+				from.append(patch_at + Vector3(14.0 * side, 2.3, -9.0 * side + k))
+			volleys._stuck.append({"at": patch_at, "seed": 77 + int(side), "from": from, "left": volleys.LIE})
+		await frames(3)
+		await test.capture_frame("arrows_standing")
 	siege._step_stones(10.0)
 	test.check(siege.stones.is_empty() and not game._colony.nav.is_blocked_xy(stone.x, stone.z), "Stone gone at ten seconds")
 	test.check(ride.z < -3.0 and absf(ride.x) < -ride.z * 0.5, "On a pad the Rider rides where the stick points at once")
