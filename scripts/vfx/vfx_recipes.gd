@@ -72,7 +72,7 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
@@ -166,6 +166,9 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				_se(pos + out * scale * randf_range(0.72, 0.9) + Vector3.UP * 0.15, (on * randf_range(2.5, 5.5) + out * randf_range(0.5, 2.0)) + Vector3.UP * randf_range(1.8, 3.6),
 						Vector3(0.11, 0.11, 0.20) * randf_range(0.8, 1.4), 0.55, C.DROP, INK if i % 3 else PALE, 11.0, 0.4, on)
 		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
+		# A hound's jaws shut on the street, `scale` its reach (elites.gd Cerberus): they
+		# hold half a second.
+		&"jaws": areas.add(A.FANGS, pos, scale, 0.5, RED, flat)
 		&"gore": _gore(pos, flat, scale)
 		# A bite into a big body: red thorns torn out round the Lead Rat's jaws,
 		# wider and more of them the harder it bit (`extra` 0..1); four drawings.
@@ -202,6 +205,11 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
 		&"flame": _flame(pos, scale)
+		&"fireball":
+			# A thrown fire, at its height: tongues left behind it along its flight.
+			for i in _n(2):
+				_fe(pos - flat * randf_range(0.0, 0.35), Vector3.UP * randf_range(0.3, 0.6) - flat * randf_range(0.4, 0.9),
+					Vector3(0.30, 0.55, 0.30) * randf_range(0.8, 1.15) * scale, randf_range(0.22, 0.32), C.FLAME, AMBER, 0.0, 1.5)
 		&"torch_impact":
 			_flame(pos, scale)
 			areas.add(A.RUPTURE, pos, scale, 0.5, EnemyInk.mark_or(Areas.RED))

@@ -33,6 +33,8 @@ const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 var shots: Array[Node3D] = []
 var muzzles: Array[Vector3] = []
 var hound_move := ""
+## The fires' trail is laid at twelve drawings a second.
+var _flight_beat := -1
 var hound_turn := 0
 var casts := 0
 var trail: Charge.Trail
@@ -133,8 +135,15 @@ func tick(delta: float) -> void:
 	if phase == "warning":
 		if not shots.is_empty():
 			var u := clampf(1.0 - left / 0.78, 0.0, 1.0)
+			# Each head's fire burns behind it as it flies.
+			var beat := floori((0.78 - left) * 12.0)
+			var lay := beat != _flight_beat and u > 0.0
+			_flight_beat = beat
 			for i in shots.size():
+				var was: Vector3 = shots[i].global_position
 				shots[i].global_position = muzzles[i].lerp(marks[i].danger_center, u) + Vector3.UP * (4.0 * u * (1.0 - u))
+				if lay:
+					Vfx.play(rites.get_tree(), &"fireball", shots[i].global_position, shots[i].global_position - was)
 		for mark in marks:
 			mark.danger_time_left = maxf(0.0, left)
 		if left <= 0.0:
@@ -273,6 +282,16 @@ func _hurt(opening := true) -> void:
 		if opening:
 			Impact.land(lead, marks[0].danger_center, 0.23, (goal - origin).normalized())
 		Vfx.play(rites.get_tree(), &"torch_impact", marks[0].danger_center)
+	elif kind == "Houndmaster":
+		# Three heads: three jaws shut on the street, or three fires land and scorch it.
+		Impact.land(lead, marks[0].danger_center, 0.28, (goal - origin).normalized())
+		for mark in marks:
+			var at: Vector3 = mark.danger_center
+			if hound_move == "bite":
+				Vfx.play(rites.get_tree(), &"jaws", at, at - origin, mark.danger_radius)
+			else:
+				Vfx.play(rites.get_tree(), &"torch_impact", at, Vector3.ZERO, mark.danger_radius)
+				Vfx.mark(rites.get_tree(), &"scorch", at, randf() * TAU, mark.danger_radius * 0.75, 4.0)
 	else:
 		Impact.land(lead, marks[0].danger_center, 0.28, (goal - origin).normalized())
 
@@ -310,6 +329,7 @@ func clear(_retire := false) -> void:
 		shot.queue_free()
 	shots.clear()
 	muzzles.clear()
+	_flight_beat = -1
 	for mark in marks:
 		mark.retire()
 	marks.clear()

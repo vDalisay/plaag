@@ -4662,7 +4662,11 @@ func _clock_review() -> void:
 		await wait_seconds(0.35 if distance == 3 else 0.52)
 		check(t.fight.marks.size() == 3, "Three Cerberus warnings")
 		await capture_frame("cerberus_" + t.fight.hound_move)
+		var move: String = t.fight.hound_move
 		t.fight._strike()
+		# What three heads leave on the street.
+		await wait_seconds(0.05)
+		await capture_frame("cerberus_" + move + "_landed")
 	t.person.infection._set_value(100.0)
 	var boss: Node3D = scene.call_hunter("executioner")
 	var hud := scene.get_node("HUD")

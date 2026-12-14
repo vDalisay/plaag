@@ -515,6 +515,45 @@ float thorn(vec2 p, vec2 dir, float from, float to, float root, float bow, float
 	return max(abs(y) - w, max(from - x, x - to));
 }
 
+// Endless: a hound's jaws shut on the street (Cerberus, elites.gd), +Z the way the
+// head bit. Two bowed rows of bone fangs in black gums, the canines longest and
+// leaning in, no two alike: apart and cut oversized in the first drawing, through
+// each other in the second, then torn back off the stones. Red where they met.
+void fangs(inout vec4 page, vec2 p, float aa, float t) {
+	float pose = min(floor(t * 4.0), 3.0);
+	vec2 c = p / (pose < 1.0 ? 1.12 : 1.0);
+	float gap = pose < 1.0 ? 0.34 : (pose < 2.0 ? -0.10 : 0.02 + 0.14 * (pose - 2.0));
+	float gone = pose < 2.0 ? 0.0 : (pose - 1.0) * 0.05;
+	float wet = tear(c, vec2(0.98, 0.2), -0.62, 0.58, 0.02, 0.16, 0.2);
+	lay(page, accent, inside(wet + 3.0 * gone, aa) * step(0.5, pose));
+	for (int k = 0; k < 2; k++) {
+		float up = k == 0 ? 1.0 : -1.0;
+		vec2 q = vec2(c.x + (k == 0 ? 0.0 : 0.10), c.y * up - gap - 0.30 * c.x * c.x);
+		float gum = max(abs(q.y - 0.56) - 0.08 - 0.05 * ink_noise(vec2(q.x * 7.0, seed * 9.0 + up)), abs(q.x) - 0.80 + 0.05 * up) + gone * 2.0;
+		lay(page, black_ink.rgb, inside(gum, aa * 1.5));
+		float d = 1e3;
+		float gouge = 1e3;
+		for (int i = 0; i < 5; i++) {
+			float h = ink_hash21(vec2(float(i) + float(k) * 7.0, seed * 13.0));
+			float x = (float(i) - 2.0) * 0.33 + (h - 0.5) * 0.08;
+			bool canine = i == 0 || i == 4;
+			// One fang in a row is snapped short.
+			float long = (canine ? 0.60 : 0.30) * (0.80 + 0.35 * h) * (h > 0.86 ? 0.5 : 1.0);
+			vec2 dir = normalize(vec2(-x * 0.45, -1.0));
+			vec2 at = q - vec2(x, 0.50);
+			float w = (canine ? 0.105 : 0.07) * (0.85 + 0.3 * h);
+			d = min(d, thorn(at, dir, 0.0, long, w, (h - 0.5) * 0.10, 0.0, 2.0));
+			if (canine) {
+				gouge = min(gouge, thorn(at, dir, 0.04, long * 0.62, w * 0.30, (h - 0.5) * 0.10, 0.0, 2.0));
+			}
+		}
+		d += gone;
+		lay(page, black_ink.rgb, inside(d - 0.04, aa * 1.5));
+		lay(page, bone_ink.rgb, inside(d, aa * 1.5));
+		lay(page, black_ink.rgb, inside(gouge + gone, aa));
+	}
+}
+
 void maul(inout vec4 page, vec2 p, float a, float aa, float t) {
 	float hard = clamp(half_arc / (PI * 0.5), 0.0, 1.0);
 	int pose = int(clamp(floor(t * 4.5 + 0.25) - 1.0, 0.0, 3.0));
@@ -693,6 +732,7 @@ void fragment() {
 	else if (k == 19) { yard(page, r, a, aa, along); }
 	else if (k == 20) { maul(page, p, a, aa, along); }
 	else if (k == 21) { cleave(page, p, aa, along); }
+	else if (k == 22) { fangs(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.
