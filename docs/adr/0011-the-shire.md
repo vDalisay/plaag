@@ -23,7 +23,20 @@ After seeing the first build the user asked for the Shire to look like a map: "s
 - Each Area is a small black woodcut vignette of its buildings standing on the paper (the Town a walled city with its gate and spire, the Harbour a quay with a warehouse and a moored boat, the Plague Pits a church with our red cross and its graves, the Countryside a farmstead with a bare tree). The Nest is a burrow in a bank, and the Starstone is a red stone in a ring of black stones. White roads edged in black join them, with one teal river, its bridges, pine woods, ploughland and mountains between.
 - The behaviour stays the same: the real Lead Rat and Colony walk the scroll, a plate rises near a landmark, Surge gnaws its door through, ink covers an unreached Area until its reveal, and after a run the rat lands back at the last landmark. The camera is close and pans over a scroll larger than the screen.
 
+## After a death (second beta, 2026-12-13)
 
+Until the second beta Continue on the results went straight to the Shire, and nothing offered to go again. The user settled the way after a death in a grilling session (docs/work/gods/feedback_beta2.md, row D2).
+
+- The death page leads to the results: time, Death Toll, Colony at its height, Bones, and what slew the Lead Rat. Their first button is Go to the Nest, with Try again beside it.
+- The Nest spends Bones as before. Its way out is Try again, with the Area named, beside The Shire.
+- Try again starts a fresh Run in the Area the dead Run began in, as a start from that Area's door would: a new Colony with only the Nest's boosts. Nothing of the dead Run's street comes with it.
+- Either button settles the Run once: the wallet, the Bests, the count of Runs and the seed.
+- A player can die and Try again many times without seeing the Shire. A new Area reached meanwhile keeps its reveal for the next time the Shire is shown.
+- Only an ordinary Run's death goes this way. The First Night keeps its own way through the Nest back to its lesson (ADR 0013), and a won Run lands on the Shire.
+
+For an ordinary death this replaces the line above that after a run the player lands on the Shire in front of the threshold they left from.
+
+## Considered options
 
 - Separate, finite levels like Thronefall's were rejected: Endless is one long road (docs/adr/0006).
 - Keeping the Town as the only start with the Shire as a hub was rejected, because it changes nothing about replaying the early road.

@@ -32,9 +32,13 @@ Hands are banked instead of dealt on every level. The gap between them grows fro
 
 A full build kills every Band before it can strike, so the Crowd alone cannot end a strong run. Volleys can: companies of Archers shoot marked patches of the street from 3:20 on, faster and harder the longer the run lasts. Killing a company stops its Volleys, but the pause before the next one shrinks from seventeen seconds to three while the number wanted grows from one to four, and they shoot from the edge of the picture, so a build can thin the Volleys and never end them. The gaps stay wider than the Lead Rat, so a player who reads the ground outlives one who does not.
 
+Clock revision, 2026-12-13 (second beta, docs/work/gods/feedback_beta2.md rows T1 to T3). The Crowd no longer answers the kill rate. How many people are wanted grows with the Area's minutes alone, from a street already peopled at its first second, and Bands, Elites and bosses come on the fixed clock of ADR 0017's amendment. Ratters, the mob and residents never strike. The armed Bands strike from the minute of the Area's first Exterminator on, each on its own budget of blows (ADR 0017). Archer companies come at 3:30, 5:30, 7:30, 9:30 and 11:30 of each Area.
+
 ## Shrouds instead of skeletons
 
 A whole skeleton at game scale is a thin, jolly figure. The dead that fight for the Colony are Shrouds: winding sheets sewn shut and stuffed with rats, cut in code as blocks of flat tone, one mesh for each pose and one batch for each mesh. The same cut serves dancers, bell-ringers, the hands in an Open Grave and Death. A Shroud that lands or is struck bursts into rats. Corpses leave no bones in any mode.
+
+Caffa revision, 2026-12-13 (second beta, docs/work/gods/feedback_beta2.md row C1). The Siege Cow became The Siege of Caffa: the plague-dead in their shrouds are hurled over the walls, as the besiegers of Caffa did in 1346. These are the town's own dead in winding sheets, not Shrouds stuffed with rats. One lands as a crater and a plague splash, does not burst, and lies as a meal. It is the one shroud hurled for the Colony. The engine that throws them stays beyond the page, so the Hellmouth decision below stands. The Bone Wyrm remains the one bare skeleton (ADR 0016).
 
 ## A beginning worth outgrowing
 

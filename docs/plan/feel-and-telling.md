@@ -34,9 +34,11 @@ Plan of 2026-12-07. It follows docs/plan/contrast-and-pressure.md and replaces n
 
     Each still satisfies, but is clearly less than a boss.
 
+    Both lesser sizes were removed after the second beta (20).
+
 ### The screens
 12. **Loading.** Play goes to a loading screen. In the middle, a ring of rats runs nose to tail round the red stone. Under it, a cut groove fills left to right as the street loads (a threaded load, so the ring keeps moving).
-13. **Death.** The crown falls. The stone pops out of it, and a scurry of rats crosses the screen left to right, covering it, and carries the stone off. The scurry wipes in the results.
+13. **Death.** The crown falls. The stone pops out of it, and a scurry of rats crosses the screen left to right, covering it, and carries the stone off. The scurry wipes in the results. Changed after the second beta: no rat comes to the body or the stone (21).
 14. **Results.** The numbers count up, with a cut icon for each: time, kills, Colony at its height, Bones. Personal bests are kept, and a new best is marked.
 
 ### The Telling
@@ -51,7 +53,13 @@ Plan of 2026-12-07. It follows docs/plan/contrast-and-pressure.md and replaces n
 
 ### After the Telling was merged
 18. **The Telling is cut like the cards.** The user turned down the merged pass's textured look ("it doesnt fit the style we have right now in game"). It is redrawn like the hand's Perk art, improved: big flat bone-white and black shapes, a few placed gouges, no texture filling grounds, skies or robes. The story, camera, beats and milestones stay.
-19. **The end is more horrifying and over the top.** The death and the Results stay as built, but go further. The Lead Rat is torn apart. The scurry is huge and hungry, picks his body to bone and fights over the stone. The dark it leaves fills with eyes. The Results sit on a plate of the aftermath. All of it is in the cards' cut, with no glows or effects.
+19. **The end is more horrifying and over the top.** The death and the Results stay as built, but go further. The Lead Rat is torn apart. The scurry is huge and hungry, picks his body to bone and fights over the stone. The dark it leaves fills with eyes. The Results sit on a plate of the aftermath. All of it is in the cards' cut, with no glows or effects. Changed after the second beta: the scurry no longer picks the body or fights over the stone (21).
+
+### After the second beta (2026-12-13)
+The user's notes from Steam beta 0.1.0.1011, settled in a grill (docs/work/gods/feedback_beta2.md).
+
+20. **No ring round a corpse.** The lesser gnaws of 11 are gone in both sizes, a person's and an Elite's or Journeyman's: no rats run in to ring a body, tug and run off. Each kill keeps its blood spill and small shake. Real Feeding, Trophy gnawing, the gorge and the swarm piling onto a stunned boss stay (row G1).
+21. **Nobody eats the Lead Rat.** The crown is drawn above the swarm as it passes. No rats come to the corpse: the body, the crown and the stone lie where they fell while the scurry crosses and the Results open behind it (row P5). The blow, the torn body and the dark full of eyes stay.
 
 ## Order and lanes
 Lane rules are as in docs/plan/contrast-and-pressure.md: one Opus lane at a time, and up to two Neon lanes, which code with art that already exists.

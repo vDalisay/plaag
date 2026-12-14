@@ -74,11 +74,11 @@ _Avoid_: Send rats, infiltrate
 ### Townsfolk
 
 **Fear**:
-How frightened a townsperson is, based on how many rats are near them. It has three bands: Fight (they attack), Uneasy (they keep their distance) and Flee (they run).
+How frightened a townsperson is, based on how many rats are near them. It has three bands: Fight, Uneasy (they keep their distance) and Flee (they run). Only someone with leave to fight attacks in the Fight band: the lone guards, the armed Bands from the first Exterminator's minute, Elites, keepers and bodyguards. Ratters, the mob and residents never strike; at most they keep away or flee.
 _Avoid_: Panic, morale
 
 **Vigilance**:
-The one climbing measure of how hard the town fights during a **Run**, shown as the **Year** the Run has reached and tolled by a bell at each rise. It starts in the Dark Ages and passes through the Middle Ages; the higher it is, the more and the stronger the town sends.
+The measure that climbs through an **Area**, shown as the **Year** and tolled by a bell at each rise. It starts in the Dark Ages and passes through the Middle Ages, climbs faster under the Nest's Curse and each Pilgrimage, and deepens the **Lead Rat**'s wounds as it rises. It brings and hastens nothing: the **Area clock** decides what comes and when.
 _Avoid_: Alarm, difficulty, threat
 
 **Year**:
@@ -90,7 +90,7 @@ A boss who comes for the **Colony** during an **Area**, at a **Square**, and tri
 _Avoid_: Boss, hunter, rat-catcher (as the generic term)
 
 **Journeyman**:
-A lesser **Exterminator** who walks into an **Endless** street with the **Crowd** late in a **Run**, smaller than his master, with no **Ward**: the Journeyman of the Executioner, of the Piper and so on. He drops a **Trophy** as an **Elite** does, pays no bounty, and gives way when a real Exterminator comes.
+A lesser **Exterminator**, smaller than his master, with no **Ward**: the Journeyman of the Executioner, of the Piper and so on. He drops a **Trophy** as an **Elite** does, pays no bounty, and gives way when a real Exterminator comes. The **Area clock** has no minute for him, so an ordinary **Run** does not meet one.
 _Avoid_: Mini-boss, apprentice, lesser boss, champion
 
 **Infection**:
@@ -106,11 +106,11 @@ The body a person leaves in the street when their Infection reaches 100%. It hol
 _Avoid_: Body, dead townsperson
 
 **Shroud**:
-A winding sheet sewn shut round one of the dead and stitched up over the head, as the town buries them. The Dead Carts gather their dead in shrouds, and a tipped cart leaves one lying. A shroud is cloth, not a creature: nothing in one stands, rings or is hurled for the Colony, which has the **Black Mother**'s **Dark Young** and **Cauls** for that. Death, on the Black Death card alone, goes hooded in one. Nothing in Plaag is drawn as a bare skeleton.
+A winding sheet sewn shut round one of the dead and stitched up over the head, as the town buries them. The Dead Carts gather their dead in shrouds, a tipped cart leaves one lying, and **The Siege of Caffa** hurls the shrouded plague-dead over the walls. A shroud is cloth, not a creature: nothing in one stands or rings for the Colony, which has the **Black Mother**'s **Dark Young** and **Cauls** for that. Death, on the Black Death card alone, goes hooded in one. Nothing in Plaag but the **Bone Wyrm** is drawn as a bare skeleton.
 _Avoid_: Skeleton, zombie, ghost, mummy
 
 **Guard**:
-A townsperson who attacks rats whatever their Fear.
+A townsperson who attacks rats whatever their Fear, once they have leave to fight: a lone guard from the start, the Watch and the other armed Bands from the first Exterminator's minute. A resident in a guard's uniform never fights.
 _Avoid_: Soldier, watchman
 
 ### Currencies
@@ -154,12 +154,16 @@ The man lying torn open by a beast on the road below the Town's gate in the **Fi
 _Avoid_: Corpse (any dead body), Find
 
 **Run**:
-One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet, the **Nest** and the **Bests** last from one Run to the next.
+One game of **Endless**, from the first step of the **Lead Rat** until it dies or the player ends it. Only the wallet, the **Nest** and the **Bests** last from one Run to the next. After a death the results lead down to the Nest, and Try again starts a fresh Run in the **Area** the dead one began in.
 _Avoid_: Round, level, wave
 
 **Area**:
 A place an **Endless** run passes through, with its own ground, buildings, townsfolk and **End boss**. A run starts in the town, or in any Area a run has reached before, chosen on the **Shire**; beating an Area's End boss and walking on leads to the next.
 _Avoid_: Level, map, biome, stage, District (retired)
+
+**Area clock**:
+The fixed table of minutes, counted from the start of each **Area**, on which its threats come, whatever the **Colony**'s strength. The street is peopled from the first second, and outside the Abbey lone guards patrol from 0:30. From 1:20 one named arrival comes a minute: an **Elite**, an **Exterminator** or a foe of **The Church**, with the **End boss** at 15:00. None comes during a boss fight or within a minute of the last; an Elite whose minute passes is skipped. Walking on starts it again.
+_Avoid_: Schedule, timer, wave clock, Vigilance (the Year)
 
 **End boss**:
 The last enemy of an **Area**, a foe of **The Church** who lands in a **Square**, seals it and fights in phases until it falls. The **Archangel** is the last of them. In the Abbey the Reliquary, Inquisitor and Bell of Saint Roch come before it.
@@ -186,7 +190,7 @@ A **Perk** that belongs to no **Abomination**: health, speed and basic growth. T
 _Avoid_: General Perk, shared Perk
 
 **Ring**:
-One step of **Perks** towards an **Abomination**. The grey Ring holds the **Colony Perks**. Each Abomination then has a green, a blue and a purple Ring of two Perks each, and its legendary Perk. Holding either Perk of a Ring opens the next. If every Perk in a Ring is parked or locked by the **Nest**, the player skips that Ring.
+One step of **Perks** towards an **Abomination**. The grey Ring holds the **Colony Perks**. Each Abomination then has a green, a blue and a purple Ring of two Perks each, and its legendary Perk. Holding either Perk of a Ring opens the next, except the **Wyrm's Egg**, which opens nothing until it hatches. If every Perk in a Ring is parked or locked by the **Nest**, the player skips that Ring.
 _Avoid_: Tier, rarity, branch
 
 **Patron**:
@@ -206,7 +210,7 @@ A **Perk** of an **Abomination** that is not one of the player's **Patrons**, on
 _Avoid_: Heresy, off-path Perk
 
 **Wrath**:
-A **Patron** turned against the player by a **Temptation**. After twenty seconds it joins the queue to come for the **Lead Rat** as its own **Abomination**. Like an **Exterminator**, a **Journeyman**, an **Elite** or a boss of **The Church**, it waits for the fight to end and for a minute to pass since the last arrival. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**.
+A **Patron** turned against the player by a **Temptation**. It comes for the **Lead Rat** as its own **Abomination** on the next free **Elite** minute of the **Area clock**, in the Elite's place. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**. A **Bone Wyrm** in Wrath loses its levels: killed, it leaves a **Wyrm's Egg**, its form waits for the hatching, and it pays three **Bones** in place of a Trophy.
 _Avoid_: Anger, jealousy, betrayal
 
 **Renounce**:
@@ -214,18 +218,22 @@ To give up a **Patron** at a **Rat Altar**. Its **Perks** burn, its form leaves 
 _Avoid_: Abandon, unswear
 
 **Bone Wyrm**:
-The **Abomination** that is a dragon of bare bones. It crawls beside the **Colony** as a skull and a spine, grows with every **Adult** given to it by **Sacrifice**, and in the end flies and sweeps hellfire where **Surge** points.
+The **Abomination** that is a dragon of bare bones. It comes as a **Wyrm's Egg** and hatches small, a skull and a spine that slithers beside the **Colony**, its spine following its skull. It grows with every **Adult** given to it by **Sacrifice**. Its legendary **Perk** aims its **hellfire** where **Surge** points, and with wings it flies.
 _Avoid_: Dragon, skeleton, Charnel Wyrm
 
+**Wyrm's Egg**:
+The **Bone Wyrm**'s first **Perk**: an egg with a bone skull on it, which hatches into the Wyrm after 500 kills by the **Colony**'s side, counted from when it is taken. It has no levels, and nothing else of the Wyrm is offered until it hatches. Hatching is not swearing. Losing the Wyrm, by a **Banish**, a trade or **Wrath**, makes it an Egg at 0 again; the Adults it **held** stay held.
+_Avoid_: Wyrm's Skull, dragon egg
+
 **Pounce**:
-The Maw King's leap on the **Movement ability** input. The **Lead Rat** jumps where the player points and strikes on landing. It recovers in three seconds before cooldown bonuses. With **Sacrifice** too, tap to Pounce or hold for 0.4 seconds to Sacrifice. Each recovers separately.
+The Maw King's leap on the **Movement ability** input. The **Lead Rat** jumps where the player points and strikes on landing. It recovers in three seconds before cooldown bonuses. With **Sacrifice** too, a tap Pounces and holding past 0.4 seconds Sacrifices; letting go of a hold never Pounces. Pounce keeps its own recovery, and Sacrifice has none.
 
 **Sacrifice**:
-Giving the **Bone Wyrm** every Adult follower within 6 m of it. A **Lead Rat** sworn to it can do this once every five seconds in place of its **Movement ability**. The Adults leave the **Colony**.
+Giving the **Bone Wyrm** **Adults** one at a time, in place of the **Movement ability** of a **Lead Rat** sworn to it. A tap gives the nearest Adult follower within 6 m of the Wyrm; holding gives one after another, faster the longer it is held. The Adults leave the **Colony**.
 _Avoid_: Feed (rats Feed on corpses), tithe, offering
 
 **held**:
-Said of the **Adults** the **Bone Wyrm** keeps through **Sacrifice** or The Pyre for the rest of the **Run**. At 40 held it grows ribs, at 120 legs and at 300 wings. Each Adult held strengthens its **hellfire**, and Charnel Hoard raises that gain.
+Said of the **Adults** the **Bone Wyrm** keeps through **Sacrifice** or The Pyre for the rest of the **Run**, even while it is an Egg again. At 40 held it grows ribs, at 120 legs and at 300 wings. Each Adult held strengthens its **hellfire**, and Charnel Hoard raises that gain.
 _Avoid_: Fed, eaten
 
 **hellfire**:
@@ -233,7 +241,7 @@ The fire the **Bone Wyrm** breathes in a short gout. Whoever stands in the gout 
 _Avoid_: Breath weapon, beam
 
 **Pale Rider**:
-The **Abomination** that is Death on a starved pale horse. On **Surge** he rides through the lines of **Bands** and cuts them down, and the **Hellmouth** follows him and brings whoever he cut down back up as **Pups**.
+The **Abomination** that is Death on a starved pale horse, who guards the **Lead Rat**. He circles it, and whenever his scythe is full he cuts down the enemy nearest it within his reach. A new **Surge** with a full scythe sends him riding out through the pointed line and back instead: one full scythe is one strike or one ride. The **Hellmouth** follows him and brings whoever he cut down back up as **Pups**.
 _Avoid_: Death, horseman, reaper
 
 **Plague Ship**:
@@ -284,20 +292,20 @@ _Avoid_: Disaster, event, ultimate
 The animals an **Endless** run begins on, before its **Colony** is worth fearing: pigeons, hens, a pig, a stray dog and rival rats. Adults Bite them and the **Lead Rat** pounces on what it touches. They give **Blight** and births, and a beaten rival joins the **Colony**. None of them counts as a death, and they thin out after two and a half minutes.
 _Avoid_: Animals, critters, mobs, wildlife
 
-**Siege Cow**:
-A dead cow flung into the street from beyond the walls, by the **Perk** of that name. Nobody aims it, so it can land on the **Lead Rat** as well.
-_Avoid_: Meteor, cow bomb
+**The Siege of Caffa**:
+A Cursed **Colony Perk**: the plague-dead in their **Shrouds** are flung into the street from beyond the walls, as the besiegers of Caffa did in 1346. Each leaves a crater, a plague splash and a meal. Nobody aims them, so they can land on the **Lead Rat** as well.
+_Avoid_: Siege Cow, cow bomb, meteor
 
 **Crowd**:
-The town coming out in numbers during an **Endless** run: more people as **Vigilance** climbs, and more again the faster the **Colony** kills. They come in Bands.
+The town coming out in numbers during an **Endless** run: from the first second of an **Area**, and more with every minute of its **Area clock**. How fast the **Colony** kills changes nothing. They come in Bands.
 _Avoid_: Wave, spawn, mob (a Torch Mob is one kind of Band)
 
 **Band**:
-People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and a Torch Mob or the Watch hunts the **Lead Rat** and strikes at it. About once a minute three Bands of one kind come at once. A hostile Band has a **Tier** and carries a **Standard**.
+People of the **Crowd** who come together: a Market Day stands in a street and runs when the **Colony** reaches it, a Procession of pilgrims or flagellants walks straight through, and ratters and a Torch Mob turn out against the rats but never strike and run from the swarm. Before the minute of the **Area**'s first **Exterminator** only a lone guard or two strike; from then on the armed Bands (the Watch, pikemen, the Fire Watch, men-at-arms and their like elsewhere) hunt the **Lead Rat** and strike at it. About once a minute three Bands of one kind come at once. A hostile Band has a **Tier** and carries a **Standard**.
 _Avoid_: Squad, pack, group
 
 **Tier**:
-A hostile **Band**'s place on its **Area**'s ladder, from ratters to men-at-arms in the Town. The clock brings each Tier in turn. The **Colony** can call one Tier early by the weight of its **Adults** by **Breed** and its Giants. **Pups** weigh nothing. Bands outside the ladder have Tier 0.
+A hostile **Band**'s place on its **Area**'s ladder, from ratters to men-at-arms in the Town. Each Tier comes at its own minute of the **Area clock**, and nothing the **Colony** does brings one sooner. The weight of the Colony's **Adults** by **Breed** and its Giants decides only whether it can break a Tier's line. **Pups** weigh nothing. Bands outside the ladder have Tier 0.
 _Avoid_: Level, rank
 
 **Standard**:
@@ -313,7 +321,7 @@ A **Band** raised against the **Lead Rat**: it comes from out of sight and chase
 _Avoid_: Squad, hunt (the Wild Hunt is a Calamity), ambush
 
 **Cordon**:
-A ring of townsfolk that forms round the **Lead Rat** at a distance and closes in until the **Colony** bites through it. Its line is marked in the enemy's ink.
+A ring of an armed **Band** that forms round the **Lead Rat** at a distance and closes in until the **Colony** bites through it. Its line is marked in the enemy's ink. None forms before the **Area**'s first **Exterminator** has come (in the Abbey, the first foe of **The Church**), nor during a boss fight.
 _Avoid_: Encirclement, ring event, trap
 
 **Chain**:
@@ -325,11 +333,11 @@ Arrows a company of **Archers** shoots into an **Endless** street, in patches ma
 _Avoid_: Barrage, arrow rain, bolts
 
 **Archers**:
-A company of hooded bowmen in **Endless** who stand off behind shields or on a roof and shoot **Volleys** on their captain's flag. They draw knives once the **Colony** is among them. More companies come, sooner, as **Vigilance** climbs.
+A company of hooded bowmen in **Endless** who stand off behind shields or on a roof and shoot **Volleys** on their captain's flag. They draw knives once the **Colony** is among them. More companies come as the **Area clock** runs, the first at 3:30.
 _Avoid_: Garrison, crossbowmen, bowmen
 
 **Trebuchet**:
-An engine a crew wheels into an **Endless** street to throw stones, burning barrels and hives at marked ground. What lands breaks houses and kills the town's own people too. Its crew can be killed and the engine gnawed until it collapses.
+An engine a crew wheels into an **Endless** street to throw stones, burning barrels and hives at marked ground. What lands breaks houses and kills the town's own people too, and a stone lies in its crater for ten seconds, blocking the **Lead Rat** and the **Colony** as a wall does. Its crew can be killed and the engine gnawed until it collapses.
 _Avoid_: Catapult, siege engine, mortar
 
 **Giant**:
@@ -379,7 +387,7 @@ Burning one **Perk** offered in a hand, so that it is not offered again during t
 _Avoid_: Ban, remove, Plague Bonfire
 
 **Trophy**:
-A **Perk** dropped by a fallen **Elite**, **Journeyman**, **Exterminator** or **Patron** in **Wrath**. The **Lead Rat** stops to gnaw it before the Perk or its choice appears. If taking it would **Swear** an oath or risk **Wrath**, the player can leave it.
+A **Perk** dropped by a fallen **Elite**, **Journeyman**, **Exterminator** or **Patron** in **Wrath**. The **Lead Rat** stops to gnaw it before the Perk or its choice appears. If taking it would **Swear** an oath or risk **Wrath**, the player can leave it. A Trophy whose Perk can no longer be taken pays three **Bones** instead.
 _Avoid_: Drop, loot
 
 **The Press**:
@@ -433,7 +441,7 @@ The last king to wear the **Starstone** crown. After **The Church** let his daug
 _Avoid_: Dead king, old king
 
 **Forsworn**:
-The **Hanged King**'s champion, who swore to the King and to **The Church** and broke both, standing by while the daughter's land burned. The **Starstone**'s dream fills what the broken oath left: a towering knight split open, with an eye where his face should be. An optional boss of **Endless**, met only under the Hanged King's tree with the **King's signet**, and harder than the **Archangel**.
+The **Hanged King**'s champion, who swore to the King and to **The Church** and broke both, standing by while the daughter's land burned. The **Starstone**'s dream fills what the broken oath left: a towering knight split open, with an eye where his face should be. An optional boss of **Endless**, met only under the Hanged King's tree with the **King's signet**, and harder than the **Archangel**. He comes on the next free **Elite** minute of the **Area clock**, in the Elite's place, if the **Lead Rat** is still under the tree with the signet.
 _Avoid_: Knight (a person of the Crowd), Oathbreaker, Champion, black knight
 
 **King's signet**:
@@ -453,7 +461,7 @@ The **Abomination** of carrion: the **Murder** gathered into one great crow whee
 _Avoid_: Raven, bird boss
 
 **Executioner**:
-An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut through the swarm.
+An **Exterminator** in **Endless**: slow, hooded, with an axe whose arcs cut through the swarm. His dash builds from slow to very fast and ends in a wide, warned slash.
 
 **Piper**:
 An **Exterminator** in **Endless** who lures the **Colony**'s own Adults to dance behind him. Striking him frees them.
@@ -484,11 +492,11 @@ An **Exterminator** of the Countryside who knots the tails of the rats he catche
 _Avoid_: calling his knot a **Rat King** (that is the **Colony**'s own Giants)
 
 **Elite**:
-A named person of the **Crowd** in **Endless** with one attack of their own and a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, the Houndmaster or the Torchbearer.
+A named person of the **Crowd** in **Endless** who walks at the **Lead Rat** with a warned attack of their own and wears a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, Cerberus the Houndmaster or the Torchbearer. Cerberus, a three-headed hound, has three moves by turns: three bites at once up close, three fireballs from afar and a call for dogs. Elites come on the Elite minutes of the **Area clock**; one whose minute passes during a fight is skipped, and **Wrath** or the **Forsworn** can take its minute.
 _Avoid_: Miniboss, champion
 
 **Anointed**:
-A much harder **Elite** blessed by **The Church**, who comes only at a high **Vigilance**: it carries two Elites' attacks, using them by turns, takes far longer to sicken and leaves two Trophies' worth when it dies.
+A much harder **Elite** blessed by **The Church**: it carries two Elites' attacks, using them by turns, takes far longer to sicken and leaves two Trophies' worth when it dies. The **Area clock** has no minute for one, so an ordinary **Run** does not meet it.
 _Avoid_: Champion, blessed elite, tier-2 elite, overloaded
 
 **Ward**:
@@ -508,11 +516,11 @@ The one way of getting about that a **Lead Rat** takes early in an **Endless** r
 _Avoid_: Dash, skill, active
 
 **Nest**:
-The rats' warren under the city, where Bones buy lasting boosts to the **Lead Rat**, the **Colony** and the **Run** between **Endless** runs, rank by rank, each rank far dearer than the last. Each boost is a chamber that fills as it is bought.
+The rats' warren under the city, where Bones buy lasting boosts to the **Lead Rat**, the **Colony** and the **Run** between **Endless** runs, rank by rank, each rank far dearer than the last. Each boost is a chamber that fills as it is bought. After a Run's death the results lead down to it, and it leads out to Try again in the **Area** that Run began in, or to the **Shire**.
 _Avoid_: Shop, meta menu, hub, unlocks
 
 **Shire**:
-The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Roads join the doors of the **Areas** a run has reached, each a small black vignette (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead and the Abbey's three spires). The **First Night** stands as a small bare tree on the road outside the Town's gate. An Area lies under ink until a run reaches it. When a run walks on from an Area, or wins at the Abbey, that land lies ravaged, its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it.
+The land between **Runs**, a printed scroll map in woodcut, lying on a desk in a window's light, that the **Lead Rat** walks with a small **Colony** at its heels. Roads join the doors of the **Areas** a run has reached, each a small black vignette (the Town's walled gate, the Harbour's warehouse, the Pits' church, the Countryside's farmstead and the Abbey's three spires). The **First Night** stands as a small bare tree on the road outside the Town's gate. An Area lies under ink until a run reaches it. When a run walks on from an Area, or wins at the Abbey, that land lies ravaged, its vignette in ruins, its land burnt, the paper scorched. The **Colony** bites through a door in a **Surge** to start a Run in that Area, and bites its way into the **Nest**'s burrow and to the **Starstone** in the same way. Play on the title leads to it, and a won Run ends on it. After a death the **Nest** leads to it, or past it straight back into the Area the Run began in, as often as the player tries again.
 _Avoid_: Overworld, map, world map, level select, hub
 
 ## Retired
@@ -534,3 +542,4 @@ Words of the games Plaag no longer has, and of Endless's older builds. They stay
 - **Source**, **Favoured Source**, **Transformation**: the Abomination reward prototype's words for an Abomination, a favoured one and the first to four stacks; say **Abomination**, **Lean** and **Manifest**.
 - **Upgrade**, **Combination Perk**, **Dormant Perk**: the prototype's Perks that needed a base or two parents; a **Ring** opens Perks now, and there are no pairings.
 - **Rarity**: the prototype's Common to Legendary; a Perk's colour is its **Ring**.
+- **Siege Cow**: the Perk that flung dead cows; it is **The Siege of Caffa** now.
