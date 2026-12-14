@@ -159,6 +159,7 @@ class Creature extends Node3D:
 	var order := 0
 	var hens := 0
 	var enraged := false
+	var fury := 0.0               # the rooster's outburst at his last hen, drawn down to 0
 	var mother: Creature        # a chick's
 	var chicks := 0             # a hen's, still alive
 	var scan := 0.0
@@ -1061,6 +1062,11 @@ func _fall(c: Creature) -> void:
 				bird.hens -= 1
 				if bird.hens == 0:
 					bird.enraged = true
+					# He goes up in his feathers and crows, then comes on bristling.
+					bird.fury = 0.6
+					if figures:
+						figures.puff(bird.position, 22)
+						figures.squeal(bird.position + Vector3.UP * 1.2 * bird.size, bird.size * 1.3)
 					# Infection is a percentage. Keep the fraction already lost.
 					bird.infection.gain_multiplier *= 0.5
 					bird.infection.slow_rate *= 0.5
@@ -1372,6 +1378,12 @@ func _draw(delta: float) -> void:
 				else:
 					pose = Birds.CROUCH
 					squash = Vector3(1.08, 0.84, 1.08)
+			"rooster" when c.fury > 0.0:
+				# Up off his feet, wings high, every feather on end.
+				c.fury -= delta
+				pose = Birds.H_UP if beat % 2 else Birds.H_PUFFED
+				squash = Vector3(1.2, 1.12, 1.2)
+				pos.y += 0.18 * float(beat % 2)
 			"rooster" when c.peck > 0.0:
 				pose = Birds.H_FOLD
 				squash.y = 0.78
@@ -1397,7 +1409,11 @@ func _draw(delta: float) -> void:
 			"cat":
 				pose = _cat_pose(c, phase)
 			"hen", "rooster":
-				if c.state == FLEE or c.velocity.length_squared() > 4.0:
+				if c.enraged and c.state != FLEE:
+					# Hackles up, he never settles: he stamps where he stands, bounds at you.
+					pose = Birds.H_RAGE
+					pos.y += (0.05 if c.velocity.length_squared() < 4.0 else 0.14) * float(phase / 2 % 2)
+				elif c.state == FLEE or c.velocity.length_squared() > 4.0:
 					# Half a flight: up on the stroke, down on the fold, never level.
 					var stroke := phase & 3
 					pose = Birds.HEN_BEAT[stroke]
@@ -1453,6 +1469,9 @@ func _draw(delta: float) -> void:
 			if not UiKit.reduce_motion():
 				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
 				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]
+		if c.enraged:
+			# Raging, he is drawn a quarter larger than his own size.
+			size *= 1.25
 		figures.draw(c.kind, pose, pos, c.yaw, size, tilt, squash, struck)
 	for i in range(_gone.size() - 1, -1, -1):
 		var g := _gone[i]

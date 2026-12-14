@@ -152,6 +152,8 @@ func alive() -> int:
 # ------------------------------------------------------------------ arrival
 const STONE_HALF := 0.85
 const STONE_TIME := 10.0
+## Its last moments: it sinks and breaks up, and the way is open when it is gone.
+const CRUMBLE := 0.75
 var stones: Array[Dictionary] = []
 var _dirty := false
 
@@ -185,7 +187,10 @@ func _safe(at: Vector3, blockers: Array[Dictionary]) -> bool:
 func _step_stones(delta: float) -> void:
 	for i in range(stones.size() - 1, -1, -1):
 		var stone := stones[i]
+		var was: float = stone.left
 		stone.left -= delta
+		if figures and was > CRUMBLE and stone.left <= CRUMBLE:
+			InkEffects.play(get_tree(), &"endless_collapse", stone.at, Vector3.ZERO, STONE_HALF * 2.0)
 		if stone.left <= 0.00001:
 			if stone.has("wall"):
 				stone.wall.queue_free()
@@ -741,7 +746,12 @@ func at_work(p: Person, beat: int) -> int:
 # ------------------------------------------------------------------ what is seen
 func draw() -> void:
 	for stone in stones:
-		figures.place("boulder", Transform3D(stone.turn, stone.at + Vector3.UP * 0.4))
+		# Bedded in its crack; at the last it settles into it in three drawings and is gone.
+		var keep := 1.0
+		if stone.left < CRUMBLE:
+			keep = 1.0 - (floorf((1.0 - stone.left / CRUMBLE) * 3.0) + 1.0) / 4.0
+		var turn: Basis = stone.turn
+		figures.place("boulder", Transform3D(turn * Basis.from_scale(Vector3(1.0 + 0.25 * (1.0 - keep), keep, 1.0 + 0.25 * (1.0 - keep))), stone.at + Vector3.UP * 0.4 * keep))
 	for e in engines:
 		if crowd.in_sight(e.at, 9.0):
 			_draw_engine(e)

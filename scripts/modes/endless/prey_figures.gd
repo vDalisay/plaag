@@ -24,7 +24,7 @@ const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## kind -> slots for each of its poses
-const POSES := {"pigeon": 11, "hen": 8, "chick": 4, "rooster": 9, "pig": 4, "dog": 8, "cat": 23}
+const POSES := {"pigeon": 11, "hen": 8, "chick": 4, "rooster": 10, "pig": 4, "dog": 8, "cat": 23}
 const SLOTS := {"pigeon": 40, "hen": 20, "chick": 30, "rooster": 10, "pig": 6, "dog": 6, "cat": 6}
 ## The cat's drawings, by where they start in cat_meshes.gd's ORDER.
 const CAT_SIT := 0

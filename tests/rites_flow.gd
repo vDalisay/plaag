@@ -992,6 +992,14 @@ func beasts() -> void:
 	test.check(rooster.enraged and rooster.infection.value == 30.0, "Last hen doubles remaining and maximum Health")
 	await frames(3)
 	await test.capture_frame("hatchling")
+	if "--film-check" in OS.get_cmdline_user_args():
+		# The Rooster on clear street: his outburst, then bristling and larger.
+		rooster.position = lead.position + Vector3(-6.5, 0.0, 3.0)
+		rooster.fury = 0.6
+		await frames(2)
+		await test.capture_frame("rooster_fury")
+		await frames(int(Engine.physics_ticks_per_second * 0.62))
+		await test.capture_frame("rooster_raging")
 	game.grant_perk("wyrm_hoard")
 	var sim: ColonySim = game._colony.sim
 	var pup := sim.add_rat(true, wyrm.at)
@@ -1087,6 +1095,11 @@ func beasts() -> void:
 	await frames(25)
 	test.check(game._colony.nav.is_blocked_xy(stone.x, stone.z) and siege.stones.back().has("wall"), "Stone blocks both Colony and Lead Rat")
 	await test.capture_frame("stone")
+	if "--film-check" in OS.get_cmdline_user_args():
+		# Its last moments: it settles into its crack and breaks up.
+		siege._step_stones(siege.stones.back().left - siege.CRUMBLE * 0.6)
+		await frames(3)
+		await test.capture_frame("stone_crumble")
 	siege._step_stones(10.0)
 	test.check(siege.stones.is_empty() and not game._colony.nav.is_blocked_xy(stone.x, stone.z), "Stone gone at ten seconds")
 	test.check(ride.z < -3.0 and absf(ride.x) < -ride.z * 0.5, "On a pad the Rider rides where the stick points at once")

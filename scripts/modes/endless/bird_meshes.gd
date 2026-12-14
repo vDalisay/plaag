@@ -16,7 +16,7 @@ const RED := Shrouds.RED
 ## The drawings of a pigeon or a crow.
 enum {STAND, PECK, LOOK, CROUCH, UP, LEVEL, DOWN, FOLD, GLIDE, FLARE}
 ## Those of a hen or a rooster.
-enum {H_STAND, H_PECK, H_UP, H_DOWN, H_PUFFED, H_LEVEL, H_FOLD, H_DEAD, H_KICK}
+enum {H_STAND, H_PECK, H_UP, H_DOWN, H_PUFFED, H_LEVEL, H_FOLD, H_DEAD, H_KICK, H_RAGE}
 ## One beat, in the order of the drawings. The body rises on the way down.
 const BEAT := [4, 5, 6, 7]
 const RISE := [-0.10, 0.04, 0.16, 0.06]
@@ -41,6 +41,8 @@ const MURDER_WINGS := {
 }
 const HEN_WINGS := {
 	H_KICK: [0.35, -0.24, 0.62, 0.07, 0.10, 1.10],
+	# The cock spoiling for it: wings let down off the body, tips in the dirt.
+	H_RAGE: [-0.30, 0.10, -0.70, 0.25, -0.55, 1.05],
 	2: [0.75, 0.20, 1.20, 0.45, 0.95, 0.90],
 	3: [-0.40, 0.00, -0.35, 0.00, 0.10, 1.00],
 	4: [0.45, -0.15, 0.15, 0.20, -0.35, 1.15],
@@ -231,13 +233,15 @@ static func hen(pose: int, cock: bool) -> Array:
 	var trim := Shrouds.Block.new()
 	var puffed := pose == H_PUFFED
 	var kick := pose == H_KICK
+	# The rooster whose hens are all dead: low, hackles flared, wings down, crowing.
+	var rage := pose == H_RAGE
 	var running := pose in [H_UP, H_DOWN, H_LEVEL, H_FOLD, H_KICK]
 	var coat := INK if cock else BONE
-	var fat := 0.43 if puffed else 0.33
+	var fat := 0.43 if puffed else (0.39 if rage else 0.33)
 	var low := -0.06 if pose == H_PECK else 0.0
 	# Running it leans into it, and its back comes up with the wings going down.
-	var h: float = 0.48 + {H_UP: -0.03, H_DOWN: 0.06}.get(pose, 0.0)
-	var turn := Basis(Vector3.RIGHT, -0.35 if kick else (0.16 if running else 0.0))
+	var h: float = 0.48 + {H_UP: -0.03, H_DOWN: 0.06, H_RAGE: -0.05}.get(pose, 0.0)
+	var turn := Basis(Vector3.RIGHT, -0.35 if kick else (0.16 if running else (0.24 if rage else 0.0)))
 	var body := Vector3(0, h, 0)
 	var spine := []
 	for p: Vector3 in [Vector3(0, 0.38 - low, -0.60), Vector3(0, 0.10 - low, -0.36), Vector3(0, 0.0, 0.0), Vector3(0, 0.06 + low, 0.26), Vector3(0, 0.10 + low * 2.0, 0.36)]:
@@ -253,25 +257,38 @@ static func hen(pose: int, cock: bool) -> Array:
 		neck = Vector3(0, 0.22, 0.66)
 	elif puffed:
 		neck = body + Vector3(0, 0.20, 0.56)
+	elif rage:
+		# The head down at the height of the back, thrust at what it hates.
+		neck = body + Vector3(0, 0.10, 0.66)
 	elif running:
 		# Stretched out, and thrown about by the beat.
 		neck = body + Vector3(0, 0.20 if pose in [H_DOWN, H_LEVEL] else 0.28, 0.56)
 	b.tube([body + Vector3(0, 0.08 + low, 0.26), (body + Vector3(0, 0.10, 0.3) + neck) * 0.5 + Vector3(0, 0.02, 0.06), neck], [fat * 0.72, 0.14, 0.12], coat, 7)
 	if puffed or cock:
-		# The ruff stands out all round the neck.
-		for k in 9:
-			var a := TAU * k / 9.0
+		# The ruff stands out all round the neck; in his rage a wheel of hackles,
+		# none as long as the next, flared forward round the head.
+		var n := 13 if rage else 9
+		for k in n:
+			var a := TAU * k / float(n) + (0.2 if rage else 0.0)
 			var out := Vector3(cos(a), sin(a), 0.0)
 			var from := neck.lerp(body + Vector3(0, 0.10, 0.28), 0.35) + out * 0.10
 			var wide := 0.30 if puffed else 0.17
+			var back := -0.24
+			if rage:
+				wide = 0.36 * float([1.0, 0.72, 1.18, 0.86, 1.08, 0.64, 1.24, 0.92, 0.78, 1.14, 0.70, 1.02, 0.88][k])
+				back = -0.06
 			var tone := LINEN if k % 2 == 0 else BONE
 			if cock:
-				tone = INK if k in [0, 1, 4, 6, 8] else BONE
-			b.tri(from + Vector3(-out.y, out.x, 0) * 0.09, from - Vector3(-out.y, out.x, 0) * 0.09, from + out * wide + Vector3(0, 0, -0.24), tone, neck)
+				tone = INK if k in ([0, 1, 3, 5, 6, 8, 9, 11] if rage else [0, 1, 4, 6, 8]) else BONE
+			b.tri(from + Vector3(-out.y, out.x, 0) * 0.09, from - Vector3(-out.y, out.x, 0) * 0.09, from + out * wide + Vector3(0, 0, back), tone, neck)
 	var head := neck + Vector3(0, 0.04, 0.06)
 	b.tube([head + Vector3(0, 0, -0.14), head, head + Vector3(0, -0.01, 0.13)], [0.066, 0.198 if cock else 0.177, 0.073], coat, 8)
 	var dip := Vector3(0, -0.12 if pose == H_PECK else -0.04, 0.37 if cock else 0.33)
 	trim.tube([head + Vector3(0, -0.02, 0.10), head + dip], [0.09, 0.006], BONE if cock else INK, 5)
+	if rage:
+		# The beak flung open on his crowing.
+		trim.tube([head + Vector3(0, -0.07, 0.08), head + Vector3(0, -0.21, 0.31)], [0.07, 0.005], BONE, 5)
+		trim.tube([head + Vector3(0, -0.05, 0.10), head + Vector3(0, -0.11, 0.24)], [0.045, 0.004], RED, 4)
 	for s: float in [-1.0, 1.0]:
 		trim.gem(head + Vector3(s * 0.14, 0.09, 0.05), Vector3(s, 0.6, 0.1).normalized(), 0.055, BONE if cock else INK)
 		# Broadest cut on the shoulder, two barbs beneath.
@@ -285,9 +302,11 @@ static func hen(pose: int, cock: bool) -> Array:
 		for i in 5:
 			var bend := (i - 2) * 0.167
 			var root := body + Vector3(bend * 0.27, 0.18, -0.40)
-			var high := body + Vector3(bend * 0.89, float([0.49, 0.84, 0.96, 0.71, 0.43][i]), -0.695)
-			var arc := high + Vector3(bend * 0.63, -0.046, -0.295)
-			var tip := body + Vector3(bend * 1.88, 0.44 - absf(bend), -1.34 + 0.67 * absf(bend))
+			# Raging, he cocks them up and fans them out.
+			var cocked := 1.3 if rage else 1.0
+			var high := body + Vector3(bend * 0.89 * cocked, float([0.49, 0.84, 0.96, 0.71, 0.43][i]) * cocked, -0.695)
+			var arc := high + Vector3(bend * 0.63 * cocked, -0.046, -0.295)
+			var tip := body + Vector3(bend * 1.88 * cocked, (0.44 - absf(bend)) * cocked + (0.3 if rage else 0.0), -1.34 + 0.67 * absf(bend))
 			b.tube([root, root.lerp(high, 0.48), high, arc, arc.lerp(tip, 0.42) + Vector3.FORWARD * 0.09, tip], [0.07, 0.115, 0.10, 0.072, 0.051, 0.004], INK, 6)
 			if i in [1, 2, 4]:
 				trim.tri(high + Vector3(-0.055, 0.095, 0.06), high + Vector3(0.033, 0.11, -0.035), arc + Vector3(0, 0.08, -0.04), BONE, body)
@@ -300,7 +319,7 @@ static func hen(pose: int, cock: bool) -> Array:
 	var wattle := head + Vector3(0.04, -0.12, 0.115)
 	trim.tube([wattle, wattle + Vector3(0.01, -0.075, 0.056) * crest, wattle + Vector3(0, -0.205, 0.07) * crest], [0.042, 0.102 * crest, 0.014], RED, 6)
 	for s: float in [-1.0, 1.0]:
-		if running or puffed:
+		if running or puffed or rage:
 			var shoulder := body + turn * Vector3(s * fat * 0.62, 0.14, 0.14)
 			_wing(b, trim, shoulder, turn, s, HEN_WINGS[pose], 0.34, 0.52, 0.42, coat, INK, INK)
 		else:
@@ -312,7 +331,7 @@ static func hen(pose: int, cock: bool) -> Array:
 			for j in 3:
 				trim.tube([claw, claw + Vector3((j - 1) * 0.12, 0.075, 0.145), claw + Vector3((j - 1) * 0.18, -0.07, 0.22)], [0.039, 0.03, 0.004], BONE, 4)
 			continue
-		var stride: float = {H_UP: 0.20, H_LEVEL: 0.06, H_DOWN: -0.20, H_FOLD: -0.06}.get(pose, 0.0) * s
+		var stride: float = {H_UP: 0.20, H_LEVEL: 0.06, H_DOWN: -0.20, H_FOLD: -0.06, H_RAGE: 0.14}.get(pose, 0.0) * s
 		trim.tube([Vector3(s * 0.10, h - 0.14, 0.02), Vector3(s * 0.11, 0.02 + maxf(0.0, stride) * 0.4, 0.04 + stride)], [0.035, 0.03], FUR, 4)
 		var toe := Vector3(s * 0.11, 0.03 + maxf(0.0, stride) * 0.4, 0.04 + stride)
 		for j in 3:
