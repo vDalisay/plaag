@@ -22,7 +22,6 @@ func run(probe: Node, course: String) -> void:
 	game.rites.paused = true
 	game.church.next = game.church.HOURS.size()
 	game._spawner.set_physics_process(false)
-	game.escort_at = INF
 	print("STREET_BASE adult_hp=", colony.rat_health, " pup_hp=", colony.pup_health, " meal=", colony.feed_time, " maturity=", colony.pup_maturity)
 	if not (colony.rat_health == 2.0 and colony.pup_health == 1.0 and colony.feed_time == 0.75 and colony.pup_maturity == 7.5):
 		errors += 1

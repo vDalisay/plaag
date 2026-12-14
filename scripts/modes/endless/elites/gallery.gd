@@ -57,7 +57,6 @@ func _run() -> void:
 	game._rat.bot_mode = false
 	game.next_hand = INF
 	game.quiet_until = INF
-	game.escort_at = INF
 	game.rites.paused = true
 	game.rites._next = INF
 	game._spawner.set_physics_process(false)

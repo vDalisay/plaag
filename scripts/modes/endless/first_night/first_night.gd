@@ -204,7 +204,6 @@ func _quiet() -> void:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 	game.rites.paused = true
 	game.next_hand = INF
-	game.escort_at = INF
 
 
 ## The inks the Gatewarden's lantern warms the page in.

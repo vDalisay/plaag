@@ -719,7 +719,6 @@ func _debug_boss_bar_film() -> void:
 	scene.rites.paused = true
 	scene.church.next = scene.church.HOURS.size()
 	scene._spawner._next_hunt = INF
-	scene.escort_at = INF
 	var ok := true
 	var frames := 0
 	var notes := PackedStringArray()

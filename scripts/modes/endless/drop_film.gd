@@ -35,7 +35,6 @@ func _process(_delta: float) -> void:
 	game.rites.paused = true
 	game.church.next = game.church.HOURS.size()
 	game._spawner._next_hunt = INF
-	game.escort_at = INF
 	game.finds.grace = 0.0
 	if _hint == null:
 		_hint = get_tree().root.find_child("SurgeHint", true, false) as Control
