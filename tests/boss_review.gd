@@ -116,7 +116,20 @@ func run(flow: Node) -> void:
 	b.turns_to_barrage = 0
 	if b._try_barrage(lead):
 		var rush = b.barrage
-		rush.step(b, lead, rush.length - 0.6)
+		var ran := 0.0
+		if film:
+			# Mid-dash, coming on at speed: what he leaves in the street behind him.
+			var mid: float = rush.lane.DRAW + rush.lane.RUN * 0.8
+			for k in 8:
+				rush.step(b, lead, mid / 8.0)
+				b._physics_process(0.0)
+			ran = mid
+			cam.least_view = 22
+			cam.snap()
+			await frames(2)
+			await shot("executioner_dash")
+			cam.least_view = 13
+		rush.step(b, lead, rush.length - 0.6 - ran)
 		var stop := b.position
 		f.check(not rush.lane and rush.waves[0].zones[0].arc_half > 1.4, "Dash ends in a separate wide tell")
 		if film:

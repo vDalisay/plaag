@@ -72,14 +72,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst", &"embers",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst", &"embers", &"furrow",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"embers": 8.0,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"embers": 8.0, &"furrow": 2.4,
 }
 
 var v: Node3D
@@ -205,6 +205,20 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
 		&"flame": _flame(pos, scale)
+		&"furrow":
+			# The furrow the Executioner's axe tears behind his dash (charge_lane.gd),
+			# `scale` one stride's length and `extra` its half width: it lies two and a
+			# half seconds, and the cobbles it bit leap out to either side.
+			var half_width := extra if extra > 0.0 else 0.9
+			var long := maxf(1.0, scale * 0.6)
+			areas.add(A.FURROW, pos, long, 2.6, PALE, flat, half_width / long)
+			var across := Vector3.UP.cross(flat).normalized()
+			for i in _n(3):
+				var side := -1.0 if i % 2 == 0 else 1.0
+				var out := across * side
+				_se(pos + flat * randf_range(-0.5, 0.5) * scale + out * half_width * 0.4 + Vector3.UP * 0.1,
+						out * randf_range(1.6, 3.6) + flat * randf_range(0.5, 2.5) + Vector3.UP * randf_range(1.5, 3.2),
+						Vector3(0.10, 0.10, 0.17) * randf_range(0.7, 1.5), 0.5, C.DROP, INK if i % 3 else PALE, 11.0, 0.4, out)
 		&"embers":
 			# Embers (bone_wyrm.gd): the gout's line left burning, `scale` its length
 			# and `extra` its width, for three seconds.

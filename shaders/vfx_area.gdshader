@@ -611,6 +611,71 @@ void embers(inout vec4 page, vec2 p, float aa, float t) {
 	}
 }
 
+// Endless: the furrow the Executioner's dragged axe tears down the street as he
+// dashes (charge_lane.gd), along `dir`; `half_arc` its half width over its half
+// length. One piece a stride, so the pieces' ragged ends run into one broken gouge.
+// Its lips are cut where the cobbles heaved, broken, oftener on the lit side;
+// the cobbles it threw lie beside it, and at the last it crumbles away.
+float furrow_wide(float y, float w) {
+	return w * 0.40 * (0.50 + 0.85 * ink_noise(vec2(y * 0.9, seed * 7.0)));
+}
+
+float furrow_mid(float y, float w) {
+	return 0.12 * w * sin(y * 0.7 + seed * 9.0);
+}
+
+void furrow(inout vec4 page, vec2 p, float aa, float t) {
+	float m = 1.0 / radius;
+	float w = half_arc;
+	float y = p.y * radius;
+	float gone = smoothstep(0.62, 1.0, t);
+	float bite = 0.24 * w * (ink_noise(vec2(y * 3.7, p.x * radius * 2.9 + seed * 5.0)) - 0.5);
+	float ends = abs(p.y) - 1.0 + 0.55 * m * ink_noise(vec2(p.x * radius * 2.1, seed * 3.0));
+	float holes = ink_noise(p * radius * 1.3 + seed * 13.0);
+	float gouge = max(max(abs(p.x - furrow_mid(y, w)) - furrow_wide(y, w) - bite, ends), (holes - 0.80 + 0.62 * gone) * 2.0 * w);
+	lay(page, black_ink.rgb, inside(gouge, aa * 1.5));
+	// Five to the metre along it: a lip cut in the gouge's edge, a cobble thrown.
+	float n = max(4.0, floor(radius * 2.0 * 2.5));
+	float here = floor((p.y + 1.0) * 0.5 * n);
+	for (int j = -1; j <= 1; j++) {
+		float i = here + float(j);
+		if (i < 0.0 || i >= n) {
+			continue;
+		}
+		float h = ink_hash21(vec2(i, seed * 11.0));
+		float h2 = ink_hash21(vec2(seed * 3.0, i * 1.7));
+		float h3 = ink_hash21(vec2(i * 2.3 + seed, 5.0));
+		float yc = ((i + 0.5) / n) * 2.0 - 1.0;
+		float wy = furrow_wide(yc * radius, w);
+		float xm = furrow_mid(yc * radius, w);
+		if (h > 0.18) {
+			float side = h2 < 0.68 ? -1.0 : 1.0;
+			float long = (0.35 + 0.75 * h3) * m * (side < 0.0 ? 1.0 : 0.6);
+			float fat = (0.07 + 0.06 * h) * m;
+			vec2 root = vec2(xm + side * (wy - fat * 0.9), yc - long * 0.5);
+			vec2 dir = normalize(vec2(-side * 0.05 * (h - 0.3), 1.0));
+			float lip = thorn(p - root, dir, 0.0, long, fat, side * (h2 - 0.5) * long * 0.25, 1.0, 2.0);
+			lay(page, bone_ink.rgb, inside(max(lip, (holes - 0.80 + 0.62 * gone) * 2.0 * w), aa));
+		}
+		if (h3 > 0.52 && fract(h3 * 31.0) > gone) {
+			// A lump of street, none the size of the next, lit on the furrow's lit side.
+			float side = fract(h * 17.0) < 0.5 ? -1.0 : 1.0;
+			float big = (0.06 + 0.13 * fract(h2 * 23.0)) * m;
+			vec2 at = vec2(xm + side * (wy + big + (0.1 + 0.9 * fract(h * 7.0)) * 0.30 * w), yc + (h2 - 0.5) * 1.6 / n);
+			float turn = h * 6.28;
+			mat2 r = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
+			vec2 e = vec2(big, big * (0.55 + 0.45 * h3));
+			vec2 q = r * (p - at);
+			vec2 ql = r * (p - at - vec2(0.45 * big, 0.0));
+			float lump = 0.40 * big * (ink_noise(q * radius * 6.0 + i * 3.1) - 0.5);
+			float cob = (length(q / e) - 1.0) * e.y + lump;
+			float lit = (length(ql / e) - 1.0) * e.y + lump;
+			lay(page, black_ink.rgb, inside(cob, aa));
+			lay(page, bone_ink.rgb, inside(max(cob + 0.03 * m, -lit), aa));
+		}
+	}
+}
+
 void maul(inout vec4 page, vec2 p, float a, float aa, float t) {
 	float hard = clamp(half_arc / (PI * 0.5), 0.0, 1.0);
 	int pose = int(clamp(floor(t * 4.5 + 0.25) - 1.0, 0.0, 3.0));
@@ -791,6 +856,7 @@ void fragment() {
 	else if (k == 21) { cleave(page, p, aa, along); }
 	else if (k == 22) { fangs(page, p, aa, along); }
 	else if (k == 23) { embers(page, p, aa, along); }
+	else if (k == 24) { furrow(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.

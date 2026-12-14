@@ -60,10 +60,17 @@ class Trail:
 		if not passed and (along >= (lead.global_position - first).dot(ahead) or at.is_equal_approx(last)):
 			passed = true
 			Impact.shake(lead, at, kick)
+		var across := ahead.cross(Vector3.UP).normalized()
 		while footfall < 14 and footfall * stride < along:
 			var foot := first + ahead * footfall * stride
-			vfx.areas.add(Areas.Kind.FISSURE, foot, width * 0.84, 1.45, Areas.BONE, ahead)
-			vfx.burst(&"giant_land", foot, ahead, width)
+			# His feet fall to either side of the furrow the axe drags, no two as heavy.
+			var side := across * (0.42 if footfall % 2 == 0 else -0.42) * width
+			var heavy := 0.55 + 0.45 * absf(sin(footfall * 2.3 + 0.7))
+			vfx.areas.add(Areas.Kind.FISSURE, foot + side, width * 0.56 * heavy, 1.45, Areas.BONE, ahead)
+			if footfall % 2 == 0 or heavy > 0.85:
+				vfx.burst(&"giant_land", foot + side, ahead, width * heavy * 0.8)
+			if footfall > 0:
+				vfx.burst(&"furrow", foot - ahead * stride * 0.5, ahead, stride, width * 0.5)
 			footfall += 1
 
 
