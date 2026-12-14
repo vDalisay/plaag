@@ -120,10 +120,14 @@ func wrath() -> void:
 			test.check(game.patrons == [patron, gods[2]], "The next blue Perk swore a new oath after the Rat Altar")
 		var effect: String = game.perks[kit[0]].effects.keys()[0]
 		var took: float = game.director.elapsed
-		# Ten Wraths back to back: no other arrival stands in line here (the 60 s gap
-		# is boss_timeline's), so each keeps its own 20 s and the Run does not age.
-		game.arrivals.last = -game.arrivals.GAP
-		var due := took + 20.0
+		# Ten Wraths back to back. An oath takes the next Elite minute (area_clock.gd):
+		# each here is the first minute of a fresh Area clock, a second away, with no
+		# other arrival in line (the 60 s gap is boss_timeline's).
+		var minute: float = game.arrivals.Clock.ELITES[0]
+		game.arrivals.slot = 0
+		game.arrivals.last = took - game.arrivals.GAP
+		game.director.area_started_at = took - (minute - 1.0)
+		var due := took + 1.0
 		var chance: float = game.sources.wrath_chance(game.perks[bait])
 		for attempt in 1024:
 			game.draft_dice.state = dice.state
@@ -131,15 +135,13 @@ func wrath() -> void:
 				break
 		game.grant_perk(bait)
 		test.check(game.wrath == [patron] and form in game.forms and game.effects.amount(effect) > 0, patron + " in Wrath, still fighting for the Colony")
-		if i or "--film-check" in OS.get_cmdline_user_args():
-			game.director.elapsed = due - 0.5
 		for tick in 1320:
 			if game.wrath_boss:
 				break
 			await frames(1)
 		var boss: Node = game.wrath_boss
 		var wait: float = game.director.elapsed - took
-		test.check(boss != null and boss.kind == form and wait >= 20.0 and absf(game.director.elapsed - due) < 0.2 and form not in game.forms and game.effects.amount(effect) == 0, patron + " turns, Perks sleep")
+		test.check(boss != null and boss.kind == form and wait >= 0.95 and absf(game.director.elapsed - due) < 0.2 and form not in game.forms and game.effects.amount(effect) == 0, patron + " turns at its Elite minute, Perks sleep")
 		if not boss:
 			return
 		var tell := 1.06 if form in ["great_crow", "great_bubo"] else 0.42
