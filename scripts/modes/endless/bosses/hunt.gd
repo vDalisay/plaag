@@ -12,6 +12,12 @@ const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 ## What the Hourglass never holds: his coming, his fall.
 const UNHELD := ["walk_in", "entrance", "death"]
+const TURN_RATE := 3.1
+const RESUME_GAP := 1.0
+var _goal := Vector3.INF
+var _planted := false
+var _stride := 0.0
+var _stride_until := 0.0
 @export var kind := "catcher"
 signal presented
 var raid := preload("res://scripts/modes/endless/bosses/ward.gd").new()
@@ -62,7 +68,7 @@ func is_exposed() -> bool:
 
 func _build() -> void:
 	colony = get_tree().get_first_node_in_group("colony") as Colony
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" or "--steady" in OS.get_cmdline_user_args():
 		figure = Figure.new()
 		_visual.add_child(figure)
 		figure.setup(kind, has_meta("journeyman"))
@@ -105,16 +111,13 @@ func _physics_process(delta: float) -> void:
 			aim(lead.global_position)
 			infection.ward_left = duration
 			presented.emit()
-		defence.step(delta, colony, global_position, lead.global_position, attack_reach())
+		defence.step(delta, colony, global_position, lead.global_position, attack_reach(), true)
 		during(delta, lead)
 		if barrage:
 			barrage.step(self, lead, delta)
 		if action == "walk" or walks_in_action():
 			if defence.knot.is_finite() and action == "walk":
-				if flat_dist(global_position, defence.knot) > 1.4:
-					approach(defence.knot, walk_speed, delta)
-				else:
-					velocity = Vector3.ZERO
+				approach(defence.knot, walk_speed, delta)
 			else:
 				travel(delta, lead)
 		elif action == "entrance" and flat_dist(global_position, lead.global_position) > 10:
@@ -151,7 +154,20 @@ func _physics_process(delta: float) -> void:
 					phase = 1.0 - remaining / Barrage.SLASH_WARN
 		elif action == "barrage_rest":
 			pose = Barrage.TURNS[kind][2]
-		figure.pose(global_position, heading, age, pose, phase, clampf(velocity.length() / 3.0, 0.0, 1.0))
+		figure.pose(global_position, heading, age, pose, phase, _walk_stride())
+
+
+func _walk_stride() -> float:
+	var pace := clampf(velocity.length() / 3.0, 0.0, 1.0)
+	if action != "walk":
+		return pace
+	# Start the hold on the drawing that actually shows the new gait.
+	if floori(age * 12.0) == figure._frame or age < _stride_until:
+		return _stride
+	if (pace > 0.12) != (_stride > 0.12):
+		_stride_until = age + 0.5
+	_stride = pace if pace > 0.12 else 0.0
+	return _stride
 
 
 func attack_reach() -> float:
@@ -196,6 +212,10 @@ func held() -> bool:
 func enter(pose: String, seconds: float, exposed := false, keep_zone := false) -> void:
 	if not keep_zone:
 		clear_zone()
+	if pose == "walk" and action != "walk":
+		_goal = Vector3.INF
+		_stride_until = 0.0
+		_stride = 0.0
 	action = pose
 	duration = seconds
 	remaining = seconds
@@ -221,27 +241,38 @@ func raid_resume() -> void:
 
 
 func travel(delta: float, lead: Node3D) -> void:
-	if flat_dist(global_position, lead.global_position) > 1.4:
-		approach(lead.global_position, walk_speed, delta)
-	else:
-		velocity = Vector3.ZERO
+	approach(lead.global_position, walk_speed, delta)
 
 
 func walks_in_action() -> bool:
 	return false
 
 
-## Seconds a hunter spends spent after his barrage beyond the street's own.
+## Seconds more a hunter rests after his barrage (the Executioner fights his axe out).
 func barrage_rest_extra() -> float:
 	return 0.0
 
 
-func approach(at: Vector3, speed: float, delta: float) -> void:
+func approach(at: Vector3, speed: float, delta: float, stop := 1.4) -> void:
+	# Only the feet follow an eased point. Range checks and aim use the
+	# current target, even on the first step of a turn.
+	if action == "walk":
+		_goal = _goal.lerp(at, 1.0 - exp(-7.0 * delta)) if _goal.is_finite() else at
+		var distance := flat_dist(global_position, at)
+		_planted = stop > 0.0 and distance <= stop + (RESUME_GAP if _planted else 0.0)
+		if _planted:
+			velocity = Vector3.ZERO
+			return
+		at = _goal
 	var dir := flat(at - global_position).normalized()
 	if dir.length_squared() < 0.01:
+		velocity = Vector3.ZERO
 		return
-	heading = dir
-	walk(dir, speed, delta)
+	if action == "walk_in" and age <= delta:
+		heading = dir
+	var angle := heading.signed_angle_to(dir, Vector3.UP)
+	heading = heading.rotated(Vector3.UP, clampf(angle, -TURN_RATE * delta, TURN_RATE * delta)).normalized()
+	walk(heading, speed * maxf(0.25, heading.dot(dir)), delta)
 
 
 func aim(at: Vector3) -> void:

@@ -50,6 +50,7 @@ var _action := ""
 var _since := 0.0
 var _yaw := NAN
 var _side := 1.0
+var _side_until := 0.0
 var _flash := false
 ## Whose hits flash him white (his hunter's meter, set by hunt.gd).
 var infection: InfectionComponent
@@ -142,8 +143,13 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	# He turns by drawings, and shows the page his face when he has no mark.
 	# Never his back but in a stroke: whoever he hunts up the page, he is cut from the side of it.
 	var away := absf(want)
-	if away < 2.5:
-		_side = signf(want) if want != 0.0 else _side
+	if away < 2.5 and want * _side < 0.0:
+		if action in ["walk", "walk_in"] and not aimed and (clock < _side_until or away < 0.1):
+			want = 0.0
+			away = 0.0
+		else:
+			_side = signf(want)
+			_side_until = clock + 0.5
 	if away > TURNED and not aimed:
 		want = _side * remap(away, TURNED, PI, TURNED, float(FAR[kind]))
 	want *= keeps

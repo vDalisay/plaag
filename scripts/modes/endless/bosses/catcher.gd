@@ -103,11 +103,7 @@ func attack_reach() -> float:
 
 func travel(delta: float, lead: Node3D) -> void:
 	var d := flat_dist(global_position, lead.global_position)
-	if d > 2.8:
-		approach(lead.global_position, 5.5 if d > 11 else walk_speed + lost * 0.8, delta)
-	else:
-		var step := heading.cross(Vector3.UP) * sin(age * 0.8)
-		approach(global_position + step, walk_speed * 0.55, delta)
+	approach(lead.global_position, 5.5 if d > 11 else walk_speed + lost * 0.8, delta, 2.8)
 
 
 func during(delta: float, _lead: Node3D) -> void:
