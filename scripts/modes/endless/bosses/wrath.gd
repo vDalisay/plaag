@@ -234,7 +234,7 @@ func show_form(delta: float) -> void:
 				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT)
 			elif action == "rest" and duration - remaining < Wyrm.ROAR / 12.0:
 				pose = "roar"
-			Beasts.wyrm(arms.figures, arms.wyrm.stage, pose, position, heading)
+			Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, position, heading, 1.0, age * 3.0)
 		"rider":
 			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
 			if action == "warn" or (action == "rest" and duration - remaining < Rider.REAR):

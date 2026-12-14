@@ -22,14 +22,28 @@ static func clear_cache() -> void:
 	_meshes.clear()
 
 
-static func wyrm(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3, size := 1.0) -> void:
-	var key := Wyrm.key(stage, pose)
-	if not f.pools.has(key):
-		if not _meshes.has(key):
-			_meshes[key] = Wyrm.wyrm(f, stage, Wyrm.POSES[pose])
-			_above_marks(_meshes[key])
-		f.add_pool(key, _meshes[key], 1)
-	f.place(key, Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)).scaled(Vector3.ONE * size), at))
+## The Wyrm in its pieces along `spine` (wyrm_meshes.gd lay()): each bone on its
+## pivot, turned toward the one before; the skull looks along `heading`.
+static func wyrm(f: Node, stage: int, pose: String, flying: bool, spine: Array[Vector3], heading: Vector3, size := 1.0) -> void:
+	for i in Wyrm.BONES:
+		var v := Wyrm.variant(stage, i, pose, flying)
+		var key := Wyrm.piece_key(stage, i, v)
+		if not f.pools.has(key):
+			if not _meshes.has(key):
+				_meshes[key] = Wyrm.piece(f, stage, i, v)
+				_above_marks(_meshes[key])
+			f.add_pool(key, _meshes[key], 2)
+		var ahead := heading if i == 0 else spine[i] - spine[i + 1]
+		f.place(key, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)).scaled(Vector3.ONE * size), spine[i]))
+
+
+## The Wyrm going straight along `heading` from `at` (Wrath, the drawings' sheet),
+## its wave run on by `travel` metres.
+static func wyrm_line(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3, size := 1.0, travel := 0.0) -> void:
+	var turn := Basis(Vector3.UP, atan2(heading.x, heading.z))
+	var flying := pose.begins_with("fly")
+	var line := func(d: float) -> Transform3D: return Transform3D(turn, at - heading * d)
+	wyrm(f, stage, pose, flying, Wyrm.lay(line, size, travel, stage, flying), heading, size)
 
 
 static func gout(f: Node, at: Vector3, heading: Vector3, reach: float, wide: bool, frame: int, frames: int) -> void:

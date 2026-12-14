@@ -26,6 +26,10 @@ const LENGTH := 7.0
 const BONES := 17
 ## The skull is cut this much larger than the spine it ends: it is the beast.
 const HEAD := 1.5
+## The bones that carry the legs (shoulders, hips) and the wings.
+const LEG_BONES := [3, 11]
+const WING_BONE := 3
+const BREATH := ["gather", "gape", "roar"]
 ## Its drawings: crawl 0-3, the breath (gather, gape, roar), the flight 0-3.
 const POSES := {
 	"crawl0": {"phase": 0.0}, "crawl1": {"phase": 0.25}, "crawl2": {"phase": 0.5}, "crawl3": {"phase": 0.75},
@@ -40,20 +44,88 @@ static func key(stage: int, pose: String) -> String:
 	return "wyrm%d_%s" % [stage, pose]
 
 
-## One drawing of the Wyrm at a stage.
+## One drawing of the whole Wyrm at a stage, its spine waved in place (the
+## drawings' sheets; the street lays it in pieces).
 static func wyrm(figures: Node, stage: int, pose: Dictionary) -> ArrayMesh:
+	return _cut(figures, stage, pose, pose.has("fly"), -1)
+
+
+## The Wyrm in pieces, so its spine follows the path its skull takes
+## (bone_wyrm.gd trail_at): piece 0 is the skull and the neck's bone, each other
+## piece one bone with its ribs, its legs, its wings. A piece is cut about its
+## pivot, the front of its bone over the street, +Z ahead along the spine;
+## whoever lays it puts the pivot `pivot(i)` metres behind the skull at size one
+## (lay()) and turns it toward the pivot before.
+static func piece(figures: Node, stage: int, i: int, variant: String) -> ArrayMesh:
+	return _cut(figures, stage, POSES[variant.trim_prefix("air_")], variant.begins_with("air_"), i)
+
+
+static func piece_key(stage: int, i: int, variant: String) -> String:
+	return "wyrm%d_%02d_%s" % [stage, i, variant]
+
+
+## Which drawing piece `i` needs in a pose: the bones are alike crawling; the
+## skull breathes, the legs step and the wings beat. "air_" while it flies.
+static func variant(stage: int, i: int, pose: String, flying: bool) -> String:
+	var name := "crawl0"
+	if i == 0:
+		name = pose if pose in BREATH else "crawl0"
+	elif flying and i == WING_BONE:
+		name = pose if pose.begins_with("fly") else "fly1"
+	elif not flying and stage >= LEGS and i in LEG_BONES and pose.begins_with("crawl"):
+		name = pose
+	return ("air_" if flying else "") + name
+
+
+static func pivot(i: int) -> float:
+	return i * LENGTH / BONES
+
+
+## The wave that runs down the Wyrm as it goes, as (wavelength, height) in shares
+## of its length: slithering it bends hard, on legs it walks low and stiff like a
+## lizard, flying it glides in long S-curves.
+static func wave(stage: int, flying: bool) -> Vector2:
+	if flying:
+		return Vector2(1.3, 0.035)
+	if stage >= LEGS:
+		return Vector2(1.15, 0.04)
+	return Vector2(0.75, 0.085)
+
+
+## The pieces' pivots, BONES + 1 of them down to the tail's tip: `sample` gives
+## the trail's place and turn `d` metres behind the skull. The wave is laid across
+## it fixed to the street: each stone the Wyrm passes keeps its place in the wave,
+## so the body slides through its S as a snake's does, and lies still in it when
+## the Wyrm stops. The skull rides the trail itself; its breath goes where it looks.
+static func lay(sample: Callable, size: float, travel: float, stage: int, flying: bool) -> Array[Vector3]:
+	var body := LENGTH * size
+	var w := wave(stage, flying)
+	var pts: Array[Vector3] = []
+	for i in BONES + 1:
+		var d := pivot(i) * size
+		var t := i / float(BONES)
+		var xf: Transform3D = sample.call(d)
+		var high := w.y * body * minf(1.0, t * 3.0) * (0.8 + 0.4 * t)
+		pts.append(xf.origin + xf.basis.x * high * sin(TAU * (travel - d) / (w.x * body)))
+	return pts
+
+
+## The Wyrm, or its piece `only` of it (-1 the whole). Every bone's dice are thrown
+## either way, so a piece is cut as it is in the whole drawing.
+static func _cut(figures: Node, stage: int, pose: Dictionary, flying: bool, only: int) -> ArrayMesh:
 	var k := Knife.new()
+	var pick := func(i: int) -> Knife: return k if only < 0 or i == only else null
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 1347
-	var flying := pose.has("fly")
-	var spine := _spine(pose, flying)
-	_vertebrae(k, spine, dice)
-	_skull(k, spine, pose)
+	var spine := _spine(pose, flying) if only < 0 else _line(pose, flying, only)
+	_vertebrae(pick, spine, dice)
+	if only <= 0:
+		_skull(k, spine, pose)
 	if stage >= RIBS:
-		_ribs(k, spine, dice)
+		_ribs(pick, spine, dice, flying)
 	if stage >= LEGS:
-		_legs(k, spine, pose, flying)
-	if stage >= WINGS or flying:
+		_legs(pick, spine, pose, flying)
+	if (stage >= WINGS or flying) and (only < 0 or only == WING_BONE):
 		_wings(k, spine, pose, flying)
 	var bone: ShaderMaterial = figures.ink(Color.WHITE, INK, RIM * 0.45)
 	bone.set_shader_parameter("flat_tones", true)
@@ -83,11 +155,41 @@ static func _spine(pose: Dictionary, flying: bool) -> Array[Vector3]:
 	return pts
 
 
+## The spine laid straight down the street with piece `only`'s pivot on the
+## origin: the trail bends it. The breath's reel moves only the skull's piece.
+## Flying, it hangs from its lift (bone_wyrm.gd LIFT), the tail lowest.
+static func _line(pose: Dictionary, flying: bool, only: int) -> Array[Vector3]:
+	var reel: float = pose.get("reel", 0.0) if only == 0 else 0.0
+	var pts: Array[Vector3] = []
+	for i in BONES + 1:
+		var t := i / float(BONES)
+		var z := pivot(only) - pivot(i) + reel * (1.0 - t) * 0.8
+		var y := 0.62 - 0.40 * t + 0.42 * (1.0 - t) * (1.0 - t) * (1.0 - t)
+		if flying:
+			y = sin(TAU * t * 0.8) * 0.45 * t - 1.2 * t * t
+		pts.append(Vector3(0.0, y, z))
+	return pts
+
+
+## The bone of the spine nearest a point on the street.
+static func _bone_at(spine: Array[Vector3], at: Vector3) -> int:
+	var best := 0
+	var near := INF
+	for i in BONES:
+		var mid := (spine[i] + spine[i + 1]) * 0.5
+		var far := Vector2(mid.x - at.x, mid.z - at.z).length_squared()
+		if far < near:
+			near = far
+			best = i
+	return best
+
+
 ## Each bone of the spine: a thick body, a blade standing up and back over it,
 ## two side spikes. The blades are tallest over the shoulders and not all of them
 ## catch the light; the tail's last bone is a bone spike.
-static func _vertebrae(k: Knife, spine: Array[Vector3], dice: RandomNumberGenerator) -> void:
+static func _vertebrae(pick: Callable, spine: Array[Vector3], dice: RandomNumberGenerator) -> void:
 	for i in BONES:
+		var k: Knife = pick.call(i)
 		var a: Vector3 = spine[i]
 		var b: Vector3 = spine[i + 1]
 		var t := i / float(BONES)
@@ -98,23 +200,27 @@ static func _vertebrae(k: Knife, spine: Array[Vector3], dice: RandomNumberGenera
 		var p0 := a.lerp(b, 0.08)
 		var p1 := a.lerp(b, 0.88)
 		if i == BONES - 1:
-			k.pale.tube([p0, p0.lerp(b, 0.5) + Vector3.UP * 0.04, b + along * 0.55], [thick * 1.2, thick * 0.75, 0.0], BONE, 5)
+			if k:
+				k.pale.tube([p0, p0.lerp(b, 0.5) + Vector3.UP * 0.04, b + along * 0.55], [thick * 1.2, thick * 0.75, 0.0], BONE, 5)
 			continue
-		k.dark.tube([p0, p0.lerp(p1, 0.5) + Vector3.UP * thick * 0.15, p1], [thick * 0.8, thick, thick * 0.8], INK, 8)
+		if k:
+			k.dark.tube([p0, p0.lerp(p1, 0.5) + Vector3.UP * thick * 0.15, p1], [thick * 0.8, thick, thick * 0.8], INK, 8)
 		var tall := (0.30 + 0.72 * sin(PI * clampf(t * 1.8 + 0.06, 0.0, 1.0))) * (0.78 + 0.38 * dice.randf())
 		if t > 0.5:
 			tall *= lerpf(1.0, 0.2, (t - 0.5) / 0.5)
 		var root := a.lerp(b, 0.45) + Vector3.UP * thick * 0.6
 		var tip := root + (Vector3.UP * 0.85 - along * 0.6 + side * (dice.randf() - 0.5) * 0.3).normalized() * tall
-		k.dark.tube([root - along * thick * 0.7, root.lerp(tip, 0.4) - along * thick * 0.15, tip], [thick * 0.95, thick * 0.5, 0.0], INK, 5)
+		if k:
+			k.dark.tube([root - along * thick * 0.7, root.lerp(tip, 0.4) - along * thick * 0.15, tip], [thick * 0.95, thick * 0.5, 0.0], INK, 5)
 		# Its lit front edge, on most.
-		if tall > 0.24 and i % 4 != 2:
+		if k and tall > 0.24 and i % 4 != 2:
 			k.sliver(root + Vector3.UP * thick * 0.35 + along * thick * 0.3, tip - (tip - root) * 0.14, 0.05 + 0.07 * tall, (Vector3.UP + along).normalized(), BONE)
 		if t < 0.7:
 			for s: float in [-1.0, 1.0]:
 				var long := (0.26 + 0.22 * dice.randf()) * (1.0 - t) * (1.3 if s > 0.0 else 0.85)
 				var at := a.lerp(b, 0.5) + side * s * thick * 0.6
-				k.dark.tube([at, a.lerp(b, 0.62) + side * s * (thick + long) - Vector3.UP * 0.06], [thick * 0.45, 0.0], INK, 4)
+				if k:
+					k.dark.tube([at, a.lerp(b, 0.62) + side * s * (thick + long) - Vector3.UP * 0.06], [thick * 0.45, 0.0], INK, 4)
 
 
 ## The skull: long, horned, the snout a black tongue lying in a lower jaw wider
@@ -206,11 +312,12 @@ static func _skull(k: Knife, spine: Array[Vector3], pose: Dictionary) -> void:
 
 ## Ribs: thick hoops out of the chest's bones, arching out and down to the street
 ## and curling under, longest behind the shoulders. Inside them the fire.
-static func _ribs(k: Knife, spine: Array[Vector3], dice: RandomNumberGenerator) -> void:
+static func _ribs(pick: Callable, spine: Array[Vector3], dice: RandomNumberGenerator, flying: bool) -> void:
 	var first := 2
 	var last := 9
 	# Seven pairs, not evenly spaced; the near fifth is snapped short.
 	for i: int in [2, 3, 4, 5, 6, 8, 9]:
+		var k: Knife = pick.call(i)
 		var a: Vector3 = spine[i]
 		var b: Vector3 = spine[i + 1]
 		var along := (b - a).normalized()
@@ -220,17 +327,24 @@ static func _ribs(k: Knife, spine: Array[Vector3], dice: RandomNumberGenerator) 
 		for s: float in [-1.0, 1.0]:
 			var root := a.lerp(b, 0.5) + side * s * 0.14
 			if i == 5 and s > 0.0:
+				if not k:
+					continue
 				var stub := root + side * s * reach * 0.5 + Vector3.UP * 0.16 - along * 0.1
 				k.dark.tube([root, root.lerp(stub, 0.5) + Vector3.UP * 0.06, stub], [0.115, 0.09, 0.05], INK, 6)
 				k.pale.tube([stub, stub + (side * s * 0.6 + Vector3.DOWN * 0.4).normalized() * 0.18], [0.05, 0.0], BONE, 4)
 				continue
 			var out := root + side * s * reach * 0.75 + Vector3.UP * 0.20 - along * 0.15
-			var low := root + side * s * reach + Vector3.DOWN * (root.y - 0.08) - along * 0.32
+			# Down to the street; flying, they hang under the spine.
+			var floor_y := root.y - 0.55 if flying else 0.08
+			var low := root + side * s * reach + Vector3.DOWN * (root.y - floor_y) - along * 0.32
 			var curl := low - side * s * reach * 0.30 - along * 0.05 + Vector3.UP * 0.03
-			k.dark.tube(Knife.curve([root, out, low, curl], 3), Knife.taper(0.115, 0.035, 10, 0.02), INK, 6)
+			if k:
+				k.dark.tube(Knife.curve([root, out, low, curl], 3), Knife.taper(0.115, 0.035, 10, 0.02), INK, 6)
 			# Not every rib catches the light, and never two neighbours alike.
 			if (i + (1 if s > 0.0 else 0)) % 3 != 0:
-				k.sliver(root + Vector3.UP * 0.10, out.lerp(low, 0.18) + Vector3.UP * 0.07, 0.05 + 0.02 * dice.randf(), Vector3.UP, BONE)
+				var lit := 0.05 + 0.02 * dice.randf()
+				if k:
+					k.sliver(root + Vector3.UP * 0.10, out.lerp(low, 0.18) + Vector3.UP * 0.07, lit, Vector3.UP, BONE)
 	# The fire in the cage: tongues on the street between the ribs, a bone heart.
 	var mid: Vector3 = spine[5] * Vector3(1, 0, 1) + Vector3.UP * 0.05
 	var long := spine[3].distance_to(spine[8])
@@ -242,19 +356,27 @@ static func _ribs(k: Knife, spine: Array[Vector3], dice: RandomNumberGenerator) 
 		var foot := mid + along * float(tg[0]) * long * 0.55 + side * (float(tg[0]) * 0.45)
 		var tip := foot + Vector3.UP * float(tg[1]) - along * 0.22 + side * 0.16 * signf(float(tg[0]))
 		var w: float = tg[2]
+		var k: Knife = pick.call(_bone_at(spine, foot))
+		if not k:
+			continue
 		for way: Vector3 in [side, along]:
 			k.marks.tri(foot - way * w * 0.5, foot + way * w * 0.5, tip, RED, foot + Vector3.DOWN)
 			k.marks.tri(foot + way * w * 0.5, foot - way * w * 0.5, tip, RED, foot + Vector3.UP)
-	k.marks.gem(mid + Vector3.UP * 0.55, Vector3.UP, 0.26, BONE)
-	k.marks.gem(mid + Vector3.UP * 0.40 - along * 0.6, Vector3.UP, 0.14, BONE)
+	for heart: Array in [[mid + Vector3.UP * 0.55, 0.26], [mid + Vector3.UP * 0.40 - along * 0.6, 0.14]]:
+		var k: Knife = pick.call(_bone_at(spine, heart[0]))
+		if k:
+			k.marks.gem(heart[0], Vector3.UP, heart[1], BONE)
 
 
 ## Four legs, elbows out like a lizard's, three-toed with bone claws; the wave of
 ## the spine carries their step.
-static func _legs(k: Knife, spine: Array[Vector3], pose: Dictionary, flying: bool) -> void:
+static func _legs(pick: Callable, spine: Array[Vector3], pose: Dictionary, flying: bool) -> void:
 	var phase: float = pose.get("phase", 0.0)
-	for pair: Array in [[3, 0.0, 1.05], [11, 0.5, 0.9]]:
+	for pair: Array in [[LEG_BONES[0], 0.0, 1.05], [LEG_BONES[1], 0.5, 0.9]]:
 		var i: int = pair[0]
+		var k: Knife = pick.call(i)
+		if not k:
+			continue
 		var a: Vector3 = spine[i]
 		var along := (spine[i - 1] - spine[i + 1]).normalized()
 		var side := along.cross(Vector3.UP).normalized()
@@ -285,7 +407,7 @@ static func _wings(k: Knife, spine: Array[Vector3], pose: Dictionary, flying: bo
 	var along := (spine[2] - spine[4]).normalized()
 	var side := along.cross(Vector3.UP).normalized()
 	for s: float in [-1.0, 1.0]:
-		var root: Vector3 = spine[3] + side * s * 0.22 + Vector3.UP * 0.18
+		var root: Vector3 = spine[WING_BONE] + side * s * 0.22 + Vector3.UP * 0.18
 		if flying:
 			_wing_spread(k, spine, root, along, side, s, beat)
 		else:

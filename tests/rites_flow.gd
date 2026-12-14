@@ -1016,6 +1016,12 @@ func beasts() -> void:
 	lead.position += Vector3.RIGHT * 4
 	await frames(14)
 	await test.capture_frame("wyrm_turn")
+	# The ribbed Wyrm slithering after the Lead Rat round a bend (its pieces follow its path).
+	if "--film-check" in OS.get_cmdline_user_args():
+		for shot in 3:
+			lead.position += Vector3.RIGHT.rotated(Vector3.UP, 0.7 * shot) * 2.5
+			await frames(10)
+			await test.capture_frame("wyrm_slither_%d" % shot)
 	game.grant_perk("wyrm_embers")
 	var spot: Vector3 = wyrm.at + wyrm.heading * 4.0
 	var ember = game.crowd.recruit(game.crowd.place_band("market", spot, 1), spot, Vector2.ZERO)

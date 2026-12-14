@@ -1,6 +1,7 @@
 extends RefCounted
 ## Held Adults belong to this Run, including before Manifest and during Wrath.
 const Figures := preload("res://scripts/modes/endless/beast_figures.gd")
+const Wyrm := preload("res://scripts/modes/endless/wyrm_meshes.gd")
 const RADIUS := 6.0
 const STAGE_SCALE := [0.30, 0.50, 0.75, 1.10]
 const TURN_RATE := 5.0
@@ -285,7 +286,8 @@ func _embers(delta: float) -> void:
 
 
 func show_form() -> void:
-	var step := floori(arms.clock * 12.0 if flying else _travel * 2.0) % 4
+	# On legs a foot is set down every half stride of its own size.
+	var step := floori(arms.clock * 12.0 if flying else _travel / (0.45 * STAGE_SCALE[stage])) % 4
 	var pose := "fly%d" % step if flying else "crawl%d" % (step if _moving else 0)
 	var pos := trail_at(0.0).origin
 	if breath >= 0.0:
@@ -293,7 +295,8 @@ func show_form() -> void:
 		pose = "gather" if frame < 0 else "roar" if frame >= GOUT else "gape"
 		if frame >= 0 and frame < GOUT:
 			Figures.gout(arms.figures, pos + heading * JAW * STAGE_SCALE[stage], heading, reach(), _wide, frame, GOUT)
-	Figures.wyrm(arms.figures, stage, pose, pos, heading, STAGE_SCALE[stage])
+	# Its pieces follow the skull's path (wyrm_meshes.gd lay()).
+	Figures.wyrm(arms.figures, stage, pose, flying, Wyrm.lay(trail_at, STAGE_SCALE[stage], _travel, stage, flying), heading, STAGE_SCALE[stage])
 	for rat in _running:
 		var out := rat - pos - heading * 0.5
 		arms.figures.draw_body("rat", rat, atan2(out.x, out.z), 0, 1.0)

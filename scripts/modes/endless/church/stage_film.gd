@@ -14,6 +14,8 @@ const Cherub := preload("res://scripts/modes/endless/bosses/cherub_meshes.gd")
 const Forsworn := preload("res://scripts/modes/endless/bosses/forsworn_meshes.gd")
 const Wyrm := preload("res://scripts/modes/endless/wyrm_meshes.gd")
 const Rider := preload("res://scripts/modes/endless/rider_meshes.gd")
+const Beasts := preload("res://scripts/modes/endless/beast_figures.gd")
+const BoneWyrm := preload("res://scripts/modes/endless/bone_wyrm.gd")
 const INK := Color("191512")
 const BONE := Color("f4e6c3")
 ## key, x, z, turn in degrees, size
@@ -132,8 +134,6 @@ func _process(delta: float) -> void:
 					figures.pool(key, Rider.rider(figures, Rider.POSES[key.substr(6)]), 2, false)
 				elif key.begins_with("gout"):
 					figures.pool(key, Wyrm.gout(figures, int(key.substr(4))), 2, false)
-				else:
-					figures.pool(key, Wyrm.wyrm(figures, int(key[4]), Wyrm.POSES[key.substr(6)]), 2, false)
 		_street = _find()
 		game._rat.position = _street + Vector3(0, 0, 9.5)
 		# --signet-drop: the King's signet lies in the street too, as an Elite drops it.
@@ -247,7 +247,14 @@ func _place(church: Node, cam: Camera3D) -> void:
 		# After the street's own drawing of its figures this frame.
 		var figures: Node = game.effects.arms.figures
 		for w: Array in WYRMS[_row]:
-			# The Rider stands up and leans back to the page; the Wyrm lies on the street.
+			# The Wyrm lies on the street in its pieces at its stage's size, in a wave.
+			if (w[0] as String).begins_with("wyrm"):
+				var stage := int((w[0] as String)[4])
+				var yaw := deg_to_rad(w[3])
+				Beasts.wyrm_line(figures, stage, (w[0] as String).substr(6), _street + Vector3(w[1], w[4] if w.size() > 4 else 0.0, w[2]),
+						Vector3(sin(yaw), 0.0, cos(yaw)), BoneWyrm.STAGE_SCALE[stage], 1.3)
+				continue
+			# The Rider stands up and leans back to the page.
 			var upright := (w[0] as String).begins_with("rider_")
 			figures.place(w[0], Encounter.stand(_street + Vector3(w[1], w[4] if w.size() > 4 else 0.0, w[2]), deg_to_rad(w[3]), 1.3 if upright else 1.0, 0.42 if upright else 0.0))
 		figures.finish()
