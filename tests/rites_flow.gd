@@ -1000,6 +1000,12 @@ func beasts() -> void:
 		await test.capture_frame("rooster_fury")
 		await frames(int(Engine.physics_ticks_per_second * 0.62))
 		await test.capture_frame("rooster_raging")
+		# The Egg again, for its drawings: rocking, cracked, burst, its shell left.
+		wyrm.hatch()
+		for still: Array in [[0.30, "egg_whole"], [0.75, "egg_cracked"], [1.10, "egg_burst"], [2.40, "egg_shell"]]:
+			while wyrm.hatching < still[0]:
+				await frames(1)
+			await test.capture_frame(still[1])
 	game.grant_perk("wyrm_hoard")
 	var sim: ColonySim = game._colony.sim
 	var pup := sim.add_rat(true, wyrm.at)

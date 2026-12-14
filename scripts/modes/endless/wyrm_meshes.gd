@@ -588,3 +588,128 @@ static func _tongue(b: Knife.Block, t: Array, grow: float, lift: float, ink: Col
 		var under := (left[j] + right[j + 1]) * 0.5 + Vector3.DOWN * 3.0
 		b.tri(left[j], right[j], right[j + 1], ink, under)
 		b.tri(left[j], right[j + 1], left[j + 1], ink, under)
+
+
+# ------------------------------------------------------------------ the Egg
+## The drawings of the Egg in the street (bone_wyrm.gd hatch()).
+enum { EGG_WHOLE, EGG_CRACKED, EGG_HALF, EGG_TOP }
+## It lies on its side along +X, in shares of its length from the blunt end.
+const EGG_ALONG := [0.0, 0.05, 0.22, 0.44, 0.64, 0.80, 0.88]
+const EGG_SIZES := [0.02, 0.19, 0.31, 0.34, 0.29, 0.17, 0.02]
+const EGG_LIFT := 0.31
+## Where it breaks: a ring of (u along the hide, angle from the top) round its waist.
+const EGG_WAIST := [[3.10, -PI], [2.78, -2.5], [3.24, -1.85], [2.86, -1.2], [3.30, -0.55], [2.92, 0.05], [3.18, 0.62], [2.74, 1.25], [3.22, 1.90], [2.95, 2.55], [3.10, PI]]
+
+
+## About 0.9 m long, black, lying in a nest of old bones; light runs along its
+## top in slivers either side of one broad plane. Cracked, a jagged seam of fire
+## goes round its waist, with splits running from it along the top. Burst, it is
+## two halves, the blunt one left where it lay with the fire spilled out of it on
+## the street (EGG_HALF), the other thrown (EGG_TOP), each open at the origin.
+static func egg(figures: Node, drawing: int) -> ArrayMesh:
+	var k := Knife.new()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1366
+	var pts := []
+	for x: float in EGG_ALONG:
+		pts.append(Vector3(x - 0.44, EGG_LIFT, 0))
+	if drawing <= EGG_CRACKED:
+		var whole := Knife.Hide.new(pts, EGG_SIZES, 0.0, 3, Callable(), Vector3.UP)
+		k.skin(k.dark, whole, 12, INK)
+		_egg_light(k, whole, 0.6, 5.5)
+		_nest(k, dice)
+		if drawing == EGG_CRACKED:
+			for i in EGG_WAIST.size() - 1:
+				var a: Array = EGG_WAIST[i]
+				var b: Array = EGG_WAIST[i + 1]
+				k.gouge(whole, Vector2(a[0], a[1]), Vector2(b[0], b[1]), 0.06, RED, 0.0, 0.03)
+				k.gouge(whole, Vector2(a[0], a[1]), Vector2(b[0], b[1]), 0.02, BONE, 0.0, 0.045)
+			for split: Array in [[3.30, -0.55, 4.75, -0.25], [2.92, 0.05, 1.55, 0.30], [3.18, 0.62, 4.30, 0.95]]:
+				k.gouge(whole, Vector2(split[0], split[1]), Vector2(split[2], split[3]), 0.04, RED, 0.12, 0.03)
+	else:
+		var blunt := drawing == EGG_HALF
+		var part: Array = pts.slice(0, 4) if blunt else pts.slice(3)
+		var sizes: Array = EGG_SIZES.slice(0, 4) if blunt else EGG_SIZES.slice(3)
+		var h := Knife.Hide.new(part, sizes, 0.0, 3, Callable(), Vector3.UP)
+		k.skin(k.dark, h, 12, INK, false)
+		_egg_light(k, h, 0.3 if blunt else 0.2, 2.8 if blunt else 2.7)
+		var waist := Vector3(0.0, EGG_LIFT, 0)
+		_broken_rim(k, waist, 0.34, 1.0 if blunt else -1.0, dice)
+		# Its inside, dark, seen at the break.
+		for side: float in [1.0, -1.0]:
+			for i in 10:
+				var a0 := TAU * i / 10.0
+				var a1 := TAU * (i + 1) / 10.0
+				k.dark.tri(waist + Vector3(-0.02 if blunt else 0.02, 0, 0), waist + Vector3(0, cos(a0), sin(a0)) * 0.32, waist + Vector3(0, cos(a1), sin(a1)) * 0.32, DARK, waist + Vector3(side, 0, 0))
+		if blunt:
+			_nest(k, dice)
+			# The fire it held, spilled on the street out of the break: red, ragged,
+			# its heart in bone.
+			var pool := Vector3(0.30, 0.03, 0.04)
+			var n := 13
+			for i in n:
+				var a0 := TAU * i / n
+				var a1 := TAU * (i + 1) / n
+				var r0 := 0.34 * (0.65 + 0.7 * dice.randf())
+				var r1 := 0.34 * (0.65 + 0.7 * dice.randf())
+				k.marks.tri(pool, pool + Vector3(cos(a0) * 1.25, 0, sin(a0)) * r0, pool + Vector3(cos(a1) * 1.25, 0, sin(a1)) * r1, RED, pool + Vector3.DOWN)
+			var heart := pool + Vector3(0.06, 0.01, -0.02)
+			for i in 7:
+				var a0 := TAU * i / 7.0
+				var a1 := TAU * (i + 1) / 7.0
+				k.marks.tri(heart, heart + Vector3(cos(a0), 0, sin(a0)) * 0.11 * (0.6 + 0.8 * dice.randf()), heart + Vector3(cos(a1), 0, sin(a1)) * 0.11 * (0.6 + 0.8 * dice.randf()), BONE, heart + Vector3.DOWN)
+	var bone: ShaderMaterial = figures.ink(Color.WHITE, INK, RIM * 0.45)
+	bone.set_shader_parameter("flat_tones", true)
+	var cuts := ShaderMaterial.new()
+	cuts.shader = FLAT
+	cuts.set_shader_parameter("tint", Color.WHITE)
+	return k.commit([figures.ink(Color.WHITE, BONE, RIM), bone, cuts])
+
+
+## Light along the top of a shell lying on its side, u from `u0` to `u1`: one
+## broad plane, slivers either side of it, longest nearest it.
+static func _egg_light(k: Knife, h: Knife.Hide, u0: float, u1: float) -> void:
+	if u1 - u0 > 2.4:
+		k.crest(h, lerpf(u0, u1, 0.78), lerpf(u0, u1, 0.30), -0.20, -0.10, 0.30)
+	for cut: Array in [[0.45, 0.80, 0.040], [-0.75, 0.70, 0.034], [0.95, 0.55, 0.028], [-1.25, 0.45, 0.024], [1.45, 0.35, 0.020], [-0.05, 0.40, 0.026]]:
+		var a: float = cut[0]
+		var from := u1 - 0.1 - absf(a) * 0.35
+		var to := lerpf(from, u0, cut[1])
+		if to < from - 0.3:
+			k.gouge(h, Vector2(from, a), Vector2(to, a + 0.08 * signf(a)), cut[2], BONE, 0.10 * signf(a))
+
+
+## A nest of old bones round it: lying round it, across each other, as a nest
+## is laid and not as legs; flat bone, knobbed at both ends, none alike.
+static func _nest(k: Knife, dice: RandomNumberGenerator) -> void:
+	var n := 9
+	for i in n:
+		var a := TAU * (i + dice.randf_range(-0.25, 0.25)) / n
+		var out := Vector3(cos(a) * 1.35, 0, sin(a)) * dice.randf_range(0.40, 0.52)
+		var along := Vector3(-sin(a), 0, cos(a) * 1.35).normalized().rotated(Vector3.UP, dice.randf_range(-0.45, 0.45))
+		var long := dice.randf_range(0.22, 0.36)
+		var from := out - along * long + Vector3(0, 0.04 + 0.02 * (i % 2), 0)
+		var to := out + along * long + Vector3(0, 0.04 + 0.02 * ((i + 1) % 2), 0)
+		var thick := dice.randf_range(0.040, 0.055)
+		var across := along.cross(Vector3.UP).normalized()
+		k.dark.tube([from, to], [thick * 1.6, thick * 1.6], INK, 5)
+		k.marks.tube([from + Vector3.UP * 0.05, from.lerp(to, 0.5) + Vector3.UP * 0.06, to + Vector3.UP * 0.05], [thick, thick * 0.75, thick], BONE, 4)
+		for end: Vector3 in [from, to]:
+			k.marks.tube([end - across * thick * 1.7 + Vector3.UP * 0.05, end + across * thick * 1.7 + Vector3.UP * 0.05], [thick * 1.15, thick * 1.15], BONE, 4)
+
+
+## A broken edge round a shell's waist at `at`, across X: teeth of shell, none
+## as tall as the next, pointing `way` along X, the break in bone along them.
+static func _broken_rim(k: Knife, at: Vector3, r: float, way: float, dice: RandomNumberGenerator) -> void:
+	var n := 11
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var p0 := at + Vector3(0, cos(a0), sin(a0)) * r
+		var p1 := at + Vector3(0, cos(a1), sin(a1)) * r
+		var mid := (Vector3(0, cos(a0), sin(a0)) + Vector3(0, cos(a1), sin(a1))).normalized()
+		var tip := at + mid * r * 0.97 + Vector3(dice.randf_range(0.03, 0.15) * way, 0, 0)
+		for side: float in [1.0, -1.0]:
+			k.dark.tri(p0, p1, tip, INK, at + mid * r * (1.0 - side * 0.5))
+		k.marks.tube([p0 + mid * 0.012, tip + mid * 0.012], [0.014, 0.004], BONE, 3)
+		k.marks.tube([tip + mid * 0.012, p1 + mid * 0.012], [0.004, 0.014], BONE, 3)

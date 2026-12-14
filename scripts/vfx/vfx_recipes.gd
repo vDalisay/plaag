@@ -72,7 +72,7 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
@@ -205,6 +205,14 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
 		&"flame": _flame(pos, scale)
+		&"egg_burst":
+			# The Wyrm's Egg bursts across its waist (bone_wyrm.gd): fire out of the
+			# break, and the shell's chips thrown either way along it, `dir`.
+			_flame(pos, 0.7)
+			for i in _n(10):
+				var out := flat * (1.0 if i % 2 else -1.0)
+				_se(pos + out * 0.1, out * randf_range(1.5, 3.5) + Vector3(randf_range(-1.5, 1.5), randf_range(2.0, 3.8), randf_range(-1.5, 1.5)),
+						Vector3(0.10, 0.10, 0.16) * randf_range(0.8, 1.5), 0.6, C.DROP, PALE if i % 4 == 0 else INK, 11.0, 0.4, out)
 		&"fireball":
 			# A thrown fire, at its height: tongues left behind it along its flight.
 			for i in _n(2):

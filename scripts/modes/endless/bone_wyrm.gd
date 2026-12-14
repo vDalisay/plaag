@@ -3,7 +3,7 @@ extends RefCounted
 const Figures := preload("res://scripts/modes/endless/beast_figures.gd")
 const Wyrm := preload("res://scripts/modes/endless/wyrm_meshes.gd")
 const RADIUS := 6.0
-const STAGE_SCALE := [0.30, 0.50, 0.75, 1.10]
+const STAGE_SCALE := [0.22, 0.50, 0.75, 1.10]
 const TURN_RATE := 5.0
 const SPACING := 0.25
 const SAMPLES := 80
@@ -38,6 +38,12 @@ var _frame := -1
 var _hit := {}
 var _running: Array[Vector3] = []
 var _ashes: Array[Dictionary] = []
+## Seconds since the Egg began to hatch; below 0 it has not, or long since.
+var hatching := -1.0
+var _egg := Transform3D.IDENTITY
+## It rocks, cracks, and bursts at OUT; its shell lies there until SHELL.
+const OUT := 1.0
+const SHELL := 4.5
 
 
 func _init(owner: Node) -> void:
@@ -55,7 +61,19 @@ func restore(data: Dictionary) -> void:
 		_seed()
 
 
+## The Egg in the street where the Wyrm will be: it rocks, cracks with fire and
+## bursts; the hatchling crawls out of it and the shell is left behind.
+func hatch() -> void:
+	if not at.is_finite():
+		return
+	hatching = 0.0
+	# Lying across the way the Wyrm will crawl out.
+	_egg = Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z) + PI * 0.5), at)
+	wait = maxf(wait, 0.6)
+
+
 func leave() -> void:
+	hatching = -1.0
 	at = Vector3.INF
 	_trail.clear()
 	_turning = false
@@ -168,6 +186,15 @@ func _hold(taken: Vector3) -> void:
 
 
 func tick(delta: float) -> void:
+	if hatching >= 0.0:
+		var was := hatching
+		hatching += delta
+		if was < OUT and hatching >= OUT and arms.figures:
+			arms.InkEffects.play(arms.get_tree(), &"egg_burst", _egg.origin + Vector3.UP * Wyrm.EGG_LIFT, _egg.basis.x)
+		if hatching >= SHELL:
+			hatching = -1.0
+		elif hatching < OUT:
+			return
 	if at.distance_to(_beside()) > 30.0:
 		heading = arms.scene._colony.heading
 		at = _beside()
@@ -286,6 +313,8 @@ func _embers(delta: float) -> void:
 
 
 func show_form() -> void:
+	if hatching >= 0.0 and _show_egg():
+		return
 	# On legs a foot is set down every half stride of its own size.
 	var step := floori(arms.clock * 12.0 if flying else _travel / (0.45 * STAGE_SCALE[stage])) % 4
 	var pose := "fly%d" % step if flying else "crawl%d" % (step if _moving else 0)
@@ -300,3 +329,29 @@ func show_form() -> void:
 	for rat in _running:
 		var out := rat - pos - heading * 0.5
 		arms.figures.draw_body("rat", rat, atan2(out.x, out.z), 0, 1.0)
+
+
+## The Egg's drawings, 12 a second; true while it still hides the Wyrm.
+func _show_egg() -> bool:
+	var drawing := floori(hatching * 12.0)
+	var turn := _egg.basis
+	if hatching < OUT:
+		# Rocking in its nest, harder once it has cracked.
+		var cracked := hatching >= OUT * 0.55
+		var rock := (0.08 if not cracked else 0.15) * float([0, 1, 0, -1][(drawing / (3 if not cracked else 1)) % 4])
+		Figures.egg(arms.figures, Wyrm.EGG_CRACKED if cracked else Wyrm.EGG_WHOLE, Transform3D(turn * Basis(Vector3.RIGHT, rock), _egg.origin))
+		return true
+	# The blunt half stays where it lay, in its spilled fire; the other is thrown
+	# off, turning in the air, and lands on its side. At the last both sink in
+	# three drawings.
+	var sink := 1.0
+	if hatching > SHELL - 0.25:
+		sink = 1.0 - (floorf((hatching - SHELL + 0.25) * 12.0) + 1.0) / 4.0
+	var squash := Basis.from_scale(Vector3(1.0, maxf(0.05, sink), 1.0))
+	Figures.egg(arms.figures, Wyrm.EGG_HALF, Transform3D(turn * squash, _egg.origin))
+	var thrown := minf(1.0, floorf((hatching - OUT) * 12.0) / 5.0)
+	var middle := Vector3(0.2, Wyrm.EGG_LIFT, 0.0)
+	var spin := Transform3D(Basis(Vector3.UP, 2.4 * thrown) * Basis(Vector3.BACK, 0.6 * sin(PI * thrown)), middle) * Transform3D(Basis.IDENTITY, -middle)
+	var to := Vector3(0.95, 0.6 * sin(thrown * PI), 0.35) * thrown
+	Figures.egg(arms.figures, Wyrm.EGG_TOP, Transform3D(turn * squash, _egg.origin) * Transform3D(Basis.IDENTITY, to) * spin)
+	return false

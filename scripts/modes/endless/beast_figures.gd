@@ -37,6 +37,17 @@ static func wyrm(f: Node, stage: int, pose: String, flying: bool, spine: Array[V
 		f.place(key, Transform3D(Basis(Vector3.UP, atan2(ahead.x, ahead.z)).scaled(Vector3.ONE * size), spine[i]))
 
 
+## One drawing of the Egg in the street (wyrm_meshes.gd EGG_*).
+static func egg(f: Node, drawing: int, xf: Transform3D) -> void:
+	var key := "wyrm_egg%d" % drawing
+	if not f.pools.has(key):
+		if not _meshes.has(key):
+			_meshes[key] = Wyrm.egg(f, drawing)
+			_above_marks(_meshes[key])
+		f.add_pool(key, _meshes[key], 2)
+	f.place(key, xf)
+
+
 ## The Wyrm going straight along `heading` from `at` (Wrath, the drawings' sheet),
 ## its wave run on by `travel` metres.
 static func wyrm_line(f: Node, stage: int, pose: String, at: Vector3, heading: Vector3, size := 1.0, travel := 0.0) -> void:

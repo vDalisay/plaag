@@ -55,6 +55,7 @@ func colony_kill() -> void:
 		egg(HATCH)
 		game.effects.apply(game.perks.wyrm.effects)
 		game.effects.arms.resume("wyrm")
+		game.effects.arms.wyrm.hatch()
 		game.get_node("HUD").toast("The Bone Wyrm hatches")
 	else:
 		game.perks.wyrm.title = "The Wyrm's Egg · %d/500" % egg_kills
