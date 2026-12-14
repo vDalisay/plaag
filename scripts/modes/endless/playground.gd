@@ -1,0 +1,184 @@
+extends Node
+## An opt-in driver of the actual Endless Round. Its own clock stops for
+## announcements and pauses. The recorder keeps counting drawn frames.
+var game: Node
+var recorder: Node
+var age := 0.0
+var no_intro := false
+var _roster: PackedStringArray
+var _moves := PackedStringArray()
+var _rats := 80
+var _respawn := false
+var _probe := false
+var _circle := false
+var _centre := Vector3.ZERO
+var _limit := INF
+
+
+func _init(roster: String, args: PackedStringArray) -> void:
+	_roster = roster.split(",")
+	no_intro = args.has("--playground-no-intro")
+	_respawn = args.has("--playground-respawn")
+	_probe = args.has("--endless-probe")
+	_circle = _probe and args.has("--playground-lead=circle")
+	for arg in args:
+		if arg.begins_with("--playground-moves="):
+			_moves = arg.trim_prefix("--playground-moves=").split(",")
+		elif arg.begins_with("--rats="):
+			_rats = clampi(int(arg.trim_prefix("--rats=")), 0, ColonySim.MAX_RATS)
+		elif _probe and arg.begins_with("--limit="):
+			_limit = float(arg.trim_prefix("--limit="))
+	if _probe and is_inf(_limit):
+		_limit = maxf(45.0, 10.0 * _moves.size())
+
+
+## Stream only the Town's existing square floor. Skip buildings, yards,
+## scrap, wanderers and residents, including at the edges of a long walk.
+func open_ground(chunk: Node) -> void:
+	chunk.frontage.clear()
+	chunk.dress_ground()
+	chunk.pave()
+	chunk.region.bake(chunk.bounds, chunk._blockers)
+
+
+func _ready() -> void:
+	game = get_parent()
+	game._colony.follower_cap = _rats
+	game.director.set_process(false)
+	game._spawner.set_physics_process(false)
+	game._spawner.exterminator_limit = _roster.size()
+	game._spawner.exterminator_arrived.disconnect(game.crowd._guard)
+	game.crowd.set_physics_process(false)
+	game.vigil.set_physics_process(false)
+	game.rites.paused = true
+	game.rites.movement.offered = true
+	game.finds.grace = INF
+	# Ward objectives and warnings still need the Church's cast and light.
+	game.church.next = game.church.HOURS.size()
+	if _probe:
+		game._rat.bot_mode = false
+		game.director.round_ended.connect(_finish)
+	_start.call_deferred()
+
+
+func _start() -> void:
+	# The HUD opens the Town title on a deferred call of its own.
+	var hud := game.get_node("HUD")
+	hud._card.hide()
+	hud.set("_hint_done", true)
+	for entry in _roster:
+		var kind := entry.get_slice(":", 0)
+		if not game.hunters.SCENES.has(kind) or entry not in [kind, kind + ":journeyman"]:
+			_fail("Unknown playground hunter '%s'. Known hunters: %s" % [entry, ", ".join(game.hunters.SCENES.keys())])
+			return
+	var known := ["barrage", "ward"]
+	if _roster[0].get_slice(":", 0) == "executioner":
+		known.append_array(["arc", "block", "dash"])
+	for move_name in _moves:
+		if move_name not in known:
+			_fail("Unknown playground move '%s' for %s. Known moves: %s" % [move_name, _roster[0], ", ".join(known)])
+			return
+	_centre = game._rat.position - Vector3.RIGHT * 5.0
+	_stock()
+	game._camera.snap()
+	game.crowd.view = game.view_rect()
+	for slot in _roster.size():
+		_spawn(slot)
+
+
+func _spawn(slot: int) -> void:
+	var entry := _roster[slot]
+	var kind := entry.get_slice(":", 0)
+	var at: Vector3 = game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * slot / _roster.size()) * 12.0
+	var boss: Node3D
+	if entry.ends_with(":journeyman"):
+		boss = game.vigil.bring_journeyman(at, true, kind)
+	else:
+		game.squares.waiting = at
+		boss = game.call_hunter(kind)
+	if not boss:
+		_fail("Could not spawn " + entry)
+		return
+	boss.wander_bounds = Rect2()
+	if slot == 0 and not _moves.is_empty():
+		boss.playground_turn = _turn
+	if _respawn:
+		boss.beaten.connect(_fallen.bind(slot), CONNECT_ONE_SHOT)
+	print("PLAYGROUND spawn=%s age=%.3f rats=%d" % [entry, age, game._colony.sim.rat_count()])
+
+
+func _fallen(slot: int) -> void:
+	print("PLAYGROUND fallen=%s age=%.3f" % [_roster[slot], age])
+	get_tree().create_timer(3.0, false).timeout.connect(_spawn.bind(slot), CONNECT_ONE_SHOT)
+
+
+func _turn(boss: Node3D) -> void:
+	# A short normal walk retries an out-of-range turn without offering
+	# the hunter an unscripted attack in the meantime.
+	boss.enter("walk", 0.1)
+	var move_name := _moves[0]
+	if not boss.playground_move(move_name):
+		return
+	_moves.remove_at(0)
+	var frame := " frame=%d" % recorder._n if recorder else ""
+	print("PLAYGROUND move=%s boss=%s age=%.3f%s" % [move_name, boss.kind, age, frame])
+	if _moves.is_empty():
+		boss.playground_turn = Callable()
+
+
+func _stock() -> void:
+	var sim: ColonySim = game._colony.sim
+	var count := sim.rat_count()
+	if count >= _rats:
+		return
+	for i in range(count, _rats):
+		var offset := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * sqrt(i) * 0.17
+		sim.add_rat(false, game._rat.position + offset)
+	sim.relayout()
+	game._colony._emit_counts_changed()
+
+
+func _physics_process(delta: float) -> void:
+	age += delta
+	_stock()
+	# The crowd normally supplies the camera bounds used by the charge lane.
+	game.crowd.view = game.view_rect()
+	if _circle:
+		var target := _centre + Vector3.RIGHT.rotated(Vector3.UP, age * 0.45) * 5.0
+		var wish: Vector3 = (target - game._rat.position).limit_length(1.0)
+		for pair in [["move_right", wish.x], ["move_left", -wish.x], ["move_down", wish.z], ["move_up", -wish.z]]:
+			if pair[1] > 0.0:
+				Input.action_press(pair[0], pair[1])
+			else:
+				Input.action_release(pair[0])
+	if not recorder and age >= _limit:
+		_finish("limit")
+
+
+func _exit_tree() -> void:
+	if _circle:
+		for key in ["move_right", "move_left", "move_up", "move_down"]:
+			Input.action_release(key)
+
+
+func _finish(reason: String) -> void:
+	if not _moves.is_empty():
+		_fail("Playground ended before moves: " + ", ".join(_moves))
+		return
+	var report := "reason=%s age=%.2f clock=%.2f rats=%d crowd=%d finds=%d" % [
+		reason, age, game.director.elapsed, game._colony.sim.rat_count(), game.crowd.count(), game.finds.count()]
+	if _circle:
+		report += " radius=%.2f" % _centre.distance_to(game._rat.position)
+	if game.director.elapsed != 0.0 or game.crowd.count() or game.finds.count():
+		_fail("Playground was interrupted: " + report)
+		return
+	print("PLAYGROUND PASS " + report)
+	get_tree().quit()
+
+
+func _fail(message: String) -> void:
+	push_error(message)
+	set_physics_process(false)
+	# A bad flag can arrive during startup. Let the Round collect its workers.
+	await get_tree().create_timer(1.0).timeout
+	get_tree().quit(1)

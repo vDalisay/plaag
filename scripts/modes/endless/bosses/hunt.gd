@@ -6,6 +6,7 @@ const Defence := preload("res://scripts/modes/endless/defence.gd")
 var defence := Defence.new()
 var barrage: Barrage
 var turns_to_barrage := 1
+var playground_turn := Callable()
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
@@ -139,6 +140,8 @@ func _physics_process(delta: float) -> void:
 			enter("barrage_rest", 1.65 + barrage_rest_extra(), true)
 		elif action == "barrage_rest":
 			enter("walk", 0.8)
+		elif playground_turn.is_valid() and action in ["entrance", "walk"]:
+			playground_turn.call(self)
 		elif not _try_barrage(lead):
 			advance(lead)
 	if figure:
@@ -194,6 +197,21 @@ func _try_barrage(lead: Node3D) -> bool:
 	if turns_to_barrage > 0:
 		turns_to_barrage -= 1
 		return false
+	return _start_barrage(lead)
+
+
+## Only called at a free turn. False keeps the ordered move until in reach.
+func playground_move(move_name: String) -> bool:
+	if move_name == "ward":
+		raid.playground_ward()
+		return true
+	var lead := lead_rat()
+	if move_name != "barrage" or flat_dist(global_position, defence.target(lead.global_position)) > Barrage.TURNS[kind][0]:
+		return false
+	return _start_barrage(lead)
+
+
+func _start_barrage(lead: Node3D) -> bool:
 	var next := Barrage.new()
 	if not next.prepare(self, lead):
 		return false

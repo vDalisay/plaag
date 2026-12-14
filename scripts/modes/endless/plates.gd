@@ -86,6 +86,8 @@ func _ready() -> void:
 func setup(owner_node: Node) -> void:
 	round_node = owner_node
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
+		if round_node.playground and round_node.playground.no_intro:
+			return
 		var title: String = round_node.get_node("HUD").boss_title(boss)
 		var kind: String = boss.dress_kind()
 		# An Exterminator with his own head wears it; one not yet cut wears his stand-in's.

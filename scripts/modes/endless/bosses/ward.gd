@@ -300,6 +300,13 @@ func start_at(n: int) -> void:
 	begin(n)
 
 
+## An extra cast, even for a Journeyman. Leave the actual Infection and
+## its next threshold alone when normal fighting resumes.
+func playground_ward() -> void:
+	meter.ward_left = INF
+	begin(1)
+
+
 func begin(n: int) -> void:
 	shrug.cancel()
 	phase = n

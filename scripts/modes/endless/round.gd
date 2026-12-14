@@ -167,6 +167,8 @@ var hunts := 0
 var beaten := 0
 var reinforcement_queue: Array[Vector2i] = []
 var hunters := preload("res://scripts/modes/endless/bosses/roster.gd").new()
+const Playground := preload("res://scripts/modes/endless/playground.gd")
+var playground: Playground
 
 ## Endless draws the town in four inks only: black, cream, red and FOURTH_INK. The
 ## fourth sits exactly on the black-to-bone line, so the palette moves it as a grey.
@@ -183,7 +185,13 @@ var _ink_page: ShaderMaterial
 func _enter_tree() -> void:
 	_use_four_inks()
 	$Camera3D.swarm_view = true
-	if "--endless-probe" in OS.get_cmdline_user_args() or "--endless-check" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if OS.is_debug_build() and OS.has_feature("editor"):
+		for arg in args:
+			if arg.begins_with("--playground="):
+				playground = Playground.new(arg.trim_prefix("--playground="), args)
+				break
+	if playground or "--endless-probe" in args or "--endless-check" in args:
 		var slot := "user://endless_probe_%d.cfg" % OS.get_process_id()
 		if Run.save_path != slot or get_tree().has_meta("endless_pair_index"):
 			Run.save_path = slot
@@ -203,7 +211,9 @@ func picks_per_hand() -> int:
 func configure_town() -> void:
 	_carry = Run.take_carry()
 	# Dev and checks: --first-night=N starts the night at lesson N (first_night.gd).
-	if _carry.is_empty():
+	if playground:
+		_carry = {}
+	elif _carry.is_empty():
 		for arg: String in OS.get_cmdline_user_args():
 			if arg.begins_with("--first-night="):
 				_carry = {"first_night": {"lesson": int(arg.trim_prefix("--first-night=")), "snapshot": {}}}
@@ -213,7 +223,9 @@ func configure_town() -> void:
 		_carry["area_id"] = FirstNight.AREA
 	var carried_area: String = str(_carry.get("area_id", "")) if not _carry.is_empty() else ""
 	var flag_area: String = Areas.from_args(OS.get_cmdline_user_args())
-	if carried_area != "" and Areas.has_id(carried_area):
+	if playground:
+		area_id = Areas.first_id()
+	elif carried_area != "" and Areas.has_id(carried_area):
 		area_id = carried_area
 	elif flag_area != "":
 		area_id = flag_area
@@ -276,7 +288,7 @@ func configure_town() -> void:
 		if hanged_top != Vector2i.MAX:
 			for c: Vector2i in [hanged_top, hanged_top + Vector2i.RIGHT, hanged_top + Vector2i.DOWN, hanged_top + Vector2i.ONE]:
 				reservations[c] = FieldChunk.HANGED
-	streaming_build(town_seed, lean.streets(area_streets))
+	streaming_build(town_seed, ["square"] if playground else lean.streets(area_streets))
 	if first_night != null:
 		first_night.lay_bounds()
 
@@ -295,7 +307,7 @@ func _ready() -> void:
 	_rat.grow(0.0)
 	_tint_swarm()
 	var t_furn := Time.get_ticks_msec()
-	if DisplayServer.get_name() != "headless":
+	if not playground and DisplayServer.get_name() != "headless":
 		_warm_furnishings()
 		LoadingScreen.pump()
 		squares.cover_camera(self, true)
@@ -338,7 +350,7 @@ func _ready() -> void:
 	crowd.curse = 1.0 + Nest.boost("curse")
 	var t_prey := Time.get_ticks_msec()
 	add_child(prey)
-	prey.scripted = first_night != null
+	prey.scripted = first_night != null or playground != null
 	prey.setup(self)
 	var prey_ms := Time.get_ticks_msec() - t_prey
 	LoadingScreen.pump()
@@ -386,7 +398,10 @@ func _ready() -> void:
 	picker.rerolled.connect(_reroll)
 	picker.banished.connect(_banish)
 	picker.locked.connect(_lock)
-	_spawner.exterminator_arrived.connect(_hunt)
+	if playground:
+		add_child(playground)
+	else:
+		_spawner.exterminator_arrived.connect(_hunt)
 	if first_night != null:
 		if _carry.size() > 1:
 			_restore_run(_carry)
@@ -420,7 +435,7 @@ func _ready() -> void:
 		print("STREET_BUILD step=crowd ms=%d cached=%s" % [crowd_ms, crowd_cached])
 		print("STREET_BUILD step=prey ms=%d cached=%s" % [prey_ms, prey_cached])
 	# The F9 dev menu, never in an exported release.
-	if OS.is_debug_build() and DisplayServer.get_name() != "headless":
+	if not playground and OS.is_debug_build() and DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/modes/endless/dev_menu.gd").new(self))
 	if "--endless-probe" in OS.get_cmdline_user_args():
 		add_child(preload("res://scripts/modes/endless/probe.gd").new())
@@ -870,6 +885,10 @@ func _begin_chunk(at: Vector2i) -> void:
 
 ## The yard of a rite is dressed before its walls are baked.
 func _advance_chunk() -> void:
+	if playground:
+		playground.open_ground(active)
+		_finish_chunk()
+		return
 	if build_stage == active.house_count() + 2:
 		if reservations.has(active.coordinate):
 			rites.dress(active)
@@ -889,7 +908,7 @@ func _process(delta: float) -> void:
 	if profile_frames:
 		stream_us = Time.get_ticks_usec() - started
 		reinforcement_us = 0
-	if not director or director.has_ended() or get_tree().paused:
+	if playground or not director or director.has_ended() or get_tree().paused:
 		return
 	if first_night == null and not abbey_ground and _spawner._next_hunt - _spawner._elapsed < 10.0 and not get_tree().has_group("archangel"):
 		squares.prepare(self)
@@ -935,7 +954,7 @@ func _process(delta: float) -> void:
 ## Credit collected Blight (scaled by the Nest's Growth and Curse, and Ink, doubled
 ## under a Black Candle) and level up.
 func add_blight(base_amount: float) -> void:
-	if base_amount <= 0.0:
+	if playground or base_amount <= 0.0:
 		return
 	blight += base_amount * blight_gain() * finds.blight_mult()
 	if first_night != null:
@@ -1730,7 +1749,7 @@ func _hunt(boss: Node3D) -> void:
 	district_def.exterminator_scene = hunters.next(boss.dress_kind())
 
 func call_hunter(kind: String) -> Node3D:
-	if not hunters.SCENES.has(kind) or hunters_out() >= 2:
+	if not hunters.SCENES.has(kind) or hunters_out() >= _spawner.exterminator_limit:
 		return null
 	district_def.exterminator_scene = hunters.SCENES[kind]
 	return _spawner.spawn_exterminator()

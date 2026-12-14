@@ -41,6 +41,17 @@ func travel(delta: float, lead: Node3D) -> void:
 		Marks.stroke(score, scored, 0.10, Color("221c17"), Marks.over_crowd(self))
 
 
+func playground_move(move_name: String) -> bool:
+	if move_name not in ["arc", "block"]:
+		return super("barrage" if move_name == "dash" else move_name)
+	var lead := lead_rat()
+	if move_name == "arc" and flat_dist(global_position, defence.target(lead.global_position)) > REACH:
+		return false
+	beat_count = 3 if move_name == "block" else beat_count % 3
+	advance(lead)
+	return action == move_name
+
+
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:

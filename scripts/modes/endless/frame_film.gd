@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 func _pace() -> void:
 	if _slow.is_empty() or game == null or game.director == null:
 		return
-	var now: float = game.director.elapsed
+	var now: float = game.playground.age if game.playground else game.director.elapsed
 	var scale := 1.0
 	for s: Array in _slow:
 		if now >= s[0] and now < s[1]:

@@ -229,7 +229,7 @@ func _journeymen_alive() -> Array[Node]:
 
 ## A Journeyman of any Exterminator kind walks in from `at`; paid for unless `free`.
 func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
-	if game.boss_fight_on():
+	if not game.playground and game.boss_fight_on():
 		return null
 	if kind == "":
 		var kinds: Array[String] = _journeyman_pool()
@@ -255,7 +255,8 @@ func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
 	if figure:
 		figure.scale_by = JOURNEYMAN_SCALE
 	j.set("crown", float(j.get("crown")) * JOURNEYMAN_SCALE)
-	game.rites.dress_journeyman(j)
+	if not game.playground:
+		game.rites.dress_journeyman(j)
 	j.connect("beaten", _journeyman_beaten.bind(j), CONNECT_ONE_SHOT)
 	_book("journeyman", 0.0 if free else JOURNEYMAN)
 	journeymen += 1
@@ -267,8 +268,9 @@ func bring_journeyman(at: Vector3, free := false, kind := "") -> Node3D:
 func _journeyman_beaten(j: Node3D) -> void:
 	journeymen_killed += 1
 	var at: Vector3 = j.global_position if is_instance_valid(j) and j.is_inside_tree() else game._rat.position
-	game.motes.drop(at, 4.0)
-	game.finds.on_journeyman_beaten(at)
+	if not game.playground:
+		game.motes.drop(at, 4.0)
+		game.finds.on_journeyman_beaten(at)
 	get_tree().create_timer(1.0, false).timeout.connect(func() -> void:
 		if is_instance_valid(j):
 			j.queue_free())

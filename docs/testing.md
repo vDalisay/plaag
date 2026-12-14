@@ -52,6 +52,35 @@ Each invocation writes logs and private user data beneath a unique `builds/test-
 
 At most two headless engine processes run concurrently through the runner; rendered runs are exclusive. The runner bounds lock waits and execution, returns nonzero on failure, and kills its child engines on timeout or exit. A script printing PASS before crashing is still a failed run: the runner scans the engine log and both output streams, and any `ERROR:`, `SCRIPT ERROR:` or parse error fails the check. Warnings are counted and shown. Add `-Verbose` to include the engine’s shutdown diagnostics in `stdout.log`.
 
+## Playground
+
+Run `playground.bat executioner` for a windowed fight with normal controls. Extra arguments go to the Round. The playground requires the debug editor executable and is unavailable in exports. It uses a separate save slot and the Town's open square ground. The Area clock stays at zero. There are no street encounters, pickups or Perk hands.
+
+| Flag | Effect |
+|---|---|
+| `--playground=<kind>[,<kind>...]` | Spawn the named hunters about 12 m away. Use the keys in `bosses/roster.gd`. Each is a Master unless marked `:journeyman`, as in `executioner:journeyman,doctor`. The batch file takes this list as its first argument. |
+| `--rats=N` | Start with N followers and replace losses throughout the fight. Defaults to 80. |
+| `--god` | Protect the Lead Rat from damage. |
+| `--playground-respawn` | Bring each defeated hunter back three seconds after the fall. |
+| `--playground-no-intro` | Skip the boss's announcement and entrance card. |
+| `--endless-probe` | Hold position. Without a frame recording the probe runs for at least 45 seconds, allowing 10 seconds per listed move. Override the duration with `--limit=<seconds>`. |
+| `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
+| `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. All hunters accept `barrage` and `ward`. The Executioner also takes `arc` (one swing), `block` (leap) and `dash` (his barrage). A forced Ward uses the real rule without spending an Infection threshold. Some rules require the player to clear objectives before another move can start. |
+
+Headless example
+
+```powershell
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--god','--playground=executioner','--playground-moves=arc,arc,arc,block,dash,ward')
+```
+
+Film the leap and the Axe sweep on the runner's hidden desktop
+
+```powershell
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 480 -LockWaitSeconds 600 -Rendered -FixedFps -Resolution 1280x720 -Arguments @('--endless-probe','--god','--playground=executioner','--playground-moves=block,ward','--frames=600')
+```
+
+Each scripted start prints `PLAYGROUND move=<move> boss=<kind> age=<seconds>` in `endless/godot.log`. A film adds `frame=<index>`, the zero-based number in `f000000.jpg` and following frames. Use that number for cuts. The playground's age stops for the entrance page and follows slow motion. The recorder keeps rolling. The usual `--frames-zoom` and `--frames-slow` options work here too.
+
 ## Measuring a crowded Round on Windows
 
 Install the Godot 4.6.3 Windows release templates and build both native targets. Use the same DLL and pack throughout a comparison. The runner exports the current checkout into a private directory and stages its template and native library there. Only that directory has the Round override. Choose the run directory printed by the pack step. The example uses its name in place of `<run>`.

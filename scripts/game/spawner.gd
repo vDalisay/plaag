@@ -61,6 +61,7 @@ var counts := {}
 var spawned := 0
 ## The Exterminator once it has arrived (stays set after it is beaten).
 var exterminator: Node3D
+var exterminator_limit := 2
 
 const Clock := preload("res://scripts/modes/endless/area_clock.gd")
 var _hunt_index := 0
@@ -272,9 +273,9 @@ func spawn_exterminator() -> Node3D:
 	if townsfolk_set == "abbey":
 		return null
 	# A lesser one (an Endless Journeyman) gives way to the real one.
-	if get_tree().get_node_count_in_group("exterminator") >= 2 and district and district.has_method("make_room_for_exterminator"):
+	if get_tree().get_node_count_in_group("exterminator") >= exterminator_limit and district and district.has_method("make_room_for_exterminator"):
 		district.call("make_room_for_exterminator")
-	if get_tree().get_node_count_in_group("exterminator") >= 2:
+	if get_tree().get_node_count_in_group("exterminator") >= exterminator_limit:
 		return null
 	var def: DistrictDef = district.get("district_def") as DistrictDef if district else null
 	var scene := def.exterminator_packed() if def else null
