@@ -78,10 +78,17 @@ func setup(id: String, journeyman := false) -> void:
 
 
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
+	# The headsman's contact starts a fresh exposure, even halfway through
+	# the street's beat. Otherwise a single drawing can be lost altogether.
+	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "stuck", "block", "land"]
 	if action != _action:
 		_action = action
 		_since = clock
+		if blow:
+			_frame = -1
 	var tick := floori(clock * 12.0)
+	if blow:
+		tick = floori((clock - _since) * 12.0 + 0.00001)
 	# All of it: a top-level child takes its parent's turn when it enters the tree.
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
@@ -100,12 +107,17 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var t := floorf(clampf(phase, 0.0, 1.0) * 24.0) / 24.0
 	# A hair of a drawing on, so that a pose that starts now is the one shown.
 	var since := (tick + 0.5) / 12.0 - _since
+	if blow:
+		since = (tick + 0.5) / 12.0
+		t = phase
 	var now: Array = Foundry.KINDS[drawn].drawing(action, t, since, clock, stride)
 	var key: String = now[0]
 	var rise: float = now[1]
 	var keeps: float = now[2]
 	var hurt := clock - struck < 0.17
-	if hurt and not calm and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
+	# A bite still prints its flash and rim, but cannot take the axe out of his hands.
+	var braced := blow and action in ["stuck", "land"] and tick < 5
+	if hurt and not calm and not braced and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
 		key = "flinch" if action != "exhausted" else key
 	# A stroke goes where its mark lies, though it show the page his back.
 	var want := atan2(dir.x, dir.z)
@@ -140,7 +152,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var lean := LEAN + (float(now[3]) if now.size() > 3 else 0.0)
 	var turn := Basis(Vector3.RIGHT, -lean) * Basis(Vector3.UP, _yaw + (float(now[4]) if now.size() > 4 else 0.0))
 	var size: Vector3 = Vector3.ONE * float(SIZE[kind]) * scale_by
-	if hurt and not calm:
+	if hurt and not calm and not braced:
 		turn = Basis(Vector3.BACK, 0.10 if tick % 2 else -0.07) * turn
 		size *= Vector3(1.05, 0.94, 1.05)
 	block.transform = Transform3D(turn.scaled(size), Vector3.UP * (0.0 if calm else rise))
