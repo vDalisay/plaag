@@ -30,6 +30,8 @@ var pursuit := false
 var street_ready := false
 var square := Vector3.ZERO
 var passed_edge := false
+const Steady := preload("res://scripts/modes/endless/bosses/steady_probe.gd")
+var steady: Steady
 
 
 ## The previous round's minute-20 reference walk. Restock twice a second
@@ -125,6 +127,15 @@ func setup(probe: Node, args: PackedStringArray) -> void:
 	if case.size() > 2:
 		rats = int(case[2])
 	queue.remove_at(0)
+	if "--steady" in args:
+		steady = Steady.new()
+		steady.knots = "--steady-knots" in args
+		if case.size() > 3:
+			steady.partner = case[3]
+		if not game.hunters.SCENES.has(which) or (steady.partner != "" and not game.hunters.SCENES.has(steady.partner)):
+			push_error("--steady needs hunters from the roster")
+			probe.get_tree().quit(2)
+			return
 	if not COUNT.has(which) or build not in ["weak", "typical", "strong"]:
 		push_error("Unknown raid " + which)
 		probe.get_tree().quit(2)
@@ -212,6 +223,8 @@ func _start() -> void:
 		foe.raid.start_at(ward)
 	lost = game._colony.losses
 	foe.raid.meter.died.connect(_finish.bind(true))
+	if steady:
+		steady.start(game, foe)
 	print("RAID_OPEN ", which, " rats=", game._colony.sim.rat_count(), " hour=", hour, " half=", foe.raid.resistance, " bite=", game._colony.bite_chunk)
 
 
@@ -241,6 +254,12 @@ func _physics_process(delta: float) -> void:
 		_finish(false)
 		return
 	elapsed += delta
+	if steady:
+		steady.sample(delta)
+		if steady.knots:
+			if steady.stage(game, foe, elapsed):
+				_finish(true)
+			return
 	if DisplayServer.get_name() != "headless":
 		corner_timer -= delta
 		if corner_timer <= 0.0:
@@ -329,6 +348,8 @@ func _finish(won: bool) -> void:
 		"unloaded_corners": [unfinished_corners, samples], "bare_corners": [empty_corners, samples], "viewport": str(game.get_window().size),
 	}
 	print("RAID_RESULT ", JSON.stringify(result))
+	if steady:
+		steady.report()
 	for key in ["move_right","move_left","move_up","move_down","surge"]:
 		Input.action_release(key)
 	var root := get_tree().root

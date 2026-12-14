@@ -53,7 +53,8 @@ func travel(delta: float, lead: Node3D) -> void:
 	elif distance > 6:
 		dir = away.rotated(Vector3.UP, turn * 1.52)
 	var pace := walk_speed * (1.42 if distance < 4.8 else 1.0)
-	approach(global_position + dir, pace, delta)
+	# A direction of retreat or circling, not a destination to stop at.
+	approach(global_position + dir, pace, delta, 0.0)
 
 
 func runs_during_ward() -> bool:
