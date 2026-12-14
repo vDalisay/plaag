@@ -338,6 +338,28 @@ void swipe(inout vec4 page, vec2 p, float r, float aa, float t) {
 	}
 }
 
+// Endless: the Executioner's axe swung round through its arc after his dash
+// (barrage.gd). One long crescent cut at four fifths of the reach, in as a hair at his
+// right where the swing starts and deepest past the middle; inside it a shorter one
+// where the haft dragged, a beat late. The first drawing is cut oversized; then the
+// cuts close from where they began. Red in the throat where it landed.
+void cleave(inout vec4 page, vec2 p, float aa, float t) {
+	vec2 q = p / (t < 0.25 ? 1.10 : 1.0);
+	float r = length(q);
+	float ang = atan(q.x, q.y);
+	float thick = clamp(0.16 / radius + 0.03, 0.035, 0.09);
+	for (int k = 0; k < 2; k++) {
+		float n = float(k);
+		bool edge = k == 0;
+		float f = clamp((t - 0.09 * n) / 0.85, 0.0, 1.0);
+		float reach = half_arc * (edge ? 0.94 : 0.62);
+		float u = (ang + reach) / (2.0 * reach);
+		float d = r - (edge ? 0.80 : 0.57) - 0.035 * sin(u * 5.0 + seed * 7.0);
+		claw(page, u, d, aa, thick * (edge ? 1.0 : 0.55), min(1.0, 0.25 + f * 2.2), max(0.0, f * 2.0 - 1.0),
+				step(0.25, t) * float(edge), accent, seed + n * 0.37);
+	}
+}
+
 // Two rows of teeth closing on a body.
 void bitten(inout vec4 page, vec2 p, float aa, float t) {
 	float shut = smoothstep(0.0, 0.30, t);
@@ -670,6 +692,7 @@ void fragment() {
 	else if (k == 18) { gnash(page, p, aa, along); }
 	else if (k == 19) { yard(page, r, a, aa, along); }
 	else if (k == 20) { maul(page, p, a, aa, along); }
+	else if (k == 21) { cleave(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.

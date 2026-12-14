@@ -130,6 +130,13 @@ func run(flow: Node) -> void:
 			cam.least_view = 13
 		rush.step(b, lead, 0.6)
 		f.check(b.position == stop and rush.waves.is_empty(), "Slash resolves without sliding")
+		if film:
+			# The axe's cleave across the arc, and the cobbles it throws.
+			cam.least_view = 22
+			for i in 3:
+				await frames(2)
+				await shot("executioner_cleave_%d" % i)
+			cam.least_view = 13
 	observe("dash", lead._knock_left > 0 and lead._knock_vel.length() >= 32)
 	b.clear_zone()
 	b.queue_free()

@@ -72,14 +72,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"lead_bite", &"plague_death", &"bubo_burst", &"boss_break", &"cleanse_deflect", &"fever_wisp",
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
-	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land",
+	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3,
 }
 
 var v: Node3D
@@ -154,6 +154,17 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			areas.add(A.WAVE, pos, scale, clampf(0.32 + scale * 0.03, 0.42, 0.75))
 			_dust_ring(pos, _n(6), 0.18, 1.4, Vector2(0.10, 0.16), 0.32)
 		&"swipe": areas.add(A.SWIPE, pos, scale, 0.34 if extra <= 0.0 else extra, RED, flat, deg_to_rad(72.0))
+		&"cleave":
+			# The Executioner's axe round through its arc, `extra` its half angle: one long
+			# cut, and the cobbles it bit thrown on the way the axe went (his right to his left).
+			var half := extra if extra > 0.0 else 1.48
+			areas.add(A.CLEAVE, pos, scale, 0.42, RED, flat, half)
+			for i in _n(8):
+				var at := lerpf(-half, half, (i + randf()) / 8.0)
+				var out := flat.rotated(Vector3.UP, at)
+				var on := Vector3.UP.cross(out) * -1.0
+				_se(pos + out * scale * randf_range(0.72, 0.9) + Vector3.UP * 0.15, (on * randf_range(2.5, 5.5) + out * randf_range(0.5, 2.0)) + Vector3.UP * randf_range(1.8, 3.6),
+						Vector3(0.11, 0.11, 0.20) * randf_range(0.8, 1.4), 0.55, C.DROP, INK if i % 3 else PALE, 11.0, 0.4, on)
 		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
 		&"gore": _gore(pos, flat, scale)
 		# A bite into a big body: red thorns torn out round the Lead Rat's jaws,
