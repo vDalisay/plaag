@@ -81,7 +81,7 @@ func setup(id: String, journeyman := false) -> void:
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
 	# The headsman's contact starts a fresh exposure, even halfway through
 	# the street's beat. Otherwise a single drawing can be lost altogether.
-	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "stuck", "block", "land"]
+	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "skid", "stuck", "dash_rest", "block", "land"]
 	if action != _action:
 		_action = action
 		_since = clock
@@ -118,7 +118,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var hurt := clock - struck < 0.17
 	# A bite still prints its flash and rim, but cannot take the axe out of his
 	# hands, nor shake him while it is in the stone and he fights it out.
-	var braced := blow and action in ["stuck", "land", "dash"]
+	var braced := blow and action in ["stuck", "dash_rest", "land", "dash"]
 	if hurt and not calm and not braced and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
 		key = "flinch" if action != "exhausted" else key
 	# A stroke goes where its mark lies, though it show the page his back.

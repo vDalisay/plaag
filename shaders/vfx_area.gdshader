@@ -257,7 +257,20 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 // A lane: `half_arc` is its half width over its half length.
 void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
 	float m = 1.0 / radius;
-	vec2 q = vec2(abs(p.x) - half_arc, abs(p.y) - 1.0);
+	float side = half_arc;
+	float slope = 0.0;
+	// The Executioner's run (a seed over one, vfx_areas.gd): thorns along both
+	// sides, each leaning the way he will come, no two alike.
+	if (seed > 1.0) {
+		float n = max(4.0, floor(radius / 0.62));
+		float y = (p.y * 0.5 + 0.5) * n;
+		float h = ink_hash21(vec2(floor(y) + 17.0 * step(0.0, p.x), 3.7));
+		float u = fract(y);
+		float tall = mix(0.30, 0.70, h) * m;
+		side += tall * (u < 0.76 ? u / 0.76 : (1.0 - u) / 0.24);
+		slope = tall * n * 0.5 * (u < 0.76 ? 1.0 / 0.76 : -1.0 / 0.24);
+	}
+	vec2 q = vec2((abs(p.x) - side) / sqrt(1.0 + slope * slope), abs(p.y) - 1.0);
 	float d = max(q.x, q.y) + 0.16 * m * (ink_noise(p * radius * 0.8 + seed * 5.0) - 0.5);
 	float edge_w = 0.07 + 0.04 * (ink_noise(p * radius * 1.4 + seed * 9.0) - 0.4);
 	float fill = step(p.y, mix(-1.0, 1.0, t)) * inside(d, aa);

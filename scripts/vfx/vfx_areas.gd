@@ -280,8 +280,10 @@ func _telegraphs(tree: SceneTree, near: Vector3) -> void:
 			lane_half = float(had[1])
 		if lane_half > 0.0:
 			var ahead := zone.global_basis.z
+			# A seed over one barbs its sides (the Executioner's run, vfx_area.gdshader lane()).
+			var barbed := 1.2 if zone.has_meta(&"barbed") else 0.4
 			_warnings.put(Kind.LANE, Vector3(zone.danger_center.x, 0.14, zone.danger_center.z), atan2(ahead.x, ahead.z),
-					zone.danger_radius, lane_half / zone.danger_radius, t, 0.4, ink, zone.danger_radius / _warning_scale)
+					zone.danger_radius, lane_half / zone.danger_radius, t, barbed, ink, zone.danger_radius / _warning_scale)
 			continue
 		var yaw := atan2(zone.arc_dir.x, zone.arc_dir.z) if zone.arc_half > 0.0 else 0.0
 		var kind := Kind.ENEMY_RIM if EnemyInk.on and zone.has_meta(&"enemy_rim") else Kind.TELEGRAPH

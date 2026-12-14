@@ -70,7 +70,7 @@ const LIFT := {
 	&"trap_snap": Layers.OVER_CROWD, &"cat_pounce": Layers.OVER_CROWD, &"surge": Layers.OVER_CROWD,
 	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"giant_land": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
 	&"door_dust": Layers.GROUND, &"plaster": Layers.GROUND,
-	&"great_crater": Layers.OVER_CROWD, &"axe_scar": Layers.OVER_CROWD, &"ward_swing": Layers.OVER_CROWD,
+	&"great_crater": Layers.OVER_CROWD, &"axe_scar": Layers.OVER_CROWD, &"ward_swing": Layers.OVER_CROWD, &"sparks": Layers.OVER_CROWD,
 }
 
 ## Every kind, in the order --vfx-test plays them.
@@ -84,13 +84,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
 	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst", &"embers", &"furrow",
+	&"ward_swing", &"sparks", &"groove",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 9.0, &"embers": 8.0, &"furrow": 2.4,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 9.0, &"groove": 2.0, &"sparks": 1.0, &"embers": 8.0, &"furrow": 2.4,
 }
 
 var v: Node3D
@@ -191,6 +192,13 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"gnawed": _gnawed(pos, scale)
 		&"giant_land": _giant_land(pos, flat, scale)
 		&"ward_swing": _ward_swing(pos, flat, scale, extra if extra > 0.0 else 0.86)
+		&"sparks": _sparks(pos, flat, scale)
+		&"groove":
+			# The groove the Executioner's dragged axe cuts on his run (charge_lane.gd),
+			# `scale` long and `extra` half wide: narrow, and it lies four seconds.
+			var half_width := extra if extra > 0.0 else 0.3
+			var long := maxf(0.4, scale * 0.5)
+			areas.add(A.FURROW, pos, long, 4.0, PALE, flat, half_width / long, true)
 		&"fell": areas.add(A.STAR, pos, 0.9, 0.2)
 		&"bite": _bite(pos, flat, scale, false)
 		&"lead_bite": _bite(pos, flat, scale, true)
@@ -660,6 +668,26 @@ func _ward_swing(pos: Vector3, ahead: Vector3, reach: float, half: float) -> voi
 		_se(pos + out * r * randf_range(0.8, 1.1) + Vector3.UP * 0.2, on * randf_range(3.5, 6.5) + out * randf_range(1.0, 3.0) + Vector3.UP * randf_range(3.0, 5.5),
 			Vector3(0.16, 0.13, 0.26) * randf_range(0.7, 1.4), randf_range(0.8, 1.1), C.DROP, INK if i % 3 else PALE2, 15.0, 0.3, on, _ground(pos) + 0.03)
 	_dust_ring(stuck, _n(6), 0.4, 3.2, Vector2(0.18, 0.26), 0.9)
+
+
+## Iron dragged over stone (charge_lane.gd): slivers struck off the bite,
+## bone inside an ink line, thrown back, up and aside and gone in a blink;
+## one in four long, the rest short, so the spray is never a comb.
+func _sparks(pos: Vector3, ahead: Vector3, scale: float) -> void:
+	var floor_y := _ground(pos) + 0.02
+	var side := Vector3.UP.cross(ahead)
+	var lift := _lift
+	for i in _n(5):
+		var vel := -ahead * randf_range(4.0, 12.0) * scale + side * randf_range(-6.0, 6.0) + Vector3.UP * randf_range(2.0, 7.0)
+		var long := randf_range(0.9, 1.5) if i % 4 == 0 else randf_range(0.4, 0.75)
+		var life := randf_range(0.16, 0.32)
+		var at := pos + Vector3.UP * 0.12 + side * randf_range(-0.4, 0.4) - ahead * randf_range(0.0, 0.5)
+		var thick := randf_range(0.09, 0.13)
+		_lift = lift
+		_se(at, vel, Vector3(thick, thick, long), life, C.DROP, INK, 10.0, 0.6, vel.normalized(), floor_y)
+		_lift = lift + 0.35
+		_se(at, vel, Vector3(thick * 0.5, thick * 0.5, long * 0.78), life, C.DROP, PALE, 10.0, 0.6, vel.normalized(), floor_y)
+	_lift = lift
 
 
 ## The last of a body is eaten: a burst of scraps where it lay.

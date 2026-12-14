@@ -28,6 +28,12 @@ var axe: Node3D
 var edge_angle := 0.0
 var swung := -1
 var bit := false
+## When each third is marked, into the tell, as he plants, winds and coils
+## (the user's ask of 2026-12-14: one after another, in the order they are
+## struck); each fills until its own swing lands.
+const SHOWN := [0.25, 0.75, 1.5]
+var sectors: Array = [null, null, null]
+var lamp: Light
 ## The Executioner himself swings his Ward (_whirl); his Journeymen throw it.
 var whirls := false
 ## A third of the circle he swings through, the way out left untouched.
@@ -90,12 +96,9 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 			boss.heading = -axis
 			whirls = not boss.has_meta("journeyman")
 			if whirls:
-				# One light for each swing: each burns as its swing lands, and the
-				# seams between them say there are three.
-				for k in 3:
-					var sector := light.open(Light.CONE, origin, axis.rotated(Vector3.UP, 0.56 + THIRD * (k + 0.5)), Vector2(REACH, THIRD * 0.5), 3)
-					sector.hole(1.3)
-					marks.append(sector)
+				# One light for each swing, marked in turn (_tell): each burns as
+				# its swing lands, and the seams between them say there are three.
+				lamp = light
 			else:
 				marks.append(light.open(Light.CONE, origin, -axis, Vector2(REACH, PI - 0.56), 3))
 				marks[0].hole(1.3)
@@ -149,14 +152,12 @@ func tick(delta: float) -> bool:
 	left -= delta
 	if kind == "judgement":
 		marks[0].cover(game.crowd.view)
+	if whirls:
+		_tell(2.5 - left)
 	if left > 0.0:
-		for mark in marks:
-			mark.warn(1.0 - left / 2.5)
-		# He plants his feet, then winds the axe round (executioner_meshes.gd "ward").
-		if whirls and DisplayServer.get_name() != "headless":
-			for at: float in [0.25, 0.75]:
-				if left <= 2.5 - at and left + delta > 2.5 - at:
-					Vfx.play(game.get_tree(), &"stomp", origin, -axis, 1.6 if at > 0.5 else 1.2)
+		if not whirls:
+			for mark in marks:
+				mark.warn(1.0 - left / 2.5)
 		return false
 	if not hit and whirls:
 		hit = true
@@ -202,11 +203,11 @@ func _whirl(after: float) -> int:
 		caster.heading = ahead
 	if cut >= 0.0 and swing > swung:
 		swung = swing
-		if swing < marks.size():
+		if sectors[swing]:
 			if UiKit.reduce_motion():
-				marks[swing].warn(1.0)
+				sectors[swing].warn(1.0)
 			else:
-				marks[swing].burn()
+				sectors[swing].burn()
 		if DisplayServer.get_name() != "headless":
 			Vfx.play(game.get_tree(), &"ward_swing", origin, ahead, 9.0, THIRD * 0.5)
 		Impact.shake(game._rat, origin + ahead * 4.0, 0.42 + 0.12 * swing)
@@ -215,8 +216,8 @@ func _whirl(after: float) -> int:
 	# A swing's light burns for a moment, then chars and goes, and the cut it
 	# left in the stone shows through.
 	for k in range(0, swung + 1):
-		if k < marks.size() and after - k * Headsman.WHIRL_SWING - Headsman.WHIRL_CUT > 0.24:
-			marks[k].close()
+		if sectors[k] and after - k * Headsman.WHIRL_SWING - Headsman.WHIRL_CUT > 0.24:
+			sectors[k].close()
 	# The last swing bites into the stone at his feet.
 	if swing == 2 and cut >= 0.17 and not bit:
 		bit = true
@@ -226,6 +227,26 @@ func _whirl(after: float) -> int:
 	if cut < 0.0:
 		return swing * 6 - 1
 	return swing * 6 + mini(5, floori(clampf(cut / 0.16, 0.0, 1.0) * 6.0 - 0.001))
+
+
+## The thirds of the Executioner's tell, `after` s into it: each marked at its
+## time with his stamp, each filling until its own swing lands.
+func _tell(after: float) -> void:
+	for k in 3:
+		if after < SHOWN[k]:
+			return
+		if sectors[k] == null:
+			var sector := lamp.open(Light.CONE, origin, axis.rotated(Vector3.UP, 0.56 + THIRD * (k + 0.5)), Vector2(REACH, THIRD * 0.5), 3)
+			sector.hole(1.3)
+			sectors[k] = sector
+			marks.append(sector)
+			if DisplayServer.get_name() != "headless":
+				Vfx.play(game.get_tree(), &"stomp", origin, -axis, [1.2, 1.5, 1.8][k])
+			Impact.shake(game._rat, origin, 0.1 + 0.05 * k)
+		var lit: Light.Patch = sectors[k]
+		if lit.mode == Light.WARN and lit.dying < 0.0:
+			var lands: float = 2.5 + Headsman.WHIRL_CUT + k * Headsman.WHIRL_SWING
+			lit.warn((after - SHOWN[k]) / (lands - SHOWN[k]))
 
 
 func _swept(p: Vector3) -> bool:

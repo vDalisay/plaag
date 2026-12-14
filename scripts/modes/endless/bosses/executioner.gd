@@ -33,6 +33,10 @@ func travel(delta: float, lead: Node3D) -> void:
 	var distance := flat_dist(global_position, lead.global_position)
 	approach(lead.global_position, 5.0 if distance > 12 else walk_speed, delta)
 	if score and scored_at.distance_to(global_position) > 0.48:
+		# A walk begun somewhere else (after a dash or a leap) starts a new
+		# line: never one stroke drawn across the street to the old one.
+		if scored_at.distance_to(global_position) > 1.6:
+			scored.clear()
 		scored_at = global_position
 		var point := flat(global_position) - heading * 0.7 + heading.cross(Vector3.UP) * 1.2
 		scored.append(point + Vector3.UP * 0.10)

@@ -17,7 +17,7 @@ const RIM := 0.135
 const WHIRL_SWING := 0.8
 const WHIRL_CUT := 0.3
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "lunge0": true, "lunge1": true, "rush": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "ready0": true, "ready1": true, "ready2": true}
+const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "rush": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "drag2": true, "drag3": true, "run0": true, "run1": true, "skid": true, "wind0": true, "wind1": true, "dunwind": true, "dsweep": true, "dhit": true, "ready0": true, "ready1": true, "ready2": true}
 const SHOWN := ["sweep", "hit", "heave", "hop", "touch", "split", "drop", "yank"]
 
 ## bend: loin, chest, hump, neck, in degrees ahead. grip: his right hand on the
@@ -49,13 +49,28 @@ const POSES := {
 	"heave": {"bend": [-24, -26, -6, 52], "twist": 16, "step": 1.05, "sink": 0.38, "wide": 0.62, "fore": -0.68, "grip": Vector3(1.12, 1.5, 1.72), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "off": -0.75, "lodged": true},
 	"heave2": {"bend": [-28, -30, -8, 50], "twist": 20, "step": 1.05, "sink": 0.42, "wide": 0.64, "fore": -0.76, "grip": Vector3(1.1, 1.48, 1.7), "axis": Vector3(0.62, -0.30, 0.72), "edge": Vector3(0.9, -0.3, -0.2), "off": -0.75, "lodged": true},
 	"yank": {"bend": [-12, -14, 4, 66], "twist": 6, "step": 0.6, "sink": 0.2, "fore": -0.35, "wide": 0.45, "grip": Vector3(0.6, 2.4, 1.3), "axis": Vector3(-0.15, 0.85, 0.5), "edge": Vector3(0.9, 0.2, 0.3), "off": -0.8, "blow": 1.1},
-	# The dash: coiled low with the axe dragged behind, then thrown down the lane after it.
-	"drag0": {"bend": [24, 38, 58, 98], "twist": -40, "step": -0.7, "sink": 0.6, "wide": 0.5, "grip": Vector3(-1.9, 1.05, -0.9), "axis": Vector3(-0.35, -0.30, -0.88), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.9, 1.6, 1.25), "open": 0.2},
-	"drag1": {"bend": [28, 42, 62, 100], "twist": -46, "step": -0.75, "sink": 0.68, "wide": 0.55, "grip": Vector3(-2.0, 0.95, -1.0), "axis": Vector3(-0.38, -0.28, -0.88), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.0, 1.45, 1.35), "open": 0.25},
-	"lunge0": {"bend": [32, 48, 68, 104], "twist": -24, "step": 0.95, "sink": 0.35, "fore": 0.5, "wide": 0.3, "grip": Vector3(-1.8, 1.15, -0.8), "axis": Vector3(-0.30, -0.34, -0.89), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.4, 2.3, 1.95), "open": 0.5, "blow": 1.27},
-	"lunge1": {"bend": [36, 52, 70, 106], "twist": -14, "step": -0.95, "sink": 0.28, "bob": 0.22, "fore": 0.6, "wide": 0.3, "grip": Vector3(-1.75, 1.45, -0.6), "axis": Vector3(-0.28, -0.24, -0.93), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.5, 2.1, 2.1), "open": 0.5, "blow": 1.2},
+	# The dash: down on the stone after the hop, the axe pulled back further at
+	# every beat and grown with each (the user's ask of 2026-12-14), the off hand
+	# on the stones like a runner's; then thrown down the lane, the axe dragged.
+	"drag0": {"bend": [24, 38, 58, 98], "twist": -40, "step": -0.7, "sink": 0.6, "wide": 0.5, "grip": Vector3(-1.9, 1.05, -0.9), "axis": Vector3(-0.35, -0.30, -0.88), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.9, 1.6, 1.25), "open": 0.2, "blow": 1.3},
+	"drag1": {"bend": [30, 44, 64, 102], "twist": -54, "step": -0.85, "sink": 0.74, "wide": 0.6, "grip": Vector3(-2.05, 0.95, -1.35), "axis": Vector3(-0.30, -0.27, -0.91), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.1, 0.32, 1.5), "open": 0.1, "blow": 1.55},
+	"drag2": {"bend": [36, 50, 70, 106], "twist": -64, "step": -0.95, "sink": 0.86, "wide": 0.68, "fore": 0.15, "grip": Vector3(-2.05, 0.85, -1.75), "axis": Vector3(-0.26, -0.24, -0.93), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.15, 0.28, 1.8), "open": 0.1, "blow": 1.8},
+	"drag3": {"bend": [42, 56, 76, 110], "twist": -74, "step": -1.05, "sink": 0.96, "wide": 0.76, "fore": 0.25, "grip": Vector3(-2.0, 0.8, -2.1), "axis": Vector3(-0.22, -0.22, -0.95), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.2, 0.26, 2.1), "open": 0.05, "blow": 2.05},
+	# The run: the axe straight behind him, its iron in the stone the whole way.
+	"run0": {"bend": [38, 52, 72, 106], "twist": -22, "step": 1.05, "sink": 0.38, "fore": 0.6, "wide": 0.3, "grip": Vector3(-1.2, 1.0, -1.0), "axis": Vector3(-0.10, -0.30, -0.95), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.35, 2.4, 2.2), "open": 0.6, "blow": 2.1, "drags": true},
+	"run1": {"bend": [42, 56, 74, 108], "twist": -12, "step": -1.05, "sink": 0.3, "bob": 0.24, "fore": 0.7, "wide": 0.3, "grip": Vector3(-1.15, 1.15, -0.85), "axis": Vector3(-0.08, -0.28, -0.96), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.45, 2.2, 2.35), "open": 0.6, "blow": 2.15, "drags": true},
 	# The toe of the axe drags a furrow. His fist and his hood lead the last stride.
-	"rush": {"bend": [49, 63, 81, 115], "twist": -24, "step": 1.3, "sink": 0.28, "fore": 0.91, "wide": 0.36, "grip": Vector3(-1.64, 1.37, -0.45), "axis": Vector3(-0.25, -0.18, -1), "edge": Vector3(-0.85, -0.55, 0.2), "left": Vector3(1.17, 1.53, 3.27), "open": 0.85, "blow": 1.75, "furrow": true},
+	"rush": {"bend": [49, 63, 81, 115], "twist": -24, "step": 1.3, "sink": 0.28, "fore": 0.91, "wide": 0.36, "grip": Vector3(-1.64, 1.37, -0.45), "axis": Vector3(-0.25, -0.18, -1), "edge": Vector3(-0.85, -0.55, 0.2), "left": Vector3(1.17, 1.53, 3.27), "open": 0.85, "blow": 2.2},
+	# The end of the run (barrage.gd, his slash): he digs his heel in with the
+	# axe still dragging; his body goes the other way, round to his right, and
+	# takes the iron out wide behind him; held there, sinking; then it comes
+	# round low and forward past him, the whole circle of it in front, and bites.
+	"skid": {"bend": [16, 26, 48, 94], "twist": -34, "step": 1.25, "sink": 0.7, "fore": -0.35, "wide": 0.55, "grip": Vector3(-1.5, 1.0, -1.45), "axis": Vector3(-0.22, -0.26, -0.94), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.35, 2.35, 1.65), "open": 0.7, "blow": 2.2},
+	"wind0": {"bend": [10, 22, 44, 90], "twist": -82, "step": 0.95, "sink": 0.66, "wide": 0.7, "grip": Vector3(-2.45, 1.25, -1.0), "axis": Vector3(-0.86, -0.06, -0.5), "edge": Vector3(-0.4, 0.2, 0.9), "off": 0.85, "blow": 2.3},
+	"wind1": {"bend": [18, 32, 54, 100], "twist": -100, "step": 1.05, "sink": 0.82, "wide": 0.78, "fore": -0.15, "grip": Vector3(-2.3, 1.45, -1.7), "axis": Vector3(-0.72, 0.12, -0.68), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 2.4},
+	"dunwind": {"bend": [8, 2, 20, 72], "twist": -29, "step": 0.75, "sink": 0.35, "wide": 0.5, "grip": Vector3(-2.2, 2.2, 0.8), "axis": Vector3(-1, 0.1, 0.12), "edge": Vector3(0, -0.5, 1), "off": -0.78, "blow": 2.35},
+	"dsweep": {"bend": [32, 46, 68, 106], "twist": 30, "step": 1.1, "sink": 0.6, "fore": 0.35, "wide": 0.5, "grip": Vector3(0.24, 1.4, 2.15), "axis": Vector3(0.28, -0.2, 0.96), "edge": Vector3(1, 0, -0.2), "off": -0.94, "butt": 1.22, "blow": 2.5, "sweep": true},
+	"dhit": {"blow": 2.2, "bend": [34, 50, 70, 110], "twist": 52, "step": 1.05, "sink": 0.66, "fore": 0.3, "wide": 0.5, "grip": Vector3(0.9, 1.25, 2.3), "axis": Vector3(0.46, -0.16, 0.87), "edge": Vector3(0.95, 0.0, -0.4), "off": -0.75, "lodged": true},
 	# His heading has reversed. He plants the outstretched hand and pivots round it.
 	"brake": {"bend": [26, 49, 76, 115], "twist": -68, "step": -1.05, "sink": 0.9, "fore": -0.52, "wide": 0.72, "grip": Vector3(-2.2, 1.0, 0.45), "axis": Vector3(-0.96, -0.17, 0.19), "edge": Vector3(-0.3, -0.5, -0.9), "left": Vector3(2.2, 0.32, 0.25), "open": 0.1, "blow": 1.35},
 	# The hop back before the run (the user's ask of 2026-12-14: he jumps, he no
@@ -115,7 +130,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			"stuck":
 				return ["stuck1", 0.0, 1.0]
 			"dash":
-				return ["drag0" if f < 20 else "lunge0", 0.0, 1.0]
+				return ["drag0" if f < 25 else "run0", 0.0, 1.0]
+			"skid":
+				return ["wind1", 0.0, 1.0]
+			"dash_rest":
+				return ["stuck1", 0.0, 1.0]
 			"block":
 				return ["crouch" if t < 0.47 else "leap", 0.0, 1.0]
 			"land":
@@ -138,8 +157,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["gather" if f < 3 else "raise" if f < 5 else "hold", 0.0, 1.0]
 		"dash":
 			# charge_lane.gd: he hops back to the lane's end between 0.25 and
-			# 0.83 s, sets himself, and runs at 1.65 s. Only the last two
-			# drawings take the whole weight of his accelerating run.
+			# 0.83 s, lands, and only then is the lane marked. He sets himself
+			# until 2.05 s, the axe further back and bigger every three
+			# drawings, then runs 0.68 s with it dragged through the stone.
 			if f < 3:
 				return ["coil", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06)]
 			if f < 10:
@@ -147,16 +167,47 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["hop" if f < 7 else "hop2", HOP[f - 3], 1.0, 0.0, 0.0, Vector3(0.93, 1.09, 0.93) if f == 3 else Vector3.ONE]
 			if f < 12:
 				return ["touch", 0.0, 1.0, 0.0, 0.0, Vector3(1.14, 0.84, 1.14) if f == 10 else Vector3(1.05, 0.95, 1.05)]
-			if f < 20:
-				return ["drag0" if f < 15 or f == 17 else "drag1", 0.0, 1.0]
-			if f < 26:
-				return ["lunge%d" % (f % 2), 0.0, 1.0]
+			if f < 25:
+				# Each new grip lands with a jolt; the last is held, shaking.
+				var n := mini((f - 12) / 3, 3)
+				var jolt := (f - 12) % 3 == 0 and n > 0
+				var shake := n == 3 and f > 21 and f % 2 == 0
+				return ["drag%d" % n, 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.93, 1.06) if jolt else (Vector3(1.03, 0.98, 1.03) if shake else Vector3.ONE)]
+			if f < 31:
+				return ["run%d" % (f % 2), 0.0, 1.0, -0.12]
 			return ["rush", 0.0, 1.0, -0.29]
+		"skid":
+			# barrage.gd's slash tell, `t` through it (0.85 s): see "skid" above.
+			if f < 2:
+				return ["skid", 0.0, 1.0, 0.14, 0.0, Vector3(1.1, 0.9, 1.1) if f == 0 else Vector3.ONE]
+			if f < 4:
+				return ["wind0", 0.0, 1.0, 0.06]
+			if t < 0.86:
+				var k := mini(f - 4, 6)
+				return ["wind1", 0.0, 1.0, 0.08, 0.0, Vector3(1.0 + 0.006 * k, 1.0 - 0.008 * k, 1.0 + 0.006 * k)]
+			return ["dunwind", 0.0, 1.0, -0.12]
+		"dash_rest":
+			# The slash lands (barrage.gd): the smear, everything past its end and
+			# into the stone, a drawing back; then he fights it out as after an arc.
+			if f < 1:
+				return ["dsweep", 0.0, 1.0, -0.28, 0.0, Vector3(1.12, 0.88, 1.12)]
+			if f < 3:
+				return ["dhit", 0.0, 1.0, -0.22]
+			if f < 5:
+				return ["hit", 0.0, 1.0, -0.1]
+			return drawing("stuck", t, since, clock, stride)
 		"stuck":
 			if f < 5:
 				# The iron stays where it bit: no follow-through past it.
 				return ["sweep" if f == 0 else "hit", 0.0, 1.0, -0.26 if f < 3 else -0.1]
-			if since / maxf(t, 0.001) - since < 0.17:
+			# Out of the stone and back to his walk over five drawings, turning as
+			# he goes, so that the walk takes up where he stands (no jump).
+			var left := since / maxf(t, 0.001) - since
+			if left < 0.17:
+				return ["walk1", 0.0, 1.0]
+			if left < 0.42:
+				return ["hoist", 0.0, 1.0]
+			if left < 0.58:
 				return ["yank", 0.0, 1.0]
 			# He fights it out of the stone: a breath with a hand off it, a
 			# heave that shakes him, slips back, again; torn out at the end.
@@ -405,6 +456,12 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 	if has_axe:
 		var blow: float = p.get("blow", 1.0)
 		axe(k, right, axis, edge, float(p.get("butt", 0.75)), p.get("lodged", false), 1.42, blow)
+		if p.get("drags", false):
+			# The middle of the edge, where it bites the stone on the run
+			# (charge_lane.gd strikes sparks and cuts the groove there).
+			var at := Knife.set_to(right + axis * sqrt(blow) * 2.55, axis, edge)
+			at.basis = Basis(at.basis.x * 1.42 * blow, at.basis.y * 1.42 * blow, at.basis.z)
+			k.set_meta("iron", at * Vector3(1.37, -0.2, 0.0))
 		var head := right + axis * 2.55 * sqrt(blow)
 		if p.has("sweep"):
 			# One hooked shaving from behind his right shoulder, narrowing
@@ -414,10 +471,6 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 		elif p.has("split"):
 			_streak(k, [Vector3(-2.11, 6.66, -1.14), Vector3(-3.6, 6.51, 0.39), Vector3(-4.19, 5.92, 1.66), Vector3(-4.64, 4.92, 2.78), Vector3(-4.81, 3.83, 3.62), Vector3(-4.74, 2.31, 4.26), Vector3(-4.23, 1.03, 4.56), head], [0.01, 0.15, 0.23, 0.42, 0.64, 0.61, 0.79, 0.24], Vector3(-0.68, 0.26, 0.7))
 			k.dark.tube([Vector3(-4.82, 6.42, 0.76), Vector3(-5.37, 5.34, 2.61), Vector3(-5.61, 3.77, 3.56), Vector3(-5.05, 1.64, 4.27)], [0.01, 0.11, 0.17, 0.01], INK, 5)
-		elif p.has("furrow"):
-			_streak(k, [Vector3(-1.13, 0.25, -8.97), Vector3(-1.48, 0.33, -7.28), Vector3(-1.88, 0.52, -6.24), Vector3(-2.01, 0.59, -5.79), Vector3(-2.22, 0.64, -4.78), head], [0.01, 0.09, 0.26, 0.22, 0.51, 0.36], Vector3.UP)
-			k.dark.tube([Vector3(-3.2, 0.23, -8.13), Vector3(-3.37, 0.46, -5.14), Vector3(-3.05, 0.52, -2.35)], [0.01, 0.18, 0.035], INK, 5)
-			k.dark.tube([Vector3(-3.98, 0.42, -6.68), Vector3(-4.04, 0.28, -5.15), Vector3(-3.77, 0.17, -4.43)], [0.01, 0.12, 0.025], INK, 5)
 	elif p.get("stood", false):
 		# Where he let go of it: on end in the stones, until it too falls.
 		var tip: float = p.get("tip", 0.0)

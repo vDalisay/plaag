@@ -80,9 +80,10 @@ func prepare(boss, lead: Node3D) -> bool:
 				lane.free()
 				lane = null
 				return false
-			# Face back down the lane. The slash has its own tell and hit.
+			# On forward out of the run, the dragged axe brought round from behind
+			# (the user's ask of 2026-12-14). The slash has its own tell and hit.
 			var slash := _wave(Charge.DRAW + Charge.RUN, SLASH_WARN, [lane.finish], 5.3, "", &"cleave")
-			slash.dir = -lane.direction
+			slash.dir = lane.direction
 			slash.half = 1.48
 		"doctor":
 			# Four snapshots, never a homing flask after the mark appears.
