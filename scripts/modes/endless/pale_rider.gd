@@ -78,6 +78,10 @@ func tick(delta: float, surge: bool) -> void:
 		load_fraction = 1.0
 	_strike = maxf(0.0, _strike - delta)
 	var lead: Vector3 = arms.lead.position.slide(Vector3.UP)
+	# A stun or a gnaw breaks the Surge off; the input still held after it is
+	# not a new press (R2), so the next ride waits for a release.
+	if arms.lead.stun_left > 0.0 or arms.lead.gnawing:
+		_await_release = true
 	if _await_release and not Input.is_action_pressed("surge") and not arms.lead._pad_surges():
 		_await_release = false
 	if surge and not _await_release and state == WALK and load_fraction >= 1.0:
@@ -139,12 +143,9 @@ func _guard(lead: Vector3) -> void:
 		if p is StreetWalker and p.held or p.get_node("Infection").is_dead():
 			continue
 		var d: float = lead.distance_squared_to(p.global_position.slide(Vector3.UP))
+		# R1: the enemy closest to the Lead Rat, whatever it is doing.
 		if d > GUARD * GUARD:
 			continue
-		if (p is Person and p.state in [Person.STRIKE, Person.SWING, Person.JAB]
-				or p is Townsperson and p._weapon.is_winding_up()
-				or p.is_in_group("exterminator") and p.get("zone") != null):
-			d -= GUARD * GUARD + 1.0
 		if d < best:
 			target = p
 			best = d
@@ -191,7 +192,8 @@ func claim(victim: Node) -> void:
 	if victim is StreetWalker:
 		victim.held = true
 	else:
-		victim.infection.died.connect(victim._remains_gone, CONNECT_ONE_SHOT)
+		# A Townsperson keeps its Infection private: reach it by the node, as _cut does.
+		(victim.get_node("Infection") as InfectionComponent).died.connect(victim._remains_gone, CONNECT_ONE_SHOT)
 	if not _claiming.is_empty():
 		_claiming.dead += 1
 	elif arms.effects.amount("rider"):

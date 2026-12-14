@@ -318,7 +318,7 @@ func _deal(i: int, perk: PerkDef, stacks: Dictionary, _recipes: Dictionary, perk
 	var bundle: Array = _terms.get("bundles", {}).get(perk.id, [perk])
 	info.copies = bundle.count(perk)
 	# A held Perk says what its next level adds; flavour goes last, apart.
-	var said := perk.next if n > 0 and perk.next != "" else perk.text
+	var said := _next_level(perk.next, n) if n > 0 and perk.next != "" else perk.text
 	var lines := [[said, false]]
 	var spoken := "%s, %s, %s" % [perk.source, perk.ring_name(), "level %d" % (n + 1) if perk.max_stacks != 1 else "one level"]
 	if perk.max_stacks > 1:
@@ -623,12 +623,23 @@ func select(id: String) -> void:
 	if _picked:
 		_pace(_picked.info.perk)
 		_leaves.move_child(_picked, -1)
-		if not _heavy and not UiKit.reduce_motion() and _picked.how == "eaten":
+		# Every hand's chosen card goes by its rarity (P2), a Landmark's or a Chest's too.
+		if not UiKit.reduce_motion() and _picked.how == "eaten":
 			_picked.how = "blight"
 			_shake = 0.0
 			return
 		_shake = maxf(_shake, 9.0 if _picked.info.awakens != "" else 4.0)
 		_spray(_picked.home, 22 if _picked.info.awakens != "" else 10, 1.2)
+
+
+## "Every 6.4 s, then every 5 s." names the second level and the third: a card
+## holding `held` levels says only the one it offers now (P3).
+static func _next_level(next: String, held: int) -> String:
+	var parts := next.split(", then ")
+	if parts.size() < 2:
+		return next
+	var said := parts[clampi(held - 1, 0, parts.size() - 1)].strip_edges().trim_suffix(".")
+	return said.left(1).to_upper() + said.substr(1) + "."
 
 
 ## Still coming up: a leaf not yet landed, or a rare one not yet struck red.
@@ -746,6 +757,8 @@ func _settle() -> void:
 # ------------------------------------------------------------------ time
 func _process(delta: float) -> void:
 	var real := delta / maxf(0.01, Engine.time_scale) * _haste
+	# The long-frame cap comes before the haste, or a press is worth only 1.5x at 30 FPS.
+	var stepped := minf(delta / maxf(0.01, Engine.time_scale), 0.05) * _haste
 	_run_clock(real)
 	if _wake_wait >= 0.0:
 		_wake_wait += real
@@ -763,12 +776,12 @@ func _process(delta: float) -> void:
 	if _art:
 		Emblems.take_warm(visible)
 	if visible and closing and not _committed:
-		_out += minf(real, 0.05)
+		_out += stepped
 		var pause_for := _transfer if _picked and _picked.how == "blight" else COMMIT
 		if _out >= (0.12 if UiKit.reduce_motion() else pause_for):
 			_commit()
 	elif _out >= 0.0:
-		_out += minf(real, 0.05)
+		_out += stepped
 	if not _art or not _stage.visible:
 		return
 	if not visible and get_tree().paused and _wake_wait < 0.0:

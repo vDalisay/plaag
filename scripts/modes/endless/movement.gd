@@ -130,8 +130,10 @@ func landing(at: Vector3, fallback: Vector3) -> Vector3:
 				return p
 	return fallback
 
+## Sacrifice stands in for Movement only while a sworn Wyrm is hatched (W3): an
+## Egg laid again after its Wrath gives the Lead Rat its Movement back.
 func sworn() -> bool:
-	return game.patrons.has("Bone Wyrm")
+	return game.patrons.has("Bone Wyrm") and game.sources.hatched
 
 
 func has_pounce() -> bool:

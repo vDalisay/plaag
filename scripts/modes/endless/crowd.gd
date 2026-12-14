@@ -1070,6 +1070,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 					p.prop = "fork"
 	# Origin takes precedence over props and shared figure roles. A patrol
 	# uses the Watch's figures but has no line or Rout.
+	# A rite's keepers, like an Elite, are an encounter the player walks into, not the
+	# ordinary town of T2: without leave they would flee the swarm and the rite would fail.
 	p.may_fight = band.patrol or band.kind in ["elite", "keepers", "retinue", "archers", "crew"] or (
 		(band.kind in HOSTILE or band.kind == "peasants" or (band.kind == "flagellants" and pits != null)) and band.kind not in ["ratters", "mob"]
 		and scene.director.area_elapsed() >= Clock.WATCH
@@ -1221,6 +1223,8 @@ func _send_off(p: Person) -> void:
 	if fields != null:
 		fields.on_remove(p)
 	p.state = Person.AWAY
+	# A blow begun before it was sent off never lands: its leave goes with it.
+	p.may_fight = false
 	p.velocity = Vector3.ZERO
 	p.blind_left = 0.0
 	p.dropped_prop = ""

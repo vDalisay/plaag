@@ -370,6 +370,8 @@ func _draw_page() -> void:
 			key = "bell_roch"
 		elif key == "archer":
 			key = "archers"
+		elif key == "caffa":
+			key = "trebuchet"
 		var pos := Vector2(x - 64.0, 228.0)
 		if _portrait:
 			p.draw_texture_rect(_portrait, Rect2(pos, Vector2(54, 54)), false)

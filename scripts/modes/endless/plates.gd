@@ -33,7 +33,7 @@ const KILLERS := {
 	"retinue": "watch", "armed jab": "watch", "kick": "watch", "Town Watch": "watch",
 	"harbour_watch": "watch", "harbour_pikemen": "watch", "harbour_wardens": "watch", "Harbour Watch": "watch",
 	"pit_watch": "watch", "pit_wardens": "watch", "abbey_guard": "watch", "Abbey Guard": "watch",
-	"keepers": "watch", "guardian": "watch",
+	"guardian": "watch",
 }
 
 var round_node: Node

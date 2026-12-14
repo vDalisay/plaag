@@ -94,13 +94,14 @@ func playing() -> bool:
 	return _t >= 0.0
 
 
-func play(key: String, title: String) -> void:
+## `hasted`: a press in the picker that dealt it already asked for the rest fast (P2).
+func play(key: String, title: String, hasted := false) -> void:
 	if playing() or not PLATES.has(key):
 		return
 	_title = title
 	_t = 0.0
 	_struck = 0
-	_haste = 1.0
+	_haste = HASTE if hasted else 1.0
 	_fire = [[], []]
 	_rows = [[], []]
 	_plate = null

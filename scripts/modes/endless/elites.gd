@@ -54,8 +54,10 @@ func walk(slow: float) -> void:
 	var target: Vector3 = rites.lead.position
 	var to := target - person.position
 	var range_: float = KINDS[kind][4]
-	person.velocity = rites.crowd.minds._approach(person, target, to.length(), rites.lead.max_speed * slow) if to.length() > range_ * 0.96 else Vector3.ZERO
-	if left <= 0.0 and to.length() <= range_ and rites.colony.clear_line(person.position, target):
+	var seen: bool = to.length() <= range_ and rites.colony.clear_line(person.position, target)
+	# In reach but behind a corner or a stone, it walks on round it until it sees the Lead Rat.
+	person.velocity = Vector3.ZERO if seen and to.length() <= range_ * 0.96 else rites.crowd.minds._approach(person, target, to.length(), rites.lead.max_speed * slow)
+	if left <= 0.0 and seen:
 		_warn(to if kind == "Houndmaster" else defence.target(target) - person.position)
 
 func _circle(at: Vector3, radius: float) -> void:

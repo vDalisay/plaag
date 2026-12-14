@@ -1132,10 +1132,18 @@ func _banish(id: String) -> void:
 	if banishes <= 0 or not perks.has(id):
 		return
 	banishes -= 1
+	forgo(id)
+	_offer()
+
+## A Banished card burns, except the hatched Wyrm (W1): it is lost as a trade loses
+## it, back to an Egg at 0 of 500 that may be offered again. Its held rats stay held.
+func forgo(id: String) -> void:
+	if id == "wyrm" and stacks.has("wyrm") and sources.hatched:
+		rites.Forsaking.give_up(self, "wyrm", int(stacks.wyrm))
+		return
 	burnt[id] = true
 	if id == locked_perk:
 		locked_perk = ""
-	_offer()
 
 ## Lock (the Nest's): holds one offered Perk into the next Blight hand.
 func _lock(id: String) -> void:
@@ -1350,7 +1358,7 @@ func _awaken_plate(key: String, title: String) -> void:
 			return
 	waking -= 1
 	if not director.has_ended():
-		awakening.play(key, title)
+		awakening.play(key, title, picker._haste > 1.0)
 
 
 ## The street is there again, and something stands in it.
@@ -1543,8 +1551,14 @@ func _restore_run(data: Dictionary) -> void:
 	if carried_lt is Array:
 		level_times = (carried_lt as Array).duplicate()
 	banked = int(data.get("banked", 0))
+	# Two Trophies of one kind may wait at once: restore them by count, not by kind.
+	var waiting := {}
+	for r: String in requests:
+		waiting[r] = int(waiting.get(r, 0)) + 1
 	for r: Variant in data.get("trophies", []):
-		if not requests.has(str(r)):
+		if int(waiting.get(str(r), 0)) > 0:
+			waiting[str(r)] -= 1
+		else:
 			requests.append(str(r))
 	hands = int(data.get("hands", 0))
 	rerolls = int(data.get("rerolls", rerolls))

@@ -1071,6 +1071,18 @@ func beasts() -> void:
 	game.sources.colony_kill()
 	game.rites.Forsaking.give_up(game, "wyrm")
 	test.check(game.sources.egg_kills == 0 and game.open_perk(game.perks.wyrm) and wyrm.held == 40, "Trade returns a fresh Egg and preserves Adults")
+	game.grant_perk("wyrm")
+	game.sources.egg(499)
+	game.sources.colony_kill()
+	game.patrons.append("Bone Wyrm")
+	var sworn_hatched: bool = move.sworn()
+	game.forgo("wyrm")
+	test.check(sworn_hatched and not game.burnt.has("wyrm") and game.sources.egg_kills == 0 and wyrm.held == 40
+			and not game.effects.amount("wyrm") and game.open_perk(game.perks.wyrm), "Banish returns the hatched Wyrm to an Egg")
+	game.grant_perk("wyrm")
+	test.check(not move.sworn() and move.slot_state().held != "sacrifice", "A sworn Egg gives back Movement until it hatches")
+	game.patrons.erase("Bone Wyrm")
+	game.rites.Forsaking.give_up(game, "wyrm")
 	game.grant_perk("rider")
 	game.grant_perk("hell_follows")
 	var rider = game.effects.arms.rider

@@ -272,7 +272,9 @@ func hit(damage := 1.0, origin := Vector3.INF, cause := "", source: Variant = nu
 		return
 	match cause:
 		"executioner_arc", "butcher_charge":
-			bleed_owner = last_hit.duplicate()
+			# A bleed still running keeps the name of whoever opened it (D1).
+			if bleed_ticks <= 0:
+				bleed_owner = last_hit.duplicate()
 			bleed_ticks = BLEED_TICKS
 			bleed_next = BLEED_TIME / BLEED_TICKS
 			bleed_damage = wound * BLEED_SHARE / BLEED_TICKS

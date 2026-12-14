@@ -16,7 +16,7 @@ const NAMES := {
 	"pyre_keepers": "a pyre keeper", "pit_wardens": "a pit warden", "pitchfork_levy": "the Pitchfork Levy",
 	"peasants": "a peasant", "reapers": "a reaper", "harvest_reapers": "a harvest reaper", "flail_men": "a flail man",
 	"shire_muster": "the Shire Muster", "monks": "a monk", "lay_brothers": "a lay brother",
-	"abbey_guard": "an Abbey guard", "keepers": "a Chest guardian", "rat": "a rival rat",
+	"abbey_guard": "an Abbey guard", "keepers": "a keeper of the rite", "rat": "a rival rat",
 	"Town Watch": "the Town Watch", "Harbour Watch": "the Harbour Watch", "Abbey Guard": "an Abbey guard",
 	"Gravedigger": "a gravedigger", "Reaper": "a reaper",
 	"archer": "an archer of the Watch", "caffa": "the Siege of Caffa",

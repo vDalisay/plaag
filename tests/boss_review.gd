@@ -225,7 +225,7 @@ func run(flow: Node) -> void:
 		var snap: Dictionary = g.snapshot_run()
 		lead.restore_wounds({})
 		lead.restore_wounds(snap.wounds)
-		f.check(lead.bleed_owner.name == "the Executioner" and lead.bleed_ticks == 6 and lead.stun_left == 0.6 and is_equal_approx(lead.bleed_damage*6,0.2), "Refresh and save")
+		f.check(lead.bleed_owner.get("id") == "Butcher" and lead.bleed_ticks == 6 and lead.stun_left == 0.6 and is_equal_approx(lead.bleed_damage*6,0.2), "Refresh and save")
 		for move in ["burrow", "rooftop"]:
 			reset()
 			lead.hit(1.0, home, "executioner_arc")
