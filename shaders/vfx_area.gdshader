@@ -827,6 +827,201 @@ void yard(inout vec4 page, float r, float a, float aa, float t) {
 	lay(page, black_ink.rgb, inside(core + 0.02, aa * radius) * done);
 }
 
+// A broken stone, `size` across, a few straight cuts round `q`, none square.
+float shard(vec2 q, float size, float turn, float h) {
+	float d = -1e3;
+	float n = h > 0.5 ? 4.0 : 5.0;
+	for (int i = 0; i < 5; i++) {
+		if (float(i) >= n) {
+			break;
+		}
+		float ang = turn + TAU * (float(i) + 0.36 * (ink_hash21(vec2(float(i), h * 91.0)) - 0.5)) / n;
+		float reach = size * mix(0.62, 1.2, ink_hash21(vec2(h * 37.0, float(i))));
+		d = max(d, dot(q, vec2(cos(ang), sin(ang))) - reach);
+	}
+	return d;
+}
+
+// A stone lying on the street: black, its upper left face cut out in bone.
+void stone(inout vec4 page, vec2 q, float size, float h, float aa) {
+	float turn = h * TAU;
+	float d = shard(q, size, turn, h);
+	float lee = shard(q - vec2(0.62, 0.78) * size * 0.55, size, turn, h);
+	lay(page, black_ink.rgb, inside(d, aa));
+	lay(page, bone_ink.rgb, inside(max(d + 0.18 * size, -lee), aa));
+}
+
+// Endless: where the Executioner's leap came down (executioner.gd "block"; the
+// user's ask of 2026-12-14). A pit of PIT of the radius, one black mass with
+// three bays bitten out of its knife-cut rim; the far wall, across from the light,
+// lit in three slivers, and rubble on its floor. Nine cracks run out of it, fat
+// at the rim and gone at the tip, the longest three and a half times the
+// shortest, each broken once, every third forked; the stones it threw lie round
+// it once they are down. The first drawing is struck oversized and the cracks
+// run out over three; at the last it crumbles into holes and shrinks away.
+// It lies ten seconds (vfx_recipes.gd _great_crater).
+const float PIT = 0.40;
+
+float pit_rim(float a) {
+	float rim = PIT * cut(a, 13.0, seed + 3.0, 0.10) * (0.9 + 0.2 * around(a, 2.0, seed + 4.0));
+	for (int b = 0; b < 3; b++) {
+		float hb = ink_hash21(vec2(float(b), seed * 7.0));
+		float at = TAU * (float(b) + hb * 0.8) / 3.0;
+		float off = abs(mod(a - at + PI, TAU) - PI);
+		rim -= (0.06 + 0.05 * hb) * max(0.0, 1.0 - off / (0.12 + 0.10 * hb));
+	}
+	return rim;
+}
+
+void pit(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
+	int pose = int(min(floor(t * 120.0), 3.0));
+	float gone = smoothstep(0.66, 1.0, t);
+	float big = (pose == 0 ? 1.12 : 1.0) * (1.0 - 0.22 * gone);
+	float holes = ink_noise(p * radius * 1.1 + seed * 13.0);
+	float eaten = (holes - 1.02 + 0.86 * gone) * 0.5;
+	float rim = pit_rim(a) * big;
+	float d = r - rim;
+	float grow = float[](0.34, 0.64, 0.88, 1.0)[pose];
+	float cracks = 1e3;
+	for (int c = 0; c < 9; c++) {
+		float k = float(c);
+		float h = ink_hash21(vec2(k, seed * 23.0));
+		float h2 = ink_hash21(vec2(seed * 29.0, k + 5.0));
+		float way = TAU * (k + (h - 0.5) * 0.6) / 9.0;
+		vec2 dir = vec2(cos(way), sin(way));
+		float long = float[](1.55, 0.6, 1.1, 1.95, 0.7, 1.35, 0.55, 1.75, 0.9)[c] * 0.47 * grow * (1.0 - 0.75 * gone);
+		float root = (0.026 + 0.016 * h2) * (1.0 - 0.5 * gone) * mix(1.0, 0.5, thin) * big;
+		float from = PIT * 0.85 * big;
+		// It broke twice on its way out, and every third split at the first.
+		float knee = long * (0.30 + 0.16 * h);
+		float knee2 = long * (0.62 + 0.14 * h2);
+		float leg = max(thorn(p, dir, from, from + knee / 0.4, root, 0.0, 0.0, 2.0), dot(p, dir) - from - knee);
+		float turn = (h2 - 0.5) * 1.2;
+		vec2 dir2 = vec2(cos(way + turn), sin(way + turn));
+		vec2 at = dir * (from + knee);
+		leg = min(leg, max(thorn(p - at, dir2, -0.005, (knee2 - knee) / 0.55, root * 0.72, 0.0, 0.0, 2.0), dot(p - at, dir2) - (knee2 - knee)));
+		vec2 dir3 = vec2(cos(way - turn * 0.7), sin(way - turn * 0.7));
+		vec2 at2 = at + dir2 * (knee2 - knee);
+		leg = min(leg, thorn(p - at2, dir3, -0.005, long - knee2, root * 0.42, (h - 0.5) * 0.05, 0.0, 2.0));
+		if (c % 3 == 0) {
+			vec2 dir4 = vec2(cos(way - turn - 0.5), sin(way - turn - 0.5));
+			leg = min(leg, thorn(p - at, dir4, -0.005, (long - knee) * 0.4, root * 0.5, 0.0, 0.0, 2.0));
+		}
+		cracks = min(cracks, leg);
+	}
+	lay(page, black_ink.rgb, inside(max(min(d, cracks), eaten), aa));
+	if (thin > 0.5) {
+		return;
+	}
+	// The street heaved up round its edge in broken slabs, a face of each lit.
+	for (int i = 0; i < 9; i++) {
+		float k = float(i);
+		float h = ink_hash21(vec2(k + 41.0, seed * 11.0));
+		if (h < 0.18 || fract(h * 23.0) < gone) {
+			continue;
+		}
+		float way = TAU * (k + (h - 0.5) * 0.5) / 9.0;
+		float size = (0.034 + 0.040 * fract(h * 7.0)) * big;
+		vec2 at = vec2(cos(way), sin(way)) * (pit_rim(mod(way + PI, TAU)) * big + size * 0.75);
+		stone(page, p - at, size, h, aa);
+	}
+	// The wall across from the light (it comes from the upper left of the page).
+	// Three pieces of it, each scored from the floor by slivers of shadow.
+	for (int i = 0; i < 3; i++) {
+		float centre = 4.04 + float[](-0.86, 0.02, 0.80)[i];
+		float span = float[](0.42, 0.60, 0.32)[i];
+		float rel = (mod(a - centre + PI, TAU) - PI) / span;
+		float w = float[](0.070, 0.098, 0.052)[i] * max(0.0, 1.0 - rel * rel) * big * (1.0 - 0.6 * gone);
+		float outer = rim - 0.018;
+		float f = clamp((outer - r) / max(w, 1e-4), 0.0, 1.0);
+		float x = rel * span / 0.085 + ink_hash21(vec2(float(i), seed * 3.0)) + 0.35 * f;
+		x += 0.3 * sin(x * 1.3 + seed * 5.0);
+		float hs = ink_hash21(vec2(floor(x) + float(i) * 17.0, seed * 9.0));
+		float shade = step(fract(x), (0.10 + 0.26 * hs) * pow(f, 1.0 + 1.5 * hs) + 0.015) * step(0.2, hs);
+		lay(page, bone_ink.rgb, step(abs(rel), 1.0) * step(0.006, w) * inside(r - outer, aa) * (1.0 - inside(r - outer + w, aa)) * (1.0 - shade) * inside(eaten, aa));
+	}
+	// Rubble on its floor, a face of each catching the light.
+	for (int i = 0; i < 3; i++) {
+		float h = ink_hash21(vec2(float(i) + 31.0, seed * 3.0));
+		vec2 at = vec2(cos(h * TAU), sin(h * TAU)) * (0.08 + 0.16 * fract(h * 7.0)) * big;
+		float size = (0.022 + 0.014 * fract(h * 13.0)) * big;
+		float d1 = shard(p - at, size, h * TAU, h);
+		float d2 = shard(p - at - vec2(0.62, 0.78) * size * 0.6, size, h * TAU, h);
+		lay(page, bone_ink.rgb, inside(max(max(d1, -d2), eaten), aa) * step(0.8, 1.0 - gone));
+	}
+	// The stones it threw, once they have come down.
+	if (t > 0.035) {
+		for (int s = 0; s < 7; s++) {
+			float k = float(s);
+			float h = ink_hash21(vec2(k + 11.0, seed * 17.0));
+			if (fract(h * 31.0) < gone) {
+				continue;
+			}
+			float way = TAU * (k + 0.5 + (h - 0.5) * 0.7) / 7.0;
+			vec2 at = vec2(cos(way), sin(way)) * mix(0.60, 1.18, ink_hash21(vec2(seed * 5.0, k + 2.0)));
+			stone(page, p - at, float[](0.075, 0.030, 0.055, 0.022, 0.065, 0.040, 0.026)[s], h, aa);
+		}
+	}
+}
+
+// Endless: the Executioner's sweep bitten into the street (executioner.gd "arc";
+// the user's ask of 2026-12-14), +Z the way the blade ran, `half_arc` its half
+// width over its half length. A hairline where the edge first touched, skipping
+// over the stones, swelling round his arc (it bows away from him, -X) into the
+// bite at +0.82 where the axe stuck: blunt, ragged, its far wall lit. Three
+// cracks off the bite and the stones it threw ahead; at the last it crumbles.
+// It lies six seconds (vfx_recipes.gd _axe_scar).
+void gouge(inout vec4 page, vec2 p, float aa, float t) {
+	float m = 1.0 / radius;
+	float gone = smoothstep(0.6, 1.0, t);
+	float y = p.y;
+	float u = clamp((y + 1.0) / 1.82, 0.0, 1.0);
+	float mid = -0.27 * (1.0 - y * y);
+	float swell = 1.0 + 0.55 * exp(-pow((y - 0.66) / 0.13, 2.0));
+	float wide = half_arc * (0.06 + 0.94 * pow(u, 1.4)) * swell * (0.78 + 0.44 * ink_noise(vec2(y * radius * 1.7, seed * 7.0))) * (1.0 - 0.45 * gone);
+	float jag = 0.08 * (ink_noise(vec2(p.x * radius * 3.0, seed * 3.0)) - 0.5);
+	float ends = max(-1.0 - y, y - 0.82 + jag);
+	float bite = 0.22 * wide * (ink_noise(vec2(y * radius * 3.1, p.x * radius * 2.7 + seed * 5.0)) - 0.5);
+	float holes = ink_noise(p * radius * 1.3 + seed * 13.0);
+	float eaten = (holes - 0.84 + 0.66 * gone) * 0.4;
+	// Where the edge first ran over the stones it skipped.
+	float skip = step(u, 0.3) * step(0.7, ink_noise(vec2(y * radius * 1.1, seed * 11.0)));
+	float d = max(max(abs(p.x - mid) - wide - bite, ends), max(eaten, skip - 0.5));
+	vec2 end = vec2(-0.27 * (1.0 - 0.82 * 0.82), 0.80);
+	float cracks = 1e3;
+	for (int c = 0; c < 3; c++) {
+		float h = ink_hash21(vec2(float(c) + 3.0, seed * 19.0));
+		float way = float[](-0.75, 0.12, 0.9)[c] + (h - 0.5) * 0.4;
+		vec2 dir = vec2(sin(way), cos(way));
+		float long = float[](0.30, 0.46, 0.22)[c] * (1.0 - 0.7 * gone);
+		cracks = min(cracks, thorn(p - end, dir, -0.04, long, half_arc * (0.42 - 0.08 * float(c)), (h - 0.5) * 0.08, 0.0, 2.0));
+	}
+	cracks = max(cracks, eaten);
+	float lit = dot(normalize(vec2(dFdx(d), dFdy(d)) + vec2(1e-6)), vec2(-0.62, -0.78));
+	lay(page, black_ink.rgb, inside(min(d, cracks), aa));
+	if (thin > 0.5) {
+		return;
+	}
+	// Its far wall takes the light, cut in pieces.
+	float band = (0.05 + 0.05 * u) * m * clamp((-lit - 0.2) * 2.5, 0.0, 1.0) * step(0.25, u) * (1.0 - gone);
+	float pieces = step(0.32, ink_noise(vec2(y * radius * 1.9, seed * 4.0 + 2.0)));
+	float edge = 0.035 * m;
+	lay(page, bone_ink.rgb, inside(d + edge, aa) * (1.0 - inside(d + edge + band, aa)) * pieces * step(0.004 * m, band));
+	// The stones it threw ahead of the bite, once they are down.
+	if (t > 0.06) {
+		for (int s = 0; s < 5; s++) {
+			float k = float(s);
+			float h = ink_hash21(vec2(k + 5.0, seed * 13.0));
+			if (fract(h * 29.0) < gone) {
+				continue;
+			}
+			float way = (k - 1.6) * 0.42 + (h - 0.5) * 0.4 - 0.25;
+			vec2 at = end + vec2(sin(way), cos(way)) * (0.12 + 0.30 * fract(h * 7.0));
+			stone(page, p - at, float[](0.16, 0.09, 0.12, 0.07, 0.10)[s] * m, h, aa);
+		}
+	}
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * MARGIN;
 	float r = length(p);
@@ -857,6 +1052,8 @@ void fragment() {
 	else if (k == 22) { fangs(page, p, aa, along); }
 	else if (k == 23) { embers(page, p, aa, along); }
 	else if (k == 24) { furrow(page, p, aa, along); }
+	else if (k == 25) { pit(page, p, r, a, aa, along); }
+	else if (k == 26) { gouge(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.

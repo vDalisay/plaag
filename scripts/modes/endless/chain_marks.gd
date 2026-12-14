@@ -44,6 +44,14 @@ const SKULL_GAP := 10.0
 const SWELL := 1.22
 
 var chain: Node
+## The crown and the count over it, printed on a page of their own over all the
+## street, the HUD and its plates (the user's ask of 2026-12-14: it is never to
+## fall behind an effect or a boss). The Perk hand and the menus pause the street
+## and hide it; the transitions still pass over it.
+const TOP_LAYER := 100
+## The least room it keeps from the page's edge, so it never leaves the view.
+const CROWN_MARGIN := 28.0
+var _top: Control
 var _crown: Texture2D
 var _cuts := {}
 var _printed := 0.0
@@ -57,6 +65,15 @@ var _was_broken := 0.0
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	var layer := CanvasLayer.new()
+	layer.layer = TOP_LAYER
+	add_child(layer)
+	_top = Control.new()
+	_top.mouse_filter = MOUSE_FILTER_IGNORE
+	_top.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_top.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_top.draw.connect(func() -> void: _draw_crown(_top))
+	layer.add_child(_top)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if DisplayServer.get_name() != "headless":
@@ -104,12 +121,14 @@ func _process(delta: float) -> void:
 			_hundred = 1.0
 		_toll = toll
 	queue_redraw()
+	# A CanvasLayer keeps no visibility of the HUD it hangs in: follow it by hand.
+	_top.visible = is_visible_in_tree() and not get_tree().paused
+	_top.queue_redraw()
 
 
 func _draw() -> void:
 	if _cuts.is_empty():
 		return
-	_draw_crown()
 	if _toll > 0:
 		_draw_toll()
 
@@ -143,16 +162,18 @@ func _draw_toll() -> void:
 	_mark("skull" + fill, skull - Vector2(0, open * 0.3), ss)
 
 
-func _draw_crown() -> void:
+func _draw_crown(page: Control) -> void:
+	if _cuts.is_empty():
+		return
 	var lead: Node3D = chain.scene._rat
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or lead.is_dead or lead.is_hidden or not lead._visual.visible:
 		return
 	if chain.scene.figure == null:
 		return
-	var seen := get_global_transform().affine_inverse()
+	var seen := page.get_global_transform().affine_inverse()
 	var at := seen * cam.unproject_position(chain.scene.figure.head.global_position)
-	var metre := size.y / cam.size
+	var metre := page.size.y / cam.size
 	var grown: float = lead._model.root.scale.x
 	var wide := CROWN_LEAST
 	# On the head where that is large enough to wear it, floating clear where not.
@@ -167,11 +188,13 @@ func _draw_crown() -> void:
 		var side := 1.0 if floori(dazed * 4.0) % 2 == 0 else -1.0
 		tilt += 0.55 * side if dazed >= 2.0 / 12.0 else 0.9
 		at.x += 5.0 * s * side
-	draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
-	draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
-	draw_set_transform(Vector2.ZERO)
+	# Never out of the view, whatever the camera does: held in from the edges.
+	at = at.clamp(Vector2(CROWN_MARGIN, CROWN_MARGIN + 30.0 * COUNT_SIZE + COUNT_GAP + 25.0 * s), page.size - Vector2.ONE * CROWN_MARGIN)
+	page.draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
+	page.draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
+	page.draw_set_transform(Vector2.ZERO)
 	if _show_lead_count() and chain.scene._colony != null:
-		_draw_lead_count(at, s, chain.scene._colony.sim.rat_count())
+		_draw_lead_count(page, at, s, chain.scene._colony.sim.rat_count())
 
 
 static func _show_lead_count() -> bool:
@@ -179,7 +202,7 @@ static func _show_lead_count() -> bool:
 	return st == null or bool(st.get("lead_count"))
 
 
-func _draw_lead_count(crown_at: Vector2, crown_s: float, count: int) -> void:
+func _draw_lead_count(page: Control, crown_at: Vector2, crown_s: float, count: int) -> void:
 	var text := Woodcut.abbreviate_count(count)
 	var font := UiKit.display_font()
 	var font_px := maxi(10, roundi(32.0 * COUNT_SIZE))
@@ -196,10 +219,10 @@ func _draw_lead_count(crown_at: Vector2, crown_s: float, count: int) -> void:
 	var bone_col := Color(Woodcut.BONE)
 	for ch in text:
 		if Woodcut.GLYPHS.has(ch):
-			Woodcut.number(self, ch, Vector2(x, top), COUNT_SIZE, Color.WHITE, Woodcut.BONE, Woodcut.RED, COUNT_RIM)
+			Woodcut.number(page, ch, Vector2(x, top), COUNT_SIZE, Color.WHITE, Woodcut.BONE, Woodcut.RED, COUNT_RIM)
 		else:
-			draw_string_outline(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, 6, rim_col)
-			draw_string(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, bone_col)
+			page.draw_string_outline(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, 6, rim_col)
+			page.draw_string(font, Vector2(x, baseline), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, bone_col)
 		x += _count_advance(ch, COUNT_SIZE, font, font_px) + track
 
 

@@ -1,7 +1,11 @@
 extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const REACH := 5.3
 const HALF := 0.78
+## The master's axe stays in the stone this much longer after every blow, while
+## he fights it out (the user's ask of 2026-12-14): the swarm's opening.
+const STRUGGLE := 1.0
 var score: MeshInstance3D
 var scored := PackedVector3Array()
 var scored_at := Vector3.INF
@@ -9,6 +13,7 @@ var leap_from := Vector3.ZERO
 var block_mark: Node3D
 var edge: MeshInstance3D
 var stroke_frame := -1
+var _rest_scarred := false
 
 
 func _build() -> void:
@@ -65,18 +70,29 @@ func advance(lead: Node3D) -> void:
 			get_parent().squares.fell(get_parent(), func(p: Vector3): return flat_dist(p, position) < REACH + 2.0 and heading.dot(flat(p - position).normalized()) > cos(HALF))
 			if colony:
 				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF, true, "executioner_arc", self)
-			enter("stuck", 1.6 if beat_count == 3 else 0.95, true)
+			_scar()
+			_jolt(global_position + heading * REACH * 0.7, 0.9, heading, 0.26)
+			enter("stuck", (1.6 if beat_count == 3 else 0.95) + _struggle(), true)
 		"stuck":
 			enter("walk", 1.45 if beat_count == 3 else 0.6)
 		"block":
 			if colony:
 				Impact.boom(colony, focus, 2.65, 4.7, 8.0, 1.35, -1, true, "impact", self)
+			if figure:
+				InkEffects.play(get_tree(), &"great_crater", focus, Vector3.ZERO, 2.65)
+			_jolt(focus, 1.7, Vector3.ZERO, 0.0)
 			if block_mark:
 				block_mark.hide()
-			enter("land", 3.3, true)
+			enter("land", 3.3 + _struggle(), true)
 
 
 func during(_delta: float, _lead: Node3D) -> void:
+	# The return cut after his dash goes into the street like the others.
+	if action != "barrage_rest":
+		_rest_scarred = false
+	elif not _rest_scarred:
+		_rest_scarred = true
+		_scar()
 	if edge:
 		var cutting := action == "stuck" and duration - remaining < 0.38
 		edge.visible = cutting
@@ -101,6 +117,39 @@ func during(_delta: float, _lead: Node3D) -> void:
 	if action == "block":
 		var t := smoothstep(0.47, 0.94, 1.0 - remaining / duration)
 		global_position = leap_from.lerp(focus, t)
+
+
+## The master's extra time with the axe in the stone; his Journeymen keep theirs.
+func _struggle() -> float:
+	return 0.0 if has_meta("journeyman") else STRUGGLE
+
+
+func barrage_rest_extra() -> float:
+	return _struggle()
+
+
+## Where the sweep went into the street: a scar round him, chips off its end.
+func _scar() -> void:
+	if figure and not has_meta("journeyman"):
+		InkEffects.play(get_tree(), &"axe_scar", flat(global_position), heading, 1.0)
+
+
+## The view thrown in at the blow, by how near the Lead Rat stands to it, and
+## shoved along a sweep. FollowCamera keeps the player's shake setting.
+func _jolt(at: Vector3, lunge: float, along: Vector3, shove: float) -> void:
+	if DisplayServer.get_name() == "headless" or has_meta("journeyman"):
+		return
+	var lead := lead_rat()
+	var cam := get_viewport().get_camera_3d()
+	if lead == null or cam == null:
+		return
+	var near := 1.0 - smoothstep(2.0, 20.0, flat_dist(lead.global_position, at))
+	if near <= 0.0:
+		return
+	if cam.has_method("lunge"):
+		cam.call("lunge", lunge * near)
+	if shove > 0.0:
+		GameFeel.punch_camera(get_tree(), along, shove * near)
 
 
 func _on_beaten() -> void:

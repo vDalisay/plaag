@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 			has_arrived = true
 			arrived.emit()
 		if barrage:
-			enter("barrage_rest", 1.65, true)
+			enter("barrage_rest", 1.65 + barrage_rest_extra(), true)
 		elif action == "barrage_rest":
 			enter("walk", 0.8)
 		elif not _try_barrage(lead):
@@ -229,6 +229,11 @@ func travel(delta: float, lead: Node3D) -> void:
 
 func walks_in_action() -> bool:
 	return false
+
+
+## Seconds a hunter spends spent after his barrage beyond the street's own.
+func barrage_rest_extra() -> float:
+	return 0.0
 
 
 func approach(at: Vector3, speed: float, delta: float) -> void:

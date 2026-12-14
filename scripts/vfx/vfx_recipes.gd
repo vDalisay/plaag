@@ -13,6 +13,12 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const A := Areas.Kind
+## The great crater's pit over the printed mark's radius (vfx_area.gdshader PIT).
+const PIT_SHARE := 0.40
+## The Executioner's sweep on the street: (angle off his heading, metres out)
+## where the edge first touches and where it sticks.
+const SCAR_FROM := Vector2(-0.72, 3.7)
+const SCAR_TO := Vector2(0.45, 4.1)
 const C := Particles.Life
 
 const INK := Color(0.06, 0.05, 0.04)
@@ -60,6 +66,7 @@ const LIFT := {
 	&"trap_snap": Layers.OVER_CROWD, &"cat_pounce": Layers.OVER_CROWD, &"surge": Layers.OVER_CROWD,
 	&"pickup": Layers.OVER_CROWD, &"gore": Layers.OVER_CROWD, &"giant_land": Layers.OVER_CROWD, &"gnawed": Layers.OVER_BODIES,
 	&"door_dust": Layers.GROUND, &"plaster": Layers.GROUND,
+	&"great_crater": Layers.OVER_CROWD, &"axe_scar": Layers.OVER_CROWD,
 }
 
 ## Every kind, in the order --vfx-test plays them.
@@ -131,6 +138,8 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				_puff(pos + Vector3.UP * 0.2 + outward * scale * 0.4, outward * 3.0 + Vector3.UP * 1.6, 0.2, 0.40, RED if i % 2 else RED_SOFT, 5.0, 1.5)
 		&"endless_cow": _cow_lands(pos, scale)
 		&"foe_blow": _foe_blow(pos, dir, scale, int(extra))
+		&"great_crater": _great_crater(pos, scale)
+		&"axe_scar": _axe_scar(pos, flat, scale)
 		&"foe_ward":
 			areas.add(A.RUPTURE, pos, scale, 0.6, EnemyInk.mark_or(Areas.RED), Vector3.ZERO, 0.0, true)
 			areas.add(A.TICKS, pos, scale * 1.3, 0.4, EnemyInk.mark_or(Areas.RED))
@@ -568,6 +577,55 @@ func _foe_blow(pos: Vector3, ahead: Vector3, core: float, dead: int) -> void:
 		var out := _rand_flat()
 		_drop(middle + Vector3.UP * 0.3 + out * core * 0.3, out * randf_range(1.5, 3.0 + core) + Vector3.UP * randf_range(1.5, 3.5),
 			randf_range(0.08, 0.16), randf_range(0.4, 0.6), BLOOD if i % 3 else INK)
+
+
+## A great blow from above (the Executioner's leap; the user's ask of
+## 2026-12-14: a crater that stays, and dust pushed out that settles). The pit
+## is printed and lies ten seconds (he stands in it four); the dust is thrown out hard along
+## the ground, hangs, sinks and shrinks away (never fades); an ink ring flies
+## out with it, and stones of three sizes go up and come down round it.
+## Longer than a burst's second on purpose: the settling is the weight.
+func _great_crater(pos: Vector3, radius: float) -> void:
+	# Printed (vfx_area.gdshader pit()): nothing on the street hides it.
+	areas.add(A.PIT, pos, radius / PIT_SHARE, 10.0, PALE, Vector3.ZERO, 0.0, true)
+	_ink_ring(pos, radius * 0.5, radius * 3.4, _n(18), 0.34, 0.2)
+	# Pushed out low and hard, caught by the air, hung, then down.
+	for i in _n(16):
+		var a := TAU * float(i) / 16.0 + randf() * 0.3
+		var o := Vector3(cos(a), 0.0, sin(a))
+		_puff(Vector3(pos.x, 0.22, pos.z) + o * radius * 0.7, o * randf_range(7.0, 10.0) + Vector3.UP * randf_range(0.5, 1.4),
+			radius * randf_range(0.14, 0.22), randf_range(1.7, 2.4), PALE if i % 3 else PALE2, 0.8, 3.6)
+	# The thick of it stays by the pit longest.
+	for i in _n(9):
+		var a := TAU * float(i) / 9.0 + randf() * 0.5
+		var o := Vector3(cos(a), 0.0, sin(a))
+		_puff(Vector3(pos.x, 0.3, pos.z) + o * radius * randf_range(0.6, 1.1), o * randf_range(1.0, 2.2) + Vector3.UP * randf_range(0.6, 1.1),
+			radius * randf_range(0.2, 0.3), randf_range(2.4, 3.0), PALE2 if i % 2 else PALE, 0.35, 2.2)
+	for i in _n(9):
+		var out := _rand_flat()
+		var big: float = [0.34, 0.2, 0.13][i % 3]
+		_se(pos + out * radius * 0.5 + Vector3.UP * 0.4, out * randf_range(3.0, 6.5) + Vector3.UP * randf_range(4.0, 7.0),
+			Vector3(big, big * 0.8, big * randf_range(1.2, 2.0)), randf_range(0.9, 1.3), C.DROP, INK if i % 4 else PALE2, 16.0, 0.3, out, _ground(pos) + 0.03)
+
+
+## The sweep bitten into the street (Executioner; the user's ask of 2026-12-14),
+## `pos` his feet and `ahead` his heading: the edge touches the stones off to his
+## right and runs round to where the axe stuck, off to his left (his "hit"
+## drawing, executioner_meshes.gd). Printed (vfx_area.gdshader gouge()), with the
+## chips it threw and a little dust off the bite.
+func _axe_scar(pos: Vector3, ahead: Vector3, scale: float) -> void:
+	var touched := pos + ahead.rotated(Vector3.UP, SCAR_FROM.x) * SCAR_FROM.y * scale
+	var stuck := pos + ahead.rotated(Vector3.UP, SCAR_TO.x) * SCAR_TO.y * scale
+	var along := Vector3(stuck.x - touched.x, 0.0, stuck.z - touched.z)
+	# In the print the edge touches at -1 and the bite ends at 0.82 of its half length.
+	var half := along.length() / 1.82
+	var dir := along.normalized()
+	areas.add(A.GOUGE, touched + dir * half, half, 6.0, PALE, dir, 0.3 * scale / half, true)
+	_dust_ring(stuck, _n(7), 0.3, 2.6, Vector2(0.16, 0.24), 0.8)
+	for i in _n(5):
+		var out := (dir + _rand_flat() * 0.7).normalized()
+		_se(stuck + Vector3.UP * 0.3, out * randf_range(2.5, 4.5) + Vector3.UP * randf_range(2.5, 4.0),
+			Vector3(0.12, 0.1, randf_range(0.2, 0.35)), randf_range(0.6, 0.85), C.DROP, INK if i % 3 else PALE2, 15.0, 0.4, out, _ground(stuck) + 0.03)
 
 
 ## The last of a body is eaten: a burst of scraps where it lay.

@@ -115,8 +115,9 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var rise: float = now[1]
 	var keeps: float = now[2]
 	var hurt := clock - struck < 0.17
-	# A bite still prints its flash and rim, but cannot take the axe out of his hands.
-	var braced := blow and action in ["stuck", "land"] and tick < 5
+	# A bite still prints its flash and rim, but cannot take the axe out of his
+	# hands, nor shake him while it is in the stone and he fights it out.
+	var braced := blow and action in ["stuck", "land", "dash"]
 	if hurt and not calm and not braced and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
 		key = "flinch" if action != "exhausted" else key
 	# A stroke goes where its mark lies, though it show the page his back.
@@ -152,6 +153,10 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var lean := LEAN + (float(now[3]) if now.size() > 3 else 0.0)
 	var turn := Basis(Vector3.RIGHT, -lean) * Basis(Vector3.UP, _yaw + (float(now[4]) if now.size() > 4 else 0.0))
 	var size: Vector3 = Vector3.ONE * float(SIZE[kind]) * scale_by
+	# Squash and stretch the drawing asks for (a landing, a spring), the same
+	# across x and z, whichever way he faces.
+	if now.size() > 5 and not calm:
+		size *= now[5] as Vector3
 	if hurt and not calm and not braced:
 		turn = Basis(Vector3.BACK, 0.10 if tick % 2 else -0.07) * turn
 		size *= Vector3(1.05, 0.94, 1.05)

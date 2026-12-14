@@ -1,6 +1,6 @@
 extends DangerZone
-## The Executioner steps back to the edge of the street, then runs the marked
-## strip. Only the part crossed this tick is lethal. Walls shorten both ends.
+## The Executioner hops back to the edge of the street, sets himself, then runs
+## the marked strip. Only the part crossed this tick is lethal. Walls shorten both ends.
 const View := preload("res://scripts/modes/endless/church/great_blow.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Areas := preload("res://scripts/vfx/vfx_areas.gd")
@@ -10,6 +10,10 @@ const Impact := preload("res://scripts/game/impact.gd")
 const HALF := 1.65
 const DRAW := 1.65
 const RUN := 0.68
+## The hop back, within the draw: off his feet, and down at the lane's end
+## (executioner_meshes.gd draws it; the user's ask of 2026-12-14, no sliding).
+const HOP_FROM := 0.25
+const HOP_TO := 0.83
 var from: Vector3
 var start: Vector3
 var finish: Vector3
@@ -63,6 +67,9 @@ class Trail:
 		var across := ahead.cross(Vector3.UP).normalized()
 		while footfall < 14 and footfall * stride < along:
 			var foot := first + ahead * footfall * stride
+			# Every footfall felt, the more the nearer it comes (the shake keeps the
+			# largest asked for: a rumble, not a pile).
+			Impact.shake(lead, foot, kick * 0.3)
 			# His feet fall to either side of the furrow the axe drags, no two as heavy.
 			var side := across * (0.42 if footfall % 2 == 0 else -0.42) * width
 			var heavy := 0.55 + 0.45 * absf(sin(footfall * 2.3 + 0.7))
@@ -146,7 +153,10 @@ func nearest(lead: Node3D) -> Vector3:
 func step(boss, lead: Node3D, time: float, last: float) -> void:
 	if time < DRAW:
 		last_lead = nearest(lead)
-		boss.global_position = from.lerp(start, smoothstep(0.0, 0.78, time))
+		# Through the air at one pace: the drawing does the rise and the fall.
+		boss.global_position = from.lerp(start, clampf((time - HOP_FROM) / (HOP_TO - HOP_FROM), 0.0, 1.0))
+		if last < HOP_TO and time >= HOP_TO:
+			Impact.land(lead, start, 0.22, direction)
 		danger_time_left = maxf(0.01, DRAW - time)
 		return
 	var before := start.lerp(finish, pow(clampf((last - DRAW) / RUN, 0.0, 1.0), 2.5))

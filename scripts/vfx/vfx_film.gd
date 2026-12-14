@@ -5,7 +5,7 @@ extends Node
 ##                           on a packed street with two telegraphs standing
 ##   --vfx-scenes=a,b,c      instead: feast, hit, gnaw, canal, well, trees, fall,
 ##                           arrival, landmark, death, tiers, cover, fire, blows, ours, inks,
-##                           mouth, health, wound, blood,
+##                           mouth, health, wound, blood, marks,
 ##                           page1080, calm (after --vfx-film's <s>)
 
 const Recipes := preload("res://scripts/vfx/vfx_recipes.gd")
@@ -700,3 +700,18 @@ func _calm() -> void:
 	Settings.effects_level = 0
 	tag = "calm_"
 	await _wait(0.2)
+
+
+## The Executioner's marks on bare ground: the leap's crater and the axe's
+## gouge, from the blow until they have settled (8 shots over 13 s).
+func _marks() -> void:
+	_hold_still(true)
+	await _to_open()
+	var c := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
+	vfx.call("burst", &"great_crater", c + Vector3(-4.5, 0.0, 1.0), Vector3.ZERO, 1.64, 0.0)
+	vfx.call("burst", &"axe_scar", c + Vector3(2.0, 0.0, -2.5), Vector3(0.0, 0.0, 1.0), 1.0, 0.0)
+	var at := 0.0
+	for when in [0.05, 0.25, 0.6, 1.2, 2.2, 3.5, 7.0, 13.0]:
+		await _wait(when - at)
+		at = when
+		await _shot("marks_%05.2f" % when, 0.8, 1280)
