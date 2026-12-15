@@ -74,14 +74,17 @@ func runs_during_ward() -> bool:
 	return true
 
 
+## Which drawings he is in (fumigator_meshes.gd): `prime` has its own (the valve turned,
+## the tank swelling), and the recovery after the cloud (2.25 s) is the cloud's cost,
+## not the pot's bow (1.5 s).
 func pose_action() -> String:
 	match action:
-		"mark_pot", "prime":
+		"mark_pot":
 			return "flask"
 		"stokes", "fumigate":
 			return "vapour"
 		"recover":
-			return "bow"
+			return "vapour_rest" if duration > 2.0 else "bow"
 	return action
 
 
@@ -141,6 +144,26 @@ func advance(lead: Node3D) -> void:
 		"mark_pot":
 			_land_pending_marks(false)
 			enter("recover", 1.5, true)
+
+
+## Dev (playground.gd): `pot` and `pots` mark one or two pots where his turn would;
+## `fumigate` primes the cloud round him. He has no Barrage to force.
+func playground_move(move_name: String) -> bool:
+	var lead := lead_rat()
+	match move_name:
+		"pot", "pots":
+			if not playground_in_range(15.0):
+				return false
+			begin_pot_mark(defence.target(lead.global_position), 2 if move_name == "pots" else 1)
+			return action == "mark_pot"
+		"fumigate":
+			if not playground_in_range(15.0):
+				return false
+			aim(defence.target(lead.global_position))
+			enter("prime", CLOUD_WARN)
+			circle(global_position, CLOUD_RADIUS)
+			return true
+	return super(move_name)
 
 
 func _release(at: Vector3) -> void:

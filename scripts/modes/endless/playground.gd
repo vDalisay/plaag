@@ -32,10 +32,16 @@ const MOVES := {
 	# The Harbour's two. `boat` needs a boat: the Harbour's ground (--area=harbour).
 	"quarantine_master": ["pen", "boat"],
 	"net_caster": ["net"],
+	# The Plague Pits' three. The Fumigator has no Barrage (barrage.gd TURNS), so the
+	# move list below never offers him one.
+	"fumigator": ["pot", "pots", "fumigate"],
+	"gravedigger_captain": ["dig"],
+	"bone_burner": ["hurl"],
 }
 ## The grounds it can stand on besides the Town's square (--area=<id>), and the
-## streets they are built of: the Harbour's quays, with their boats and water.
-const GROUNDS := {"harbour": ["quay"]}
+## streets they are built of: the Harbour's quays, with their boats and water; the
+## Plague Pits' square, with its trenches, its great pyre and its gibbet.
+const GROUNDS := {"harbour": ["quay"], "pits": ["pits_square"]}
 const MASTER_MOVES := {
 	"catcher": ["drop", "snare"],
 	"doctor": ["gape", "lance"],
@@ -77,12 +83,13 @@ func streets(area: String) -> Array:
 
 ## Stream only the Town's existing square floor. Skip buildings, yards,
 ## scrap, wanderers and residents, including at the edges of a long walk.
-## A Harbour quay also keeps its waterside: the water, its walls and the boats.
+## A Harbour quay also keeps its waterside: the water, its walls and the boats; the
+## Pits' square its trenches, pyre, gibbet and bell.
 func open_ground(chunk: Node) -> void:
 	chunk.frontage.clear()
 	chunk.dress_ground()
 	chunk.pave()
-	if chunk.has_method("quay_lines"):
+	if chunk.has_method("quay_lines") or chunk.has_method("pit_list"):
 		chunk.furnish()
 		chunk.place_scenery()
 	chunk.region.bake(chunk.bounds, chunk._blockers)

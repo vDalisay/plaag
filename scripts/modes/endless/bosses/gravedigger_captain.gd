@@ -38,6 +38,28 @@ func runs_during_ward() -> bool:
 	return true
 
 
+## Which drawings he is in (gravedigger_captain_meshes.gd): each of his Ward's trenches is
+## dug on the dig's own drawings (`ward_dig`), timed by its mark, so that the spade goes
+## in as it opens, and he heaves on it for half a second after (`ward_dug`).
+func pose_action() -> String:
+	if action == "ward":
+		if _ward_digging():
+			return "ward_dig"
+		if not trenches.is_empty() and bool(trenches[-1]["ward"]) and trenches[-1]["state"] == "open" and float(trenches[-1]["state_t"]) < 0.5:
+			return "ward_dug"
+	return super()
+
+
+func pose_phase() -> float:
+	if action == "ward" and _ward_digging():
+		return clampf(float(pending_dig["t"]) / maxf(0.05, float(pending_dig["dur"])), 0.0, 1.0)
+	return super()
+
+
+func _ward_digging() -> bool:
+	return not pending_dig.is_empty() and bool(pending_dig.get("ward", false))
+
+
 func ward_goal(phase_num: int) -> int:
 	return 3 if phase_num >= 2 else 2
 
@@ -67,6 +89,25 @@ func advance(lead: Node3D) -> void:
 		"mark_dig":
 			_finish_pending_dig()
 			enter("recover", 1.45, true)
+
+
+## Dev (playground.gd): `dig` marks a trench where his turn would.
+func playground_move(move_name: String) -> bool:
+	if move_name != "dig":
+		return super(move_name)
+	if not playground_in_range(13.0):
+		return false
+	var lead := lead_rat()
+	var target_at := defence.target(lead.global_position)
+	var trench := {}
+	if defence.knot.is_finite():
+		var axis := heading.cross(Vector3.UP).normalized()
+		if can_place_trench(target_at, axis, TRENCH_LENGTH, lead.global_position):
+			trench = {"origin": target_at, "axis": axis, "length": TRENCH_LENGTH}
+	if not begin_dig_trench(target_at, _lead_heading(lead), false, trench):
+		return false
+	beat_count += 1
+	return true
 
 
 func _lead_heading(lead: Node3D) -> Vector3:

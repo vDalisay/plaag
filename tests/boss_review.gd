@@ -323,6 +323,7 @@ func run(flow: Node) -> void:
 	b._land_pending_casts()
 	observe("net", lead.stun_left == 0.8)
 	f.check(harbour_blows(), "Harbour blows on their drawings")
+	f.check(pits_blows(), "Pits blows on their drawings")
 	g.rites.movement.choose("burrow")
 	Input.action_press("move_right")
 	Input.action_press("surge")
@@ -517,6 +518,28 @@ func harbour_blows() -> bool:
 	print("HARBOUR blows ", seen)
 	return seen == ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam",
 		"gavel_hit", "cordon_hit", "lash", "trawl_heave", "gather", "gather", "cordon0", "whirl0", "measure1"]
+
+
+## The Plague Pits' blows land on the drawings that strike (docs/work/gods/anim/pits.md):
+## the pot thrown as it leaves his glove, the burst as the cloud is let out, the spade in
+## as the trench opens (and as the Barrage's first circle bites, and in his Ward), the
+## bone hurled as it leaves his hand; and none of them on its blow in its first drawing.
+func pits_blows() -> bool:
+	var seen := [
+		struck_at("fumigator", "flask", 1.15, 0.6 * 1.15),
+		struck_at("fumigator", "prime", 1.65, 1.65),
+		struck_at("fumigator", "vapour", 2.0, 0.01),
+		struck_at("gravedigger_captain", "mark_dig", 1.05, 1.05),
+		struck_at("gravedigger_captain", "mark_dig", 2.4, 1.2),
+		struck_at("gravedigger_captain", "ward_dig", 1.05 * 0.85, 1.05 * 0.85),
+		struck_at("bone_burner", "hurl_bone", 0.65, 0.01),
+		struck_at("bone_burner", "ward_hurl", 1.4, 0.9),
+		struck_at("fumigator", "flask", 1.15, 0.01),
+		struck_at("gravedigger_captain", "mark_dig", 1.05, 0.01),
+		struck_at("bone_burner", "draw_bone", 0.78, 0.01),
+	]
+	print("PITS blows ", seen)
+	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "swing", "raise0", "rake"]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
