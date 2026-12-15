@@ -107,23 +107,23 @@ const POSES := {
 	"lunge2": {"bend": [26, 38, 48, 60], "twist": 18, "step": 1.3, "sink": 0.7, "fore": 0.6, "wide": 0.56, "grip": Vector3(-0.50, 1.85, 1.95), "axis": Vector3(0.04, -0.07, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.45, "long": 2.05},
 	"recoil": {"bend": [10, 20, 30, 48], "twist": -12, "step": 0.6, "sink": 0.3, "wide": 0.4, "grip": Vector3(-0.95, 2.0, 0.45), "axis": Vector3(0.10, 0.12, 1), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.8, "blow": 1.2, "long": 1.4},
 	"recoil2": {"bend": [8, 18, 30, 50], "twist": -14, "step": 0.55, "sink": 0.22, "wide": 0.35, "grip": Vector3(-1.10, 2.0, 0.25), "axis": Vector3(0.16, 0.30, 0.94), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.85, "blow": 1.05, "long": 1.1},
-	# The lantern: held up to see you by, the fire climbing out of its cage; swung
-	# back; leapt with over his hat; broken on the stones where you stood.
-	"hoist": {"bend": [-6, 0, 12, 30], "twist": 10, "step": 0.2, "grip": Vector3(-1.55, 2.5, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.95, 5.75, 1.05), "open": 0.1, "fire": 1.4},
-	"hoist1": {"bend": [-10, -5, 8, 26], "twist": 14, "step": 0.25, "grip": Vector3(-1.55, 2.55, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.3, "lamp": "hand", "left": Vector3(1.85, 6.25, 1.25), "open": 0.1, "fire": 1.9},
-	"hoist2": {"bend": [4, 10, 20, 40], "twist": -16, "step": -0.4, "sink": 0.25, "grip": Vector3(-1.55, 2.4, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.15, "lamp": "hand", "left": Vector3(2.35, 4.6, -0.75), "open": 0.1, "fire": 2.3},
-	"hoist3": {"bend": [8, 14, 24, 42], "twist": -22, "step": -0.55, "sink": 0.38, "wide": 0.3, "grip": Vector3(-1.55, 2.25, 0.6), "axis": Vector3(-0.08, 1, 0.18), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(2.45, 4.35, -1.15), "open": 0.1, "fire": 2.6},
+	# The lantern: held up to see you by, the fire climbing out of its cage; up over
+	# his hat as he coils to run; leapt with; broken on the stones where you stood.
+	"hoist": {"bend": [-6, 0, 12, 30], "twist": 10, "step": 0.2, "grip": Vector3(-1.55, 2.5, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.95, 5.75, 1.05), "open": 0.1, "fire": 1.8},
+	"hoist1": {"bend": [-10, -5, 8, 26], "twist": 14, "step": 0.25, "grip": Vector3(-1.55, 2.55, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.3, "lamp": "hand", "left": Vector3(1.85, 6.25, 1.25), "open": 0.1, "fire": 2.3},
+	"hoist2": {"bend": [10, 16, 24, 40], "twist": -16, "step": -0.4, "sink": 0.25, "grip": Vector3(-1.55, 2.4, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.15, "lamp": "hand", "left": Vector3(2.3, 6.5, 0.4), "open": 0.1, "fire": 2.7},
+	"hoist3": {"bend": [14, 20, 28, 44], "twist": -22, "step": -0.55, "sink": 0.38, "wide": 0.3, "grip": Vector3(-1.55, 2.25, 0.6), "axis": Vector3(-0.08, 1, 0.18), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(2.5, 6.8, 0.0), "open": 0.1, "fire": 3.0},
 	# The dash is a leap: off his front foot, up with the lantern over his hat, down on it.
-	"spring": {"bend": [26, 38, 48, 62], "twist": -12, "step": 0.95, "sink": 0.5, "fore": 0.35, "wide": 0.35, "grip": Vector3(-1.6, 1.85, -0.4), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.75, 2.3, -1.7), "open": 0.1, "fire": 2.0},
-	"fly": {"bend": [-8, -2, 12, 34], "twist": 8, "step": 0.7, "air": 1.0, "wide": 0.35, "grip": Vector3(-1.55, 2.6, -0.5), "axis": Vector3(-0.12, 0.40, -0.9), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(0.85, 6.9, 0.35), "open": 0.1, "fire": 2.6},
-	"fly2": {"bend": [16, 30, 44, 62], "twist": -6, "step": 0.8, "air": 1.0, "wide": 0.4, "grip": Vector3(-1.6, 2.4, -0.3), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.2, 5.0, 2.3), "open": 0.1, "fire": 2.7},
+	"spring": {"bend": [26, 38, 48, 62], "twist": -12, "step": 0.95, "sink": 0.5, "fore": 0.35, "wide": 0.35, "grip": Vector3(-1.6, 1.85, -0.4), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.75, 2.3, -1.7), "open": 0.1, "fire": 2.6},
+	"fly": {"bend": [-8, -2, 12, 34], "twist": 8, "step": 0.7, "air": 1.0, "wide": 0.35, "grip": Vector3(-1.55, 2.6, -0.5), "axis": Vector3(-0.12, 0.40, -0.9), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(0.85, 6.9, 0.35), "open": 0.1, "fire": 2.8},
+	"fly2": {"bend": [16, 30, 44, 62], "twist": -6, "step": 0.8, "air": 1.0, "wide": 0.4, "grip": Vector3(-1.6, 2.4, -0.3), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.2, 5.0, 2.3), "open": 0.1, "fire": 2.9},
 	"smash": {"bend": [30, 48, 62, 84], "twist": -10, "step": 0.9, "sink": 0.7, "wide": 0.6, "grip": Vector3(-1.70, 2.05, 0.20), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.95, "lamp": "hand", "left": Vector3(0.70, 1.45, 2.40), "open": 0.1, "fire": 1.9, "spill": 2.6},
 	"smash2": {"bend": [36, 54, 68, 90], "twist": -12, "step": 0.95, "sink": 0.82, "wide": 0.65, "grip": Vector3(-1.72, 1.95, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.85, "lamp": "hand", "left": Vector3(0.65, 1.42, 2.55), "open": 0.1, "fire": 1.5, "spill": 2.2},
 	"rise1": {"bend": [16, 30, 44, 64], "twist": -6, "step": 0.6, "sink": 0.38, "wide": 0.45, "grip": Vector3(-1.65, 2.15, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.25, 1.55, 1.30), "open": 0.1, "fire": 1.2},
-	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.1, 6.0, 0.8), "open": 0.1, "fire": 2.0},
-	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.2, 6.4, 0.6), "open": 0.1, "fire": 2.4},
+	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.1, 6.0, 0.8), "open": 0.1, "fire": 2.2},
+	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.2, 6.4, 0.6), "open": 0.1, "fire": 2.6},
 	# Who goes there: the butt of it rammed down on the stones, the lantern still up.
-	"plant": {"bend": [-4, 4, 18, 40], "twist": -4, "step": 0.3, "wide": 0.35, "sink": 0.18, "grip": Vector3(-1.6, 3.05, 0.6), "axis": Vector3(-0.05, 1, 0.08), "edge": Vector3(-1, 0, 0), "butt": 2.85, "lamp": "hand", "left": Vector3(1.85, 5.3, 1.2), "open": 0.1, "fire": 1.5},
+	"plant": {"bend": [-4, 4, 18, 40], "twist": -4, "step": 0.3, "wide": 0.35, "sink": 0.18, "grip": Vector3(-1.6, 3.05, 0.6), "axis": Vector3(-0.05, 1, 0.08), "edge": Vector3(-1, 0, 0), "butt": 2.85, "lamp": "hand", "left": Vector3(1.85, 5.3, 1.2), "open": 0.1, "fire": 1.6},
 	"flinch": {"bend": [-14, -18, -6, 16], "twist": 22, "step": -0.55, "fore": -0.2, "grip": Vector3(-1.70, 2.2, 0.3), "axis": Vector3(-0.4, 0.6, -0.7), "edge": Vector3(0, 1, 0), "butt": 0.8, "left": Vector3(1.90, 2.8, -0.2), "open": 0.3},
 	# He goes up off the yard and over the wall: down on his heels, deeper, then gone.
 	"crouch": {"bend": [22, 38, 54, 72], "twist": -10, "step": 0.25, "sink": 0.74, "wide": 0.62, "grip": Vector3(-1.65, 1.55, 0.35), "axis": Vector3(-0.12, 1, 0.2), "edge": Vector3(-1, 0, 0), "butt": 1.25, "lamp": "hand", "left": Vector3(1.65, 0.95, -0.65), "open": 0.1},
@@ -230,9 +230,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["swept", 0.0, 1.0, -0.2, 0.0, JOLT]
 			if f < 2:
 				return ["swept2", 0.0, 1.0, -0.1]
-			if f < 3:
-				return ["swept", 0.0, 1.0]
-			return ["unwind", 0.0, 1.0]
+			if f < 4:
+				return ["unwind", 0.0, 1.0]
+			return ["guard", 0.0, 1.0]
 		"thrust":
 			# Drawn back level at his hip, further at each beat, held shaking.
 			if f < 2:
@@ -253,15 +253,15 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["recoil", 0.0, 1.0]
 			return ["recoil2", 0.0, 1.0]
 		"lantern":
-			# Held up to see you by, the fire climbing out of the cage, then swung back
-			# behind him to run, held, the fire bigger at every beat.
+			# Held up to see you by, the fire climbing out of the cage, then up over his
+			# hat as he coils to run, held, the fire bigger at every beat.
 			if f < 4:
 				return ["hoist", 0.0, 0.8, 0.0, 0.0, Vector3(1.03, 0.97, 1.03) if f == 0 else Vector3.ONE]
 			if f < 7:
 				return ["hoist1", 0.0, 0.8]
 			if f < 10:
-				return ["hoist2", 0.0, 1.0]
-			return ["hoist3", 0.0, 1.0, 0.0, 0.0, shake]
+				return ["hoist2", 0.0, 0.8]
+			return ["hoist3", 0.0, 0.8, 0.0, 0.0, shake]
 		"dash":
 			# Not a slide: a leap off his front foot over the 0.42 s, the lantern swung up
 			# over his hat and coming down as his feet do (gatewarden.gd moves him).
