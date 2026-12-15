@@ -28,10 +28,18 @@ const ORDER := 7
 const CROUCH := 4
 const GAPE := 5
 const SNAP := 6
+## The Swipe's beat (lead_rat.gd eye_charge: 0 as it cuts, 1 when it may cut again;
+## in Endless it cuts the moment it may, a miss too). From LIT of the charge to the
+## cut the eyes burn red (rat_meshes.gd lead_glare), and as they catch a red star is
+## struck off the right eye: five drawings at twelve a second, how large in each.
+const LIT := 0.62
+const SPARK := [0.8, 1.55, 1.2, 0.8, 0.42]
 
 ## Cached Lead Rat pose meshes and outline chain across Runs in one session.
 ## Each Run still builds its own MeshInstance3D nodes and wound overlay materials.
 static var _mesh_cache: Array[ArrayMesh] = []
+static var _glare_cache: Array[ArrayMesh] = []
+static var _spark_cache: ArrayMesh
 static var _line_cache: ShaderMaterial
 
 var cache_hit := false
@@ -49,10 +57,15 @@ var _wound_until := 0
 var _shield_until := 0
 var _flash_pose := -1
 var _wound_materials: Array[ShaderMaterial] = []
+var _burning := false
+var _lit_at := 0.0
+var spark := MeshInstance3D.new()
 
 
 static func clear_cache() -> void:
 	_mesh_cache.clear()
+	_glare_cache.clear()
+	_spark_cache = null
 	_line_cache = null
 
 
@@ -73,30 +86,72 @@ static func attach(to: Node3D, ink: Node) -> Node3D:
 				pose = pose.duplicate(true)
 				pose.jaw = 30
 			var mesh := Rats.rat(ink, pose, COAT, true, true, 0.055, LIFT)
-			for surface in mesh.get_surface_count():
-				var m := mesh.surface_get_material(surface) as ShaderMaterial
-				while m:
-					m.set_shader_parameter("window_radius", 0.0)
-					m = m.next_pass as ShaderMaterial
+			var glare := Rats.lead_glare(ink, pose, COAT, 0.055, LIFT)
+			for cut: ArrayMesh in [mesh, glare]:
+				for surface in cut.get_surface_count():
+					var m := cut.surface_get_material(surface) as ShaderMaterial
+					while m:
+						m.set_shader_parameter("window_radius", 0.0)
+						m = m.next_pass as ShaderMaterial
 			_mesh_cache.append(mesh)
-	for mesh in _mesh_cache:
-		figure._cut(mesh)
+			_glare_cache.append(glare)
+		_spark_cache = _spark()
+	for k in _mesh_cache.size():
+		figure._cut(_mesh_cache[k], _glare_cache[k])
+	figure.spark.mesh = _spark_cache
 	to._body.add_child(figure)
 	return figure
 
 
-func _cut(mesh: ArrayMesh) -> void:
+## A drawing: the body, its line, and the eyes as they burn when the Swipe is ready.
+func _cut(mesh: ArrayMesh, glare: ArrayMesh) -> void:
 	var pose := Node3D.new()
-	for k in 2:
+	for k in 3:
 		var part := MeshInstance3D.new()
-		part.mesh = mesh
+		part.mesh = mesh if k < 2 else glare
 		if k:
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			part.extra_cull_margin = 1.0
+		if k == 2:
+			part.visible = false
 		pose.add_child(part)
+	pose.set_meta("eyes", glare.get_meta("eyes"))
 	pose.visible = false
 	add_child(pose)
 	_poses.append(pose)
+
+
+## A four-pointed star, not even, struck off the eye: red inside an ink line with a
+## bone heart, as our fire is. Faces the page whatever way the rat turns.
+static func _spark() -> ArrayMesh:
+	var long := [0.31, 0.16, 0.25, 0.19]
+	var tilt := -0.32
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer: Array in [[1.3, 0.15, Rats.INK, 0.0], [1.0, 0.09, Rats.RED, 0.01], [0.34, 0.045, Rats.BONE, 0.02]]:
+		var grow: float = layer[0]
+		var waist: float = layer[1]
+		for i in 4:
+			var a := tilt + PI * 0.5 * i
+			var tip := Vector3(cos(a), sin(a), 0.0) * (float(long[i]) * grow + waist)
+			var l := Vector3(cos(a + PI * 0.25), sin(a + PI * 0.25), 0.0) * waist
+			var r := Vector3(cos(a - PI * 0.25), sin(a - PI * 0.25), 0.0) * waist
+			var z := Vector3(0, 0, float(layer[3]))
+			for v: Vector3 in [z, r + z, tip + z, z, tip + z, l + z]:
+				st.set_color(layer[2])
+				st.add_vertex(v)
+	var mesh := st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.no_depth_test = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 20
+	mesh.surface_set_material(0, m)
+	return mesh
 
 
 func _ready() -> void:
@@ -123,6 +178,9 @@ func _ready() -> void:
 		(pose.get_child(1) as MeshInstance3D).material_override = _line_cache
 	add_child(head)
 	head.position = Vector3(0, 0.46, -0.62)
+	spark.visible = false
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(spark)
 	_seen = lead.global_position
 
 
@@ -264,4 +322,24 @@ func _pose(delta: float) -> void:
 		_shown.show()
 	var at := Transform3D(Basis.from_euler(tilt) * Basis(Vector3.UP, turn), Vector3.UP * lift)
 	_shown.transform = at
+	_beat(at)
 	head.position = at * (([Vector3(0, 0.50, -0.50), Vector3(0, 0.46, -0.58), Vector3(0, 0.48, -0.70), Vector3(0, 0.44, -0.58), Vector3(0, 0.42, -0.50), Vector3(0, 0.62, -0.60), Vector3(0, 0.40, -0.62), Vector3(0, 0.92, -0.26), Vector3(0, 0.95, -0.3)] + Moves.HEADS)[pose] as Vector3)
+
+
+## The Swipe's beat: the eyes catch and burn as the charge comes up, with the star
+## as they catch, and go out as it cuts.
+func _beat(at: Transform3D) -> void:
+	var charge: float = lead.eye_charge() if lead.has_method("eye_charge") else 0.0
+	var burning: bool = not lead.is_dead and charge >= LIT
+	if burning != _burning:
+		_burning = burning
+		_lit_at = _clock
+		for drawing in _poses:
+			(drawing.get_child(2) as Node3D).visible = burning
+	var f := floori((_clock - _lit_at) * 12.0) if burning and not Settings.reduce_motion else -1
+	spark.visible = f >= 0 and f < SPARK.size()
+	if spark.visible:
+		# Off the eye and out beside the head, clear of the crown over it.
+		var eyes: PackedVector3Array = _shown.get_meta("eyes")
+		var off := eyes[1] + (eyes[1] - eyes[0]).normalized() * 0.5 + Vector3(0.0, 0.25, -0.1)
+		spark.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(SPARK[f])), at * off)

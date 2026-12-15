@@ -351,6 +351,31 @@ void swipe(inout vec4 page, vec2 p, float r, float aa, float t) {
 	}
 }
 
+// Endless: the Lead Rat's Swipe, one cut of its teeth through the whole arc it hits
+// (`half_arc` either side of ahead), the outer tooth on the edge of its reach. Four
+// tooth cuts dragged round from one side (the seed's) to the other, the inner ones a
+// beat late, each round a centre of its own a little behind the rat, none as long:
+// in as a hair, deepest late, hooked in at the end, and gone from where they began.
+// Red in the throats of the first and third where they landed.
+void teeth(inout vec4 page, vec2 p, float aa, float t) {
+	vec2 q = vec2(p.x * (seed > 0.5 ? 1.0 : -1.0), p.y);
+	float thick = clamp(0.12 / radius + 0.022, 0.030, 0.10);
+	for (int k = 0; k < 4; k++) {
+		float n = float(k);
+		float own = ink_hash21(vec2(n, seed * 9.0));
+		float f = clamp((t - 0.07 * n - own * 0.05) / 0.80, 0.0, 1.0);
+		vec2 c = q - vec2((own - 0.5) * 0.12, -0.05 - 0.07 * n);
+		float ring = float[](0.95, 0.83, 0.63, 0.50)[k] - 0.05 * n * (own - 0.5);
+		float reach = half_arc * float[](0.98, 0.62, 0.80, 0.40)[k] * (0.95 + 0.08 * own);
+		float a = atan(c.x, c.y) - (own - 0.5) * 0.30 - 0.06 * n;
+		float u = (a + reach) / (2.0 * reach);
+		float hook = clamp((u - 0.70) / 0.30, 0.0, 1.0);
+		float d = length(c) - ring - 0.022 * sin(u * 5.3 + seed * 7.0 + n * 2.1) + 0.05 * hook * hook;
+		claw(page, u, d, aa, thick * float[](0.84, 0.46, 0.66, 0.38)[k], min(1.0, 0.30 + f * 1.9), max(0.0, f * 2.0 - 1.02),
+				step(0.30, t) * float(k == 0 || k == 2), accent, seed + n * 0.37);
+	}
+}
+
 // Endless: the Executioner's axe swung round through its arc after his dash
 // (barrage.gd). One long crescent cut at four fifths of the reach, in as a hair at his
 // right where the swing starts and deepest past the middle; inside it a shorter one
@@ -1067,6 +1092,7 @@ void fragment() {
 	else if (k == 24) { furrow(page, p, aa, along); }
 	else if (k == 25) { pit(page, p, r, a, aa, along); }
 	else if (k == 26) { gouge(page, p, aa, along); }
+	else if (k == 27) { teeth(page, p, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.
