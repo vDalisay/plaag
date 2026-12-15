@@ -267,7 +267,8 @@ static func _club(t: float, since: float) -> Array:
 	for i in steps.size():
 		if since >= float(steps[i][1]):
 			step = i
-	var first := floori(float(steps[step][1]) * 12.0)
+	# The step's first drawing: the first whose middle (figure.gd) is past its start.
+	var first := ceili(float(steps[step][1]) * 12.0 - 0.5)
 	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 

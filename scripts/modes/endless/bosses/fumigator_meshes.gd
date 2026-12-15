@@ -285,7 +285,8 @@ static func _jet(t: float, since: float) -> Array:
 	for i in steps.size():
 		if since >= float(steps[i][1]):
 			step = i
-	var first := floori(float(steps[step][1]) * 12.0)
+	# The step's first drawing: the first whose middle (figure.gd) is past its start.
+	var first := ceili(float(steps[step][1]) * 12.0 - 0.5)
 	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
@@ -301,7 +302,7 @@ static func _swing(t: float, since: float) -> Array:
 	if left < 0.125:
 		return ["censer_hit", 0.0, 0.4, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
 	var big := left < 0.75
-	var first := floori((since + left - 0.75) * 12.0) if big else 3
+	var first := ceili((since + left - 0.75) * 12.0 - 0.5) if big else 3
 	var key := ("censer2" if big else "censer1") + ("b" if posmod((n - first) / 2, 2) == 1 else "")
 	return [key, 0.0, 0.4, 0.0, 0.0, JOLT if n == first else (SHAKE if big and n % 2 == 0 else Vector3.ONE)]
 
