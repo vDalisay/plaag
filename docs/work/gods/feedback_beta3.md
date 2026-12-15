@@ -23,3 +23,15 @@ The owner played the Steam beta (0.1.0.1277) and gave fifteen points. Each was g
 Order: this feedback first; then the final performance pass (it will measure the torch pools and the numbers too); then a Steam beta upload.
 
 Still binding from before: warnings never get shorter; old attacks keep their damage and reach unless a point above changes them; heavy blows jolt and shake the view by distance (`scripts/game/impact.gd`); the freeze only when a blow hits the Lead Rat; no sound.
+## Earlier feedback still open (checked 16 December; the owner's answers the same day)
+
+A check of the owner's lists of 11, 13 and 14 December (`C:\Users\Home\AppData\Local\Temp\claude\s\441356720603\scratchpad\earlier_feedback_check.md`) found these not done or only partly done:
+
+16. **The Lead Rat's outline under cover** (11 Dec: "when going under something in front of the lead rat, make the outline of the rat darker to show it's under something"). Built in 422b6fa2 and lost in 9f1f7a8e. Restore it: when scenery is nearer the eye than the Lead Rat, its line shows through, hatched in ink. Opus.
+17. **Starting damage** (11 Dec: "About 5 swipes to kill a standard attacking npc"). The First Night was done; the Run's start was not (`round.gd` `START_CHUNK` 5). At the start of a Run a standard attacking townsperson (a guard of the Watch) dies to about 5 Swipes, and a check proves it.
+18. **Bosses are never body-blocked by the swarm** (11 Dec). True by design; add a check (the Gatewarden, the Executioner, a Church boss walking through a dense swarm).
+19. **Overlapping Perks** (14 Dec review, `docs/work/gods/perk_review.md`). The owner chose: merge Swift Paws and Long Stride into one card, "Swift Paws: move 8 % faster", up to 5; drop Keen Nose; drop Rend; fold Lead Rat Heart into Iron Pelt (which stacks further); Funeral Bell needs Bubo Rupture; Plague Litters merges into Red Litter.
+20. **Movement abilities** (14 Dec). Burrow is open from the start, so the deal draws three of four and changes Round to Round; the First Night's Burrow stays available afterwards.
+21. **Rib Cage becomes The Flagellants** (`docs/work/gods/curse_review.md` C2): same mechanics; text "Double street weapon damage. Every reroll scourges Adults, and a Chest charges only once."; flavour "They whipped themselves bloody to buy God off."; emblem a scourge of three knotted thongs over a bowed rat (Opus draws).
+22. **Bone Magnet** has no flavour line; write one in the style of `docs/work/gods/card_text.md`.
+23. **The siege stone's crater** is the generic crack mark; the crater and stone drawing is still to cut (Opus).
