@@ -111,6 +111,38 @@ func runs_during_ward() -> bool:
 	return true
 
 
+## Which drawings he is in (bone_burner_meshes.gd): each of his Ward's volleys is thrown on
+## the throw's own drawings (`ward_hurl`), 0.9 s of wind-up before the bones leave and
+## 0.5 s past it, timed by the volley's clock.
+const WARD_HURL_LEAD := 0.9
+const WARD_HURL := 1.4
+
+
+func pose_action() -> String:
+	if action == "ward" and _ward_hurl_at() >= 0.0:
+		return "ward_hurl"
+	return super()
+
+
+func pose_phase() -> float:
+	var at := _ward_hurl_at()
+	if action == "ward" and at >= 0.0:
+		return at / WARD_HURL
+	return super()
+
+
+## How far into a Ward volley's throw he is (below nought: in none).
+func _ward_hurl_at() -> float:
+	if ward_pyres.is_empty():
+		return -1.0
+	if _ward_volley_left <= WARD_HURL_LEAD:
+		return WARD_HURL_LEAD - _ward_volley_left
+	var after := WARD_VOLLEY_PERIOD * (0.85 if _ward_phase_active >= 2 else 1.0) - _ward_volley_left
+	if after >= 0.0 and after < WARD_HURL - WARD_HURL_LEAD:
+		return WARD_HURL_LEAD + after
+	return -1.0
+
+
 func walks_in_action() -> bool:
 	return action == "return_pyre"
 
