@@ -35,6 +35,10 @@ const FAR := {
 const TWINKLE := [0.45, 1.15, 0.8, 0.35]
 ## Drawings between two glints while the blow goes on.
 const TWINKLE_AGAIN := 18
+## The page's own black and bone (page.gdshader pal_black, pal_cream), for what is
+## drawn after it.
+const PAGE_BLACK := Color(0.071, 0.055, 0.051)
+const PAGE_BONE := Color(0.929, 0.875, 0.753)
 const EnemyInkStyle := preload("res://scripts/style/enemy_ink.gd")
 const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 
@@ -206,13 +210,15 @@ func _twinkle(key: String, tick: int) -> void:
 
 
 ## A four-pointed star, not even: bone inside an ink line, the enemy's ink at its heart.
-## Faces the page whatever way he turns, over his brim.
+## Faces the page whatever way he turns, over his brim. It is drawn after the page,
+## which never prints it, so it is cut in the page's own black and bone (page.gdshader
+## pal_black, pal_cream) and its colours read as they are written: bone, never white.
 static func _star() -> ArrayMesh:
 	var long := [0.34, 0.20, 0.27, 0.17]
 	var tilt := 0.18
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for layer: Array in [[1.35, 0.10, Foundry.Figures.INK, 0.0], [1.0, 0.045, Foundry.Figures.BONE, 0.01], [0.0, 0.05, EnemyInkStyle.bright(), 0.02]]:
+	for layer: Array in [[1.35, 0.10, PAGE_BLACK, 0.0], [1.0, 0.045, PAGE_BONE, 0.01], [0.0, 0.05, EnemyInkStyle.printed(), 0.02]]:
 		var grow: float = layer[0]
 		var waist: float = layer[1]
 		for i in 4:
@@ -228,6 +234,7 @@ static func _star() -> ArrayMesh:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.no_depth_test = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
