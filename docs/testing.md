@@ -122,6 +122,20 @@ The Church, the Gatewarden and Wrath use the open Town square by default. Omit `
 
 Ask for a later phase alone to run the whole lead-in, or list successive phases to log each in a single attack. For instance, `dash` starts with the lantern warning. `lantern,dash` prints both starts. Two names for the same Wrath phase can share a frame. A wrong move prints `PLAYGROUND REFUSED` with that boss's list. These kinds ignore `--playground-respawn`. There is no Trophy or victory page.
 
+To rehearse the release and contact drawings, start with `--endless-probe --god --rats=0 --playground-no-intro --playground-frame --seed=43 --limit=12` and add one row per run. Check for each `PLAYGROUND move=` and a final `PLAYGROUND PASS`. Headless runs check the sequence. Use a film to judge the drawings.
+
+| Arguments | What to watch |
+|---|---|
+| `--playground=wrath:great_bubo --playground-moves=burst` | The enemy pigment on the rupture and the black flame with a bone heart. |
+| `--playground=reliquary --playground-moves=hand` | The relic leaves the open palm and lands on the original spot. |
+| `--playground=bell --playground-moves=toll` | The ringer drops at the rail and returns to his post after 0.3 s. |
+| `--area=pits --playground=fumigator --playground-moves=censer` | The spent ring follows both edges of the warning. |
+| `--area=pits --playground=bone_burner --playground-moves=skull` | The sockets stay visible through all three flights. |
+| `--area=pits --playground=gravedigger_captain --playground-moves=spadeful` | The broad faces of the three clods stay in view. |
+| `--playground=gatewarden --playground-moves=hook,knock` | The haul ends before the three knocks travel outwards. |
+
+Add `--steady` to the three Pits runs to exercise the figure sockets and token rotations headless. `--endless-check --boss-review --seed=43` also exercises Burrow through the Hook, a haul across the lantern's oil, a haul against the shut gate and a return through a spent Knock beside it.
+
 Wrath flinches on a Bite and falls for 1.3 s on defeat. A forced move skips the ordinary two turns between new attacks. Asking for Undertow alone still plays the break first and retries until it misses. Try `--playground=wrath:tide --playground-moves=warn,rush,undertow,drag,walk=2,bite,death --god --rats=0 --limit=21`. Outside the playground, use `--endless-check --boss-review --seed=43` for the tells and contacts, and `--endless-check --rites-check --wrath-check --seed=43` for oaths, Temptations, Elite minutes, hostile Patrons and their rewards.
 
 For a clean film use `--endless-probe --god --rats=0 --playground-no-intro --playground-frame --seed=43`. Add e.g. `--playground=cherub --playground-moves=plough,roar,rise,stoop,sweep,name,walk=2,bite,death`. The `PLAYGROUND seen` lines give the projected centre and phase, including during the fall. For a headless rehearsal allow time for warnings and recoveries with `--limit`. The rendered recorder stops at `--frames` even if moves remain.

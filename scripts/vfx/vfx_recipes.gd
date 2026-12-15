@@ -56,6 +56,7 @@ const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 
 ## How far each kind is brought towards the camera (vfx_layers.gd); everything
 ## else lies over the dead and the rats.
 const LIFT := {
+	&"enemy_rupture": Layers.OVER_ROOFS,
 	&"endless_rupture": Layers.OVER_ROOFS, &"swollen_land": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS, &"foe_blow": Layers.OVER_ROOFS, &"foe_ward": Layers.OVER_ROOFS,
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
@@ -128,6 +129,10 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	flat = flat.normalized() if flat.length_squared() > 0.0001 else _rand_flat()
 	match kind:
+		&"enemy_rupture":
+			# Keep Wrath's print separate even over a fresh plague rupture.
+			areas.add(A.RUPTURE, pos, scale, 0.42, EnemyInk.mark(), Vector3.ZERO, 0.0, true)
+			_flame(pos, scale, true)
 		&"endless_rupture":
 			if areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.42):
 				for i in _n(4):

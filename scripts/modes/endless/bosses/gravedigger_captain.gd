@@ -145,7 +145,9 @@ func fly() -> void:
 	var t := 1.0 - remaining / (duration * (1.0 - HEAVE_AT))
 	for i in flights.size():
 		flights[i].global_position = Marks.toss(released_at, landings[i].danger_center, t, released_at.y + 2.5)
-		flights[i].rotation.z = t * TAU
+		var clod := flights[i] as Marks.Token
+		var roll := (t - 0.5) * 0.9 * (-1.0 if i == 1 else 1.0)
+		clod.quaternion = Quaternion(clod.block.basis.z.normalized(), roll)
 
 
 ## Dev (playground.gd): `dig` marks a trench where his turn would.
