@@ -627,3 +627,12 @@ static func skull(k: Knife, at: Vector3, face: Vector3, size: float, fire: float
 	k.sliver(xf * Vector3(0.40, -0.14, 0.26), xf * Vector3(0.24, -0.27, 0.26), 0.035 * s, face, INK)
 	if fire > 0.0:
 		flame(k, xf * Vector3(0.0, 0.5, -0.05), 0.45 * fire * size, Vector3.ZERO, size, face)
+
+
+## His burning bone as it flies (the token `bone`, at 1.8 times: hurled and in his Ward's
+## volleys, bone_burner.gd; in his Barrage's fire, barrage.gd): a thighbone a metre long,
+## its far knuckle alight with his black fire. It faces +z (the page).
+static func thrown_bone(k: Knife) -> void:
+	var way := Vector3(0.94, 0.34, 0.0)
+	bone(k, -way * 0.12, way, 1.0)
+	flame(k, way * 0.36, 0.42, way * 0.2, 1.0, Vector3.BACK)
