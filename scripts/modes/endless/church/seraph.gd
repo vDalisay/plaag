@@ -546,8 +546,10 @@ const POSES := {
 	"hover0": {"right": Vector3(0.45, -0.95, 0.75), "left": Vector3(-0.45, -0.95, 0.75), "flare": 0.10},
 	"hover1": {"right": Vector3(0.45, -0.90, 0.75), "left": Vector3(-0.45, -0.90, 0.75), "flare": -0.10},
 	"raise": {"right": Vector3(0.55, 1.50, 0.6), "left": Vector3(-0.95, 1.75, 0.6), "lean": 0.12, "flare": 0.5},
-	"right": {"right": Vector3(-1.95, 0.25, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.34, "flare": -0.9},
-	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, 0.25, 0.4), "lean": 0.34, "flare": 0.9},
+	# The sword arm thrown out and down to its side, under the line of its wings, so it
+	# reads against the street and not against them.
+	"right": {"right": Vector3(-1.95, -0.45, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.34, "flare": -0.9},
+	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, -0.45, 0.4), "lean": 0.34, "flare": 0.9},
 	"down": {"right": Vector3(0.45, -1.35, 0.95), "left": Vector3(-0.35, -1.25, 0.95), "bow": 0.36},
 	"call": {"right": Vector3(-1.55, 1.15, 0.3), "left": Vector3(1.55, 1.15, 0.3), "flare": 0.0},
 	"curse": {"right": Vector3(-1.2, -0.2, 0.9), "left": Vector3(0.5, 1.75, 0.3), "lean": 0.16, "flare": 0.4},
@@ -560,13 +562,71 @@ const POSES := {
 	"ward": {"right": Vector3(1.15, -0.15, 1.1), "left": Vector3(-1.15, -0.05, 1.15), "bow": 0.10, "flare": 0.0},
 	# Spent: on its knees, one hand in the street.
 	"exhausted": {"right": Vector3(-0.75, -1.75, 0.8), "left": Vector3(0.45, -1.35, 0.9), "kneel": 1.0, "bow": 0.95, "lean": -0.20},
+	# Every cast gathers (`_g`), holds its own drawing, and strikes on one of these.
+	# The sword arm drawn up across its breast, the hand at the far shoulder, bowed
+	# into it; thrown out to its side to hold (`right`, `left`); swung right across
+	# and down after the blade, the other arm flung back.
+	"right_g": {"right": Vector3(1.25, 1.05, 1.1), "left": Vector3(0.85, -1.0, 0.5), "lean": 0.2, "bow": 0.22, "flare": 0.7},
+	"left_g": {"right": Vector3(-0.85, -1.0, 0.5), "left": Vector3(-1.25, 1.05, 1.1), "lean": -0.2, "bow": 0.22, "flare": -0.7},
+	"swing_r": {"right": Vector3(2.1, -0.65, 0.9), "left": Vector3(1.5, 1.1, 0.1), "lean": 0.42, "bow": 0.12, "flare": 1.15},
+	"swing_l": {"right": Vector3(-1.5, 1.1, 0.1), "left": Vector3(-2.1, -0.65, 0.9), "lean": -0.42, "bow": 0.12, "flare": -1.15},
+	# Hunched over its fists before it lifts them (`raise`); then both flung down at
+	# the street.
+	"raise_g": {"right": Vector3(0.7, -0.75, 1.15), "left": Vector3(-0.7, -0.7, 1.15), "bow": 0.5, "flare": 0.15},
+	"down_hit": {"right": Vector3(-1.0, -1.7, 1.0), "left": Vector3(1.0, -1.65, 1.0), "bow": 0.7, "flare": 0.0},
+	# Its hands drawn in to its breast before they open (`call`); then thrown up and
+	# wide, leaning back into it.
+	"call_g": {"right": Vector3(0.8, 0.45, 1.15), "left": Vector3(-0.8, 0.5, 1.15), "bow": 0.32, "flare": -0.2},
+	"call_hit": {"right": Vector3(-1.3, 2.15, 0.2), "left": Vector3(1.3, 2.2, 0.2), "bow": -0.3, "flare": 0.3},
+	# The raised hand drawn down across it before it curses (`curse`); then thrust out
+	# at the street, the other arm flung back.
+	"curse_g": {"right": Vector3(-0.85, -0.95, 0.5), "left": Vector3(-0.65, 0.35, 1.1), "lean": -0.14, "bow": 0.28, "flare": -0.35},
+	"curse_hit": {"right": Vector3(-1.6, -0.55, 0.3), "left": Vector3(2.0, 0.95, 1.0), "lean": 0.32, "bow": -0.06, "flare": 0.65},
 }
+
+
+## Each cast's gather, the drawing it holds (its own name, unless here) and its
+## strike. `close` and `cleave` are the new attacks (church.md), drawn on these.
+const GATHER := {"right": "right_g", "left": "left_g", "raise": "raise_g", "call": "call_g", "curse": "curse_g", "close": "call_g", "cleave": "raise_g"}
+const HELD := {"close": "call", "cleave": "raise"}
+const HIT := {"right": "swing_r", "left": "swing_l", "raise": "down_hit", "call": "call_hit", "curse": "curse_hit", "close": "down_hit", "cleave": "down_hit"}
+## How long a strike drawing is held before the cast's own comes back.
+const HIT_HELD := 11
+
+
+## Which drawing, and how far the whole page of it is thrown (X, Y on the page),
+## `since` seconds into `action` (`t` of it gone; archangel.gd `_drawn` names it):
+## `<cast>_warn` gathers for three drawings, then holds the cast's drawing, shaking
+## harder as the strike comes; `<cast>_hit` strikes on its own drawing, thrown down
+## on the first, and holds it; `<cast>_back` is a blow back the way it came (the
+## second sweep), on the cast's own drawing.
+static func drawing(action: String, t: float, since: float, clock: float, _stride: float) -> Array:
+	var f := maxi(0, floori(since * 12.0 + 0.0001))
+	var still := UiKit.reduce_motion()
+	var jolt := Vector2.ZERO if still or f > 0 else Vector2(0.0, -0.45)
+	for end: String in ["_warn", "_hit", "_back"]:
+		if not action.ends_with(end):
+			continue
+		var cast := action.trim_suffix(end)
+		var held := String(HELD.get(cast, cast if POSES.has(cast) else "hover0"))
+		match end:
+			"_warn":
+				if f < 3:
+					return [String(GATHER.get(cast, held)), Vector2.ZERO]
+				var shake := 0.0 if still or f % 2 == 0 else 0.08 + 0.2 * clampf(t, 0.0, 1.0)
+				return [held, Vector2(shake, 0.0)]
+			"_hit":
+				return [String(HIT.get(cast, held)) if f < HIT_HELD else held, jolt]
+			"_back":
+				return [held, jolt]
+	return ["hover0" if posmod(floori(clock * 2.0), 2) == 0 else "hover1", Vector2.ZERO]
 
 
 ## Position of the grip in the baked drawing, in the same frame as the robe.
 static func sword_hand(key: String) -> Vector3:
 	var pose: Dictionary = POSES[key if POSES.has(key) else "hover0"]
-	var side := 1.0 if key == "left" else -1.0
+	# Which hand holds it: the left in a left-handed cast.
+	var side := 1.0 if key in ["left", "left_g", "swing_l"] else -1.0
 	var t := 5.45 / 5.8
 	var chest := Vector3(float(pose.get("lean", 0.0)) * t * t * 2.2, 5.45 - float(pose.get("bow", 0.0)) * t * t * 0.9, 0.2)
 	return chest + Vector3(side * 0.78, 0.12, 0.05) + Vector3(pose["left" if side > 0 else "right"]) * ARM
