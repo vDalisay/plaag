@@ -636,18 +636,10 @@ func pose_now() -> Array:
 		if struck < 1.0 / 6.0:
 			return ["inq_sentence", 1.0, Meshes.HIT if struck < 1.0 / 12.0 else Meshes.ONE]
 		return ["inq_book0", 1.0, Meshes.ONE]
-	var pose := Meshes.drawing(doing[0], doing[1], doing[2], clock, struck, more, _strides)
-	if doing[0] == "drive":
-		match pose[0]:
-			"inq_gather": pose[0] = "inq_drive0"
-			"inq_lift", "inq_high": pose = ["inq_drive1", 1.3, pose[2]]
-			"inq_hold": pose = ["inq_drive_hold", 1.6, pose[2]]
-	elif doing[0] == "brand" and _driven:
-		if pose[0] == "inq_brand":
-			pose = ["inq_driven", 1.6, pose[2]]
-		elif pose[0] == "inq_brand_past":
-			pose[0] = "inq_driven_past"
-	return pose
+	if doing[0] == "brand" and _driven:
+		# The Brand's cross was driven in at his boots, not thrown: its own drawings.
+		doing[0] = "driven"
+	return Meshes.drawing(doing[0], doing[1], doing[2], clock, struck, more, _strides)
 
 
 func draw() -> void:

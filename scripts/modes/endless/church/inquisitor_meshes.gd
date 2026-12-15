@@ -29,8 +29,9 @@ const SHAKE := Vector3(1.03, 0.97, 1.03)
 const HIT := Vector3(1.09, 0.89, 1.09)
 const BREATH := Vector3(1.02, 0.98, 1.02)
 ## Keys asked by the new attacks (church.md) before their own are cut: drawn on these.
-const STAND_IN := {"inq_drive0": "inq_gather", "inq_drive1": "inq_high", "inq_drive_hold": "inq_hold", "inq_driven": "inq_brand", "inq_driven_past": "inq_brand_past",
-	"inq_read0": "inq_book0", "inq_read1": "inq_book1", "inq_read_hold": "inq_hold", "inq_sentence": "inq_brand"}
+const STAND_IN := {"inq_read0": "inq_book0", "inq_read1": "inq_book1", "inq_read_hold": "inq_hold", "inq_sentence": "inq_brand"}
+## Where a cross driven into the street stands, from his feet: before his boots, its foot sunk.
+const DRIVEN := Vector3(-0.04, -0.55, 1.0)
 
 const FOLDS := [[0.04, 1.0, 1.02, 1.28, 0.15], [0.10, 2.35, 0.66, 2.1, 0.09], [0.06, 0.1, 0.80, 0.35, 0.11], [0.03, 3.5, 0.9, 3.25, 0.13], [0.03, 4.3, 1.06, 4.6, 0.16], [0.04, 5.0, 0.62, 4.98, 0.10], [0.06, 5.7, 0.9, 5.4, 0.10]]
 const HIM := {"wide": 1.06, "train": 0.55, "cape": 1.06, "lean": 0.16}
@@ -86,6 +87,19 @@ const POSES := {
 	"inq_reel": {"right": Vector3(-0.56, 0.56, -0.10), "left": Vector3(0.56, 0.62, 0.04), "lean": -0.66, "step": -0.9, "side": -0.20, "bob": 0.08, "bend": Vector3(0.30, -0.10, -0.50), "droop": 0.3},
 	"inq_collapse": {"right": Vector3(-0.26, -0.62, 0.62), "left": Vector3(0.26, -0.62, 0.66), "kneel": 1.0, "lean": 1.05, "bob": -0.10, "bend": Vector3(0.0, -0.35, 0.30), "droop": 1.8},
 	"inq_fallen": {"right": Vector3(-0.30, -0.74, 0.92), "left": Vector3(0.32, -0.78, 0.96), "kneel": 1.0, "lean": 1.36, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20), "droop": 2.0},
+	# The Brand: the cross stood upright before him, both fists low on the shaft, crouched to
+	# lift it; hoisted to his chin; heaved up over the steeple foot first, on his toes, held
+	# shaking.
+	"inq_drive0": {"right": Vector3(-0.02, -0.36, 0.52), "aim": Vector3(0.0, 1.0, 0.06), "both": 0.30, "grip": 0.40, "kneel": 0.34, "lean": 0.62, "bob": -0.12, "step": 0.5, "wide": 1.10, "bend": Vector3(0.0, -0.14, 0.34), "droop": 1.3, "nod": 0.0},
+	"inq_drive1": {"right": Vector3(-0.02, 0.44, 0.40), "aim": Vector3(0.0, 1.0, 0.0), "both": 0.30, "grip": 0.36, "lean": -0.10, "bob": 0.06, "step": -0.2, "bend": Vector3(0.0, 0.02, -0.24), "droop": 0.6, "nod": 0.5},
+	"inq_drive_hold": {"right": Vector3(0.02, 1.04, 0.26), "aim": Vector3(0.0, 1.0, -0.10), "both": 0.30, "grip": 0.30, "lean": -0.44, "bob": 0.20, "step": -0.6, "wide": 1.12, "bend": Vector3(0.0, 0.06, -0.56), "droop": 0.15, "nod": 0.9},
+	# Driven: its foot rammed into the street before his boots (DRIVEN), crouched over it, the
+	# hood whipped down along the shaft; past it, down on one knee hugging it; up off the knee;
+	# leaning his weight on it, the hood hung (the cost).
+	"inq_driven": {"right": Vector3(0.31, -0.30, 0.29), "foot": DRIVEN, "both": 0.34, "kneel": 0.40, "lean": 0.74, "bob": -0.16, "step": 0.7, "wide": 1.12, "bend": Vector3(0.0, -0.34, 0.70), "droop": 1.6, "nod": 0.0},
+	"inq_driven_past": {"right": Vector3(0.27, -0.24, 0.18), "foot": DRIVEN, "both": 0.30, "kneel": 0.74, "lean": 0.86, "bob": -0.22, "step": 0.8, "wide": 1.14, "side": 0.06, "bend": Vector3(0.06, -0.38, 0.62), "droop": 1.8, "nod": 0.0},
+	"inq_driven_rise": {"right": Vector3(0.29, -0.13, 0.44), "foot": DRIVEN, "both": 0.30, "kneel": 0.30, "lean": 0.50, "bob": -0.06, "step": 0.6, "bend": Vector3(0.0, -0.18, 0.40), "droop": 1.1, "nod": 0.1},
+	"inq_driven_lean": {"right": Vector3(0.29, -0.02, 0.49), "foot": DRIVEN, "both": 0.16, "kneel": 0.14, "lean": 0.46, "bob": -0.04, "step": 0.4, "bend": Vector3(0.10, -0.22, 0.30), "droop": 1.4, "nod": 0.1},
 }
 
 
@@ -100,6 +114,10 @@ static func pose(key: String) -> Dictionary:
 	else:
 		p = HIM.duplicate()
 		p.merge(POSES.get(STAND_IN.get(key, key), POSES["inq_bide"]), true)
+	if p.has("foot"):
+		# Driven in: the shaft runs from where it stands up through his right fist.
+		p["aim"] = (hand(p, -1.0) - (p["foot"] as Vector3)).normalized()
+		p["grip"] = 0.0
 	if p.has("both"):
 		var aim: Vector3 = (p["aim"] as Vector3).normalized()
 		p["left"] = (p["right"] as Vector3) + (aim * float(p["both"]) - Vector3(0.66 * float(p["wide"]), 0.0, 0.0)) / 1.08
@@ -145,6 +163,8 @@ static func cross_at(key: String, xf: Transform3D, size: float, grown: float) ->
 	var aim: Vector3 = (p["aim"] as Vector3).normalized()
 	var grip := hand(p, -1.0)
 	var foot := xf * (grip - aim * float(p["grip"]) * grown)
+	if p.has("foot"):
+		foot = xf * (p["foot"] as Vector3)
 	var up := (xf.basis * aim).normalized()
 	var face := PAGE - up * up.dot(PAGE)
 	if face.length() < 0.25:
@@ -285,9 +305,31 @@ static func drawing(action: String, since: float, length: float, clock: float, s
 			# The heel comes down on the long steps.
 			var landing := i % 2 == 0 and fmod(stride * 0.75, 1.0) < 0.34
 			return ["inq_go%d" % i, 1.0, Vector3(1.03, 0.96, 1.03) if landing else ONE]
-		"raise", "great", "drive":
+		"raise", "great":
 			return _tell(since, length, beat, 1.15 if action == "great" else 1.0)
-		"brand", "great_strike", "driven":
+		"drive":
+			# The Brand's tell (1.4 s): stood up before him and gathered low (a jolt), hoisted to
+			# his chin, heaved up over the steeple foot first and held shaking, growing as it goes.
+			return _steps(since, length, beat, [[0.0, "inq_drive0", 1.0], [0.22, "inq_drive1", 1.3], [0.46, "inq_drive_hold", 1.6]])
+		"driven":
+			# Its foot rammed into the street before his boots on the tick it lights; down on one
+			# knee past it (a landing), up off the knee, and his weight on it, the hood hung, until
+			# he walks. It stands where it was driven; only its size comes back.
+			var t := struck
+			if t < 1.0 / 12.0:
+				return ["inq_driven", 1.6, HIT]
+			if t < 1.0 / 6.0:
+				return ["inq_driven", 1.55, ONE]
+			if t < 1.0 / 3.0:
+				return ["inq_driven_past", 1.5, JOLT if t < 0.25 else ONE]
+			if t < 0.5:
+				return ["inq_driven_rise", 1.35, ONE]
+			if length - since < 1.0 / 6.0:
+				return ["inq_bide", 1.0, ONE]
+			if t < 2.0 / 3.0:
+				return ["inq_driven_lean", 1.2, JOLT if t < 0.5 + 1.0 / 12.0 else ONE]
+			return ["inq_driven_lean", 1.1, BREATH if beat % 10 < 5 else ONE]
+		"brand", "great_strike":
 			# Slammed down on the tick it lights, past it, a pound for each cross still to light,
 			# up, planted, and leaning on it until he walks.
 			var big := 1.25 if action == "great_strike" else 1.0
@@ -373,6 +415,21 @@ static func drawing(action: String, since: float, length: float, clock: float, s
 		"read":
 			return ["inq_read%d" % posmod(beat / 6, 2) if since < length * 0.7 else "inq_read_hold", 1.0, JOLT if n == 0 else ONE]
 	return ["inq_bide", 1.0, ONE]
+
+
+## A tell of `steps` [from, key, grown] (from 0..1 of it): each step lands with a jolt, the last
+## held shaking to its end.
+static func _steps(since: float, length: float, beat: int, steps: Array) -> Array:
+	var u := since / maxf(length, 0.001)
+	var k := 0
+	for i in steps.size():
+		if u >= float(steps[i][0]):
+			k = i
+	var into := since - float(steps[k][0]) * length
+	var squash := JOLT if into < 1.0 / 12.0 else ONE
+	if k == steps.size() - 1 and into >= 1.0 / 12.0:
+		squash = SHAKE if beat % 2 == 0 else ONE
+	return [steps[k][1], float(steps[k][2]), squash]
 
 
 ## The cross's tell (1.25 s, the great's 2.2 s): gathered low across him (a jolt), lifted to the
