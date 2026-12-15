@@ -108,7 +108,7 @@ The Church, the Gatewarden and Wrath use the open Town square by default. Omit `
 | `cherub` | `plough` (fly to the furrow first), `roar`, `rise,stoop` (including the hunt), `dart` (across a 3 m lane and back), `sweep,name` (sword and mark), `ways` (four 2.6 m lanes, then the diagonals and the name). Allow the full bow after each pattern. |
 | `archangel` | `sweep`, `fan`, `cross`, `rain`, `wheel`, `eyes`, `judge` (judgement), `eyeline`, `close` (wings cut both outer thirds of the seal), `field`, `fan2`, `star`, `sweep2`, `wheel_eyes`, `tempest`, `cleave` (a 3 m lane down the page, then the feathers return). Each uses the first plan containing that cast. |
 | `forsworn` | `drag`, `cut`, `round` (2.5–10.5 m ring, then a seal opens for 1.2 s), `plant`, `split`, `gaze`, `hooks` (five lanes out and back together), `reach` (includes the haul). |
-| `gatewarden` | `chop`, `delayed`, `sweep`, `thrust`, `lantern,dash`, `roar`, `leap` (solo crouch, leap, drop and landing), `spent`. The Watch stays away. |
+| `gatewarden` | `chop`, `delayed`, `sweep`, `thrust`, `lantern,dash`, `hook` (9 m line, hauls the Lead Rat to 2.5 m), `knock` (three knocks at 0.95, 1.55 and 2.15 s covering 0–2.5, 2.5–4.5 and 4.5–6.5 m), `roar`, `leap` (solo crouch, leap, drop and landing), `spent`. Try `thrust,hook,spent,delayed,knock` for the two new second-phase rounds. The Watch stays away. |
 | `wrath:great_crow`, `wrath:tide`, `wrath:danse`, `wrath:rat_king` | `warn,rush` |
 | `wrath:great_bubo` | `burst` |
 | `wrath:maw` | `pounce` |

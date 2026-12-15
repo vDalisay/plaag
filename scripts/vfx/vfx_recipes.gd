@@ -98,6 +98,7 @@ var v: Node3D
 var puffs: Particles
 var strokes: Particles
 var flames: Particles
+var enemy_flames: Particles
 var grit: Particles
 var areas: Areas
 var full := true
@@ -111,6 +112,7 @@ func _init(vfx: Node3D) -> void:
 	puffs = vfx.get("puffs")
 	strokes = vfx.get("strokes")
 	flames = vfx.get("flames")
+	enemy_flames = vfx.get("enemy_flames")
 	grit = vfx.get("grit")
 	areas = vfx.get("areas")
 
@@ -801,12 +803,16 @@ func _broom(origin: Vector3, fwd: Vector3, radius: float, arc_deg: float) -> voi
 			randf_range(0.5, 0.65), C.DROP, STRAW, 8.0, 0.5, Vector3.ZERO, _ground(p) + 0.02)
 
 
-## One flame tongue of a fire patch (AMBER, emissive, flickering).
+## Keep the hostile torch's vertex colours. White here is the identity multiplier.
 func _flame(pos: Vector3, scale: float, enemy := false) -> void:
 	var s := randf_range(0.7, 1.1) * scale
 	var at := Vector3(pos.x, maxf(pos.y, 0.08) if enemy else 0.08, pos.z)
-	_fe(at, Vector3.UP * randf_range(0.5, 0.9) + _rand_flat() * 0.15,
-		Vector3(0.26, 0.55, 0.26) * s, randf_range(0.35, 0.5), C.FLAME, EnemyInk.solid() if enemy else AMBER, 0.0, 1.5)
+	var vel := Vector3.UP * randf_range(0.5, 0.9) + _rand_flat() * 0.15
+	var life := randf_range(0.35, 0.5)
+	if enemy:
+		enemy_flames.emit(at, vel, Vector3.ONE * 0.55 * s, life, C.FLAME, _lifted(Color.WHITE), 0.0, 1.5)
+	else:
+		_fe(at, vel, Vector3(0.26, 0.55, 0.26) * s, life, C.FLAME, AMBER, 0.0, 1.5)
 
 
 ## Pale smoke rising off a fire.

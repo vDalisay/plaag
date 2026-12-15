@@ -5,7 +5,7 @@ const Gate := preload("res://scenes/modes/endless/first_night/gatewarden.tscn")
 const Riders := preload("res://scripts/modes/endless/rider_meshes.gd")
 const Wyrms := preload("res://scripts/modes/endless/wyrm_meshes.gd")
 const Crows := preload("res://scripts/modes/endless/great_crow_meshes.gd")
-const BLOWS := ["chop", "delayed", "sweep", "thrust", "lantern", "dash", "roar", "leap", "spent"]
+const BLOWS := ["chop", "delayed", "sweep", "thrust", "hook", "knock", "lantern", "dash", "roar", "leap", "spent"]
 ## A named drawing belongs to a phase of the same warned attack.
 const PHASES := {
 	"wyrm": {"warn": "gather", "rush": "gape", "rest": "roar"},
