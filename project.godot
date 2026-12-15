@@ -17,6 +17,7 @@ Run="*res://scripts/game/run.gd"
 Transition="*res://scripts/ui/transition.gd"
 InkStyle="*res://scripts/style/ink_style.gd"
 Palette="*res://scripts/style/palette.gd"
+BoneArrow="*res://scripts/ui/bone_arrow.gd"
 
 [display]
 
