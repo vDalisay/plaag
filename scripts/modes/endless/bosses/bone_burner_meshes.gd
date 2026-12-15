@@ -12,8 +12,10 @@ const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const TRIM := Knife.TRIM
 const RIM := 0.10
-## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"lift": false, "cock": false, "cock1": false, "hurl": false, "follow": false}
+## Strokes that go where their mark is; all are cut again for each quarter, his hood turned
+## over his shoulder to the page that sees him (the owner's eye, 2026-12-15: seen from
+## behind, the page saw only the black dome of his hump and never his grate).
+const AIMED := {"lift": true, "cock": true, "cock1": true, "hurl": true, "follow": true}
 const SHOWN := ["walk0", "cock", "hurl", "walk2", "spent0", "ward1", "rake", "follow"]
 ## Timed from their own start (figure.gd), so the bone leaves his hand on the drawing it
 ## is thrown; the new moves (pits.md) too.
@@ -27,6 +29,8 @@ const HIP := 1.7
 const WARD_THROW := 0.9 / 1.4
 ## The Barrage's ring of fire lands 1.35 s in, its heart at the end (2.5 s).
 const RING_LANDS := 1.35
+## Where the page sees him from, in his own frame before he is turned (figure.gd LEAN).
+const EYE := Vector3(0, 0.583, 0.812)
 
 ## bend: loin, chest, shoulders, neck, degrees forward; twist: the shoulders turned to his
 ## left. rf, lf: his ankles. right, left: his hands; open: how open the left. bone: the
@@ -215,7 +219,7 @@ static func _sky(t: float, since: float, beat: int) -> Array:
 	return ["sky%d" % posmod(beat / 4, 2), 0.0, 0.8, 0.0, 0.0, JOLT if n == 4 or ring or heart else Vector3.ONE]
 
 
-static func cut(name: String, _quarter := 0) -> Knife:
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
@@ -235,8 +239,8 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	_apron(k, h)
 	_rack(k, h)
-	_hood(k, h, pts, p)
-	_arms(k, h, p)
+	_hood(k, h, pts, p, quarter)
+	_arms(k, h, p, quarter)
 	if p.has("sparks"):
 		# Sparks off the thrown bone, flying on after it out of his hand.
 		var way: Vector3 = p.sparks
@@ -297,30 +301,45 @@ static func _rack(k: Knife, h: Knife.Hide) -> void:
 
 ## The hood: a great hump rising off his back and bent over like a kiln's dome, its lip
 ## low over the grate; the grate his face, four staves across two bent rails, the dark
-## behind them, the light along the hump's crown.
-static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
+## behind them, the light along the hump's crown. Cut for a quarter (AIMED), the hood is
+## turned over his shoulder to the page that sees him, as far as a neck goes, so that the
+## grate shows past the hump.
+static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary, quarter := 0) -> void:
 	var f := h.turn(5.8)
 	var neck: Vector3 = pts[-1]
 	var flat := Vector3(f.z.x, 0.0, f.z.z)
 	if flat.length_squared() < 0.05:
 		flat = Vector3(f.y.x, 0.0, f.y.z) * signf(f.y.z + 0.01)
 	flat = flat.normalized().rotated(Vector3.UP, deg_to_rad(float(p.get("look", 0.0))))
+	var body := flat
+	# Seen from behind, the head is put out past the hump and up over it.
+	var past := 0.0
+	if quarter != 0:
+		var e := _eye(quarter)
+		var page := Vector3(e.x, 0.0, e.z).normalized()
+		var turn := atan2(body.cross(page).y, body.dot(page))
+		if absf(turn) > 2.6:
+			# Seen from behind: over his left shoulder, his lit side.
+			turn = absf(turn)
+		flat = body.rotated(Vector3.UP, clampf(turn * 0.85, -2.5, 2.5))
+		past = clampf(-body.dot(page), 0.0, 1.0)
 	var left := Vector3.UP.cross(flat)
+	var side := Vector3.UP.cross(body)
 	var lean := f.y
-	var back := h.middle(4.6) - flat * 0.55
-	var crown := neck + Vector3.UP * 0.66 + flat * 0.05 + lean * 0.12
-	var brow := neck + Vector3.UP * 0.55 + flat * 0.72
-	k.dark.tube([back, back.lerp(crown, 0.55) - flat * 0.25 + Vector3.UP * 0.15, crown, crown.lerp(brow, 0.6) + Vector3.UP * 0.12, brow, brow + flat * 0.12 - Vector3.UP * 0.35],
+	var back := h.middle(4.6) - body * 0.55
+	var crown := neck + Vector3.UP * 0.66 + (body + flat).normalized() * 0.05 + lean * 0.12
+	var brow := neck + Vector3.UP * (0.55 + 0.6 * past) + flat * (0.72 + 0.8 * past)
+	k.dark.tube([back, back.lerp(crown, 0.55) - body * 0.25 + Vector3.UP * 0.15, crown, crown.lerp(brow, 0.6) + Vector3.UP * 0.12, brow, brow + flat * 0.12 - Vector3.UP * 0.35],
 		[0.98, 1.05, 0.95, 0.74, 0.52, 0.22], INK, 12)
 	# The light along the crown of the hump on his lit side, two cuts, not alike.
-	k.sliver(back.lerp(crown, 0.35) + left * 0.62 + Vector3.UP * 0.86, crown + left * 0.42 + Vector3.UP * 0.92 + flat * 0.15, 0.13, Vector3.UP, BONE, Vector3.UP * 0.1)
+	k.sliver(back.lerp(crown, 0.35) + side * 0.62 + Vector3.UP * 0.86, crown + side * 0.42 + Vector3.UP * 0.92 + body * 0.15, 0.13, Vector3.UP, BONE, Vector3.UP * 0.1)
 	k.sliver(crown + left * 0.3 + Vector3.UP * 0.9 + flat * 0.4, brow + left * 0.22 + Vector3.UP * 0.5 + flat * 0.1, 0.075, Vector3.UP, BONE, Vector3.UP * 0.06)
-	k.sliver(back.lerp(crown, 0.3) - left * 0.75 + Vector3.UP * 0.75, back.lerp(crown, 0.7) - left * 0.6 + Vector3.UP * 0.86, 0.05, Vector3.UP, BONE)
+	k.sliver(back.lerp(crown, 0.3) - side * 0.75 + Vector3.UP * 0.75, back.lerp(crown, 0.7) - side * 0.6 + Vector3.UP * 0.86, 0.05, Vector3.UP, BONE)
 	# The grate, looking up the page.
-	var tip := deg_to_rad(38.0 - float(p.get("chin", 0.0)))
+	var tip := deg_to_rad(38.0 + 25.0 * past - float(p.get("chin", 0.0)))
 	var face := flat * cos(tip) + Vector3.UP * sin(tip)
 	var up := left.cross(face).normalized() * -1.0
-	var mid := neck + flat * 0.70 + Vector3.UP * 0.12
+	var mid := neck + flat * (0.70 + 0.8 * past) + Vector3.UP * (0.12 + 0.6 * past)
 	k.dark.tube([mid - face * 0.35, mid + face * 0.05], [0.74, 0.70], INK, 10)
 	var front := mid + face * 0.12
 	for c: Array in [[-0.52, 0.48], [-0.17, 0.64], [0.17, 0.62], [0.52, 0.46]]:
@@ -334,15 +353,16 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	# The hood's seams down over the hump, cut by hand.
 	for c: Array in [[0.55, 0.06], [-0.35, 0.045]]:
 		var s := float(c[0])
-		var path := [brow + left * s * 0.55 + Vector3.UP * 0.55, crown + left * s * 0.75 + Vector3.UP * 0.88, back.lerp(crown, 0.5) + left * s * 0.9 + Vector3.UP * 0.82 - flat * 0.3, back + left * s * 0.85 + Vector3.UP * 0.55 - flat * 0.5]
+		var path := [brow + left * s * 0.55 + Vector3.UP * 0.55, crown + side * s * 0.75 + Vector3.UP * 0.88, back.lerp(crown, 0.5) + side * s * 0.9 + Vector3.UP * 0.82 - body * 0.3, back + side * s * 0.85 + Vector3.UP * 0.55 - body * 0.5]
 		k.strap(k.marks, path, [0.005, float(c[1]), float(c[1]) * 0.8, 0.005], 0.02, Vector3.UP, BONE)
 	# A glow down in the kiln, in the enemy's ink, between the staves.
 	k.marks.gem(front - face * 0.02 - up * 0.36, face, 0.13, TRIM)
 
 
 ## Long arms in ragged black sleeves and bare bone hands; the bone in the right fist.
-static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 	var f := h.turn(4.6)
+	var eye := _eye(quarter)
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
 		var to: Vector3 = p.right if s == 0 else p.left
@@ -361,14 +381,11 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var holding := s == 0 and p.has("bone")
 		if holding:
 			var axis := (p.bone as Vector3).normalized()
-			var fingers := axis.cross(way).normalized()
-			if fingers.length_squared() < 0.1:
-				fingers = f.x
 			k.hand(k.pale, to + way * 0.06, way, lit, 0.9, 0.9, BONE, 0.1, side)
 			var size: float = p.get("size", 1.0)
 			bone(k, to + axis * (0.1 + 0.45 * size), axis, size)
 			if float(p.get("fire", 0.0)) > 0.0:
-				flame(k, to + axis * (0.1 + 0.95 * size), float(p.fire), axis * 0.25, size)
+				flame(k, to + axis * (0.1 + 0.95 * size), float(p.fire), axis * 0.25, size, eye)
 		else:
 			k.hand(k.pale, to + way * 0.06, way, lit, 1.0, 1.0 - float(p.get("open", 0.6)), BONE, float(p.get("spread", 0.35)), side)
 
@@ -384,13 +401,13 @@ static func bone(k: Knife, at: Vector3, dir: Vector3, size: float) -> void:
 
 
 ## Black fire with the enemy's ink up the middle of its tongues and a bone heart at its
-## root; never red. `wind` leans it; `size` scales it.
-static func flame(k: Knife, at: Vector3, size: float, wind: Vector3, flick: float) -> void:
+## root; never red. `wind` leans it; `size` scales it; the ink and the heart are cut on
+## the side the page sees (`eye`).
+static func flame(k: Knife, at: Vector3, size: float, wind: Vector3, flick: float, eye := Vector3(0, 0.59, 0.81)) -> void:
 	var up := (Vector3.UP + wind).normalized()
-	var side := up.cross(Vector3.BACK).normalized()
+	var side := up.cross(Vector3(eye.x, 0.0, eye.z).normalized()).normalized()
 	if side.length_squared() < 0.1:
 		side = Vector3.RIGHT
-	var eye := Vector3(0, 0.59, 0.81)
 	for c: Array in [[0.0, 1.45, 0.24, 0.3], [-0.32, 0.95, 0.17, -0.6], [0.3, 1.12, 0.19, 0.9], [-0.1, 0.62, 0.14, 2.0]]:
 		var toe := at + side * float(c[0]) * 0.5 * size
 		var tip := toe + (up * float(c[1]) + side * float(c[0]) * 0.7) * size
@@ -400,3 +417,8 @@ static func flame(k: Knife, at: Vector3, size: float, wind: Vector3, flick: floa
 		var lift := eye * w * 0.85
 		k.marks.tube([toe + lift, toe.lerp(tip, 0.3) + bow + lift, toe.lerp(tip, 0.62) - bow * 0.6 + lift * 0.7, toe.lerp(tip, 0.86) + bow * 0.5 + lift * 0.4], [w * 0.16, w * 0.3, w * 0.16, 0.01], TRIM, 5)
 	k.marks.gem(at + up * 0.12 * size + eye * 0.24 * size, eye, 0.12 * size, BONE)
+
+
+## Where the page sees him from, for a drawing cut for the quarter `q` (AIMED).
+static func _eye(q: int) -> Vector3:
+	return EYE.rotated(Vector3.UP, -PI * 0.5 * q)
