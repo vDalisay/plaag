@@ -448,6 +448,9 @@ func run(flow: Node) -> void:
 	f.check(harbour_blows(), "Harbour blows on their drawings")
 	f.check(pits_blows(), "Pits blows on their drawings")
 	f.check(country_blows(), "Countryside blows on their drawings")
+	f.check(sealed_blows(), "Church sealed blows on their drawings")
+	f.check(sealed_tells(), "Church sealed tells no shorter")
+	f.check(sealed_cuts(), "Church sealed drawings under 6000 triangles")
 	g.rites.movement.choose("burrow")
 	Input.action_press("move_right")
 	Input.action_press("surge")
@@ -720,6 +723,107 @@ func country_blows() -> bool:
 	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace", "rake0", "grab", "gather", "brace"]
+
+
+const CHERUB_DRAWN := "res://scripts/modes/endless/bosses/cherub_meshes.gd"
+const FORSWORN_DRAWN := "res://scripts/modes/endless/bosses/forsworn_meshes.gd"
+const ARCHANGEL_DRAWN := "res://scripts/modes/endless/church/seraph.gd"
+
+
+## The Church's three sealed bosses (docs/work/gods/anim/church.md): every warning opens on
+## its gather and holds to its end; the strike drawing comes as the blow lands, never
+## before; the cut's downswing only on its last drawing; the new attacks pre-wired.
+func sealed_blows() -> bool:
+	var seen := [
+		_sealed_at(CHERUB_DRAWN, "yoke", 2.3, 0.01), _sealed_at(CHERUB_DRAWN, "yoke", 2.3, 2.3), _sealed_at(CHERUB_DRAWN, "plough", 1.0, 0.01),
+		_sealed_at(CHERUB_DRAWN, "roar_warn", 1.55, 0.01), _sealed_at(CHERUB_DRAWN, "roar_warn", 1.55, 1.55), _sealed_at(CHERUB_DRAWN, "roar", 1.5, 0.01),
+		_sealed_at(CHERUB_DRAWN, "tuck", 0.55, 0.01), _sealed_at(CHERUB_DRAWN, "tuck", 0.55, 0.55), _sealed_at(CHERUB_DRAWN, "land", 0.3, 0.01),
+		_sealed_at(CHERUB_DRAWN, "wind", 1.9, 0.01), _sealed_at(CHERUB_DRAWN, "wind", 1.9, 1.9), _sealed_at(CHERUB_DRAWN, "sweep", 1.5, 0.01),
+		_sealed_at(CHERUB_DRAWN, "aim", 2.25, 0.01), _sealed_at(CHERUB_DRAWN, "aim", 2.25, 2.25), _sealed_at(CHERUB_DRAWN, "throw", 0.55, 0.01),
+		_sealed_at(CHERUB_DRAWN, "dart_warn", 1.9, 0.01), _sealed_at(CHERUB_DRAWN, "dart", 0.35, 0.01),
+		_sealed_at(CHERUB_DRAWN, "ways_warn", 1.6, 0.01), _sealed_at(CHERUB_DRAWN, "ways", 1.2, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "set", 2.2, 0.01), _sealed_at(FORSWORN_DRAWN, "set", 2.2, 2.2), _sealed_at(FORSWORN_DRAWN, "drag", 2.0, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "cut_warn", 1.7, 0.01), _sealed_at(FORSWORN_DRAWN, "cut_warn", 1.7, 1.6), _sealed_at(FORSWORN_DRAWN, "cut_warn", 1.7, 1.7),
+		_sealed_at(FORSWORN_DRAWN, "cut", 0.5, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "raise", 2.0, 0.01), _sealed_at(FORSWORN_DRAWN, "raise", 2.0, 2.0), _sealed_at(FORSWORN_DRAWN, "plant", 1.0, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "split", 1.4, 0.01), _sealed_at(FORSWORN_DRAWN, "glare", 1.9, 0.01), _sealed_at(FORSWORN_DRAWN, "gaze", 1.8, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "clench", 1.8, 0.01), _sealed_at(FORSWORN_DRAWN, "reach", 0.25, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "round_warn", 1.8, 0.01), _sealed_at(FORSWORN_DRAWN, "round", 0.3, 0.01),
+		_sealed_at(FORSWORN_DRAWN, "hooks_warn", 1.6, 0.01), _sealed_at(FORSWORN_DRAWN, "hooks", 0.25, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "right_warn", 2.4, 0.01), _sealed_at(ARCHANGEL_DRAWN, "right_warn", 2.4, 2.4), _sealed_at(ARCHANGEL_DRAWN, "right_hit", 0.75, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "raise_warn", 2.76, 0.01), _sealed_at(ARCHANGEL_DRAWN, "raise_hit", 0.65, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "call_warn", 3.4, 0.01), _sealed_at(ARCHANGEL_DRAWN, "call_warn", 3.4, 3.4), _sealed_at(ARCHANGEL_DRAWN, "call_hit", 1.4, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "curse_warn", 1.6, 0.01), _sealed_at(ARCHANGEL_DRAWN, "curse_hit", 6.0, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "close_warn", 2.0, 0.01), _sealed_at(ARCHANGEL_DRAWN, "close_hit", 0.3, 0.01),
+		_sealed_at(ARCHANGEL_DRAWN, "cleave_warn", 1.8, 0.01), _sealed_at(ARCHANGEL_DRAWN, "cleave_hit", 1.0, 0.01),
+	]
+	print("CHURCH_SEALED blows ", seen)
+	return seen == ["land0", "yoke1", "plough0", "inhale0", "inhale1", "roar", "tuck0", "tuck1", "land0",
+		"wind0", "wind1", "sweep0", "aim0", "aim1", "throw0", "tuck0", "stoop", "inhale0", "roar",
+		"set0", "set1", "drag", "lift", "heave2", "chop", "cut", "raise0", "raise1", "plant",
+		"burst", "glare0", "gaze", "clench0", "reach", "heave", "cut", "clench0", "reach",
+		"right_g", "right", "swing_r", "raise_g", "down_hit", "call_g", "call", "call_hit", "curse_g", "curse_hit",
+		"call_g", "down_hit", "raise_g", "down_hit"]
+
+
+## No warning of the three is shorter than it was before their redraw (church.md).
+func sealed_tells() -> bool:
+	var at_least := {
+		"res://scripts/modes/endless/church/cherub_sealed.gd": {"PLOUGH_WARN": 2.3, "ROAR_WARN": 1.55, "LOCK_TIME": 0.55, "STOOP_TIME": 0.35, "SWEEP_WARN": 1.9, "MARK_FOLLOW": 2.8, "MARK_LOCK": 0.55, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/forsworn_sealed.gd": {"DRAG_WARN": 2.2, "DRAG_AGAIN_WARN": 1.0, "CUT_WARN": 1.7, "CUT_AGAIN_WARN": 1.1, "PLANT_WARN": 2.0, "NOOSE_WARN": 1.7, "CROW_WARN": 1.5, "GAZE_WARN": 1.9, "REACH_WARN": 1.8, "SPENT_WARN": 1.7},
+	}
+	var short: Array[String] = []
+	for path: String in at_least:
+		var consts: Dictionary = (load(path) as Script).get_script_constant_map()
+		for key: String in at_least[path]:
+			if float(consts.get(key, 0.0)) < float(at_least[path][key]) - 0.0001:
+				short.append(key)
+	print("CHURCH_SEALED short ", short)
+	return short.is_empty()
+
+
+## Every body drawing of the three cut whole, under 6000 triangles; and how long the
+## longest takes (noted: the review allows 20 ms).
+func sealed_cuts() -> bool:
+	var cherub: Variant = load(CHERUB_DRAWN)
+	var forsworn: Variant = load(FORSWORN_DRAWN)
+	var seraph: Variant = load(ARCHANGEL_DRAWN)
+	var ok := true
+	for kind: String in ["cherub", "forsworn", "archangel"]:
+		var keys: Array = (cherub.BODY if kind == "cherub" else forsworn.BODY if kind == "forsworn" else seraph.POSES.keys())
+		var worst := 0
+		var most := 0
+		for key: String in keys:
+			var t0 := Time.get_ticks_usec()
+			var k: RefCounted = cherub.body(key) if kind == "cherub" else forsworn.body(key) if kind == "forsworn" else seraph.body(seraph.POSES[key])
+			k.prepare()
+			var m := ArrayMesh.new()
+			var n := 0
+			for block: String in ["dark", "trim", "pale", "marks", "flag"]:
+				var b: Variant = k.get(block)
+				if b != null:
+					b.commit(m, null)
+					n += (b.points as Array).size() / 3
+			worst = maxi(worst, Time.get_ticks_usec() - t0)
+			most = maxi(most, n)
+		print("CHURCH_SEALED cut_%s:drawings=%d,worst_ms=%.1f,most_tris=%d" % [kind, keys.size(), worst / 1000.0, most])
+		ok = ok and most < 6000
+	return ok
+
+
+func _sealed_at(path: String, action: String, length: float, at: float) -> String:
+	var meshes: Variant = load(path)
+	var key := ""
+	var last := -1
+	var k := 0
+	while k / 60.0 < at - 0.00001:
+		var e := k / 60.0
+		var tick := floori(e * 12.0 + 0.00001)
+		if tick != last:
+			last = tick
+			key = meshes.drawing(action, e / length, (tick + 0.5) / 12.0, e, 0.0)[0]
+		k += 1
+	return key
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
