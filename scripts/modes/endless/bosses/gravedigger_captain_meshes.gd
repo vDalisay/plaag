@@ -16,8 +16,10 @@ const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.12
 ## Strokes that go where their mark is; the true are cut again for each quarter (the blade
-## turned to the page that sees it, or slapped flat where the page sees the street).
-const AIMED := {"raise0": false, "raise1": false, "raise2": false, "drive": false, "drive_past": false, "lever": false, "lever1": false, "back": false, "tamp0": true, "tamp1": true, "tamp2": true, "tamp_hit": true, "tamp_past": true, "tamp_back": true, "load0": false, "load1": false, "load2": false, "heave_hit": true, "heave_past": false, "heave_back": false}
+## turned to the page that sees it, or slapped flat where the page sees the street). The
+## order is aimed at its trench only when he gives it as the trench falls in (`cave`), not
+## in the taunt.
+const AIMED := {"raise0": false, "raise1": false, "raise2": false, "drive": false, "drive_past": false, "lever": false, "lever1": false, "back": false, "tamp0": true, "tamp1": true, "tamp2": true, "tamp_hit": true, "tamp_past": true, "tamp_back": true, "load0": false, "load1": false, "load2": false, "heave_hit": true, "heave_past": false, "heave_back": false, "order0": false, "order1": false, "order_hit": false}
 const SHOWN := ["walk0", "raise2", "drive", "walk2", "spent0", "ward1", "lever", "flinch"]
 ## Timed from their own start (figure.gd), so the blade goes in on the drawing the trench
 ## opens and each of the Barrage's circles bites on a heave; the new moves (pits.md) too.
@@ -110,6 +112,8 @@ const POSES := {
 	"heave_hit": {"bend": [6, 2, -8, -12], "twist": 30, "bob": 0.1, "rf": Vector3(-0.55, 0.30, 0.95), "lf": Vector3(0.5, 0.42, -0.6), "grip": Vector3(0.35, 4.1, 0.75), "axis": Vector3(0.45, 0.75, 0.48), "off": 0.35, "blade": 1.5, "shed": 1.0, "chin": -16, "look": -10},
 	"heave_past": {"bend": [24, 32, 24, 10], "twist": 30, "sink": 0.1, "rf": Vector3(-0.55, 0.22, 1.0), "lf": Vector3(0.5, 0.30, -0.65), "grip": Vector3(0.2, 2.75, 1.5), "axis": Vector3(0.35, -0.45, 0.82), "off": 0.8, "blade": 1.3, "chin": 4, "look": -20},
 	"heave_back": {"bend": [-4, -8, -6, -4], "rf": Vector3(-0.46, 0.22, 0.25), "lf": Vector3(0.46, 0.22, -0.10), "grip": Vector3(-0.95, 3.55, 0.6), "axis": Vector3(0.0, -1.0, 0.05), "hold": 0.45, "dug": 0.3, "left": Vector3(0.35, 4.55, 0.85), "open": 0.9, "chin": -18},
+	# The cave-in given his order: the spade brought down pointing at the trench as it falls in.
+	"order_hit": {"bend": [14, 20, 14, 6], "twist": -16, "sink": 0.1, "rf": Vector3(-0.5, 0.22, 0.8), "lf": Vector3(0.48, 0.22, -0.55), "grip": Vector3(-0.6, 3.2, 1.45), "axis": Vector3(0.02, -0.55, 0.835), "blade": 1.3, "left": Vector3(0.92, 2.42, -0.12), "open": 0.0, "chin": 6, "look": -6},
 	# His Ward: the spade planted, the other fist thrown out at where they are to dig.
 	"ward0": {"bend": [-6, -10, -6, 0], "twist": 10, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.30, 4.15, 1.00), "open": 0.2, "chin": -14, "look": 10},
 	"ward1": {"bend": [-8, -12, -8, -2], "twist": 18, "bob": 0.04, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.55, 3.85, 1.25), "open": 0.1, "chin": -18, "look": 16},
@@ -148,12 +152,14 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.25:
 				return ["raise1", 0.0, 0.8, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
 			return ["raise2", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
-		"mark_dig", "ward_dig", "cave":
+		"mark_dig", "ward_dig":
 			return _dig(t, since)
 		"tamp":
 			return _tamp(t, since)
 		"spadeful":
 			return _spadeful(t, since)
+		"cave":
+			return _order(t, since)
 		"tamp_rest":
 			# The blade still flat as the rest begins, past it, deeper; up off it (with a
 			# jolt); then leaning on the spade wiping his moustache, by turns, and up for the
@@ -222,7 +228,7 @@ static func _left(t: float, since: float) -> float:
 ## his shoulder, lifted in three steps that each land with a jolt (the blade bigger at
 ## each), the last held shaking; driven in on the drawing the trench opens. The Barrage
 ## (`mark_dig` over 2.4 s) is driven in as its first circle bites and heaved on as each of
-## the others does. The cave-in's order is drawn on it until its own drawing is cut.
+## the others does.
 static func _dig(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
@@ -289,6 +295,21 @@ static func _spadeful(t: float, since: float) -> Array:
 	if n < at + 3:
 		return ["heave_past", 0.0, 1.0]
 	return ["heave_back", 0.0, 1.0]
+
+
+## The cave-in's order (gravedigger_captain.gd: `cave`, as long as the trench's warning, on
+## its clock): the spade levelled at the trench like a sword (a jolt), held, then shaking
+## for the last half second; brought down pointing at it as it falls in.
+static func _order(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if since < 0.25:
+		return ["order0", 0.0, 1.0, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["order_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06) if left < 0.042 else Vector3.ONE]
+	if left < 0.5:
+		return ["order1", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
+	return ["order1" if (n / 3) % 2 == 1 else "order0", 0.0, 1.0]
 
 
 static func cut(name: String, quarter := 0) -> Knife:
