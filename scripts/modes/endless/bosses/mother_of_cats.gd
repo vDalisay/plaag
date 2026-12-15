@@ -219,7 +219,15 @@ func fly() -> void:
 	else:
 		var t := clampf(1.0 - remaining / span, 0.0, 1.0)
 		tom.global_position = Marks.toss(released_at, focus, t, released_at.y + 2.5)
-	if not _has_tom_token():
+	if _has_tom_token():
+		# His own drawings: spread to the page as he flies and springs, running on the way
+		# home, turned to it.
+		var drawn := "tom_run%d" % (floori(elapsed * 12.0) % 2) if back and elapsed < 0.75 else "tom"
+		if str(tom.get_meta("drawn", "tom")) != drawn:
+			tom.set_meta("drawn", drawn)
+			Marks.redraw(tom, drawn)
+		tom.rotation.y = atan2(heading.x, heading.z) + PI if drawn != "tom" else 0.0
+	else:
 		var meshes: Dictionary = PreyFigures._cache.get("meshes", {})
 		var frame := PreyFigures.CAT_RUN + floori(elapsed * 12.0) % 4 if back and elapsed < 0.75 else PreyFigures.CAT_LEAP
 		tom.block.mesh = meshes.get("cat%d" % frame)

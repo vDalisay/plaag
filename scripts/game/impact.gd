@@ -57,6 +57,34 @@ static func boom(colony: Node, at: Vector3, core: float, ring: float, strength :
 	return _blow(colony, at, core, ring, strength, lead_damage, most, Vector3.ZERO, 0.0, lethal, cause, source)
 
 
+## A capped blow with no outward throw. A native blast would catch the safe
+## middle of an annulus and launch survivors away from a pulling blow.
+## Return whether the Lead Rat spent the one wound of a sequence.
+static func marked_boom(colony: Node, mark: DangerZone, lead_damage: float, most: int, kick: float) -> bool:
+	var sim: ColonySim = colony.sim
+	var lead: Node3D = colony.lead
+	if sim and most > 0:
+		var dead := 0
+		for id in sim.rat_ids():
+			if sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN or sim.rat_is_pup(id):
+				continue
+			if mark.danger_contains(sim.rat_position(id)):
+				sim.kill_rat(id)
+				dead += 1
+				if dead >= most:
+					break
+		if dead:
+			colony.settle()
+	var wounded := false
+	if lead and lead_damage > 0.0 and mark.danger_contains(lead.global_position):
+		var before: float = lead.health
+		lead.hit(lead_damage, mark.danger_center, "impact")
+		wounded = lead.health < before
+	land(lead, mark.danger_center, kick, mark.arc_dir)
+	jolt(lead, mark.danger_center, 2.0 * kick)
+	return wounded
+
+
 ## The same for a sweep: only within `half` radians of `ahead`.
 static func sweep(colony: Node, at: Vector3, core: float, ring: float, strength: float, lead_damage: float, ahead: Vector3, half: float, lethal := false, cause := "impact", source: Variant = null) -> int:
 	return _blow(colony, at, core, ring, strength, lead_damage, -1, ahead, half, lethal, cause, source)

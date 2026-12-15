@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Gatewarden := preload("res://scripts/modes/endless/first_night/gatewarden.gd")
+
 var f: Node
 var g: Node
 var lead: Node3D
@@ -582,6 +584,7 @@ func run(flow: Node) -> void:
 	f.check(harbour_blows(), "Harbour blows on their drawings")
 	f.check(pits_blows(), "Pits blows on their drawings")
 	f.check(country_blows(), "Countryside blows on their drawings")
+	f.check(gate_blows(), "Gatewarden blows on their drawings")
 	f.check(church_blows(), "Church blows on their drawings")
 	f.check(preload("res://tests/church_cuts.gd").new().run(g.church.cast), "Church drawings within their budget")
 	f.check(sealed_blows(), "Church sealed blows on their drawings")
@@ -665,6 +668,10 @@ func run(flow: Node) -> void:
 		await pits_tells()
 		church_tells()
 		await country_tells()
+		sealed_turns()
+		await gate_tells()
+		f.check(wrath_blows(), "Wrath blows on their drawings")
+		await frames(2) # Let the departed gods leave the Exterminator group.
 	await defend()
 	await inquisitor()
 	if not film:
@@ -869,7 +876,252 @@ func country_blows() -> bool:
 	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
-		"gather", "back", "gather", "back", "hold0", "drop", "brace", "sweep", "rake0", "grab", "gather", "brace"]
+		"pitch", "pitch_back", "round0", "round_hit", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
+
+
+func gate_blows() -> bool:
+	const TELLS := {"chop": [1.05, "cock"], "delayed": [1.85, "cock"], "sweep": [0.95, "wind"],
+		"thrust": [0.85, "draw"], "hook": [1.1, "draw"], "lantern": [1.15, "hoist"],
+		"dash": [0.42, "spring"], "drop": [1.75, "drop_hang"]}
+	const HITS := {"stuck": "smite", "swept": "swept", "lunged": "lunge", "smashed": "smash",
+		"landed": "plunged", "hooked": "recoil"}
+	for move: String in TELLS:
+		var length: float = TELLS[move][0]
+		for i in ceili(length * 12.0):
+			var key := struck_at("gatewarden", move, length, i / 12.0 + 0.01)
+			if (i == 0 and key != TELLS[move][1]) or key in HITS.values() or key in ["bury", "plant"]:
+				return false
+	for move: String in HITS:
+		if struck_at("gatewarden", move, 0.6, 0.01) != HITS[move]:
+			return false
+	for at: float in [0.95, 1.55, 2.15]:
+		if struck_at("gatewarden", "knock", 2.15, at) == "plant" or struck_at("gatewarden", "knock", 2.15, at + 0.01) != "plant":
+			return false
+	return true
+
+
+func gate_tells() -> void:
+	reset()
+	var b: Gatewarden = preload("res://scenes/modes/endless/first_night/gatewarden.tscn").instantiate()
+	var start := home - Vector3.RIGHT * 7.0
+	b.position = start
+	b._down_at = INF
+	g.add_child(b)
+	b.set_physics_process(false)
+	var sim: ColonySim = g._colony.sim
+	var wound: float = lead.max_health / 3.0
+	for turn: Array in [["chop", 1.05, 6.2, 0.20], ["delayed", 1.85, 6.2, 0.20], ["sweep", 0.95, 4.9, 1.30],
+			["thrust", 0.85, 9.0, 0.13], ["lantern", 1.15, 3.2, 0.0]]:
+		b._swing(lead, turn[0])
+		f.check(b.duration >= turn[1] and b.zone.danger_time_left >= turn[1] and is_equal_approx(b.zone.danger_radius, turn[2])
+			and b.zone.arc_half == turn[3], "Gate tell and mark " + turn[0])
+	b._physics_process(b.remaining)
+	b._physics_process(0.08)
+	f.check(b.action == "dash" and b.duration >= 0.42 and b.position.is_equal_approx(start) and b.zone.is_active(), "Gate springs in place")
+	b._physics_process(b.remaining)
+	var fires := 0
+	for patch in g.get_tree().get_nodes_in_group("fire_patches"):
+		if patch.name.begins_with("WardenOil_"):
+			if patch.flame_effect == &"enemy_flame" and is_equal_approx(patch.position.distance_to(home), 2.6):
+				fires += 1
+			patch.retire()
+	f.check(b.action == "smashed" and b.position.is_equal_approx(home) and fires == 10, "Gate lands in his ring of enemy fire")
+	b._pounce()
+	var crouch := b.duration
+	b._physics_process(b.remaining)
+	var leap := b.duration
+	b._physics_process(b.remaining)
+	f.check(crouch >= 0.55 and leap >= 0.5 and b.action == "drop" and b.duration >= 1.75
+		and b.zone.danger_radius == 3.0 and b.DROP_TRACK == 0.5, "Gate leap and drop")
+	b._physics_process(b.remaining)
+	reset()
+	b.position = start
+	b.phase = 2
+	b._round = b.ROUNDS_TWO.find(["thrust", "hook"])
+	b._strike(lead)
+	b._physics_process(b.remaining)
+	var first := b.position.distance_to(start)
+	b._physics_process(1.0 / 12.0)
+	f.check(b.action == "lunged" and is_equal_approx(first, 1.6) and is_equal_approx(b.position.distance_to(start), 2.2), "Gate lunge in two drawings")
+	reset()
+	b._strike(lead)
+	f.check(b.action == "hook" and b.zone.danger_time_left >= 1.1 and b.zone.danger_radius == 9.0
+		and b.zone.arc_half == 0.16 and not b.zone.danger_contains(home + Vector3.BACK), "Hook line")
+	for i in 3:
+		sim.add_rat(false, home)
+	var pup := sim.add_rat(true, home)
+	b._physics_process(1.09)
+	f.check(lead.health == lead.max_health and sim.rat_count() == 4 and b.zone.is_active(), "Hook waits")
+	b._physics_process(b.remaining)
+	f.check(b.action == "hooked" and b.duration == 0.8 and is_equal_approx(lead.max_health - lead.health, wound)
+		and sim.rat_count() == 2 and is_equal_approx(sim.rat_position(pup).distance_to(home), 2.0), "Hook wounds and hauls survivors")
+	b._physics_process(0.125)
+	var midway := lead.position.distance_to(b.position)
+	b._physics_process(0.125)
+	f.check(is_equal_approx(midway, 3.65) and is_equal_approx(lead.position.distance_to(b.position), 2.5), "Hook pulls over a quarter second")
+	b._physics_process(b.remaining)
+	f.check(b.action == "spent" and b.weak and b.duration == 2.5, "Hook ends on the opening")
+	clear_rats()
+	reset()
+	b.position = home - Vector3.RIGHT * 3.5
+	b._strike(lead)
+	f.check(b.action == "delayed", "Knock follows the feint")
+	b._strike(lead)
+	f.check(b.action == "knock" and b.duration >= 2.15, "Knock round")
+	for i in 3:
+		var radius: float = [1.5, 3.5, 5.5][i]
+		var at := b.position + Vector3.RIGHT * radius
+		if i == 2:
+			# Running out with the blows cannot take a second wound.
+			lead.position = at
+			lead._invulnerable_left = 0.0
+		for j in 3:
+			sim.add_rat(false, at)
+		var z := b._knocks[i]
+		f.check(is_equal_approx(z.danger_time_left, 0.95 if i == 0 else 0.6) and z.danger_radius == radius + 1.0 and z.danger_contains(at)
+			and (i == 0 or not z.danger_contains(at - Vector3.RIGHT * 1.01)), "Knock band " + str(i))
+		if i < 2:
+			b._physics_process(0.6 if i == 0 else 0.25)
+			f.check(b._knocks.size() == i + 2 and is_equal_approx(b._knocks[i + 1].danger_time_left, 0.95), "Next band opens " + str(i))
+		b._physics_process(z.danger_time_left - 0.01)
+		f.check(z.is_active() and sim.rat_count() == i + 3, "Knock waits " + str(i))
+		b._physics_process(z.danger_time_left)
+		f.check(not z.is_active() and sim.rat_count() == i + 1 and is_equal_approx(lead.max_health - lead.health, 0.0 if i == 0 else wound), "Knock lands " + str(i))
+	f.check(b.action == "knock_rest" and b.duration == 0.9 and b.weak and b.infection.gain_cap == b.OPEN_CAP, "Knock opens him")
+	b.queue_free()
+	clear_rats()
+	reset()
+	await frames(3)
+
+
+## Two ordinary blows and the third turn, through the real Hunt clock. Stand
+## still for the first, dodge the second (the Tide must have missed), then step
+## into the new mark. Check the drawing at contact or at the moving front's start.
+func wrath_blows() -> bool:
+	# Tell, seconds, radius (lane half-width for the Tide), hole or half-angle.
+	const TURNS := {
+		"great_crow": ["stoop_sun", 1.6, 3.0], "tide": ["undertow", 1.35, 3.5],
+		"great_bubo": ["spatter", 1.5, 1.8], "danse": ["ring", 1.6, 4.0, 1.2],
+		"maw": ["bellow", 1.35, 6.0, 0.55], "drowned": ["sweep", 1.2, 9.0, 0.7],
+		"rat_wheel": ["bound", 1.35, 2.45], "rat_king": ["crush", 1.5, 4.0],
+		"wyrm": ["wide", 1.5, 7.0, 0.6], "rider": ["reap", 1.5, 4.4, 2.0],
+	}
+	var sim: ColonySim = g._colony.sim
+	var seen := []
+	for kind: String in TURNS:
+		var b: Node3D = g.Wrath.instantiate()
+		b.kind = kind
+		b.title = kind
+		var from := home - Vector3.RIGHT * 3.2
+		b.position = from
+		g.add_child(b)
+		b.set_physics_process(false)
+		var floor_s := 1.2 if kind == "maw" else 11.0 / 12.0 if kind == "drowned" else 1.35
+		for i in 2:
+			reset()
+			b.position = from
+			b.enter("walk", 0.1)
+			b.advance(lead)
+			f.check(not b.special and b.duration >= floor_s and b.zone and b.zone.danger_time_left >= floor_s and b.zone.danger_contains(home), kind + " original tell")
+			if i == 1:
+				lead.position += Vector3.BACK * 10.0
+			b._physics_process(b.remaining - 0.001)
+			f.check(lead.health == lead.max_health, kind + " waits")
+			b._physics_process(b.remaining)
+			if i == 0:
+				match kind:
+					"maw": f.check(b.maw.move == "pounce" and b.maw.drawing == 8, "Pounce lands")
+					"drowned": f.check(b.slam.limb.drawing == 11, "Limb flat")
+					"tide": f.check(b._crest(0, 0, 0).phase == "break", "Breaking crest")
+					"wyrm": f.check(b._wyrm_pose(0, 0) == "gape", "Gout opens")
+					"rider": f.check(b._rider_pose(0, 0) == "strike", "Ride opens")
+					"great_bubo":
+						b._bubo_beat(0, 0.0)
+						f.check(b.body.body.pulse() == 1.0, "Burst swells")
+					_: f.check(b.action == "rush", kind + " rush opens")
+			if b.action == "rush":
+				if kind == "great_crow":
+					b._physics_process(0.21)
+					f.check(b.position.is_equal_approx(from), "Crow drops before crossing")
+				b._physics_process(b.remaining)
+			f.check(is_equal_approx(lead.max_health - lead.health, 1.6875 if i == 0 else 0.0) and b.weak and b.duration == 1.75, kind + " original contact")
+		reset()
+		b.advance(lead)
+		if kind != "tide":
+			b.position = from
+			b.advance(lead)
+		var turn: Array = TURNS[kind]
+		var move: String = turn[0]
+		var warning: float = b.duration
+		var marks: Array = [b.zone] if b.zone else b.landings.duplicate()
+		f.check(b.action == move and b.duration >= maxf(turn[1], floor_s) and marks.size() == (3 if move in ["bound", "spatter"] else 1), kind + " third turn")
+		if b.action != move or marks.is_empty():
+			b.depart()
+			continue
+		var safe := home + Vector3.BACK * 9.0
+		var centre := home
+		var z: DangerZone = marks[0]
+		match move:
+			"undertow":
+				f.check(z.start.is_equal_approx(home + Vector3.RIGHT * 4.0) and z.finish.is_equal_approx(from) and z.lane_half_width == turn[2], "Reverse break")
+			"ring", "reap":
+				safe = home
+				lead.position += Vector3.RIGHT * 3.0
+				f.check(z.inner == turn[3] and not z.danger_contains(home), move + " safe middle")
+			"bellow", "sweep", "wide":
+				centre = from + Vector3.RIGHT * (1.4 if move == "wide" else 0.0)
+				safe = centre + Vector3.BACK * 2.0
+				f.check(z.arc_dir.is_equal_approx(Vector3.RIGHT) and z.arc_half == turn[3], move + " arc")
+			"bound": centre = from + Vector3.RIGHT * 2.0
+		var caught := sim.add_rat(false, lead.position)
+		var spared := sim.add_rat(true, safe)
+		for i in marks.size():
+			var spot: DangerZone = marks[i]
+			var delay := i * 0.3 if move == "bound" else 0.0
+			var at := centre
+			if move == "bound":
+				at += Vector3.RIGHT * 4.0 * i
+			if move == "spatter":
+				at += Vector3.BACK * [0.0, -3.0, 3.0][i]
+			f.check(spot.is_active() and spot.danger_time_left >= turn[1] + delay and (move == "undertow" or
+				(spot.danger_center.is_equal_approx(at) and spot.danger_radius == turn[2])), move + " mark " + str(i))
+		b._physics_process(b.remaining - 0.001)
+		f.check(sim.has_rat(caught) and lead.health == lead.max_health and z.is_active(), move + " waits")
+		if move == "stoop_sun":
+			f.check(b._sun_pose(19) == b.body.god.Cut.FOLD, "Crow folded before impact")
+		if move == "spatter":
+			b._bubo_beat(17, 0.0)
+			f.check(b.body.body.beat_left == 0.0 and b.body.body.pulse() == 0.0, "Sores away, Bubo drawn in")
+		b._physics_process(b.remaining)
+		match move:
+			"stoop_sun": seen.append(b._sun_pose(0) == b.body.god.Cut.FLARE)
+			"undertow": seen.append(b.action == "drag" and b._crest(0, 0, 0).phase == "back")
+			"spatter": seen.append(b.landings.is_empty() and b.flights.is_empty())
+			"ring": seen.append(b.action == "close")
+			"bellow": seen.append(b.maw.move == "bellow" and b.maw.drawing == 7)
+			"sweep": seen.append(b.action == "swept" and b.slam.limb.drawing == 5)
+			"bound":
+				for i in 3:
+					seen.append(b.position.is_equal_approx(marks[i].danger_center) and is_zero_approx(b._wheel_height()) and not marks[i].is_active())
+					if i < 2:
+						b._physics_process(0.15)
+						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3, "Wheel in the air")
+						b._physics_process(b.remaining)
+			"crush": seen.append(b.position.is_equal_approx(home) and b.action == "rest")
+			"wide": seen.append(b._wyrm_pose(0, 0) == "gape")
+			"reap": seen.append(b._rider_pose(0, 0) == "strike" and b.duration == 1.0)
+		if move in ["undertow", "wide", "reap"]:
+			b._physics_process(b.remaining * 0.35)
+			f.check(lead.health == lead.max_health and sim.has_rat(caught), move + " waits for front")
+		if not b.weak:
+			b._physics_process(b.remaining)
+		f.check(is_equal_approx(lead.max_health - lead.health, 1.6875) and not sim.has_rat(caught) and sim.has_rat(spared)
+			and not z.is_active() and b.weak and b.duration == 1.75, move + " contact and recovery")
+		print("WRATH blow ", move, " warning=", warning, " loss=", lead.max_health - lead.health)
+		clear_rats()
+		b.depart()
+	reset()
+	return seen.size() == 12 and not seen.has(false)
 
 
 ## The Church's street foes on their drawings (docs/work/gods/anim/church.md), every 60th of
@@ -957,8 +1209,9 @@ func sealed_blows() -> bool:
 ## No warning of the three is shorter than it was before their redraw (church.md).
 func sealed_tells() -> bool:
 	var at_least := {
-		"res://scripts/modes/endless/church/cherub_sealed.gd": {"PLOUGH_WARN": 2.3, "ROAR_WARN": 1.55, "LOCK_TIME": 0.55, "STOOP_TIME": 0.35, "SWEEP_WARN": 1.9, "MARK_FOLLOW": 2.8, "MARK_LOCK": 0.55, "SPENT_WARN": 1.7},
-		"res://scripts/modes/endless/church/forsworn_sealed.gd": {"DRAG_WARN": 2.2, "DRAG_AGAIN_WARN": 1.0, "CUT_WARN": 1.7, "CUT_AGAIN_WARN": 1.1, "PLANT_WARN": 2.0, "NOOSE_WARN": 1.7, "CROW_WARN": 1.5, "GAZE_WARN": 1.9, "REACH_WARN": 1.8, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/cherub_sealed.gd": {"DART_WARN": 1.9, "RETURN_WARN": 0.8, "WAYS_WARN": 1.6, "HUNT_TIME": 2.5, "PLOUGH_WARN": 2.3, "ROAR_WARN": 1.55, "LOCK_TIME": 0.55, "STOOP_TIME": 0.35, "SWEEP_WARN": 1.9, "MARK_FOLLOW": 2.8, "MARK_LOCK": 0.55, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/forsworn_sealed.gd": {"ROUND_WARN": 1.8, "HOOKS_WARN": 1.6, "HAUL_AFTER": 0.6, "DRAG_WARN": 2.2, "DRAG_AGAIN_WARN": 1.0, "CUT_WARN": 1.7, "CUT_AGAIN_WARN": 1.1, "PLANT_WARN": 2.0, "NOOSE_WARN": 1.7, "CROW_WARN": 1.5, "GAZE_WARN": 1.9, "REACH_WARN": 1.8, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/archangel.gd": {"CLOSE_WARN": 2.0, "CLEAVE_WARN": 1.8, "RECALL_WARN": 1.05},
 	}
 	var short: Array[String] = []
 	for path: String in at_least:
@@ -968,6 +1221,101 @@ func sealed_tells() -> bool:
 				short.append(key)
 	print("CHURCH_SEALED short ", short)
 	return short.is_empty()
+
+
+## On the review Square, a bare Lead Rat eight metres along +X from each foe.
+## Snap the clock to either side of contact, then follow the return or opening.
+func sealed_turns() -> void:
+	# Boss, move, warning, burn, wound share, first mark size, strike drawing.
+	for turn: Array in [
+		["cherub_end", "dart", 1.9, 0.35, 0.60, Vector2(42, 1.5), "stoop"],
+		["cherub_end", "ways", 1.6, 1.2, 0.46, Vector2(21, 1.3), "roar"],
+		["forsworn", "round", 1.8, 0.3, 0.70, Vector2(6.5, 4), "cut"],
+		["forsworn", "hooks", 1.6, 0.25, 0.60, Vector2(21, 1.5), "reach"],
+		["archangel", "close", 2.0, 0.3, 0.20, Vector2(44, 22.0 / 3.0), "down_hit"],
+		["archangel", "cleave", 1.8, 1.0, 0.20, Vector2(220, 1.5), "down_hit"],
+	]:
+		reset()
+		var move: String = turn[1]
+		var at: Vector3 = home - Vector3.RIGHT * 8.0
+		var b: Node3D = g.church.KINDS[turn[0]].new()
+		g.church.add_child(b)
+		b.setup(g.church, at)
+		b.raid.setup(g, b, turn[0], b.raid_meter(), 1)
+		b.position = at
+		b.ring_at = at
+		var angel: bool = turn[0] == "archangel"
+		if angel:
+			if b.blaze:
+				b.blaze.close()
+			b.phase = 1 if move == "close" else 2
+			b.plan = b.PLANS[b.phase].duplicate()
+			while not b.plan.is_empty() and b.plan.front() != move:
+				b.plan.pop_front()
+			b._next()
+		else:
+			b.state = b.FIGHT
+			b.lift = 0.0
+			match move:
+				"dart":
+					b.ward = 2
+					b._dart()
+					b.tick(2.0)
+				"ways":
+					b.ward = 3
+					b.head_yaw = PI * 0.5
+					b._ways()
+				"round": b._round()
+				"hooks":
+					b.ward = 3
+					b._step_i = 1
+					b._begin_pattern()
+		var blow: RefCounted = b.blows.front()
+		f.check(blow.name == move and blow.warn >= turn[2] and blow.burn == turn[3]
+			and blow.patches[0].size.is_equal_approx(turn[5]) and is_equal_approx(b._wound(blow), lead.max_health * turn[4]), move + " tell and mark")
+		b.tick(blow.warn - 0.01)
+		var held: String = b._drawn()[0] if angel else b._drawn_action()[0]
+		var expected := ("call" if move == "close" else "raise") if angel else move + "_warn"
+		f.check(not blow.live() and lead.health == lead.max_health and held == expected, move + " held " + held)
+		b.tick(0.01001)
+		var pose: String = b._drawn()[0] if angel else b._drawing()[0]
+		if move == "dart":
+			f.check(lead.health == lead.max_health, "Dart has not crossed yet")
+			b.tick(0.25)
+		f.check(pose == turn[6] and is_equal_approx(lead.max_health - lead.health, lead.max_health * turn[4]), move + " strike " + pose)
+		print("CHURCH_SEALED ", move, " ", pose, " wound=", lead.max_health - lead.health)
+		match move:
+			"dart":
+				b.tick(0.11)
+				var back: RefCounted = b.blows.front()
+				f.check(back.warn >= 0.8 and back.lanes[0][1] == -blow.lanes[0][1], "Dart reverses")
+				b.tick(1.16)
+				f.check(b.lowered == "eagle" and b._drawing()[0] == "land1", "Eagle open")
+			"ways":
+				f.check(b.blows.size() == 8 and is_equal_approx(b.blows[4].angle - blow.angle, PI / 4.0), "Four diagonals told")
+				b.tick(1.21)
+				f.check(b.blows.size() == 4 and b._drawn_action()[0] == "ways_warn", "Gather for the diagonals")
+				b.tick(0.4)
+				f.check(b.blows[0].live() and not b.burns(home), "Diagonals spare the first lanes")
+			"round":
+				f.check(not b.burns(at + Vector3.RIGHT * 2.49) and not b.burns(at + Vector3.RIGHT * 10.51), "Round spares centre and edge")
+				b.tick(0.31)
+				f.check(b.task != null and b.left == 1.2 and b._pose() == "wrench", "Round opens a seal")
+			"hooks":
+				b.tick(0.26)
+				f.check(b.blows.size() == 5 and b.blows[0].warn >= 0.6, "Five hauls told")
+				b.tick(0.61)
+				f.check(b._pose() == "haul" and b.burns(home) and b.blows.back().lanes == blow.lanes, "Hooks hauled together")
+			"close":
+				f.check(blow.group == b.strokes and blow.patches.size() == 2 and b.want_wide == "low" and not b.burns(at)
+					and b.burns(at - Vector3.RIGHT * 8.0), "Wings spare middle")
+			"cleave":
+				f.check(not b.burns(home + Vector3.RIGHT * 1.51) and not b.quills.is_empty(), "Cleave quills")
+				b.tick(1.61)
+				f.check(b.blows.back().name == "recall" and b.blows.back().group == blow.group, "Cleave recalled")
+		b.hush()
+		b.free()
+	reset()
 
 
 ## Every body drawing of the three cut whole, under 6000 triangles; and how long the
@@ -1129,7 +1477,8 @@ func struck_at(kind: String, action: String, length: float, at: float) -> String
 	var k := 0
 	while k / 60.0 < at - 0.00001:
 		var e := k / 60.0
-		var tick := floori(e * 12.0 + 0.00001)
+		var clock := Gatewarden.knock_clock(e) if kind == "gatewarden" and action == "knock" else e
+		var tick := floori(clock * 12.0 + 0.00001)
 		if tick != last:
 			last = tick
 			key = meshes.drawing(action, e / length, (tick + 0.5) / 12.0, e, 0.0)[0]

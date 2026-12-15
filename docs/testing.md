@@ -105,19 +105,24 @@ The Church, the Gatewarden and Wrath use the open Town square by default. Omit `
 | `inquisitor` | `raise,strike` (cross), `cast,haul,pull,stagger` (chain, hook, hand-over-hand pull, then snap it to open him), `brand` (7 m cross at his boots), `sentence` (three crosses at 6, 10 and 14 m, 0.3 s apart), `great` (great cross). The stationary probe also backs out for a close cast. |
 | `bell` | `ring` or `toll` (wind, toll and hang), `run` (cart rolls 12 m in 0.8 s along a 13 m lane, 2.4 m either side), `knell` (2.2–6.5 m ring), `great` (great toll). Death takes the last ringer. |
 | `reliquary` | `bearers` (two seconds of carrying), `blaze` (open and sweep the light), `hand` (the saint throws a bone at a 2.4 m spot that burns for two seconds), `setdown` (drop the shrine, 2–5 m ring), `great` (great sweep). The bite goes through a bearer to the shared meter. |
-| `cherub` | `plough` (fly to the furrow first), `roar`, `rise,stoop` (including the hunt), `sweep,name` (sword and mark). Allow the full bow after each pattern. |
-| `archangel` | `sweep`, `fan`, `cross`, `rain`, `wheel`, `eyes`, `judge` (judgement), `eyeline`, `field`, `fan2`, `star`, `sweep2`, `wheel_eyes`, `tempest`. Each uses the first plan containing that cast. |
-| `forsworn` | `drag`, `cut`, `plant`, `split`, `gaze`, `reach` (includes the haul). |
-| `gatewarden` | `chop`, `delayed`, `sweep`, `thrust`, `lantern,dash`, `roar`, `leap` (solo crouch, leap, drop and landing), `spent`. The Watch stays away. |
-| `wrath:great_crow`, `wrath:tide`, `wrath:danse`, `wrath:rat_king` | `warn,rush` |
-| `wrath:great_bubo` | `burst` |
-| `wrath:maw` | `pounce` |
-| `wrath:drowned` | `warn` or `slam` (the warned limb slam) |
-| `wrath:rat_wheel` | `warn,rush` with `spin` at the rush |
-| `wrath:wyrm` | `warn,rush` or `gather,gape,roar` (the roar starts its rest) |
-| `wrath:rider` | `warn,rush` or `rear,ride` |
+| `cherub` | `plough` (fly to the furrow first), `roar`, `rise,stoop` (including the hunt), `dart` (across a 3 m lane and back), `sweep,name` (sword and mark), `ways` (four 2.6 m lanes, then the diagonals and the name). Allow the full bow after each pattern. |
+| `archangel` | `sweep`, `fan`, `cross`, `rain`, `wheel`, `eyes`, `judge` (judgement), `eyeline`, `close` (wings cut both outer thirds of the seal), `field`, `fan2`, `star`, `sweep2`, `wheel_eyes`, `tempest`, `cleave` (a 3 m lane down the page, then the feathers return). Each uses the first plan containing that cast. |
+| `forsworn` | `drag`, `cut`, `round` (2.5–10.5 m ring, then a seal opens for 1.2 s), `plant`, `split`, `gaze`, `hooks` (five lanes out and back together), `reach` (includes the haul). |
+| `gatewarden` | `chop`, `delayed`, `sweep`, `thrust`, `lantern,dash`, `hook` (9 m line, hauls the Lead Rat to 2.5 m), `knock` (three knocks at 0.95, 1.55 and 2.15 s covering 0–2.5, 2.5–4.5 and 4.5–6.5 m), `roar`, `leap` (solo crouch, leap, drop and landing), `spent`. Try `thrust,hook,spent,delayed,knock` for the two new second-phase rounds. The Watch stays away. |
+| `wrath:great_crow` | `warn,rush`, `stoop_sun,drop` (dives straight down on a 3 m radius circle after 1.6 s) |
+| `wrath:tide` | `warn,rush`, `undertow,drag` (1.35 s warning along the same lane in reverse after a missed break). Use `--god` to let a stationary Lead Rat avoid the break. |
+| `wrath:great_bubo` | `burst`, `spatter` (three circles of radius 1.8 m, 3 m apart, after 1.5 s) |
+| `wrath:danse` | `warn,rush`, `ring,close` (six Young close a 1.2–4 m ring after 1.6 s) |
+| `wrath:maw` | `pounce`, `bellow` (6 m cone, half angle 0.55 radians, after 1.35 s) |
+| `wrath:drowned` | `warn` or `slam` (the warned limb slam), `sweep` (9 m arc, half angle 0.7 radians, after 1.2 s) |
+| `wrath:rat_wheel` | `warn,rush` with `spin` at the rush, `bound,leap` (three landings of radius 2.45 m, 4 m apart at 1.35, 1.65 and 1.95 s) |
+| `wrath:rat_king` | `warn,rush`, `crush,fall` (4 m radius circle after 1.5 s) |
+| `wrath:wyrm` | `warn,rush` or `gather,gape,roar` (the roar starts its rest), `wide,gout` (7 m arc from the jaw, half angle 0.6 radians, after 1.5 s) |
+| `wrath:rider` | `warn,rush` or `rear,ride`, `reap,ring` (one circuit of a 2–4.4 m ring in 1 s after a 1.5 s warning) |
 
-Ask for a later phase alone to run the whole lead-in, or list successive phases to log each in a single attack. For instance, `dash` starts with the lantern warning. `lantern,dash` prints both starts. Two names for the same Wrath phase can share a frame. A wrong move prints `PLAYGROUND REFUSED` with that boss's list. These kinds ignore `--playground-respawn`. There is no Trophy or victory page. Wrath takes a real bite and disappears on defeat as in the Round. Its forms have no separate flinch or death drawing.
+Ask for a later phase alone to run the whole lead-in, or list successive phases to log each in a single attack. For instance, `dash` starts with the lantern warning. `lantern,dash` prints both starts. Two names for the same Wrath phase can share a frame. A wrong move prints `PLAYGROUND REFUSED` with that boss's list. These kinds ignore `--playground-respawn`. There is no Trophy or victory page.
+
+Wrath flinches on a Bite and falls for 1.3 s on defeat. A forced move skips the ordinary two turns between new attacks. Asking for Undertow alone still plays the break first and retries until it misses. Try `--playground=wrath:tide --playground-moves=warn,rush,undertow,drag,walk=2,bite,death --god --rats=0 --limit=21`. Outside the playground, use `--endless-check --boss-review --seed=43` for the tells and contacts, and `--endless-check --rites-check --wrath-check --seed=43` for oaths, Temptations, Elite minutes, hostile Patrons and their rewards.
 
 For a clean film use `--endless-probe --god --rats=0 --playground-no-intro --playground-frame --seed=43`. Add e.g. `--playground=cherub --playground-moves=plough,roar,rise,stoop,sweep,name,walk=2,bite,death`. The `PLAYGROUND seen` lines give the projected centre and phase, including during the fall. For a headless rehearsal allow time for warnings and recoveries with `--limit`. The rendered recorder stops at `--frames` even if moves remain.
 

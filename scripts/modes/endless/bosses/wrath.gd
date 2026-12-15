@@ -1,4 +1,4 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## A Patron uses the Exterminator's body, pursuit, Infection and danger marks.
 ## Only the marked blow hurts the Colony. Never tick a friendly attack here.
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
@@ -18,6 +18,25 @@ const WIDTH := {"rat_wheel": 2.45, "great_crow": 3.0, "tide": 3.5, "drowned": 1.
 	"wyrm": 1.2, "rider": Rider.HALF}
 const POUNCE := Glutton.Poses.MOVES.pounce
 const SLAM := (Limb.REAR_UP + Limb.REAR_HOLD + Limb.FALL) * Limb.FRAME
+
+const NEW_MOVES := {
+	"great_crow": ["stoop_sun", "drop"], "tide": ["undertow", "drag"],
+	"great_bubo": ["spatter"], "danse": ["ring", "close"], "maw": ["bellow"],
+	"drowned": ["sweep"], "rat_wheel": ["bound", "leap"], "rat_king": ["crush", "fall"],
+	"wyrm": ["wide", "gout"], "rider": ["reap", "ring"],
+}
+const LEAP := 0.3
+const DROP := 2.0 / 12.0
+const SPIT := 1.0
+const ORBIT := 3.2
+const RIDE_IN := 5.0 / 12.0
+const SWEEP_HALF := 0.7
+const BREATH_HALF := 0.6
+var special := false
+var _ordinary := 0
+var _missed := false
+var _cut_lead := false
+var _radial: Vector3
 
 var arms: Node
 var start: Vector3
@@ -53,9 +72,7 @@ const WHEEL_TURN := 6.1
 ## The Drowned God's own limb, the king's girth, and how long it lies where it fell.
 const LIMB_GIRTH := 1.12
 const LIMB_LIE := 12
-## Whoever draws Wrath keeps calling show_form through its fall when this is set (the
-## playground's films; the Round once it keeps a dying Wrath drawn, wrath.md). Until
-## then the Round releases the form as it dies, as before.
+## The Round and playground keep calling show_form through the fall.
 var falls := false
 var _struck_at := -100.0
 var _roll := 0.0
@@ -73,6 +90,9 @@ class Slam extends RefCounted:
 		pass
 
 	func struck(_arm) -> void:
+		pass
+
+	func swept(_arm, _yaw, _side) -> void:
 		pass
 
 	func shook(_arm, _beat) -> void:
@@ -130,25 +150,84 @@ func _tower() -> void:
 
 func advance(lead: Node3D) -> void:
 	match action:
-		"entrance", "rest":
+		"rest":
+			# The Undertow must start where the break stopped, before any pursuit.
+			if _missed:
+				if playground_turn.is_valid():
+					playground_turn.call(self)
+					_missed = false
+					return
+				if _ordinary >= 2:
+					_undertow()
+					return
+			enter("walk", 0.35)
+		"entrance":
 			enter("walk", 0.35)
 		"walk":
-			aim(lead.global_position)
-			var reach := 3.6 if kind == "great_bubo" else 9.0
-			if flat_dist(position, focus) > reach or not _clear(position, focus):
-				enter("walk", 0.18)
-				return
-			start = flat(position)
-			finish = focus
-			beat_count += 1
-			if kind == "maw":
-				enter("pounce", 1.2)
-				circle(focus, 2.65)
-			elif kind == "great_bubo":
-				enter("burst", 1.35)
-				circle(start, 5.0 * body.body.size())
+			begin_turn(lead)
+		"drop", "fall":
+			position = finish
+			Impact.boom(colony, finish, zone.danger_radius, zone.danger_radius, 8.0, DAMAGE, -1, true, "impact", self)
+			enter("rest", 1.75, true)
+		"spatter":
+			var centres := PackedVector3Array()
+			for spot in landings:
+				centres.append(spot.danger_center)
+			colony.kill_followers_in_circles(centres, landings[0].danger_radius)
+			if landings.any(func(z: DangerZone): return z.danger_contains(lead.position)):
+				lead.hit(DAMAGE, start, title, self)
+			land(lead, finish, 0.32, heading)
+			enter("rest", 1.75, true)
+		"leap":
+			var spot: DangerZone = landings.pop_front()
+			position = spot.danger_center
+			Impact.boom(colony, position, spot.danger_radius, spot.danger_radius, 8.0, DAMAGE, -1, true, "impact", self)
+			spot.retire()
+			if landings.is_empty():
+				enter("rest", 1.75, true)
 			else:
-				_warn_lane()
+				start = position
+				enter("leap", LEAP, false, true)
+		"ring":
+			if kind == "danse":
+				colony.kill_followers_where(zone.danger_contains)
+				if zone.danger_contains(lead.position):
+					lead.hit(DAMAGE, finish, title, self)
+				land(lead, finish, 0.36, heading)
+				zone.patch.burn()
+				enter("close", 1.75, true)
+			else:
+				enter("rest", 1.75, true)
+		"close":
+			enter("walk", 0.35)
+		"reap":
+			_cut_lead = false
+			zone.patch.burn()
+			enter("ring", 1.0, false, true)
+			land(lead, position, 0.32, heading)
+		"wide":
+			_cut_lead = false
+			enter("gout", Wyrm.GOUT / 12.0, false, true)
+			land(lead, zone.danger_center + heading * 4.0, 0.34, heading)
+		"gout":
+			enter("rest", 1.75, true)
+		"bellow", "sweep":
+			Impact.sweep(colony, start, zone.danger_radius, zone.danger_radius, 8.0, DAMAGE, heading, zone.arc_half, true, "impact", self)
+			if action == "sweep":
+				enter("swept", Limb.SWEEP_OVER * Limb.FRAME)
+			else:
+				maw.drawing = Glutton.Poses.MOVES.bellow.strike
+				enter("rest", 1.75, true)
+		"swept":
+			# Use the slam's lying and haul drawings at the far end of the sweep.
+			if slam.limb.limb:
+				slam.limb.slam(atan2(heading.x, heading.z) + SWEEP_HALF)
+				slam.limb.t = SLAM
+				slam.limb.drawing = Limb.REAR_UP + Limb.REAR_HOLD + Limb.FALL - 1
+				slam.limb.tick(0.0, age)
+			enter("rest", 1.75, true)
+		"undertow":
+			enter("drag", 0.72, false, true)
 		"pounce", "burst":
 			if kind == "maw":
 				position = finish
@@ -159,7 +238,7 @@ func advance(lead: Node3D) -> void:
 		"warn":
 			if kind == "drowned":
 				(zone as Lane).cross_front(self, lead, start, finish, DAMAGE, title)
-				Impact.land(lead, focus, 0.30)
+				land(lead, focus, 0.30, heading)
 				enter("rest", 1.75, true)
 			else:
 				var run := 0.72
@@ -174,9 +253,139 @@ func advance(lead: Node3D) -> void:
 				elif kind == "rider":
 					run = start.distance_to(finish) / Rider.SPEED
 				enter("rush", run, false, true)
-		"rush":
-			Impact.land(lead, finish, 0.28, heading)
+		"rush", "drag":
+			_missed = kind == "tide" and action == "rush" and not zone.hit
+			land(lead, finish, 0.28, heading)
 			enter("rest", 1.75, true)
+
+
+## Only a committed mark counts. The playground can ask for either turn but a
+## return wave still needs a missed break, even if it must play that break first.
+func begin_turn(lead: Node3D, request := "") -> void:
+	var forced: bool = request in NEW_MOVES[kind]
+	if forced and kind == "tide" and _missed:
+		_undertow()
+		return
+	_missed = false
+	aim(lead.global_position)
+	start = flat(position)
+	finish = focus
+	special = false
+	if forced or (request.is_empty() and _ordinary >= 2):
+		if _new_turn(flat(lead.global_position)):
+			special = true
+			_ordinary = 0
+			beat_count += 1
+			return
+		if forced and kind != "tide":
+			enter("walk", 0.18)
+			if kind == "wyrm":
+				playground_in_range(Wyrm.JAW + 7.0, Wyrm.JAW + 0.2)
+			return
+		aim(lead.global_position)
+		finish = focus
+	if flat_dist(position, focus) > attack_reach() or not _clear(position, focus):
+		enter("walk", 0.18)
+		return
+	if kind == "maw":
+		enter("pounce", 1.2)
+		circle(focus, 2.65)
+	elif kind == "great_bubo":
+		enter("burst", 1.35)
+		circle(start, 5.0 * body.body.size())
+	else:
+		_warn_lane()
+		if action == "walk":
+			return
+	_ordinary += 1
+	beat_count += 1
+
+
+func _new_turn(target: Vector3) -> bool:
+	var gap := start.distance_to(target)
+	if kind == "tide" or gap > 9.0 or not _clear(start, target):
+		return false
+	finish = target
+	if gap > 0.01:
+		heading = start.direction_to(target)
+	match kind:
+		"great_crow":
+			enter("stoop_sun", 1.6)
+			circle(finish, 3.0)
+		"great_bubo":
+			enter("spatter", 1.5)
+			for k in [0, -1, 1]:
+				mark_landing(finish + heading.cross(Vector3.UP) * (3.0 * k), 1.8)
+		"danse":
+			enter("ring", 1.6)
+			return _ring(1.2, 4.0)
+		"maw":
+			if gap > 6.0:
+				return false
+			enter("bellow", 1.35)
+			arc(6.0, 0.55)
+			maw.move = "bellow"
+			maw.drawing = 0
+		"drowned":
+			if not slam.limb.limb:
+				return false
+			enter("sweep", 1.2)
+			arc(9.0, SWEEP_HALF)
+			slam.limb.limb.length = zone.danger_radius / 0.92
+			slam.limb.sweep(atan2(heading.x, heading.z), SWEEP_HALF / 1.25)
+		"rat_wheel":
+			var first := clampf(gap - 4.0, 2.0, 4.0)
+			if not _clear(start, start + heading * (first + 8.0)):
+				return false
+			enter("bound", 1.35)
+			for k in 3:
+				mark_landing(start + heading * (first + 4.0 * k), WIDTH.rat_wheel, k * LEAP)
+		"rat_king":
+			enter("crush", 1.5)
+			circle(finish, 4.0)
+		"wyrm":
+			if gap > Wyrm.JAW + 7.0 or gap < Wyrm.JAW:
+				return false
+			enter("wide", 1.5)
+			var jaw := start + heading * Wyrm.JAW
+			zone = world_zone("Wide", jaw)
+			zone.set_meta(&"priority_telegraph", true)
+			zone.set_arc(jaw, heading, 7.0, BREATH_HALF, 0.0, duration)
+		"rider":
+			_radial = -heading
+			for i in 12:
+				if not _clear(finish, finish + _radial.rotated(Vector3.UP, i * TAU / 12.0) * ORBIT):
+					return false
+			enter("reap", 1.5)
+			return _ring(2.0, 4.4)
+	return true
+
+
+func _light_mgr() -> Node:
+	return get_parent().church.light
+
+
+func _ring(inner: float, outer: float) -> bool:
+	zone = HarbourMark.new().ring(self, inner, outer)
+	if not zone:
+		return false
+	zone.set_circle(finish, outer, duration)
+	zone.global_position = finish
+	zone.patch.put(finish)
+	return true
+
+
+func _undertow() -> void:
+	_missed = false
+	special = true
+	_ordinary = 0
+	beat_count += 1
+	var back := start
+	start = finish
+	finish = back
+	heading = -heading
+	enter("undertow", 1.35)
+	_mark_lane()
 
 
 func _warn_lane() -> void:
@@ -190,6 +399,10 @@ func _warn_lane() -> void:
 		enter("walk", 0.25)
 		return
 	enter("warn", SLAM if kind == "drowned" else 1.35)
+	_mark_lane()
+
+
+func _mark_lane() -> void:
 	var lane := Lane.new()
 	lane.start = start
 	lane.finish = finish
@@ -205,11 +418,27 @@ func _warn_lane() -> void:
 func during(delta: float, lead: Node3D) -> void:
 	if slam and slam.limb.limb:
 		slam.limb.limb.root = position
-		slam.limb.tick(delta, age)
+		# Hold the last rise until the actual end of the tell. The first
+		# swept drawing coincides with the single arc hit, never an aftershock.
+		if action == "sweep":
+			var raised := Limb.SWEEP_BACK * Limb.FRAME
+			var to := raised if delta >= remaining else minf(raised - 0.001, slam.limb.t + delta)
+			slam.limb.tick(to - slam.limb.t, age)
+		elif action != "swept" or delta < remaining:
+			slam.limb.tick(delta, age)
 	if maw:
 		maw.face = heading
 		maw.strides += velocity.length() * delta / maw.stride()
 		var frame := -1
+		if action == "bellow":
+			var n := floori((duration - remaining + delta) * 12.0)
+			maw.drawing = mini(n / 3, 2) if n < 8 else 2 - (n / 2) % 2
+			return
+		elif action == "rest" and special:
+			var n := floori((duration - remaining + delta) * 12.0)
+			maw.move = "bellow" if n < 5 else "retch"
+			maw.drawing = Glutton.Poses.MOVES.bellow.strike + n if n < 5 else mini(5 + (n - 5) / 2, Glutton.Poses.MOVES.retch.drawings.size() - 1)
+			return
 		if action == "pounce":
 			frame = POUNCE.strike - ceili((remaining - delta) / Glutton.FRAME)
 			if frame < 1:
@@ -227,9 +456,35 @@ func during(delta: float, lead: Node3D) -> void:
 			# Bitten, he squashes and shakes it off (glutton's wobble).
 			maw.move = "wobble"
 			maw.drawing = FLINCH.find(shock)
-	if action == "warn" or (action == "rush" and _progress(remaining - delta) <= 0):
+	var left := maxf(0.0, remaining - delta)
+	var t := duration - left
+	if action == "stoop_sun" and left <= DROP:
+		action = "drop"
+		position = finish
+	elif action == "crush" and left <= 0.25:
+		action = "fall"
+	elif action == "bound" and left <= LEAP:
+		action = "leap"
+	if action == "fall":
+		position = start.lerp(finish, 1.0 - left / 0.25)
+	elif action == "leap":
+		position = start.lerp(landings[0].danger_center, 1.0 - left / LEAP)
+	elif action == "spatter" and t >= SPIT:
+		_spit((t - SPIT) / (duration - SPIT))
+	elif action == "reap":
+		var rim := finish + _radial * ORBIT
+		position = start.lerp(rim, minf(t / RIDE_IN, 1.0))
+		heading = start.direction_to(rim) if t < RIDE_IN and not start.is_equal_approx(rim) else _radial.cross(Vector3.UP)
+	if action == "reap" or (action == "ring" and kind == "danse"):
+		zone.warn(t / duration)
+	for i in landings.size():
+		landings[i].danger_time_left = maxf(0.01, left + (0.0 if action == "spatter" else i * LEAP))
+	if action == "gout" or (action == "ring" and kind == "rider"):
+		_cross_turn(lead, 1.0 - remaining / duration, t / duration)
+		return
+	if action in ["warn", "undertow"] or (action == "rush" and _progress(left) <= 0):
 		(zone as Lane).last_lead = (zone as Lane).nearest(lead)
-	if action != "rush":
+	if action not in ["rush", "drag"]:
 		return
 	var before := _progress(remaining)
 	var after := _progress(remaining - delta)
@@ -239,11 +494,49 @@ func during(delta: float, lead: Node3D) -> void:
 	var b := start.lerp(finish, after)
 	if kind not in ["danse", "wyrm"]: # The Young and the gout travel alone.
 		position = b
+	var health: float = lead.health
 	(zone as Lane).cross_front(self, lead, a, b, DAMAGE, title)
+	if action == "drag" and lead.health < health:
+		lead.knockback(lead.global_position - heading, Impact.LEAD_THROW)
+
+
+func _spit(u: float) -> void:
+	if not arms.figures or not Marks.Tokens.POSES.has("sore") or not Marks.Tokens.ASKED.has("sore"):
+		return
+	for i in landings.size():
+		if i >= flights.size():
+			flights.append(Marks.thrown(self, "sore", 1.8))
+		flights[i].global_position = Marks.toss(start + Vector3.UP * 1.6, landings[i].danger_center, u, 3.8)
+
+
+## Only the angle crossed this tick bites. The locked mark owns the inner and
+## outer limits, including the safe middle of the Rider's circuit.
+func _cross_turn(lead: Node3D, before: float, after: float) -> void:
+	if after <= before:
+		return
+	var riding := kind == "rider"
+	# Clockwise puts the Rider's right hand on the inside of the ring.
+	var span := -TAU if riding else 2.0 * BREATH_HALF
+	var first := _radial if riding else heading.rotated(Vector3.UP, -BREATH_HALF)
+	if riding:
+		var spoke := first.rotated(Vector3.UP, span * after)
+		position = finish + spoke * ORBIT
+		heading = spoke.cross(Vector3.UP)
+	var mid := first.rotated(Vector3.UP, span * (before + after) * 0.5)
+	var half := absf(span) * (after - before) * 0.5
+	var inside := func(p: Vector3) -> bool:
+		return zone.danger_contains(p) and DangerZone.arc_contains(zone.danger_center, mid, zone.danger_radius, half, 0.0, p)
+	if riding:
+		colony.kill_followers_where(inside)
+	else:
+		colony.kill_followers_in_arc(zone.danger_center, mid, zone.danger_radius, half, 0.0)
+	if not _cut_lead and inside.call(lead.position) and lead.can_take_hit():
+		_cut_lead = true
+		lead.hit(DAMAGE, zone.danger_center, title, self)
 
 
 func time_until_impact() -> float:
-	return 0.01 if action == "rush" else remaining
+	return 0.01 if action in ["rush", "drag", "gout"] or (action == "ring" and kind == "rider") else remaining
 
 
 func _progress(left: float) -> float:
@@ -267,38 +560,34 @@ func show_form(delta: float) -> void:
 	_show_badge(drawing)
 	match kind:
 		"wyrm":
-			var pose := "crawl%d" % (drawing % 4)
+			var pose := _wyrm_pose(n, drawing)
 			var size := 1.0
-			if action == "warn":
-				# It reels back and draws its breath, deeper at every beat, the jaw cracking.
-				pose = "gather" if n < 5 or (n / 3) % 2 == 1 else "gather1"
+			var facing := heading
+			if action == "wide":
+				facing = heading.rotated(Vector3.UP, -Wyrm.ARC * 0.5)
+			elif action == "gout":
+				var frame := mini(n, Wyrm.GOUT - 1)
+				facing = heading.rotated(Vector3.UP, Wyrm.ARC * (frame / float(Wyrm.GOUT - 1) - 0.5))
+				# Its fire leaves the larger jaws (WYRM_SIZE) and ends on the mark's arc.
+				var jaw := at + facing * Wyrm.JAW * WYRM_SIZE
+				var tip := zone.danger_center + facing * zone.danger_radius
+				Beasts.gout(arms.figures, jaw, (tip - jaw).normalized(), jaw.distance_to(tip), true, frame, Wyrm.GOUT, true)
 			elif action == "rush":
-				pose = "gape"
 				var jaw := start + heading * Wyrm.JAW * WYRM_SIZE
 				var frame := clampi(floori(u * Wyrm.GOUT), 0, Wyrm.GOUT - 1)
 				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW * WYRM_SIZE), false, frame, Wyrm.GOUT, true)
-			elif action == "rest" and n < Wyrm.ROAR:
-				pose = "roar"
-			elif action == "rest" and n < Wyrm.ROAR + 6:
-				# The cost: it hangs its head, smoking, and heaves twice before it crawls.
-				pose = "gather" if (n - Wyrm.ROAR) % 3 != 2 else "gather1"
 			elif dying:
 				# Seen from above a sinking figure only slides: it goes into the street by shrinking.
 				pose = "roar" if n < 3 else "gather"
 				size = 1.0 if n < 5 else [0.9, 0.76, 0.6, 0.42, 0.24, 0.0][mini(n - 5, 5)]
-			elif shock > 0.0:
+			elif shock > 0.0 and pose.begins_with("crawl"):
 				pose = "gather"
 			if size > 0.0:
-				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, heading, size * WYRM_SIZE, age * 3.0, true)
+				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, facing, size * WYRM_SIZE, age * 3.0, true)
 		"rider":
-			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
+			var pose := _rider_pose(n, drawing)
 			var fall := 0.0
-			if action == "warn":
-				# Sat back on its haunches, then up, higher at every beat, the sickle drawn back.
-				pose = "gather" if n < 2 else "rear0" if n < 4 else ("rear" if (n / 3) % 2 == 0 else "rear1")
-			elif action == "rush":
-				pose = "strike" if n < 2 else "ride%d" % ((drawing + 1) % 4)
-			elif action == "rest" and n < 2:
+			if action == "rest" and n < 2:
 				pose = "skid"
 			elif action == "rest" and n < 2 + int(Rider.REAR * 12.0):
 				pose = "rear0" if n < 3 or n >= 5 else "rear"
@@ -306,7 +595,7 @@ func show_form(delta: float) -> void:
 				# Shies up, goes over on its side, and lies.
 				pose = "rear0" if n < 3 else "walk0"
 				fall = [0.0, 0.0, 0.0, 0.35, 0.8, 1.15, 1.42, 1.5, 1.47][mini(n, 8)]
-			elif shock > 0.0:
+			elif shock > 0.0 and pose.begins_with("walk"):
 				pose = "rear0"
 			Beasts.rider(arms.figures, pose, at, heading, 0.0, RIDER_SIZE, true, fall)
 		"rat_wheel":
@@ -315,7 +604,8 @@ func show_form(delta: float) -> void:
 				var went := flat_dist(position, _rolled_from) if _rolled_from.is_finite() else 0.0
 				_roll += went / WHEEL_TURN * TAU if went < 3.0 else 0.0
 				_rolled_from = position
-			var sink := 0.0
+			# wheel_squash / wheel_up still use the ordinary wheel.
+			var sink := -_wheel_height()
 			var wind := _spin(u, n)
 			if dying:
 				# It rocks, then goes down into the street, the street cutting it off.
@@ -341,27 +631,16 @@ func show_form(delta: float) -> void:
 				if dying:
 					# Struck out of the sky: down to the street in half a second.
 					crow.alt = maxf(0.0, 1.0 - n / 6.0)
-				crow._draw(2, 1.0)
+				if action in ["stoop_sun", "drop"] or (special and action == "rest" and duration - remaining < 1.4):
+					_sun(crow, n, drawing)
+				else:
+					if special and action == "rest":
+						crow.alt = clampf((duration - remaining - 1.4) / 0.35, 0.0, 1.0)
+					crow._draw(2, 1.0)
 		"great_bubo":
 			var sore := body.body
 			sore.heart_at = at
-			sore.up = 1.0 - 0.3 * shock
-			sore.beat_left = 2.0
-			sore.since_beat = 2.0
-			if action == "burst":
-				# Its beat quickens through the tell (swollen two drawings a beat, the
-				# beats ever closer), then it draws in for the burst.
-				var t := duration - remaining
-				for b: float in [0.0, 0.42, 0.72, 0.92]:
-					if t >= b * duration / 1.35:
-						sore.since_beat = t - b * duration / 1.35
-				sore.beat_left = remaining if remaining < 0.27 else 2.0
-			elif action == "rest":
-				sore.since_beat = duration - remaining
-			elif dying:
-				# It sinks back into the street it came out of, in five drawings.
-				sore.up = maxf(0.0, 1.0 - floorf(maxf(0.0, n - 3) / 2.0) * 0.2)
-				sore.since_beat = 0.25 if n < 3 else 2.0
+			_bubo_beat(n, shock)
 			if sore.up > 0.0:
 				sore._draw(true)
 		"tide":
@@ -370,7 +649,7 @@ func show_form(delta: float) -> void:
 		"drowned":
 			var open := 1.0 - shock
 			var size := 2.5
-			if action == "warn":
+			if action in ["warn", "sweep"]:
 				# The eye swells in three steps as the limb rears over it.
 				size *= 1.0 + 0.06 * mini(n / 3, 3)
 			elif dying:
@@ -384,9 +663,9 @@ func show_form(delta: float) -> void:
 		"danse":
 			# She rears up over her young in steps as they gather, and settles as they go.
 			var tall := 1.9
-			if action == "warn":
+			if action in ["warn", "ring"]:
 				tall *= [1.0, 1.04, 1.08, 1.12][mini(n / 4, 3)]
-			elif action == "rush" or (action == "rest" and n < 4):
+			elif action == "rush" or (action in ["rest", "close"] and n < 4):
 				tall *= 1.12 if action == "rush" else [1.16, 1.08, 1.1, 1.04][n]
 			elif dying:
 				# She folds down into her own black birth in steps.
@@ -395,7 +674,14 @@ func show_form(delta: float) -> void:
 			tall *= 1.0 - 0.14 * shock
 			if tall > 0.0:
 				body._draw_mother(at, tall, drawing, delta, true)
-			if action in ["warn", "rush"]:
+			if action in ["ring", "close"]:
+				var gathered := action == "ring"
+				var out := minf(1.0, u * 3.0) if gathered else 1.0 - smoothstep(0.1, 0.85, u)
+				var radius := 3.6 if gathered else 1.6
+				for k in 6:
+					var spoke := heading.rotated(Vector3.UP, TAU * k / 6.0 + (u if gathered else 1.0))
+					body._draw_herd(k, start.lerp(finish + spoke * radius, out), age, 1.1, drawing, gathered and out >= 1.0, true)
+			elif action in ["warn", "rush"]:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
 					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn", true)
@@ -411,12 +697,116 @@ func show_form(delta: float) -> void:
 			giants.king_turn = _roll + _over + spin - 0.3 * shock
 			var size: float = giants.king_size()
 			var drawn_in := 1.0
-			if dying:
+			if action in ["crush", "fall"]:
+				drawn_in = 1.0 + 0.05 * mini(n / 3, 4)
+				size *= drawn_in
+				if action == "fall":
+					giants.king_at += Vector3.UP * sin(PI * remaining / 0.25) * 1.5
+			elif special and action == "rest":
+				drawn_in = 1.2 - 0.05 * mini(n / 4, 4)
+				size *= 0.8 + 0.05 * mini(n / 4, 4)
+			elif dying:
 				# Its pull stops: it heaves once, then draws in on itself, tighter at every step.
 				drawn_in = [1.0, 1.08, 1.0, 0.82, 0.62, 0.42, 0.24, 0.0][mini(n / 2, 7)]
 				size *= [1.0, 1.08, 1.0, 0.9, 0.78, 0.62, 0.42, 0.0][mini(n / 2, 7)]
 			if size > 0.0:
 				giants._draw_king(size, drawn_in, true)
+
+
+func _wheel_height() -> float:
+	if action == "leap":
+		return 1.2 * sin(PI * remaining / LEAP)
+	return -0.25 if action == "bound" else 0.0
+
+
+func _bubo_beat(n: int, shock: float) -> void:
+	var sore := body.body
+	sore.up = 1.0 - 0.3 * shock
+	sore.beat_left = 2.0
+	sore.since_beat = 2.0
+	if action == "spatter" and duration - remaining >= SPIT:
+		sore.beat_left = 0.0
+		sore.up = 0.6
+	elif action in ["burst", "spatter"]:
+		# Its beat quickens through the tell (swollen two drawings a beat, the
+		# beats ever closer), then it draws in for the burst.
+		var t := duration - remaining
+		var beat := SPIT if action == "spatter" else duration
+		for b: float in [0.0, 0.42, 0.72, 0.92]:
+			if t >= b * beat / 1.35:
+				sore.since_beat = t - b * beat / 1.35
+		sore.beat_left = remaining if remaining < 0.27 else 2.0
+	elif action == "rest" and special:
+		sore.up = 0.6 + 0.2 * mini(n / 7, 2)
+		sore.beat_left = 0.0 if n < 7 else 2.0
+		sore.since_beat = (n % 7) / 12.0 if n >= 7 else 2.0
+	elif action == "rest":
+		sore.since_beat = duration - remaining
+	elif action == "death":
+		# It sinks back into the street it came out of, in five drawings.
+		sore.up = maxf(0.0, 1.0 - floorf(maxf(0.0, n - 3) / 2.0) * 0.2)
+		sore.since_beat = 0.25 if n < 3 else 2.0
+
+
+func _wyrm_pose(n: int, drawing: int) -> String:
+	if action in ["warn", "wide"]:
+		return "gather" if n < 5 or (n / 3) % 2 == 1 else "gather1"
+	if action in ["rush", "gout"]:
+		return "gape"
+	if action == "rest" and n < Wyrm.ROAR:
+		return "roar"
+	if action == "rest" and n < Wyrm.ROAR + 6:
+		# It hangs its head, smoking, and heaves twice before it crawls.
+		return "gather" if (n - Wyrm.ROAR) % 3 != 2 else "gather1"
+	return "crawl%d" % (drawing % 4)
+
+
+func _rider_pose(n: int, drawing: int) -> String:
+	if action == "reap" and not start.is_equal_approx(finish + _radial * ORBIT):
+		if n < 5:
+			return "ride%d" % (drawing % 4)
+		n -= 5
+	if action in ["warn", "reap"]:
+		return "gather" if n < 2 else "rear0" if n < 4 else ("rear" if (n / 3) % 2 == 0 else "rear1")
+	if action in ["rush", "ring"]:
+		var stride := (drawing + 1) % 4
+		if action == "ring":
+			var inward := "strike_in" if n < 2 else "ride_in%d" % stride
+			if Beasts.Rider.POSES.has(inward):
+				return inward
+		return "strike" if n < 2 else "ride%d" % stride
+	return "walk%d" % (drawing % 4)
+
+
+func _sun_pose(n: int) -> int:
+	var crow := body.god
+	if action == "stoop_sun":
+		return crow.Cut.BEAT[n % 4] if n < 8 else crow.Cut.UP
+	if action == "drop":
+		return crow.Cut.FOLD
+	return crow.Cut.FLARE if n < 2 else crow.Cut.GLIDE
+
+
+## Only the upright stoop needs a shadow independent of the bird. Use the
+## crow's own foe and shadow keys, with GLIDE for mantle0/1 until cut.
+func _sun(crow: RefCounted, n: int, drawing: int) -> void:
+	var pose := _sun_pose(n)
+	var size: float = CROW_SPAN / crow.SPAN
+	var tilt := 0.0
+	var at := position
+	crow.alt = 0.0
+	if action == "stoop_sun":
+		crow.alt = [1.0, 0.65, 0.3][mini(n / 6, 2)]
+		at.z -= arms.murder.view() * minf(1.0, (n + 1) / 8.0)
+		size *= 1.0 + 0.3 * minf(1.0, n / 6.0)
+	elif action == "drop":
+		at.z -= arms.murder.view() * (0.6 if remaining > DROP * 0.5 else 0.22)
+	else:
+		tilt = 0.2 if n >= 2 else 0.0
+	crow._draw_shadow(pose, finish, CROW_SPAN / crow.SPAN, drawing)
+	var facing := Basis(Vector3.UP, crow.yaw) * Basis(Vector3.RIGHT, tilt)
+	at += arms.murder.cam_back() * crow.STREET_LIFT
+	arms.figures.place(crow.GCROW_FOE_KEYS[pose], Transform3D(facing.scaled(Vector3.ONE * size), at))
 
 
 ## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
@@ -425,12 +815,22 @@ func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 	if not page.ready_to_print(true):
 		return
 	page.show()
+	var crests: Array[Dictionary] = [_crest(u, n, shock)]
+	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion(), true)
+
+
+func _crest(u: float, n: int, shock: float) -> Dictionary:
 	var crest := {"phase": "roll", "size": 1.0, "m": 1.0, "front": 0.0, "up": 1.0, "curl": 0.55, "flat": 0.0}
 	match action:
 		"warn":
 			# It rises out of the street in three steps, and boils at its height.
 			crest.phase = "gather"
 			crest.up = [0.2, 0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.75, 0.75, 0.9, 0.9, 1.0][mini(n, 11)]
+		"undertow":
+			crest.phase = "lie" if n < 5 else "gather"
+			crest.up = 0.4 if n < 10 else 0.8
+		"drag":
+			crest.phase = "back"
 		"rush":
 			crest.phase = "break"
 			crest.flat = maxf(0.0, u - 0.6)
@@ -448,8 +848,7 @@ func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 	if shock > 0.0 and crest.phase == "roll":
 		crest.phase = "gather"
 		crest.up = 1.0 - 0.45 * shock
-	var crests: Array[Dictionary] = [crest]
-	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion(), true)
+	return crest
 
 
 ## The Wheel's and the knot's turn in a warned rush (radians): back a quarter in the
@@ -457,9 +856,13 @@ func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 ## and back twice as it rests (kept, so the next turn starts where this one stopped).
 func _spin(u: float, n: int) -> float:
 	match action:
-		"warn":
+		"warn", "bound", "crush":
 			var back := minf(1.0, u * 1.6)
 			return -0.7 * back * back + (0.04 if n % 2 == 0 else -0.04) * float(u > 0.55)
+		"leap":
+			return -0.7 * maxf(0.0, 1.0 - (LEAP - remaining) * 12.0) if landings.size() == 3 else 0.0
+		"fall":
+			return -0.7 * remaining / 0.25
 		"rush":
 			return -0.7 * (1.0 - minf(1.0, u * 4.0))
 		"rest":
@@ -487,7 +890,7 @@ func _process(_delta: float) -> void:
 	if not is_beaten or action != "death":
 		return
 	var n := floori((duration - remaining) * 12.0)
-	if kind == "tide" and body and body.god.page and not arms.forms.has("tide"):
+	if kind == "tide" and body and body.god.page and (falls or not arms.forms.has("tide")):
 		_show_tide(1.0 - remaining / duration, n, 0.0, position)
 
 
@@ -497,7 +900,7 @@ func _show_badge(tick: int) -> void:
 	if is_beaten:
 		_badge.visible = false
 		return
-	if action in ["warn", "rush"] and tick - _badge_from >= BossFigure.TWINKLE_AGAIN:
+	if (action in ["warn", "rush"] or action in NEW_MOVES[kind]) and tick - _badge_from >= BossFigure.TWINKLE_AGAIN:
 		_badge_from = tick
 	var f := tick - _badge_from
 	var size := 1.0 if f >= BossFigure.TWINKLE.size() else 1.0 + 1.2 * float(BossFigure.TWINKLE[f])

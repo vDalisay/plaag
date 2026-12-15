@@ -53,11 +53,14 @@ const EYE_BURN := 0.85          # how long an eye stays open
 const FLY := 30.0               # a thrown feather, metres a second
 const QUILL_HALF := 0.6         # half the width a thrown feather cuts
 const CASCADE := 70.0           # how fast feathers drive in along a cross's arms
+const CLOSE_WARN := 2.0
+const CLEAVE_WARN := 1.8
+const RECALL_WARN := 1.05
 ## What each phase does, in turn, over and over until its Ward closes.
 const PLANS := [
 	["sweep", "fan", "cross", "sweep", "rain", "fan"],
-	["wheel", "eyes", "fan", "judge", "rain", "eyeline", "cross"],
-	["field", "fan2", "star", "sweep2", "wheel_eyes", "eyeline", "tempest"],
+	["wheel", "eyes", "close", "fan", "judge", "rain", "eyeline", "cross"],
+	["field", "fan2", "close", "star", "sweep2", "wheel_eyes", "cleave", "eyeline", "tempest"],
 ]
 ## What each blow takes off a bare Lead Rat, as a share of his greatest health (he grows
 ## in the fight by eating its pilgrims, so a flat wound would come to nothing). A packed
@@ -330,8 +333,7 @@ func _seal() -> void:
 	add_to_group("archangel_seal")
 	_paced = float(game.director.pace)
 	game.director.set_pace(0.01)
-	shake(0.9)
-	GameFeel.hitstop(get_tree(), 0.14, 0.08, 2)
+	impact(position, 0.9)
 	colony.knockback_rats_in_circle(position, 7.0, 9.0, false, 0.0)
 	crowd.fling(ring_at, ring_r + 2.0, 9.0)
 	crowd.rout(ring_r + 12.0)
@@ -498,6 +500,10 @@ func _next() -> void:
 			_cast_cross(false)
 		"star":
 			_cast_cross(true)
+		"close":
+			_cast_close()
+		"cleave":
+			_cast_cleave()
 		"wheel":
 			_cast_wheel(false)
 		"wheel_eyes":
@@ -573,7 +579,6 @@ func _pose_strike() -> void:
 	match state:
 		SWEEP:
 			want_wide = "low"
-			shake(0.5)
 		STRIKE:
 			body = "down"
 			want_wide = "spread"
@@ -756,6 +761,42 @@ func _cast_cross(star: bool) -> void:
 	want_upper = "open"
 
 
+## Two vertical slabs leave the middle third of the seal bare.
+func _cast_close() -> void:
+	var b := _blow("close", "close", CLOSE_WARN / haste(), 0.3)
+	b.at = ring_at
+	b.half = ring_r / 3.0
+	for side: float in [-1.0, 1.0]:
+		var start := b.at + Vector3(side * 2.0 * b.half, 0.0, -ring_r)
+		b.patches.append(light.open(Light.LANE, start, Vector3.BACK, Vector2(2.0 * ring_r, b.half), 4))
+	# Keep the sword suspended as for judgement. Only the wings strike.
+	state = JUDGE_WARN
+	left = b.warn + b.burn + 0.8
+	_strike_left = left - b.warn
+	body = "call"
+	_cast_body = "close"
+	want_wide = "high"
+
+
+## The cross's feathers down one line, burning for the whole second.
+func _cast_cleave() -> void:
+	var b := _blow("cleave", "cleave", CLEAVE_WARN / haste(), 1.0)
+	b.at = attack_point()
+	b.at.y = 0.0
+	b.angle = PI * 0.5
+	b.half = 1.5
+	b.speed = CASCADE * haste()
+	b.patches.append(light.open(Light.LANE, b.at - Vector3.BACK * REACH, Vector3.BACK, Vector2(REACH * 2.0, b.half), 4))
+	recalls.append([b.warn + 1.6, strokes])
+	state = STRIKE_WARN
+	left = b.warn + b.burn + 0.2
+	_strike_left = left - b.warn
+	body = "raise"
+	_cast_body = "cleave"
+	want_wide = "high"
+	want_upper = "open"
+
+
 ## The feathers it laid come back to it, each along a line to its wing, cutting what
 ## stands in the way. They stop short of it: close in under it nothing is cut.
 func _cast_recall(group: int) -> void:
@@ -769,7 +810,7 @@ func _cast_recall(group: int) -> void:
 	var here: Vector3 = lead.global_position
 	mine.sort_custom(func(x: Array, y: Array) -> bool: return (x[0] as Vector3).distance_to(here) < (y[0] as Vector3).distance_to(here))
 	var to := base_at
-	var b := _blow("recall", "fly", 1.05 / haste(), 0.0)
+	var b := _blow("recall", "fly", RECALL_WARN / haste(), 0.0)
 	b.group = group
 	b.speed = FLY * 0.9 * haste()
 	var longest := 0.0
@@ -1051,6 +1092,10 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var later := b.swept if ahead < 0.0 else clampf(b.swept + ahead / b.burn, 0.0, 1.0)
 			var to := b.angle + b.flank * b.half * (2.0 * later - 1.0)
 			return absf(angle_difference((from + to) * 0.5, a)) < absf(to - from) * 0.5 + 0.05 + 1.2 / maxf(r, 1.0)
+		"close":
+			return absf(off.x) >= b.half and absf(off.x) <= 3.0 * b.half and absf(off.z) <= ring_r
+		"cleave":
+			return absf(off.x) <= b.half and absf(off.z) <= REACH
 		"lanes":
 			var d := _dir(b.angle)
 			var across := off.x * -d.z + off.z * d.x
@@ -1202,13 +1247,13 @@ func _step_blow(b: Blow, delta: float) -> void:
 
 
 func _sear(b: Blow, inside: Callable) -> void:
-	b.taken += _burn(b, inside, 0.9 if b.kind != "wheel" else 1.1)
+	b.taken += _burn(b, inside, 1.1 if b.kind in ["wheel", "cleave"] else 0.9)
 	bless(inside, 10.0, 8)
 
 
 ## Each eye opens in its turn, burns, and shuts.
 func _step_eyes(b: Blow, delta: float) -> void:
-	var opened := false
+	var nearest := Vector3.INF
 	for e: Array in b.eyes:
 		var p: Light.Patch = e[4]
 		match int(e[5]):
@@ -1216,7 +1261,8 @@ func _step_eyes(b: Blow, delta: float) -> void:
 				if b.t >= float(e[1]):
 					e[5] = 1
 					p.burn()
-					opened = true
+					if lead.global_position.distance_squared_to(e[0]) < lead.global_position.distance_squared_to(nearest):
+						nearest = e[0]
 					if crowd.in_sight(e[0], 2.0) and dice.randf() < 0.5:
 						church.bits.spear((e[0] as Vector3) + Vector3(0, 0.3, 0), dice.randf() * TAU, 4.0, 0.25)
 				else:
@@ -1225,10 +1271,10 @@ func _step_eyes(b: Blow, delta: float) -> void:
 				if b.t >= float(e[1]) + EYE_BURN:
 					e[5] = 2
 					p.close()
-	if opened and not b.struck:
+	if nearest.is_finite() and not b.struck:
 		b.struck = true
 		b.before = colony_size()
-		shake(0.45)
+		impact(nearest, 0.45)
 	if b.struck:
 		b.sear_left -= delta
 		if b.sear_left <= 0.0:
@@ -1287,7 +1333,7 @@ func _land(b: Blow) -> void:
 	b.before = colony_size()
 	match b.kind:
 		"fly":
-			shake(0.3)
+			impact(b.fly[0][0] if b.name == "recall" else b.at, 0.3)
 			return
 		"sweep":
 			for p: Light.Patch in b.patches:
@@ -1295,11 +1341,11 @@ func _land(b: Blow) -> void:
 			var blade := light.open(Light.LANE, b.at, _dir(b.angle - b.flank * b.half), Vector2(REACH, 1.4), 4)
 			blade.burn()
 			b.patches.append(blade)
-			shake(0.5)
+			impact(b.at, 0.5)
 			return
 		"lanes":
 			_flash(b)
-			shake(0.35)
+			impact(b.at, 0.35)
 			var d := _dir(b.angle)
 			var n := Vector3(-d.z, 0, d.x)
 			for o: float in b.offsets:
@@ -1310,15 +1356,20 @@ func _land(b: Blow) -> void:
 						continue
 					quills.append([at, dice.randf_range(-0.5, 0.5), dice.randf_range(-0.2, 0.2), dice.randf_range(0.9, 1.2), clock + 0.03 * (k + 8), b.group])
 			return
-		"cross":
-			_flash(b)
+		"cross", "cleave":
+			var cleave := b.kind == "cleave"
+			if cleave:
+				(b.patches[0] as Light.Patch).burn()
+			else:
+				_flash(b)
 			b.reach = 0.0
 			var d := _dir(b.angle)
-			for k in 4:
+			for k in range(0, 4, 2 if cleave else 1):
 				var way := d.rotated(Vector3.UP, k * PI * 0.5)
 				var side := Vector3(-way.z, 0, way.x)
-				for j in 3:
-					colony.knockback_rats_in_circle(b.at + way * (2.5 + 4.0 * j), 2.2, 7.0, false, 0.0)
+				if not cleave:
+					for j in 3:
+						colony.knockback_rats_in_circle(b.at + way * (2.5 + 4.0 * j), 2.2, 7.0, false, 0.0)
 				var r := 1.2
 				while r < ring_r * 2.0 + 24.0 and quills.size() < QUILLS_MOST:
 					var at := b.at + way * r + side * dice.randf_range(-0.5, 0.5) * b.half
@@ -1327,23 +1378,25 @@ func _land(b: Blow) -> void:
 					r += dice.randf_range(1.9, 2.7)
 			if crowd.in_sight(b.at, 0.0):
 				InkEffects.mark(get_tree(), &"crack", b.at, b.angle, 4.0, 20.0)
-			shake(1.0)
-			GameFeel.hitstop(get_tree(), 0.10, 0.08, 2)
+			impact(b.at, 1.0)
 			return
 	for p: Light.Patch in b.patches:
 		p.burn()
 	match b.kind:
+		"close":
+			var off := lead.global_position - b.at
+			var side := 1.0 if off.x >= 0.0 else -1.0
+			impact(b.at + Vector3(side * maxf(b.half, absf(off.x)), 0.0, off.z), 0.7)
 		"judge":
 			if UiKit.reduce_motion() or Settings.effects_level == 0:
 				(b.patches[0] as Light.Patch).warn(1.0)
-			else:
-				shake(1.0)
+			impact(b.at, 1.0)
 		"field":
-			shake(0.8)
+			impact(b.at, 0.8)
 		"toll":
-			shake(0.6)
+			impact(b.at, 0.6)
 		"beam", "wheel", "blaze":
-			shake(0.3)
+			impact(b.at, 0.3)
 
 
 ## The light where feathers drive in: a flash, gone at once, and the feathers stay.
@@ -2271,9 +2324,11 @@ const GATHER_KEYS := ["raise_g", "call_g", "curse_g"]
 
 func _pose_wings(cam: Camera3D, size: float) -> void:
 	var quick := 0.5 if state in [SWEEP, STRIKE, SHIFT] or state == DESCEND and _announced else 0.24
+	if state == JUDGE and _cast_body == "close":
+		quick = 1.0
 	var to := want_wide
 	var low_to := want_lower
-	if _cast_body != "" and state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE]:
+	if _cast_body not in ["", "close"] and state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE]:
 		if _key in ARM_KEYS:
 			# Out of the arm's way: the great wings hauled up, the low ones behind him.
 			to = "lift"

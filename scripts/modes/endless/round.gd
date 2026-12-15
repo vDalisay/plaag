@@ -1292,13 +1292,14 @@ func _try_wrath() -> void:
 		sources.sleep(patron)
 	make_room_for_exterminator()
 	wrath_boss = Wrath.instantiate()
+	wrath_boss.falls = true
 	wrath_boss.kind = form
 	wrath_boss.title = "The " + patron
 	wrath_boss.position = wrath_boss.Cast.reachable(self, _rat.position, PI, 8.0)
 	add_child(wrath_boss)
 	arrivals.arrived("wrath")
 	wrath_boss.infection.died.connect(_wrath_beaten.bind(patron), CONNECT_ONE_SHOT)
-	wrath_boss.beaten.connect(wrath_boss.queue_free, CONNECT_ONE_SHOT)
+	wrath_boss.beaten.connect(_wrath_fallen.bind(form), CONNECT_ONE_SHOT)
 	var line: String = wrath_boss.title + " turns on you"
 	$HUD.toast(line)
 	announce.arrive(form, line, wrath_boss, plates.exterminator.bind(form, line))    # the god's own head (plates.gd _god_head)
@@ -1306,7 +1307,6 @@ func _try_wrath() -> void:
 
 func _wrath_beaten(patron: String) -> void:
 	var boss := wrath_boss
-	wrath_boss = null
 	wrath.erase(patron)
 	wrath_due.erase(patron)
 	if patron == "Bone Wyrm":
@@ -1319,11 +1319,19 @@ func _wrath_beaten(patron: String) -> void:
 		rites.drop_wrath(boss, null)
 		return
 	sources.wake()
+	effects.arms.returning = boss.kind
 	if stacks.has("manifest_" + boss.kind) and not effects.arms.absent.has(boss.kind):
 		_manifest(boss.kind) # First taken while the Patron was away.
 	else:
-		effects.arms.resume(boss.kind)
+		effects.arms.reclaim(boss.kind)
 	rites.drop_wrath(boss, sources.trophy(patron))
+
+
+func _wrath_fallen(form: String) -> void:
+	wrath_boss.queue_free()
+	wrath_boss = null
+	if form != "wyrm": # Only hatching returns the Wyrm.
+		effects.arms.resume(form)
 
 
 func renounce(patron: String) -> bool:
@@ -1336,6 +1344,11 @@ func renounce(patron: String) -> bool:
 			wrath_boss = null
 	else:
 		effects.arms.withdraw(form)
+		# Renouncing removes the Patron even between the last Bite and beaten.
+		if wrath_boss and wrath_boss.kind == form:
+			wrath_boss.depart()
+			wrath_boss = null
+			effects.arms.returning = ""
 	for id: String in stacks.keys():
 		if perks[id].source == patron:
 			rites.Forsaking.give_up(self, id, stacks[id])

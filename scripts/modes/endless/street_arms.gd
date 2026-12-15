@@ -51,6 +51,7 @@ var _draw_now := false
 ## In Manifest order. Each Titan owns its own controller, growth and timers.
 var forms: Dictionary[String, Titan] = {}
 var absent := {} # growth of a manifested Patron while away in Wrath
+var returning := "" # owned again, but Wrath still has the body through its fall
 var _prepared: Dictionary[String, Titan] = {}
 var houses := preload("res://scripts/modes/endless/street_houses.gd").new()
 var giants := Giants.new()
@@ -247,6 +248,13 @@ func withdraw(key: String) -> void:
 
 
 func resume(key: String) -> void:
+	if returning == key:
+		returning = ""
+	else:
+		reclaim(key)
+
+
+func reclaim(key: String) -> void:
 	if scene.stacks.has("manifest_" + key):
 		manifest(key)
 		if absent.has(key):
@@ -675,7 +683,8 @@ func _process(delta: float) -> void:
 	murder.tick(delta)
 	# All forms see the same Surge. Each replaces only its own base weapon.
 	for key in forms:
-		forms[key].tick(delta, strike)
+		if key != returning:
+			forms[key].tick(delta, strike)
 	if glutton:
 		glutton.tick(delta)
 	pox.tick(delta)
@@ -685,7 +694,7 @@ func _process(delta: float) -> void:
 			_flails(strike)
 		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
 			_procession(strike)
-	if scene.sources.sleeping != "Rat King":
+	if scene.sources.sleeping != "Rat King" and returning != "rat_king":
 		giants.tick(delta, strike)
 	cows.tick(delta)
 	if effects.amount("deep"):

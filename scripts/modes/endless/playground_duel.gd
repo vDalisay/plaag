@@ -1,11 +1,12 @@
 extends RefCounted
 ## The two Exterminator bodies that do not come through the roster.
 const Gods := preload("res://scripts/modes/endless/abominations.gd")
+const Wrath := preload("res://scripts/modes/endless/bosses/wrath.gd")
 const Gate := preload("res://scenes/modes/endless/first_night/gatewarden.tscn")
 const Riders := preload("res://scripts/modes/endless/rider_meshes.gd")
 const Wyrms := preload("res://scripts/modes/endless/wyrm_meshes.gd")
 const Crows := preload("res://scripts/modes/endless/great_crow_meshes.gd")
-const BLOWS := ["chop", "delayed", "sweep", "thrust", "lantern", "dash", "roar", "leap", "spent"]
+const BLOWS := ["chop", "delayed", "sweep", "thrust", "hook", "knock", "lantern", "dash", "roar", "leap", "spent"]
 ## A named drawing belongs to a phase of the same warned attack.
 const PHASES := {
 	"wyrm": {"warn": "gather", "rush": "gape", "rest": "roar"},
@@ -28,11 +29,12 @@ static func moves(entry: String) -> Array:
 	if entry == "gatewarden":
 		return BLOWS
 	var form := entry.trim_prefix("wrath:")
-	match form:
-		"maw": return ["pounce"]
-		"great_bubo": return ["burst"]
 	var out := ["warn"] if form == "drowned" else ["warn", "rush"]
+	match form:
+		"maw": out = ["pounce"]
+		"great_bubo": out = ["burst"]
 	out.append_array(PHASES.get(form, {}).values())
+	out.append_array(Wrath.NEW_MOVES[form])
 	return out
 
 
@@ -64,8 +66,7 @@ func spawn(playground: Node, entry: String, at: Vector3, first: bool) -> void:
 				for i in giants._uncut.size():
 					giants.prepare()
 		game.wrath_boss = boss
-		# Drawn through its fall, as the Round is to draw it (docs/work/gods/anim/wrath.md),
-		# and let go when the fall is over, without paying a Trophy.
+		# Drawn through its fall as in the Round, without paying a Trophy.
 		boss.falls = true
 		boss.beaten.connect(func() -> void: game.wrath_boss = null, CONNECT_ONE_SHOT)
 		boss.beaten.connect(boss.queue_free, CONNECT_ONE_SHOT)
@@ -107,7 +108,7 @@ func _wrath_turn(hunter: Node3D) -> void:
 		hunter.playground_move(move)
 	else:
 		hunter.enter("walk", 0.18)
-		hunter.advance(ground.game._rat)
+		hunter.begin_turn(ground.game._rat, move)
 		return
 	ground.took_move()
 	if ground._moves.is_empty():
@@ -116,10 +117,10 @@ func _wrath_turn(hunter: Node3D) -> void:
 
 func _wrath_phase() -> void:
 	var names := []
-	if boss.action in ["pounce", "burst", "warn", "rush"]:
+	if boss.action in ["pounce", "burst", "warn", "rush"] or boss.action in Wrath.NEW_MOVES[boss.kind]:
 		names.append(boss.action)
 	var poses: Dictionary = PHASES.get(boss.kind, {})
-	if poses.has(boss.action):
+	if poses.has(boss.action) and not boss.special:
 		names.append(poses[boss.action])
 	while not ground._moves.is_empty() and ground._moves[0] in names:
 		names.erase(ground._moves[0])
