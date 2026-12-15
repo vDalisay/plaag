@@ -96,12 +96,13 @@ const POSES := {
 	"spent1": {"bend": [22, 40, 58, 98], "twist": -8, "step": 0.35, "sink": 0.27, "wide": 0.3, "grip": Vector3(-0.35, 2.60, 1.45), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.32, "butt": 2.6},
 	# The breath in: shoulders and hat heave up off his hands.
 	"spent2": {"bend": [14, 28, 44, 76], "twist": -4, "step": 0.35, "sink": 0.12, "wide": 0.3, "grip": Vector3(-0.35, 2.85, 1.40), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.34, "butt": 2.85},
-	# The thrust: drawn back level at the hip, further and further, then the spike
-	# out to the end of its mark, nine metres, as far as he can lean and further.
-	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.20, 2.0, -1.20), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.1, "long": 1.1},
-	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.25, 1.95, -1.55), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.22, "long": 1.2},
-	"coil2": {"bend": [2, 10, 22, 40], "twist": -52, "step": -0.82, "sink": 0.44, "wide": 0.46, "grip": Vector3(-1.28, 1.92, -1.85), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.36, "long": 1.32},
-	"coil3": {"bend": [1, 8, 20, 38], "twist": -55, "step": -0.84, "sink": 0.47, "wide": 0.48, "grip": Vector3(-1.30, 1.88, -1.95), "axis": Vector3(0.08, 0.03, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.4, "long": 1.36},
+	# The thrust: drawn back over his right shoulder, the butt climbing behind his
+	# hat and the spike low before him (seen from ahead it is a long slant, not a
+	# dot), further and further, then out to the end of its mark, nine metres.
+	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.45, 3.25, -1.0), "axis": Vector3(-0.17, -0.59, 0.79), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 0.9, "blow": 1.1, "long": 1.1},
+	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.50, 3.60, -1.35), "axis": Vector3(-0.20, -0.62, 0.76), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.0, "blow": 1.22, "long": 1.2},
+	"coil2": {"bend": [2, 10, 22, 40], "twist": -52, "step": -0.82, "sink": 0.44, "wide": 0.46, "grip": Vector3(-1.55, 3.90, -1.65), "axis": Vector3(-0.22, -0.62, 0.75), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.1, "blow": 1.36, "long": 1.32},
+	"coil3": {"bend": [1, 8, 20, 38], "twist": -55, "step": -0.84, "sink": 0.47, "wide": 0.48, "grip": Vector3(-1.57, 4.00, -1.75), "axis": Vector3(-0.23, -0.62, 0.75), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.15, "blow": 1.4, "long": 1.36},
 	"lunge": {"bend": [20, 32, 42, 56], "twist": 14, "step": 1.2, "sink": 0.6, "fore": 0.45, "wide": 0.52, "grip": Vector3(-0.55, 1.95, 1.65), "axis": Vector3(0.04, -0.05, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.5, "long": 2.0},
 	# Past where it struck, all his weight on his front foot; then he draws it back.
 	"lunge2": {"bend": [26, 38, 48, 60], "twist": 18, "step": 1.3, "sink": 0.7, "fore": 0.6, "wide": 0.56, "grip": Vector3(-0.50, 1.85, 1.95), "axis": Vector3(0.04, -0.07, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.45, "long": 2.05},
@@ -120,8 +121,8 @@ const POSES := {
 	"smash": {"bend": [30, 48, 62, 84], "twist": -10, "step": 0.9, "sink": 0.7, "wide": 0.6, "grip": Vector3(-1.70, 2.05, 0.20), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.95, "lamp": "hand", "left": Vector3(0.70, 1.45, 2.40), "open": 0.1, "fire": 1.9, "spill": 2.6},
 	"smash2": {"bend": [36, 54, 68, 90], "twist": -12, "step": 0.95, "sink": 0.82, "wide": 0.65, "grip": Vector3(-1.72, 1.95, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.85, "lamp": "hand", "left": Vector3(0.65, 1.42, 2.55), "open": 0.1, "fire": 1.5, "spill": 2.2},
 	"rise1": {"bend": [16, 30, 44, 64], "twist": -6, "step": 0.6, "sink": 0.38, "wide": 0.45, "grip": Vector3(-1.65, 2.15, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.25, 1.55, 1.30), "open": 0.1, "fire": 1.2},
-	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.1, 6.0, 0.8), "open": 0.1, "fire": 2.2},
-	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.2, 6.4, 0.6), "open": 0.1, "fire": 2.6},
+	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.55, 6.0, -0.35), "open": 0.1, "fire": 2.2},
+	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.7, 6.35, -0.55), "open": 0.1, "fire": 2.6},
 	# Who goes there: the butt of it rammed down on the stones, the lantern still up.
 	"plant": {"bend": [-4, 4, 18, 40], "twist": -4, "step": 0.3, "wide": 0.35, "sink": 0.18, "grip": Vector3(-1.6, 3.05, 0.6), "axis": Vector3(-0.05, 1, 0.08), "edge": Vector3(-1, 0, 0), "butt": 2.85, "lamp": "hand", "left": Vector3(1.85, 5.3, 1.2), "open": 0.1, "fire": 1.6},
 	"flinch": {"bend": [-14, -18, -6, 16], "twist": 22, "step": -0.55, "fore": -0.2, "grip": Vector3(-1.70, 2.2, 0.3), "axis": Vector3(-0.4, 0.6, -0.7), "edge": Vector3(0, 1, 0), "butt": 0.8, "left": Vector3(1.90, 2.8, -0.2), "open": 0.3},
