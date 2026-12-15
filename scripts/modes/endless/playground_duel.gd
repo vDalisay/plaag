@@ -169,6 +169,11 @@ func _gate_cuts() -> void:
 ## Crow. Each cut and made into its mesh on this thread, the best of three.
 func _wrath_cuts(kind: String) -> void:
 	var figures: Node = ground.game.effects.arms.figures
+	var loose: Node = null
+	if not figures:
+		# Headless there is no street to print on; the inks need none.
+		loose = preload("res://scripts/modes/endless/street_figures.gd").new()
+		figures = loose
 	var jobs := []
 	match kind:
 		"rider":
@@ -187,6 +192,8 @@ func _wrath_cuts(kind: String) -> void:
 			for pose in Crows.COUNT:
 				jobs.append(["gcrow_foe%d" % pose, func() -> ArrayMesh: return _crow_foe(figures, pose)])
 	if jobs.is_empty():
+		if loose:
+			loose.free()
 		return
 	var worst := [0.0, ""]
 	var most := [0, ""]
@@ -208,6 +215,8 @@ func _wrath_cuts(kind: String) -> void:
 			most = [tris, job[0]]
 	print("PLAYGROUND cuts wrath:%s drawings=%d worst_ms=%.2f (%s) most_tris=%d (%s) %s" % [kind, jobs.size(), worst[0], worst[1], most[0], most[1],
 		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
+	if loose:
+		loose.free()
 
 
 func _crow_foe(figures: Node, pose: int) -> ArrayMesh:
