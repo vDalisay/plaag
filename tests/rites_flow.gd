@@ -436,6 +436,9 @@ func street_laps() -> void:
 	seed(game.world_seed)
 	var began := Time.get_ticks_msec()
 	var next_stock := began
+	if fixed:
+		print("LAP_DEVICE thread_model=", ProjectSettings.get_setting("rendering/driver/threads/thread_model"), " build_ms=", game.build_times.total_ms)
+		_pipeline_counts("start")
 	var warm := 0
 	while (warm < 20 * LAP_FPS if fixed else Time.get_ticks_msec() - began < 20000):
 		await RenderingServer.frame_post_draw
@@ -456,6 +459,8 @@ func street_laps() -> void:
 	var filming := "--film-check" in OS.get_cmdline_user_args()
 	if filming:
 		print("Street film includes synchronous captures. Discard its timings.")
+	if fixed:
+		_pipeline_counts("settled")
 	var loaded := "--late-build" in OS.get_cmdline_user_args()
 	if loaded:
 		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "wake", "bell", "lash", "sinew", "upgrade_lash", "manifest_rat_wheel", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
@@ -466,7 +471,8 @@ func street_laps() -> void:
 		test.check(game.forms.has("rat_wheel"), "Late build formed the Rat Wheel")
 		print("LAP_BUILD ", game.stacks, " forms=", game.forms, " pinned=", Run.pinned)
 		await frames(120)
-	var census := fixed and "--lap-census" in OS.get_cmdline_user_args()
+	var tracing := fixed and "--lap-street-trace" in OS.get_cmdline_user_args()
+	var census := tracing or fixed and "--lap-census" in OS.get_cmdline_user_args()
 	var view := game.get_viewport().get_viewport_rid()
 	game.profile_frames = true
 	game._colony._timed = true
@@ -492,6 +498,7 @@ func street_laps() -> void:
 		colony.measure_native_step = true
 		# frames(120) resumes *inside* a tick. Start on a full draw boundary.
 		await RenderingServer.frame_post_draw
+		_pipeline_counts("ready")
 		phases.native = colony.native_step_total_us
 		PerfCounters.on = true
 		PerfCounters.take()
@@ -515,6 +522,9 @@ func street_laps() -> void:
 		var signature := 0
 		var missed := 0
 		var withdrawn := 0
+		var trace := [0, 0, 0, 0, 0]
+		var hud_was_visible := false
+		var off: Array[GeometryInstance3D] = []
 		var first_miss := ""
 		var late := 0
 		var origin_metres: float = game.distance
@@ -556,13 +566,29 @@ func street_laps() -> void:
 					shown += int(game.crowd.in_sight(person.position))
 				samples += 1
 				next_topup += 500000
+			var street_only := tracing and times.size() in [1, 361, 721, 745, 781, 1191]
+			if street_only:
+				hud_was_visible = game.get_node("HUD").visible
+				off.clear()
+				RenderingServer.frame_pre_draw.connect(_street_only.bind(off), CONNECT_ONE_SHOT)
 			var arms_ticks: int = game.effects.arms.ticks if fixed else 0
 			var ready_at := Time.get_ticks_usec() if fixed else 0
 			await RenderingServer.frame_post_draw
 			var now := Time.get_ticks_usec()
-			if census and times.size() in [0, 360, 720, 744, 780, 1190]:
-				var file := "lap%d_%04d.png" % [lap + 1, times.size()]
+			if tracing:
+				_trace_street(trace)
+			if census and (street_only or times.size() in [0, 360, 720, 744, 780, 1190]):
+				var file := ("street%d_%04d.png" if street_only else "lap%d_%04d.png") % [lap + 1, times.size()]
 				game.get_viewport().get_texture().get_image().save_png(OS.get_environment("PLAAG_TEST_ROOT").path_join(file))
+			if street_only:
+				for lamp in game.find_children("*", "OmniLight3D", true, false):
+					if lamp is FireLight and lamp.is_visible_in_tree():
+						trace[4] = hash([trace[4], lamp.light_energy, lamp.global_position])
+				for item in off:
+					if is_instance_valid(item) and item.is_visible_in_tree():
+						RenderingServer.instance_set_visible(item.get_instance(), true)
+				game.get_node("HUD").visible = hud_was_visible
+				print("LAP_TRACE ", lap + 1, " ", times.size(), " doors/pose/scrap/ambient/lamps ", trace, " jolts=", game._colony._gnaws.jolts if game._colony._gnaws else 0)
 			times.append((now - previous) / 1000.0)
 			var physics := Engine.get_physics_frames() != last_tick
 			last_tick = Engine.get_physics_frames()
@@ -613,6 +639,8 @@ func street_laps() -> void:
 				continue
 			rows.sort()
 			report += " %s=%.2f/%.2f" % [key, rows[(rows.size()-1)/2], rows[floori((rows.size()-1)*0.95)]]
+		if fixed:
+			_pipeline_counts("lap%d" % (lap + 1))
 		print("LAP_COST late_build=%s over8.33ms=%.1f%% p99=%.2fms median/p95%s" % [loaded, 100.0 * late / times.size(), times[floori((times.size()-1)*0.99)], report])
 		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)] + extra)
 	steer(Vector3.ZERO)
@@ -634,6 +662,49 @@ func street_laps() -> void:
 	RenderingServer.frame_pre_draw.disconnect(keep_view)
 	stock.free()
 	Run.pinned = pinned
+
+
+# --lap-street-trace adds one street-only draw after each normal census
+# capture. Suppress submissions for that draw without changing the state
+# of the rigs or the visibility tests used by the game.
+func _street_only(off: Array[GeometryInstance3D]) -> void:
+	game.get_node("HUD").hide()
+	var wards: Array = game.chunks.values()
+	for item: GeometryInstance3D in game.find_children("*", "GeometryInstance3D", true, false):
+		if not item.is_visible_in_tree() or (game.wide_street and game.wide_street.is_ancestor_of(item)):
+			continue
+		var root: Node = item
+		while root.get_parent() != game:
+			root = root.get_parent()
+		if root in wards or root == game.active:
+			continue
+		RenderingServer.instance_set_visible(item.get_instance(), false)
+		off.append(item)
+
+
+func _trace_street(trace: Array) -> void:
+	for chunk: Node in game.chunks.values():
+		for actor in chunk.get_children():
+			if actor is Townsperson:
+				trace[0] = hash([trace[0], actor.rng_seed, actor.is_indoors, actor._inside_left, actor._door_left, actor.global_position])
+				var p: AnimationPlayer = actor._model.player
+				trace[1] = hash([trace[1], p.current_animation, p.current_animation_position, p.speed_scale])
+			elif actor is Scrap:
+				trace[2] = hash([trace[2], actor.global_position, actor._body.transform, actor._taken])
+			elif actor.get_script() in [preload("res://scripts/world/chimney_smoke.gd"), preload("res://scripts/world/ripples.gd")]:
+				trace[3] = hash([trace[3], actor.visible, actor._elapsed, actor._rng.state])
+
+
+# Snapshot at phase boundaries only. In particular a per-frame query can
+# serialize the render thread being measured. Counts are cumulative.
+func _pipeline_counts(stage: String) -> void:
+	print("LAP_PIPELINES ", stage,
+		" canvas=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS),
+		" mesh=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+		" surface=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
+		" draw=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
+		" background=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION))
+
 
 # Opt in on a separate run. Walking the tree itself would spoil a timed lap.
 # Visible surfaces are submission candidates, before frustum and pass culling.

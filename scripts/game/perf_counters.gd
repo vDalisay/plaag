@@ -10,16 +10,23 @@ extends RefCounted
 ##     PerfCounters.add(&"nav_join", Time.get_ticks_usec() - t)
 
 static var on := false
+# A pinned NavField join can report from a worker at the same time as
+# main-thread callbacks or the end-of-frame dictionary swap.
+static var _lock := Mutex.new()
 static var _frame := {}
 
 
 static func add(key: StringName, value: int) -> void:
 	if on:
+		_lock.lock()
 		_frame[key] = _frame.get(key, 0) + value
+		_lock.unlock()
 
 
 ## This frame's counters, and a fresh set for the next.
 static func take() -> Dictionary:
+	_lock.lock()
 	var out := _frame
 	_frame = {}
+	_lock.unlock()
 	return out
