@@ -405,6 +405,12 @@ func danger_lane(from: Vector3, dir: Vector3, length: float, half: float, left: 
 		danger(from + dir * minf(length, (k + 0.5) * gap), half * 1.15, left)
 
 
+func danger_ring(band: Vector2, when: float) -> void:
+	for k in 16:
+		var a := TAU * k / 16
+		danger(position + Vector3(cos(a), 0, sin(a)) * band.x, band.y, when)
+
+
 func colony_size() -> int:
 	return colony.adult_count + colony.pup_count
 
@@ -414,10 +420,13 @@ func share(part: float, least := 2) -> int:
 
 
 ## Kills every exposed follower for whom `inside` (a Callable of Vector3) holds.
-func sear(inside: Callable, _most: int, lead_damage := 0.0, rest := 0.9) -> int:
+func sear(inside: Callable, _most: int, lead_damage := 0.0, rest := 0.9, shove := 0.0) -> int:
 	if lead_damage > 0.0 and _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
+		var before: float = lead.health
 		lead.hit(lead_damage, global_position, "Church light", self)
+		if shove > 0.0 and lead.health < before:
+			lead.knockback(global_position, shove)
 	if colony.sim == null:
 		return 0
 	var result: Vector2i = colony.sear_followers(inside, -1, dice, ash)
@@ -442,6 +451,11 @@ func bless(inside: Callable, amount: float, most := 24) -> void:
 			n += 1
 
 
+func impact(at: Vector3, strength: float) -> void:
+	Impact.shake(lead, at, strength)
+	Impact.jolt(lead, at, strength * 2.0)
+
+
 func shake(amount: float) -> void:
 	var near := clampf(1.0 - (position.distance_to(lead.global_position) - 14.0) / 30.0, 0.0, 1.0)
 	if near > 0.0 and not UiKit.reduce_motion():
@@ -458,11 +472,10 @@ func burst(at: Vector3, r: float, shards := 26, spears := 18) -> void:
 	for k in 14:
 		var a := TAU * k / 14
 		church.bits.toss("puff%d" % (2 + k % 2), at + Vector3(cos(a), 0.1, sin(a)) * r * 0.3, Vector3(cos(a), 0.12, sin(a)) * r * 0.9, 0.8, dice.randf_range(1.0, 1.9), 0.0)
-	var flash := light.open(Light.ROUND, at, Vector3.RIGHT, Vector2(r, 0), 1)
+	var flash := light.open(Light.ROUND, at, Vector3.RIGHT, Vector2(r, 0), 1).cut()
 	flash.burn()
 	get_tree().create_timer(0.34, false).timeout.connect(flash.close)
-	GameFeel.hitstop(get_tree(), 0.10, 0.1, 2)
-	shake(0.7)
+	impact(at, 0.7)
 
 
 func fall() -> void:

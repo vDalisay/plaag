@@ -7,10 +7,19 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const BellMeshes := preload("res://scripts/modes/endless/church/bell_meshes.gd")
+const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd")
 const BIG := 1.48
 const PACE := 2.7
 const NEAR := 13.0
 const WIND := 1.7
+const HEAVE := 1.8
+const RUN_TIME := 0.8
+const RUN_DISTANCE := 12.0
+const RUN_LANE := Vector2(13.0, 2.4)
+const FRONT := 2.5 * BIG # front of the cart bed, before the shafts
+const KNELL_BAND := Vector2(4.35, 2.15)
+const TEAM_STAND_IN := {"pull_brace": "pull1", "pull_heave0": "pull0", "pull_heave1": "pull2",
+	"pull_run0": "pull1", "pull_run1": "pull3", "pull_spent": "pull1"}
 const REACH := 25.0
 const SPEED := 10.5
 const THICK := 0.95
@@ -27,7 +36,7 @@ const GREAT_THICK := 1.35       # half-thickness of the screen-wide toll ring
 const GREAT_SPEED := 16.0       # m/s outward speed of the great toll
 const GREAT_GAP_HALF := 0.44    # half-angle (rad) of the dodge gap
 
-enum { ROLL, WINDING, HANGING, CLIMBING, GREAT }
+enum { ROLL, WINDING, HANGING, CLIMBING, GREAT, RUNNING, KNELL }
 
 
 class Ring extends RefCounted:
@@ -54,6 +63,14 @@ class Ring extends RefCounted:
 var state := ROLL
 var left := 2.5
 var tolls := 0
+var _turns := 0
+var _knell_ready := 0.0
+var _run_start := Vector3.ZERO
+var _swept_from := 0.0
+var _swept_to := 0.0
+var _run_hit := false
+var _spent_until := 0.0
+var _knelled := -INF
 var ringer: Soul
 var climbed := 0
 var rings: Array[Ring] = []
@@ -128,7 +145,8 @@ func step(delta: float) -> void:
 	if over:
 		_come_down(delta)
 		return
-	keep_up()
+	if state not in [RUNNING, KNELL]:
+		keep_up()
 	left -= delta
 	var off := attack_point() - position
 	var team := living("pull").size()
@@ -145,8 +163,28 @@ func step(delta: float) -> void:
 			swing = lerpf(swing, 0.10 * sin(clock * 4.0) * minf(1.0, pace), 0.1)
 			if great != null and great.ready():
 				_begin_great()
-			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and (off.length() < NEAR or team == 0 and off.length() < REACH):
-				_wind()
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0:
+				var far := to_lead().length()
+				if far <= 6.0 and clock >= _knell_ready:
+					_knell()
+				elif _turns % 3 == 2 and team == 4 and far >= 7.0 and far <= 14.0:
+					_run()
+				elif off.length() < NEAR or team == 0 and off.length() < REACH:
+					_wind()
+				if state != ROLL:
+					_turns += 1
+		RUNNING:
+			_step_run(delta)
+		KNELL:
+			var t := 1.0 - left / (HEAVE / haste())
+			swing = BellMeshes.tell(t, clock, 2.4)[0]
+			preview.warn(t)
+			danger_ring(KNELL_BAND, maxf(0.05, left))
+			if left <= 0.0:
+				preview.burn()
+				_knelled = clock
+				sear(_in_knell, -1, LEAD_DAMAGE, 0.9, 1.2)
+				_hang()
 		WINDING:
 			var t := 1.0 - left / (WIND / haste())
 			swing = BellMeshes.tell(t, clock)[0]
@@ -164,7 +202,10 @@ func step(delta: float) -> void:
 		HANGING:
 			# Swung through on the toll (bell_meshes.gd): it starts at its fore reach, and
 			# again for a counter toll.
-			swing = BellMeshes.tolled(clock - _tolled, HANGS, clock)[0]
+			if preview and clock - _knelled >= 0.16:
+				preview.close()
+				preview = null
+			swing = BellMeshes.tolled(clock - _tolled, HANGS, clock, 0.94 if _knelled == _tolled else 1.05)[0]
 			if left <= 0.0 and not shrug.active:
 				if not begin_shrug(false, -1.0, func() -> void:
 					if not over and state == HANGING:
@@ -179,7 +220,7 @@ func step(delta: float) -> void:
 				left = 1.2
 		GREAT:
 			_step_great(delta)
-	if _second >= 0.0:
+	if _second >= 0.0 and clock > _tolled:
 		_second -= delta
 		preview2.warn(1.0 - _second / COUNTER_WAIT)
 		if _second < 0.0:
@@ -197,11 +238,78 @@ func step(delta: float) -> void:
 			else:
 				walk(s, _out(Vector3(0, 0, RINGER_AT.z)), 6.0, delta)
 			s.yaw = _yaw()
+		elif s.role == "pull" and (state == RUNNING and left <= 0.0 or clock < _spent_until):
+			s.global_position = _out(s.post)
+			s.yaw = _yaw()
 		else:
 			var at := _out(s.post)
 			walk(s, at, 3.4 + s.global_position.distance_to(at) * 1.5, delta, _yaw() if s.global_position.distance_to(at) < 1.0 else INF)
 			if s.role != "pull":
 				fight(s)
+
+
+func _run() -> void:
+	state = RUNNING
+	left = HEAVE / haste()
+	_run_start = position
+	if not to_lead().is_zero_approx():
+		heading = to_lead().normalized()
+	_swept_from = 0.0
+	_swept_to = 0.0
+	_run_hit = false
+	preview = PrintedMark.new(self, Light.LANE, position + heading * FRONT, heading, RUN_LANE)
+
+
+func _in_lane(p: Vector3) -> bool:
+	var off := p - preview.at
+	var along_lane := off.dot(heading)
+	return along_lane >= _swept_from and along_lane <= _swept_to and absf(off.x * heading.z - off.z * heading.x) <= RUN_LANE.y
+
+
+func _step_run(delta: float) -> void:
+	if left > 0.0:
+		preview.warn(1.0 - left / (HEAVE / haste()))
+		danger_lane(preview.at, heading, RUN_LANE.x, RUN_LANE.y, left)
+		return
+	# A metre of deck sweeps the print. Test the whole step even on a long tick.
+	if preview.mode == Light.WARN:
+		preview.burn()
+		impact(position, 0.3)
+	var distance := RUN_DISTANCE * minf(1.0, -left / RUN_TIME)
+	_swept_from = RUN_DISTANCE * clampf((-left - delta) / RUN_TIME, 0.0, 1.0)
+	_swept_to = distance + RUN_LANE.x - RUN_DISTANCE
+	position = _run_start + heading * distance
+	rolled += distance - _swept_from
+	swing = -1.05
+	danger_lane(preview.at + heading * distance, heading, RUN_LANE.x - distance, RUN_LANE.y, 0.05)
+	sear(_in_lane, -1, 0.0 if _run_hit else LEAD_DAMAGE, 0.9, 1.5)
+	_run_hit = _run_hit or _in_lane(lead.global_position)
+	if distance >= RUN_DISTANCE:
+		preview.close()
+		preview = null
+		_spent_until = clock + 1.6
+		_hang()
+
+
+func _knell() -> void:
+	state = KNELL
+	left = HEAVE / haste()
+	_knell_ready = clock + 8.0
+	swing = 0.0
+	preview = light.open(Light.RING, position, Vector3.RIGHT, KNELL_BAND).cut()
+	preview.gaps(0, [])
+
+
+func _in_knell(p: Vector3) -> bool:
+	return absf(Vector2(p.x - position.x, p.z - position.z).length() - KNELL_BAND.x) <= KNELL_BAND.y
+
+
+func _hang() -> void:
+	state = HANGING
+	left = HANGS
+	_tolled = clock
+	swing = 0.94 if _knelled == clock else 1.05
+	impact(position, 0.6)
 
 
 func _wind() -> void:
@@ -398,8 +506,9 @@ func _toll(open: Array) -> void:
 	ring.patch.gaps(open.size(), open)
 	ring.patch.burn()
 	rings.append(ring)
-	shake(0.6)
+	impact(position, 0.6)
 	_tolled = clock
+	swing = 1.05
 	for k in 12:
 		church.bits.spear(position + Vector3(0, 3.2, -1.6), TAU * k / 12, 3.4, 0.25)
 
@@ -420,8 +529,6 @@ func _step_rings(delta: float) -> void:
 		if not ring.hit and ring.inside(lead.global_position):
 			ring.hit = true
 			lead.knockback(ring.at, 1.2)
-			# The game stops only for a blow that lands on the Lead Rat.
-			GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
 		bless(ring.inside, 30.0, 12)
 		for k in 8:
 			var a := TAU * k / 8 + 0.2
@@ -432,6 +539,11 @@ func _step_rings(delta: float) -> void:
 
 
 func burns(p: Vector3) -> bool:
+	if state == KNELL:
+		return _in_knell(p)
+	if state == RUNNING and preview:
+		var off := p - preview.at
+		return off.dot(heading) >= _swept_from and off.dot(heading) <= RUN_LANE.x and absf(off.x * heading.z - off.z * heading.x) <= RUN_LANE.y
 	if state == GREAT and great != null and great.striking() and _great_ring_inside(p):
 		return true
 	for ring in rings:
@@ -506,6 +618,7 @@ func lost(s: Soul) -> void:
 
 func hush() -> void:
 	super.hush()
+	_spent_until = 0.0
 	if _great_preview:
 		_great_preview.close()
 		_great_preview = null
@@ -567,8 +680,7 @@ func _come_down(delta: float) -> void:
 
 func _clang() -> void:
 	_clanged = true
-	shake(0.9)
-	GameFeel.hitstop(get_tree(), 0.12, 0.08, 2)
+	impact(_down, 0.9)
 	crowd.rout(26.0)
 	InkEffects.mark(get_tree(), &"crack", _down, 0.0, 7.0, 24.0)
 	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0).cut()
@@ -582,6 +694,20 @@ func _clang() -> void:
 
 
 # ------------------------------------------------------------------ drawn
+func pull_now(s: Soul) -> String:
+	if over:
+		return "pull0"
+	if state == RUNNING:
+		if left <= 0.0:
+			return "pull_run%d" % frame(rolled + s.post.x * 0.2, 0.75, 2)
+		if left > HEAVE / haste() * 0.75:
+			return "pull_brace"
+		return "pull_heave%d" % frame(clock, 6.0, 2)
+	if state == HANGING and clock < _spent_until:
+		return "pull_spent"
+	return "pull%d" % (frame(rolled + s.post.x * 0.2, 1.6) if state == ROLL else 1)
+
+
 ## The ringer's drawing now, how far the rope has him off the boards, his squash, and the
 ## bell's squash (bell_meshes.gd): [key, lift, squash, bell squash].
 func ringer_now() -> Array:
@@ -591,6 +717,12 @@ func ringer_now() -> Array:
 	if bearing() == "exhausted":
 		return ["ringer_down" if frame(clock, 1.5, 2) else "ringer_drop", 0.0, one, one]
 	match state:
+		RUNNING:
+			return ["ringer_down", 0.0, one, one]
+		KNELL:
+			var t := 1.0 - left / (HEAVE / haste())
+			var tell := BellMeshes.tell(t, clock, 2.4)
+			return ["ringer_over" if t < 0.6 else "ringer_over_hold", 0.0, tell[2], one]
 		WINDING:
 			var tell: Array = BellMeshes.tell(1.0 - left / (WIND / haste()), clock)
 			return [tell[1], 0.0, tell[2], one]
@@ -615,6 +747,11 @@ func draw() -> void:
 	var tip := 0.0
 	if over:
 		tip = 0.28 if _split else 0.10 * sin(at12 * 40.0)
+	elif not UiKit.reduce_motion():
+		if state == RUNNING and left > 0.0:
+			turn *= Basis(Vector3.RIGHT, -0.12 * smoothstep(0.0, 0.5, 1.0 - left / (HEAVE / haste())))
+		elif state == HANGING and clock - _knelled < 0.16:
+			bob.y = 0.32 if clock - _knelled < 1.0 / 12.0 else 0.12
 	var frame_xf := Transform3D(turn * Basis(Vector3.BACK, tip) * scale_by, position + bob)
 	cast.place("cart", frame_xf)
 	for k in 4:
@@ -637,7 +774,8 @@ func draw() -> void:
 			"pull" when bearing() != "" and not over:
 				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
 			"pull":
-				put(s, "pull%d" % (frame(rolled + s.post.x * 0.2, 1.6) if state == ROLL else 1) if not over else "pull0")
+				var key := pull_now(s)
+				put(s, TEAM_STAND_IN.get(key, key))
 			"censer":
 				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 and clock >= s.swung else "censer%d" % frame(clock + s.post.x, 5.0))
 			"pike":
