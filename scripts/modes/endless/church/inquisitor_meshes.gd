@@ -30,8 +30,12 @@ const HIT := Vector3(1.09, 0.89, 1.09)
 const BREATH := Vector3(1.02, 0.98, 1.02)
 ## Keys asked before their own are cut are drawn on these. Every key the attacks ask is cut now.
 const STAND_IN := {}
+## How high on the page the top of a held cross may stand, in his own heights above his feet
+## (figure units): the great cross's hold went off the top of the framed view (church.md).
+const ROOF := 4.6
 ## The page's up on the street (the camera's 62 degrees) and the cross's top above its foot.
 const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
+const TOP := 3.41
 ## Where a cross driven into the street stands, from his feet: before his boots, its foot sunk.
 const DRIVEN := Vector3(-0.04, -0.55, 1.0)
 
@@ -180,11 +184,18 @@ static func cross_at(key: String, xf: Transform3D, size: float, grown: float) ->
 	if p.has("foot"):
 		foot = xf * (p["foot"] as Vector3)
 	var up := (xf.basis * aim).normalized()
+	var big := size * grown
+	# Kept on the page: a cross whose top would stand higher than ROOF of his heights above his
+	# feet is drawn smaller about its foot, so that it stays in his fists.
+	var rise := up.dot(PAGE_UP)
+	var over := (foot + up * TOP * big - xf.origin).dot(PAGE_UP) - ROOF * size
+	if over > 0.0 and rise > 0.05 and not p.has("foot"):
+		big = maxf(big * 0.6, big - over / (TOP * rise))
 	var face := PAGE - up * up.dot(PAGE)
 	if face.length() < 0.25:
 		face = Vector3.UP - up * up.y
 	face = face.normalized()
-	return Transform3D(Basis(up.cross(face), up, face) * Basis.from_scale(Vector3.ONE * size * grown), foot)
+	return Transform3D(Basis(up.cross(face), up, face) * Basis.from_scale(Vector3.ONE * big), foot)
 
 
 static func figure(pose: Dictionary) -> Set:
