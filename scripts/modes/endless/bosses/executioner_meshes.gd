@@ -18,6 +18,8 @@ const WHIRL_SWING := 0.8
 const WHIRL_CUT := 0.3
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "wgather": true, "whold": true, "wunwind": true, "wsweep": true, "wpast": true, "whit": true, "wstuck": true, "drag2": true, "drag3": true, "run0": true, "run1": true, "skid": true, "wind0": true, "wind1": true, "dunwind": true, "dsweep": true, "dhit": true, "ready0": true, "ready1": true, "ready2": true}
+const BLOWS := ["arc", "dash", "turn", "stuck", "dash_rest", "block", "land"]
+const BRACED := ["stuck", "dash_rest", "land", "dash"]
 const SHOWN := ["sweep", "hit", "heave", "hop", "touch", "split", "drop", "yank"]
 
 ## bend: loin, chest, hump, neck, in degrees ahead. grip: his right hand on the

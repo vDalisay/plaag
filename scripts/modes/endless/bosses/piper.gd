@@ -2,6 +2,11 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const MOST := 18
 const CAPTURE := 0.60
+const REEL_RADIUS := 4.2
+const LEAP_RADIUS := 2.2
+const RISE := [0.0, 0.42, 1.42, 2.12, 2.49, 2.60, 2.60, 2.52, 2.12, 1.38, 0.52, 0.0]
+var _leap_from: Vector3
+var _after_note := false
 
 class Melody extends DangerZone:
 	var from := Vector3.ZERO
@@ -68,7 +73,89 @@ func walks_in_action() -> bool:
 
 ## Adults can be taken from this beat through the end of the note.
 func time_until_impact() -> float:
-	return remaining - duration * (1.0 - CAPTURE)
+	return remaining - duration * (1.0 - CAPTURE) if action == "note" else remaining
+
+
+func pose_action() -> String:
+	if action == "ward" and raid.cast and raid.cast.kind == kind:
+		return "ward_tell" if raid.cast.left > 0.0 else "ward_blow"
+	return super()
+
+
+func pose_phase() -> float:
+	if action == "ward" and raid.cast and raid.cast.kind == kind:
+		return 1.0 - raid.cast.left / 2.5 if raid.cast.left > 0.0 else -raid.cast.left / 0.8
+	return super()
+
+
+func _flight(delta := 0.0) -> float:
+	return clampf((duration - remaining + delta - 0.35) / 1.05, 0.0, 1.0)
+
+
+func pose_position() -> Vector3:
+	if action != "leap" or UiKit.reduce_motion():
+		return global_position
+	# Keep the collision body on the ground, including on an interrupted leap.
+	return global_position + Vector3.UP * float(RISE[roundi(_flight() * (RISE.size() - 1))])
+
+
+func _leap(lead: Node3D) -> void:
+	enter("leap", 1.50)
+	aim(lead.global_position + (lead as CharacterBody3D).velocity * 0.4)
+	_leap_from = global_position
+	focus = _leap_from + heading * 5.0
+	if not _clear(_leap_from, focus):
+		focus = _leap_from
+	circle(focus, LEAP_RADIUS)
+
+
+func _reel() -> void:
+	enter("reel", 1.40)
+	circle(global_position, REEL_RADIUS)
+
+
+func _note(target_at: Vector3) -> void:
+	aim(target_at)
+	music_from = flat(global_position)
+	tune_dir = heading
+	width = 1.0 + dancers.size() * 0.055
+	tune_length = 13.0 + dancers.size() * 0.24
+	strongest = maxi(strongest, dancers.size())
+	enter("note", 1.65)
+	var lane := Melody.new()
+	lane.from = music_from
+	lane.end = music_from + tune_dir * tune_length
+	lane.half = width
+	lane.set_meta(&"own_mark", true)
+	lane.set_circle((lane.from + lane.end) * 0.5, tune_length * 0.5 + width, time_until_impact())
+	add_child(lane)
+	lane.activate()
+	lane.add_to_group(&"piper_lanes")
+	zone = lane
+	sound(false, dancers.size() > 3)
+	count_in = 0.0
+	note_sounded = false
+
+
+func playground_move(move_name: String) -> bool:
+	match move_name:
+		"note":
+			if not playground_in_range(16.0):
+				return false
+			_note(lead_rat().global_position)
+		"curtsy":
+			enter("curtsy", 2.5, true)
+		"reel", "leap":
+			if has_meta("journeyman") or not playground_in_range(REEL_RADIUS if move_name == "reel" else 9.0):
+				return false
+			_after_note = false
+			if move_name == "reel":
+				_reel()
+			else:
+				_leap(lead_rat())
+		_:
+			return super(move_name)
+	return true
 
 
 func advance(lead: Node3D) -> void:
@@ -78,29 +165,20 @@ func advance(lead: Node3D) -> void:
 			if flat_dist(global_position, target_at) > 16:
 				enter("walk", 0.6)
 				return
-			aim(target_at)
-			music_from = flat(global_position)
-			tune_dir = heading
-			width = 1.0 + dancers.size() * 0.055
-			tune_length = 13.0 + dancers.size() * 0.24
-			strongest = maxi(strongest, dancers.size())
-			enter("note", 1.65)
-			var lane := Melody.new()
-			lane.from = music_from
-			lane.end = music_from + tune_dir * tune_length
-			lane.half = width
-			lane.set_meta(&"own_mark", true)
-			lane.set_circle((lane.from + lane.end) * 0.5, tune_length * 0.5 + width, time_until_impact())
-			add_child(lane)
-			lane.activate()
-			lane.add_to_group(&"piper_lanes")
-			zone = lane
-			sound(false, dancers.size() > 3)
-			count_in = 0.0
-			note_sounded = false
+			if _after_note:
+				_after_note = false
+				var distance := flat_dist(global_position, lead.global_position)
+				if beat_count % 2 == 1 and distance <= REEL_RADIUS:
+					_reel()
+					return
+				if beat_count % 2 == 0 and distance <= 9.0:
+					_leap(lead)
+					return
+			_note(target_at)
 		"note":
 			stop_music()
 			beat_count += 1
+			_after_note = not has_meta("journeyman")
 			if beat_count % 3 == 0:
 				enter("curtsy", 2.5, true)
 			else:
@@ -108,9 +186,26 @@ func advance(lead: Node3D) -> void:
 		"curtsy":
 			turn *= -1.0
 			enter("walk", 1.7)
+		"reel":
+			if colony:
+				Impact.boom(colony, global_position, REEL_RADIUS, 5.2, 6.0, 1.0, -1, true, "impact", self)
+			if figure:
+				Vfx.play(get_tree(), &"ward_swing", global_position, heading, REEL_RADIUS, 0.0, PI)
+			enter("reel_rest", 1.3, true)
+		"leap":
+			global_position = focus
+			if colony:
+				Impact.boom(colony, focus, LEAP_RADIUS, 4.0, 7.0, 1.0, -1, true, "impact", self)
+			if figure:
+				Vfx.play(get_tree(), &"great_crater", focus, Vector3.ZERO, LEAP_RADIUS * 0.5)
+			enter("leap_rest", 1.2, true)
+		"reel_rest", "leap_rest":
+			enter("walk", 2.3 - duration)
 
 
 func during(delta: float, lead: Node3D) -> void:
+	if action == "leap":
+		global_position = _leap_from.lerp(focus, _flight(delta))
 	count_in -= delta
 	if count_in > 0.0:
 		return
@@ -203,6 +298,8 @@ func _on_bitten(_chunk: float) -> void:
 	release()
 	stop_music()
 	Vfx.play(get_tree(), &"boss_break", global_position)
+	if action in ["reel", "leap", "reel_rest", "leap_rest", "ward", "exhausted"]:
+		return
 	enter("curtsy", 2.1, true)
 
 

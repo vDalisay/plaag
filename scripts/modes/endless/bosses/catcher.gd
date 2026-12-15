@@ -1,5 +1,9 @@
 extends "res://scripts/modes/endless/bosses/hunt.gd"
 const SWEEP_REACH := 4.55
+const DROP_RADIUS := 2.4
+const SNARE_REACH := 7.5
+const TURNS := ["whistle", "bait", "drop", "sweep", "snare"]
+const LESSER_TURNS := ["whistle", "bait", "sweep"]
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Hound := preload("res://scripts/modes/endless/bosses/hound.gd")
 const HOUND := preload("res://scenes/game/terrier.tscn")
@@ -8,6 +12,8 @@ var leashes: Array[MeshInstance3D] = []
 var bait: Node3D
 var bait_at := Vector3.ZERO
 var bait_time := 0.0
+var _flying := false
+var _jaws: DangerZone
 var drawn := PackedInt32Array()
 var ink_at := 0.0
 var lost := 0
@@ -44,13 +50,81 @@ func _lost_dog() -> void:
 	if is_beaten:
 		return
 	lost += 1
-	if raid.active or raid.exhausted > 0.0:
+	if raid.active or raid.exhausted > 0.0 or raid.shrug.active:
 		return
+	if _flying:
+		clear_bait()
 	var lead := lead_rat()
 	if lead:
 		aim(defence.target(lead.global_position))
-	enter("rage", 1.3)
+	_rage(1.3)
+
+
+func _rage(warning: float) -> void:
+	enter("rage", warning)
 	arc(SWEEP_REACH, 1.05)
+
+
+func _drop(lead: Node3D) -> void:
+	enter("drop", 1.30)
+	aim(lead.global_position)
+	focus = flat(global_position) + heading * 3.2
+	circle(focus, DROP_RADIUS)
+
+
+func _snare(lead: Node3D) -> void:
+	enter("snare", 1.20)
+	aim(lead.global_position)
+	thrust(SNARE_REACH, 0.9)
+	_jaws = world_zone("Jaws", focus)
+	_jaws.set_meta(&"priority_telegraph", true)
+	_jaws.set_circle(focus, 1.3, duration)
+
+
+func clear_zone() -> void:
+	if is_instance_valid(_jaws):
+		_jaws.retire()
+	_jaws = null
+	super()
+
+
+func _start_move(move_name: String, lead: Node3D) -> void:
+	if move_name not in ["drop", "snare"]:
+		aim(defence.target(lead.global_position))
+	match move_name:
+		"whistle":
+			enter("whistle", 1.0, true)
+			sound(true)
+		"bait":
+			enter("bait", 1.0, true)
+		"sweep":
+			enter("taunt", 2.4, true)
+		"rage":
+			_rage(1.05)
+		"drop":
+			_drop(lead)
+		"snare":
+			_snare(lead)
+
+
+func playground_move(move_name: String) -> bool:
+	match move_name:
+		"whistle", "bait":
+			if not playground_in_range(10.0):
+				return false
+		"sweep", "rage":
+			if not playground_in_range(SWEEP_REACH):
+				return false
+		"drop":
+			if has_meta("journeyman") or not playground_in_range(6.0):
+				return false
+		"snare":
+			if has_meta("journeyman") or not playground_in_range(9.0, 4.0):
+				return false
+		_:
+			return super(move_name)
+	_start_move(move_name, lead_rat())
+	return true
 
 
 func advance(lead: Node3D) -> void:
@@ -60,16 +134,15 @@ func advance(lead: Node3D) -> void:
 			if flat_dist(global_position, target_at) > 10:
 				enter("walk", 0.5)
 				return
-			aim(target_at)
+			var distance := flat_dist(global_position, lead.global_position)
+			var moves := LESSER_TURNS if has_meta("journeyman") else TURNS
+			var move_name: String = moves[beat_count % moves.size()]
+			if move_name == "drop" and distance > 6.0:
+				move_name = "sweep"
+			elif move_name == "snare" and (distance < 4.0 or distance > 9.0):
+				move_name = "whistle"
+			_start_move(move_name, lead)
 			beat_count += 1
-			match beat_count % 3:
-				1:
-					enter("whistle", 1.0, true)
-					sound(true)
-				2:
-					enter("bait", 1.0, true)
-				0:
-					enter("taunt", 2.4, true)
 		"whistle":
 			loose = not loose
 			for dog in dogs:
@@ -80,21 +153,42 @@ func advance(lead: Node3D) -> void:
 						dog.recall()
 			enter("walk", 2.8)
 		"bait":
-			clear_bait()
-			bait_at = defence.target(flat(lead.global_position) + heading.cross(Vector3.UP) * 2.5)
+			if not _flying:
+				_lob(lead)
+			_flying = false
 			bait_time = 5.0
 			if bait:
+				bait.scale = Vector3.ONE
 				bait.global_position = bait_at + Vector3.UP * 0.36
 				bait.show()
 			enter("walk", 2.0)
 		"taunt":
-			aim(target_at)
-			enter("rage", 1.05)
-			arc(SWEEP_REACH, 1.05)
+			_start_move("rage", lead)
 		"rage":
 			if colony:
 				Impact.sweep(colony, global_position, SWEEP_REACH, 5.4, 5.0 + lost, 1.0, heading, 1.05, true, "rage_sweep", self)
-			enter("walk", 2.3)
+			if figure:
+				var bite := global_position + heading * 4.3
+				Vfx.play(get_tree(), &"trap_snap", bite)
+				Vfx.play(get_tree(), &"bitten", bite, heading, 1.0, 1.6)
+				Vfx.play(get_tree(), &"ward_swing", global_position, heading.rotated(Vector3.UP, 0.70), SWEEP_REACH, 0.0, 0.35)
+			enter("rage_rest", 0.9, true)
+		"drop":
+			if colony:
+				Impact.boom(colony, focus, DROP_RADIUS, 4.4, 7.0, 1.0, -1, true, "impact", self)
+			Impact.land(lead, focus, 0.5)
+			if figure:
+				Vfx.play(get_tree(), &"great_crater", focus, Vector3.ZERO, DROP_RADIUS * 0.6)
+				for i in 4:
+					var foot := heading.rotated(Vector3.UP, PI * 0.25 + i * PI * 0.5)
+					Vfx.play(get_tree(), &"trap_snap", focus + foot * DROP_RADIUS)
+			enter("drop_rest", 1.6, true)
+		"snare":
+			strike_thrust(lead, _jaws)
+			Vfx.play(get_tree(), &"trap_snap", focus)
+			enter("snare_rest", 1.4, true)
+		"rage_rest", "drop_rest", "snare_rest":
+			enter("walk", 2.3 - duration)
 
 
 func attack_reach() -> float:
@@ -106,7 +200,23 @@ func travel(delta: float, lead: Node3D) -> void:
 	approach(lead.global_position, 5.5 if d > 11 else walk_speed + lost * 0.8, delta, 2.8)
 
 
-func during(delta: float, _lead: Node3D) -> void:
+func _lob(lead: Node3D) -> void:
+	clear_bait()
+	_flying = true
+	bait_at = defence.target(flat(lead.global_position) + heading.cross(Vector3.UP) * 2.5)
+
+
+func during(delta: float, lead: Node3D) -> void:
+	if _jaws:
+		_jaws.danger_time_left = maxf(remaining, 0.01)
+	if action == "bait" and remaining - delta <= 0.30:
+		if not _flying:
+			_lob(lead)
+		if bait:
+			var u := clampf(1.0 - (remaining - delta) / 0.30, 0.0, 1.0)
+			bait.global_position = Marks.toss(global_position + Vector3.UP * 2.1, bait_at + Vector3.UP * 0.36, u, 2.4)
+			bait.scale = Vector3.ONE * 1.5
+			bait.show()
 	bait_time = maxf(0, bait_time - delta)
 	ink_at -= delta
 	if ink_at > 0.0:
@@ -129,6 +239,8 @@ func during(delta: float, _lead: Node3D) -> void:
 					Color("191512"),
 					Marks.over_crowd(self)
 				)
+	if _flying:
+		return
 	if bait_time <= 0.0:
 		clear_bait()
 	elif colony:
@@ -141,6 +253,7 @@ func during(delta: float, _lead: Node3D) -> void:
 
 
 func clear_bait() -> void:
+	_flying = false
 	bait_time = 0.0
 	if bait:
 		bait.hide()

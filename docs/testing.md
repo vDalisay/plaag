@@ -65,7 +65,17 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--playground-no-intro` | Skip the boss's announcement and entrance card. |
 | `--endless-probe` | Hold position. Without a frame recording the probe runs for at least 45 seconds, allowing 10 seconds per listed move. Override the duration with `--limit=<seconds>`. |
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
-| `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. All hunters accept `barrage` and `ward`. The Executioner also takes `arc` (one swing), `block` (leap) and `dash` (his barrage). A forced Ward uses the real rule without spending an Infection threshold. Some rules require the player to clear objectives before another move can start. |
+| `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
+
+| Hunter | Moves | Master only |
+|---|---|---|
+| All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `exhausted`, `death`, `barrage` (except Fumigator) | |
+| Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
+| Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
+| Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
+| Piper | `note`, `curtsy` | `reel`, `leap` |
+
+A forced Ward spends no Infection threshold, even for a Journeyman. Put `ward` last to watch a rule that requires player input. Put `exhausted` immediately after it to break it at once, or use `exhausted` alone for the same exhaustion and Shrug. The empty square has no patient, so a scripted `bleed` plays through the interrupted drain without healing. Use `death` last unless respawning. Allow time for the fall and any long walks with `--limit`.
 
 Headless example
 

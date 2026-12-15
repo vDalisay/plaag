@@ -183,7 +183,12 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 				var on := Vector3.UP.cross(out) * -1.0
 				_se(pos + out * scale * randf_range(0.72, 0.9) + Vector3.UP * 0.15, (on * randf_range(2.5, 5.5) + out * randf_range(0.5, 2.0)) + Vector3.UP * randf_range(1.8, 3.6),
 						Vector3(0.11, 0.11, 0.20) * randf_range(0.8, 1.4), 0.55, C.DROP, INK if i % 3 else PALE, 11.0, 0.4, on)
-		&"bitten": areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
+		&"bitten":
+			# The catching pole supplies the size of its bite in enemy ink.
+			if extra > 0.0:
+				areas.add(A.BITE, pos, extra, 0.30, EnemyInk.mark(), flat)
+			else:
+				areas.add(A.BITE, pos, scale * 0.42, 0.30, RED, flat)
 		# A hound's jaws shut on the street, `scale` its reach (elites.gd Cerberus): they
 		# hold half a second.
 		&"jaws": areas.add(A.FANGS, pos, scale, 0.5, RED, flat)
@@ -193,7 +198,12 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"maul": areas.add(A.MAUL, pos, scale, 4.5 / Areas.FPS, RED, flat, clampf(extra, 0.0, 1.0) * PI * 0.5, true)
 		&"gnawed": _gnawed(pos, scale)
 		&"giant_land": _giant_land(pos, flat, scale)
-		&"ward_swing": _ward_swing(pos, flat, scale, extra if extra > 0.0 else 0.86)
+		&"ward_swing":
+			# Other blows borrow just the grit, along their own marked edge.
+			if half_arc > 0.0:
+				_swing_grit(pos, flat, scale, half_arc)
+			else:
+				_ward_swing(pos, flat, scale, extra if extra > 0.0 else 0.86)
 		&"sparks": _sparks(pos, flat, scale)
 		&"groove":
 			# The groove the Executioner's dragged axe cuts on his run (charge_lane.gd),
@@ -655,6 +665,17 @@ func _ward_swing(pos: Vector3, ahead: Vector3, reach: float, half: float) -> voi
 	areas.add(A.CLEAVE, pos, reach, 0.9, RED, ahead, half, true)
 	var r := reach * 0.42
 	var stuck := pos + ahead.rotated(Vector3.UP, half * 0.92) * r
+	_swing_grit(pos, ahead, r, half)
+	var stones := _n(7)
+	for i in stones:
+		var out := ahead.rotated(Vector3.UP, lerpf(-half, half, (i + randf()) / stones))
+		var on := Vector3.UP.cross(out)
+		_se(pos + out * r * randf_range(0.8, 1.1) + Vector3.UP * 0.2, on * randf_range(3.5, 6.5) + out * randf_range(1.0, 3.0) + Vector3.UP * randf_range(3.0, 5.5),
+			Vector3(0.16, 0.13, 0.26) * randf_range(0.7, 1.4), randf_range(0.8, 1.1), C.DROP, INK if i % 3 else PALE2, 15.0, 0.3, on, _ground(pos) + 0.03)
+	_dust_ring(stuck, _n(6), 0.4, 3.2, Vector2(0.18, 0.26), 0.9)
+
+
+func _swing_grit(pos: Vector3, ahead: Vector3, r: float, half: float) -> void:
 	var sprays := _n(16)
 	for i in sprays:
 		var a := lerpf(-half, half, (i + randf()) / sprays)
@@ -663,13 +684,6 @@ func _ward_swing(pos: Vector3, ahead: Vector3, reach: float, half: float) -> voi
 		_grit(pos + out * r * randf_range(0.7, 1.25), (on * 0.85 + out * 0.55).normalized(), 0.35, randf_range(5.0, 9.5), _n(5), 0.1, randf_range(0.9, 1.4))
 		if i % 4 == 1:
 			_settle(pos + out * r * randf_range(0.9, 1.3), (on + out) * 0.8, _n(6), 0.07, randf_range(1.6, 2.2))
-	var stones := _n(7)
-	for i in stones:
-		var out := ahead.rotated(Vector3.UP, lerpf(-half, half, (i + randf()) / stones))
-		var on := Vector3.UP.cross(out)
-		_se(pos + out * r * randf_range(0.8, 1.1) + Vector3.UP * 0.2, on * randf_range(3.5, 6.5) + out * randf_range(1.0, 3.0) + Vector3.UP * randf_range(3.0, 5.5),
-			Vector3(0.16, 0.13, 0.26) * randf_range(0.7, 1.4), randf_range(0.8, 1.1), C.DROP, INK if i % 3 else PALE2, 15.0, 0.3, on, _ground(pos) + 0.03)
-	_dust_ring(stuck, _n(6), 0.4, 3.2, Vector2(0.18, 0.26), 0.9)
 
 
 ## Iron dragged over stone (charge_lane.gd): slivers struck off the bite,
