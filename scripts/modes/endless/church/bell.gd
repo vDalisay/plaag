@@ -18,8 +18,6 @@ const RUN_DISTANCE := 12.0
 const RUN_LANE := Vector2(13.0, 2.4)
 const FRONT := 2.5 * BIG # front of the cart bed, before the shafts
 const KNELL_BAND := Vector2(4.35, 2.15)
-const TEAM_STAND_IN := {"pull_brace": "pull1", "pull_heave0": "pull0", "pull_heave1": "pull2",
-	"pull_run0": "pull1", "pull_run1": "pull3", "pull_spent": "pull1"}
 const REACH := 25.0
 const SPEED := 10.5
 const THICK := 0.95
@@ -77,6 +75,7 @@ var rings: Array[Ring] = []
 var gaps: Array = []
 var counter: Array = []
 var swing := 0.0                # angle of the bell
+var _out_side := 1.0            # the side of the cart the ringer is drawn out at (drawn only)
 var rolled := 0.0
 var preview: Light.Patch
 var preview2: Light.Patch
@@ -715,14 +714,14 @@ func ringer_now() -> Array:
 	if bearing() == "ward":
 		return ["ringer_wait%d" % frame(clock, 2.0, 2), 0.0, one, one]
 	if bearing() == "exhausted":
-		return ["ringer_down" if frame(clock, 1.5, 2) else "ringer_drop", 0.0, one, one]
+		# Down on the boards, blown, his back heaving (the held haul now leans back off the rope).
+		return ["ringer_drop", 0.0, Vector3(1.02, 0.98, 1.02) if frame(clock, 1.5, 2) else one, one]
 	match state:
 		RUNNING:
 			return ["ringer_down", 0.0, one, one]
 		KNELL:
-			var t := 1.0 - left / (HEAVE / haste())
-			var tell := BellMeshes.tell(t, clock, 2.4)
-			return ["ringer_over" if t < 0.6 else "ringer_over_hold", 0.0, tell[2], one]
+			var knell: Array = BellMeshes.knell(1.0 - left / (HEAVE / haste()), clock)
+			return [knell[0], 0.0, knell[1], one]
 		WINDING:
 			var tell: Array = BellMeshes.tell(1.0 - left / (WIND / haste()), clock)
 			return [tell[1], 0.0, tell[2], one]
@@ -774,8 +773,7 @@ func draw() -> void:
 			"pull" when bearing() != "" and not over:
 				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
 			"pull":
-				var key := pull_now(s)
-				put(s, TEAM_STAND_IN.get(key, key))
+				put(s, pull_now(s))
 			"censer":
 				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 and clock >= s.swung else "censer%d" % frame(clock + s.post.x, 5.0))
 			"pike":
@@ -799,17 +797,28 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float, how: Array) -> void:
 		var t := 1.0 - clampf(left / CLIMB, 0.0, 1.0)
 		if t < 0.35:
 			put(s, "pull%d" % frame(clock, 8.0))
+			cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
 		else:
-			cast.place("ring3", xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + Vector3(0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t))))
-		cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
+			# Hand over hand up the rope, drawn as the ringer he is becoming.
+			var climb := "ringer_hang%d" % frame(clock, 4.0, 2)
+			var him := xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER), RINGER_AT + Vector3(0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t)))
+			cast.place(climb, him)
+			cast.bar("rope", rope_top, him * BellMeshes.grip(climb), 0.10)
 		return
 	if over:
 		return
 	var key: String = BellMeshes.STAND_IN.get(how[0], how[0])
 	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), float(how[1]), 0)
 	var squash: Vector3 = how[2] if not UiKit.reduce_motion() else Vector3.ONE
+	# Out at the rail on the page's side of the bell while he hauls a tell, not hidden behind it;
+	# at his post (where he is bitten) otherwise. The side is chosen while he is at his post.
+	var out := Transform3D.IDENTITY
+	if bearing() == "" and state in [WINDING, KNELL, HANGING, GREAT]:
+		out = BellMeshes.out_at(key, _out_side)
+	if out == Transform3D.IDENTITY:
+		_out_side = 1.0 if xf.basis.x.z >= 0.0 else -1.0
 	# Drawn larger than the Church's people, so that he is found on the cart.
-	var him_xf := xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER) * Basis.from_scale(squash), RINGER_AT + hang)
+	var him_xf := xf * Transform3D(Basis.IDENTITY, RINGER_AT + hang) * out * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER) * Basis.from_scale(squash), Vector3.ZERO)
 	cast.place(key, him_xf, s.infection.flashing(Run.now_ms()))
 	cast.bar("rope", rope_top, him_xf * BellMeshes.grip(key), 0.10)
 

@@ -18,42 +18,104 @@ const BIGGER := 1.35
 ## The bell as it tolls: struck (squashed), then ringing (shuddering).
 const STRUCK := Vector3(1.14, 0.88, 1.14)
 const RINGING := [Vector3(1.05, 0.96, 1.05), Vector3(0.97, 1.03, 0.97)]
-## Keys asked by the new attacks (church.md) before their own are cut.
-const STAND_IN := {"ringer_over": "ringer_reach", "ringer_over_hold": "ringer_down"}
+## Keys asked before their own are cut are drawn on these. Every key the attacks ask is cut now.
+const STAND_IN := {}
+## Where he stands on the bed while he hauls a tell and is thrown down by the toll, from his post
+## (cart units, +X the cart's left): out at the rail beside the bell on the side the page is seen
+## from, turned to face the bell and leaning back off it on the rope, so that he is not hidden
+## behind it (church.md, the owner's eye). OUT: the drawings he is drawn there in.
+const OUT_AT := Vector3(1.62, 0.0, 0.40)
+## How far out he is in each (he walks out as he reaches, and is thrown back in by the toll).
+const OUT := {"ringer_reach": 0.6, "ringer_haul": 0.85, "ringer_down": 1.0, "ringer_drop": 0.45, "ringer_over": 0.75, "ringer_over_heave": 1.0, "ringer_over_hold": 1.0}
+## Turned to the rope from out there (he faces across the bed, his back to the street).
+const OUT_TURN := -1.43
 
 const RINGER := {"hood": "cone", "tall": 1.45, "prop": "rope"}
 const POSES := {
 	# On the cart as it rolls: the rope in both fists, swaying with it.
 	"ringer_wait0": {"left": Vector3(-0.16, 0.62, 0.16), "right": Vector3(0.16, 0.70, 0.16), "lean": -0.10, "bob": 0.10, "bend": Vector3(0.10, 0.0, -0.10)},
 	"ringer_wait1": {"left": Vector3(-0.16, 0.40, 0.24), "right": Vector3(0.16, 0.48, 0.24), "lean": 0.10, "bend": Vector3(-0.08, 0.0, 0.0)},
-	# The toll's tell: up on his toes, both fists high up the rope; hauling it down; down at full
-	# haul on his knees, his hood bent over, held shaking.
+	# The toll's tell: up on his toes, both fists high up the rope; hauling it down; then held at
+	# full haul, his knees given and his weight thrown back off the rail, shaking.
 	"ringer_reach": {"left": Vector3(-0.10, 0.98, 0.08), "right": Vector3(0.10, 1.05, 0.08), "lean": -0.24, "bob": 0.24, "step": 0.5, "bend": Vector3(0.0, 0.05, -0.28)},
 	"ringer_haul": {"left": Vector3(-0.14, 0.22, 0.38), "right": Vector3(0.14, 0.32, 0.38), "lean": 0.38, "bob": -0.04, "kneel": 0.22, "bend": Vector3(0.0, -0.10, 0.30)},
-	"ringer_down": {"left": Vector3(-0.16, -0.18, 0.38), "right": Vector3(0.16, -0.04, 0.38), "lean": 0.80, "kneel": 0.75, "bend": Vector3(0.0, -0.26, 0.50)},
+	"ringer_down": {"left": Vector3(-0.12, 0.36, 0.48), "right": Vector3(0.12, 0.46, 0.48), "lean": -0.58, "kneel": 0.30, "bob": -0.04, "step": 0.9, "side": 0.10, "bend": Vector3(0.0, -0.02, -0.42)},
 	# Tolled: thrown down to the boards with it, the cone flat out before him.
 	"ringer_drop": {"left": Vector3(-0.20, -0.42, 0.42), "right": Vector3(0.20, -0.32, 0.42), "lean": 0.98, "kneel": 1.0, "bob": -0.06, "bend": Vector3(0.10, -0.32, 0.58)},
 	# And up off his feet on the rope as it swings back: hanging by both fists, kicking.
 	"ringer_hang0": {"left": Vector3(-0.12, 0.98, 0.04), "right": Vector3(0.12, 1.02, 0.04), "lean": -0.30, "step": 0.7, "side": 0.16, "bend": Vector3(0.22, -0.10, -0.36)},
 	"ringer_hang1": {"left": Vector3(-0.12, 1.00, 0.06), "right": Vector3(0.12, 0.96, 0.06), "lean": -0.22, "step": -0.7, "side": -0.16, "bend": Vector3(-0.22, -0.10, -0.30)},
+	# The Knell: stretched up the rope as far as he reaches, on his toes; heaving it down with his
+	# knees given and his weight thrown back; then hanging off it all but sitting on the air, the
+	# bell held over the top of its beam, shaking.
+	"ringer_over": {"left": Vector3(-0.08, 1.14, -0.04), "right": Vector3(0.10, 1.20, -0.02), "lean": -0.34, "bob": 0.30, "step": 0.8, "side": 0.08, "bend": Vector3(0.0, 0.08, -0.40)},
+	"ringer_over_heave": {"left": Vector3(-0.12, 0.62, 0.40), "right": Vector3(0.12, 0.70, 0.40), "lean": -0.66, "kneel": 0.34, "bob": -0.04, "step": 0.9, "bend": Vector3(0.0, -0.04, -0.46)},
+	"ringer_over_hold": {"left": Vector3(-0.12, 0.66, 0.62), "right": Vector3(0.12, 0.74, 0.62), "lean": -0.96, "kneel": 0.62, "bob": -0.12, "step": 1.0, "wide": 1.06, "bend": Vector3(0.0, -0.06, -0.52)},
+}
+
+## The cart's team, on the ropes to its shafts (people.gd's `pull%d` beside them), the cone hood
+## of the Church's penitents. +Z is the cart's way, which they face.
+const TEAM_BASE := {"hood": "cone"}
+const TEAM := {
+	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
+	# along the ground, one leg and then the other driving.
+	"pull_brace": {"lean": 0.96, "kneel": 0.52, "bob": -0.20, "step": 0.6, "wide": 1.06, "left": Vector3(-0.08, -0.26, 0.26), "right": Vector3(0.10, -0.20, 0.28), "prop": "rope", "bend": Vector3(0.0, -0.24, 0.52)},
+	"pull_heave0": {"lean": 1.34, "kneel": 0.30, "bob": -0.30, "step": 1.0, "side": 0.06, "wide": 1.08, "left": Vector3(-0.06, -0.06, 0.16), "right": Vector3(0.10, 0.0, 0.20), "prop": "rope", "bend": Vector3(0.06, -0.30, 0.62)},
+	"pull_heave1": {"lean": 1.28, "kneel": 0.34, "bob": -0.32, "step": -1.0, "side": -0.06, "wide": 1.08, "left": Vector3(-0.10, 0.0, 0.18), "right": Vector3(0.06, -0.06, 0.16), "prop": "rope", "bend": Vector3(-0.06, -0.30, 0.62)},
+	# Running with it: long strides, the rope over the shoulder in one fist, the other arm thrown back.
+	"pull_run0": {"lean": 0.74, "bob": 0.08, "step": 1.0, "side": 0.08, "wide": 1.04, "left": Vector3(-0.04, 0.10, 0.22), "right": Vector3(0.18, -0.34, -0.46), "bend": Vector3(0.08, -0.12, 0.44)},
+	"pull_run1": {"lean": 0.70, "bob": 0.0, "step": -1.0, "side": -0.08, "wide": 1.04, "left": Vector3(-0.20, -0.34, -0.44), "right": Vector3(0.04, 0.12, 0.22), "bend": Vector3(-0.08, -0.12, 0.44)},
+	# Blown: down on their knees, hands on their thighs, the hood hanging, the rope let go.
+	"pull_spent": {"lean": 0.92, "kneel": 1.0, "bob": -0.04, "side": 0.08, "left": Vector3(0.18, -0.60, 0.40), "right": Vector3(-0.16, -0.56, 0.36), "bend": Vector3(0.14, -0.42, 0.62)},
 }
 
 
 static func pose(key: String) -> Dictionary:
+	if key in TEAM:
+		var t := TEAM_BASE.duplicate()
+		t.merge(TEAM[key], true)
+		return t
 	var p := RINGER.duplicate()
 	p.merge(POSES.get(STAND_IN.get(key, key), POSES["ringer_wait0"]), true)
 	return p
 
 
+static func keys() -> Array:
+	return POSES.keys() + TEAM.keys()
+
+
 static func list() -> Dictionary:
 	var sets := {}
-	for key: String in POSES:
+	for key: String in keys():
 		sets[key] = People.person(pose(key))
 	return sets
 
 
 static func slots(key: String, otherwise: int) -> int:
+	if key in TEAM:
+		return 8
 	return 2 if key in POSES else otherwise
+
+
+## The Knell's tell, `t` 0..1 of it: the ringer's drawing and squash. Stretched up the rope as the
+## bell is rocked and starts back (a jolt), heaving it up past level, then hanging off it shaking
+## while it is held over the top. The bell's swing is the toll's, deeper (`tell(t, clock, 2.4)`).
+static func knell(t: float, clock: float) -> Array:
+	var beat := floori(clock * 12.0)
+	if t < 0.22:
+		return ["ringer_over", JOLT if t < 0.05 else ONE]
+	if t < 0.5:
+		return ["ringer_over_heave", JOLT if t < 0.27 else ONE]
+	return ["ringer_over_hold", (JOLT if t < 0.55 else SHAKE if beat % 2 == 0 else ONE)]
+
+
+## Where he is drawn in `key` from his post on the bed (cart units), `side` the side of the cart
+## toward the page (+1 its left): out at the rail and turned to the rope, so far as he is out.
+static func out_at(key: String, side: float) -> Transform3D:
+	var f: float = OUT.get(key, 0.0)
+	if f <= 0.0:
+		return Transform3D.IDENTITY
+	return Transform3D(Basis(Vector3.UP, OUT_TURN * side * f), Vector3(OUT_AT.x * side, OUT_AT.y, OUT_AT.z) * f)
 
 
 ## Between his fists, where the rope is held, from his feet (people.gd's `person`).

@@ -255,6 +255,156 @@ All are cut on the Church's worker thread when the Church is made and uploaded o
 - **The ringer** reads on the cart in his window and when bitten, but crouched in the toll's tell he is behind the bell and its frame: the tell is the bell's.
 - **The bell's swing** goes back toward the team and tolls over the cart's tail, the way the old swing ran.
 
+## Handover (Church lane I, step 4: the six new attacks' own drawings, 2026-12-15)
+
+Every key the six attacks asked for is cut, and no move falls back: the `STAND_IN` tables of
+`inquisitor_meshes.gd`, `bell_meshes.gd` and `reliquary_meshes.gd` are empty, and `bell.gd`'s
+`TEAM_STAND_IN` is gone. The sealed fights draw the new files. Both owner's-eye fixes are in.
+Timing was set by eye in the playground (`--playground-frame`) and filmed with few rats. No
+warning, mark, damage, reach or behaviour timing changed: only what is drawn, and where.
+
+### Commits (`gods-church4`, from gods `82c376d2`)
+
+| Commit | What |
+|---|---|
+| `c2531717` | The Inquisitor's Brand: `inq_drive0/1/_hold`, `inq_driven`, `inq_driven_past` (and `_rise`, `_lean`); a cross with a `foot` stands where it was driven |
+| `961c6670` | The Inquisitor's Sentence: `inq_read0/1/_hold`, `inq_sentence`, `inq_clasp`, and his book (`inq_tome_open/turn/shut`) |
+| `57d79bca` | The held cross kept on the page (`ROOF`): the great cross's hold stays in the framed view |
+| `a2c67aad` | The Bell's Cart Runs: the team's own drawings (`pull_brace`, `pull_heave0/1`, `pull_run0/1`, `pull_spent`) |
+| `32075e5d` | The Bell's Knell (`ringer_over`, `ringer_over_heave`, `ringer_over_hold`), and the ringer out from behind the bell |
+| `9b061812` | The Reliquary's Set Down: `bearer_hoist`, `bearer_drop`, `bearer_up` |
+| `fedce721` | The Reliquary's Saint's Hand: the shrine without its arm (`shrine_cock`, `shrine_fling`) and the saint's throwing arm apart (`shrine_arm_cock`, `shrine_arm_fling`), turned to where it throws |
+| `54214cc2` | The sealed Inquisitor, Bell and Reliquary drawn on the street foes' drawings |
+| `dffcc3bc` | "Church drawings within their budget" measures the book, the team and the arm |
+| `e17a7cbb` | After the film: the cocked relic held by its end (it read as a head) |
+
+Files: the three `*_meshes.gd`, `inquisitor.gd`, `bell.gd`, `reliquary.gd`, the three
+`*_sealed.gd`, `tests/church_cuts.gd`. No shared file was touched.
+
+### What each reads as at contact
+- **Brand.** Tell (1.4 s): the cross stood up before him and gathered low (a jolt), hoisted to
+  his chin, then heaved over the steeple foot first and held shaking. On the tick it lights,
+  `inq_driven`: its foot rammed into the street before his boots, him lunging over it with his
+  knees given and a hit squash. The cross stands where it was driven and is drawn 1.6 times
+  there (a planted cross is not trimmed by the roof), so it jumps from the hoist's size as it
+  goes in. Then down on one knee past it, up, and leaning his weight on it until he walks.
+- **Sentence.** Tell (1.4 s): the book opened on his left hand (a jolt), a leaf turned with each
+  of the three crosses, then thrust out at the Lead Rat with the cross high, shaking. On the
+  tick the first cross lights, `inq_sentence`: a lunge with the book slammed shut and flung
+  down at the mark and the cross tipped forward, with a hit squash and a jolt for each other
+  cross. Then the book clasped to his chest.
+- **Cart Runs.** Tell: the team crouched to the ropes with a shoulder in (`pull_brace`), then
+  heaving with their backs flat along the ground, one leg and then the other driving. While it
+  runs they take long strides, the rope over the shoulder and the other arm thrown back. At
+  the stop they are down on their knees, blown, the rope let go.
+- **Knell.** Tell: the ringer stretched up the rope on his toes as the bell is rocked (a jolt),
+  heaving it down with his weight thrown back, then hanging off it all but sitting on the air
+  while the bell is held over its beam, shaking. On the strike the bell swings through and he
+  is thrown down (`ringer_drop`, lane I's).
+- **Saint's Hand.** Tell: the shrine is heaved as for the blaze with the saint's arm bent back
+  over the roof, a thigh bone in its fist bound in the Church's ink. On the tick it throws,
+  `shrine_fling`: the arm thrown out at the street, the hand flung open with the fingers
+  splayed and the wound in the palm. It goes back to the blessing as the shrine is slammed
+  down.
+- **Set Down.** Tell: the bearers up on their toes with their arms locked straight, the shrine
+  heaved higher than for the blaze (`bearer_hoist`). On the tick: the shrine slammed to the
+  street with a hit squash and a bounce, the bearers thrown to their knees with their hands
+  flung off the poles (`bearer_drop`). Then crouched to the poles (`bearer_up`) and braced under
+  it as it comes back to their shoulders.
+
+### The owner's eye
+- **The great cross** stays under the HUD through its hold. In the film its top is at about 150
+  to 190 px of 720. The fix is a roof on every held cross (`ROOF`, 4.6 of his heights above his
+  feet), so the other held crosses are trimmed too; see below.
+- **The ringer** hauls the toll's and the Knell's tells out at the rail, on the side of the cart
+  the page is seen from, turned to the rope (`bell_meshes.gd` `OUT_AT`, `OUT`, `out_at()`).
+  The toll's held haul now leans back off the rope instead of crouching. His cone hood and
+  mantle stand clear of the bell in both tells (`bell_new` frames 62-112 and 398-450). He goes
+  back to his post when the bell is struck, and he hangs there in his bite window.
+
+### Films (seed 43, 8 rats, god mode, framed on each master, 1280x720, 30 fps)
+`builds/anim/pass/<tag>.mp4`, with their `PLAYGROUND` lines in `<tag>.txt`. The contact sheets
+are `builds/pv/<tag>_NN_<move>.jpg`. Frames are deleted.
+- `inquisitor_new` (720 frames). Brand at 61: hoisted at 71, held 79-101, driven at 103.
+  Sentence at 149: the book thrust out at 180, slammed at 191. Great at 230: held 270-295 under
+  the HUD, slammed at 296. Then brand at 411, sentence at 498 and death at 579.
+- `bell_new` (1150 frames). Toll at 61, struck at about 113. Run at 215, off at about 269.
+  Knell at 396, struck at about 451. Then run at 558, knell at 739 and death at 896.
+- `reliquary_new` (720 frames, refilmed after the fist). Hand at 61: cocked 61-85, flung at
+  86. Set down at 127: hoisted 140-168, dropped at about 169. Then hand at 215, set down
+  at 281 and death at 368.
+- The sealed fights, shot rendered every 0.5 s (`--church=<kind>_end --film-every=0.5`, 45 s):
+  `builds/pv/sealed_inquisitor_end.jpg`, `sealed_bell_end.jpg`, `sealed_reliquary_end.jpg`.
+  Each is drawn on the new figures, with no script error.
+
+### Checks (final code, `e17a7cbb`)
+- `-Check run_checks`: `CHECKS_QUICK checks=138 failures=0`.
+- `--endless-check --seed=43`: `ENDLESS_FLOW checks=357 failed=0` (it fights all three sealed foes).
+- `--endless-check --boss-review --seed=43`: `BOSS_REVIEW checks=262 failed=0`. Each new move
+  opens and lands on its own drawing: `brand inq_drive0 -> inq_driven`,
+  `sentence inq_read0 -> inq_sentence`, `knell ringer_over -> ringer_drop`,
+  `run pull_brace -> pull_run0`, `setdown bearer_brace0 -> bearer_drop`,
+  `hand shrine_cock -> shrine_fling`. Lane I's `CHURCH blows` are unchanged, and
+  `CHURCH CUTS PASS over=0`.
+- `--endless-check --church-check --seed=43`: `ENDLESS_CHURCH checks=6 failed=0`.
+- `--endless-check --area=abbey --church-check --seed=43`: `ENDLESS_CHURCH checks=6 failed=0`.
+- Playground, headless, every move, old and new: `PLAYGROUND PASS reason=limit age=120.02` for
+  each of:
+  - Inquisitor: `raise,strike,cast,haul,pull,stagger,brand,sentence,great,walk=2,bite,death`
+  - Bell: `ring,toll,run,knell,great,walk=2,bite,death`
+  - Reliquary: `bearers,blaze,hand,setdown,great,walk=2,bite,death`
+
+### Budgets
+Each drawing is built, prepared and made into its mesh, best of three, headless
+(`church_cuts.gd`):
+
+| Master | Drawings | Most triangles | Worst cut |
+|---|---|---|---|
+| Inquisitor (with the cross and the book) | 53 | 1982 (`inq_book0`) | 6.65 ms (`inq_rise`) |
+| Bell's ringer and team | 17 | 1853 (`ringer_haul`) | 6.32 ms (`ringer_wait0`) |
+| Reliquary (shrines, arms, bearers) | 13 | 2400 (`shrine_strain`) | 9.77 ms (`shrine_strain`) |
+
+All are cut on the Church's worker thread and uploaded before the foe arrives.
+
+Shares in the previewer's flat print, inside the figure, averaged over four yaws:
+- **Inquisitor's new drawings:** black 60-65 %, bone 31-35 %, no grey, enemy ink 2-9 % (the
+  cross's edges; lane I's `inq_lean` is 8.9 %).
+- **The ringer's:** black 46-51 %, enemy ink 15-18 %.
+- **The team's:** black 36-43 %, ink 20-29 %.
+- **Why the ringer and team run high:** that ink is the Church's cone hood and mantle, the same
+  as people.gd's team and lane I's ringer (`ringer_drop` 21.8 %).
+- **The bearers:** black 42-58 %, no ink (lane I's `bearer_brace0` is 46 %).
+- **The shrine with its arm:** black 55 %, ink 8 %.
+
+### For Astra (behaviour; nothing here was changed)
+- **The relic is tossed from above the roof's middle** (`position + turn * (0, 4.65, 0) * BIG`).
+  The flung hand is drawn out toward the throw, about 4 m from there at the shrine's size. To
+  leave from the drawn hand, the toss would start at `Meshes.ROOT` plus the fling's hand,
+  turned by the same aim `draw()` uses toward `_patch.at`. In `reliquary_new` frames 86-87 the
+  relic shows over the roof while the hand is out to the left.
+- **The ringer can be bitten slightly off his drawing.** He is drawn out at the rail only while
+  he cannot be bitten. For the first drawings after a toll (`ringer_drop`, thrown back in) he
+  is still drawn 0.45 of the way out, about 1 m from his post. The bite point
+  (`_out((0, 0, RINGER_AT.z))`) is at the post. If that matters, the bite point can follow
+  `BellMeshes.out_at(key, side)`.
+- **No pose needed a timing change.**
+
+### For the owner's eye
+- **The roof on held crosses.** It trims every held cross whose top would pass 4.6 of his
+  heights, not only the great's. Facing the page, the raise's hold is drawn about 1.0 times
+  instead of 1.7, and the Brand's hoist 1.0-1.14 instead of 1.6. The Brand's cross then jumps
+  to 1.6 as it is driven, which reads as the impact. A roof of 5.0 would let the raise's hold
+  grow only to about 1.2 facing the page. The full 1.7 needs about 6.1, and that reaches the top
+  of the framed view again. The other way is a hold that carries the cross lower.
+- **The ringer's body.** At the rail his cone and mantle read clear of the bell, but his body
+  below the mantle prints into the cart's black. In the toll's film the cone prints grey.
+- **The Sentence's slammed book** is a black slab with a bone cross, on a black sleeve. The slam
+  reads from the lunge, and from the pages going from bone to black, more than from the book.
+- **The cocked fist and bone** read as a club held back at film size, but small. The shrine's
+  side lay in the page's shadow in this film, so they print grey there.
+- **Still open from lane I, not mine:** `great_blow.gd`'s stop on every great blow, and
+  `encounter.gd`'s white death burst.
+
 ---
 
 # Church lane II: the Cherub, the Forsworn and the Archangel

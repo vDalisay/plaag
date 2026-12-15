@@ -27,12 +27,19 @@ func run(cast: Node) -> bool:
 		var s := Knife.Set.new()
 		Inquisitor.cross(s)
 		return s
+	for how: String in ["open", "turn", "shut"]:
+		inquisitor["inq_tome_" + how] = func() -> Variant:
+			var s := Knife.Set.new()
+			Inquisitor.book(s, how)
+			return s
 	_measure("inquisitor", inquisitor, true)
 	var bell := {}
-	for key: String in Bell.POSES:
+	for key: String in Bell.keys():
 		bell[key] = func() -> Variant: return People.person(Bell.pose(key))
 	_measure("bell", bell, true)
-	var reliquary := {"shrine_strain": func() -> Variant: return Works.shrine(0.12), "shrine_burst": func() -> Variant: return Works.shrine(1.5)}
+	var reliquary := {"shrine_strain": func() -> Variant: return Works.shrine(0.12), "shrine_burst": func() -> Variant: return Works.shrine(1.5), "shrine_cock": func() -> Variant: return Reliquary.body(0.0)}
+	for key: String in Reliquary.THROWS:
+		reliquary[key] = func() -> Variant: return Reliquary.throw(key)
 	for key: String in Reliquary.POSES:
 		reliquary[key] = func() -> Variant: return People.person(Reliquary.POSES[key])
 	_measure("reliquary", reliquary, true)
