@@ -1,6 +1,8 @@
 // Endless street actors keep their usual nodes and Infection signals. The hot
 // movement fields are shared with GDScript, including direct writes by Rites.
 #pragma once
+#include <chrono>
+#include <godot_cpp/variant/packed_int64_array.hpp>
 
 #include <unordered_map>
 #include <vector>
@@ -13,6 +15,7 @@
 #include <godot_cpp/variant/rect2.hpp>
 
 #include "street_pose_buffer.h"
+#include "nav_field_ops.h"
 
 namespace godot {
 class StreetWalker : public Node3D {
@@ -82,8 +85,32 @@ class StreetWalk : public RefCounted {
 	const String archer = "archer", elite = "elite", crew = "crew", flagellants = "flagellants";
 	const String sores = "buboes", shout_mark = "shout";
 	const StringName plated = "plated";
+	struct Split {
+		int64_t act_count = 0, act_ns = 0, draw_count = 0, draw_ns = 0, other_ns = 0, total_ns = 0;
+	} split;
 	struct Calls {
+		Split *measure;
 		Callable act, leave, unwall, resolve, stuck, give_way, make_room, draw, draw_held, plate;
+
+		template<class... Args>
+		void invoke(const Callable &fn, const Args &...args) const {
+			if (!measure) {
+				fn.call(args...);
+				return;
+			}
+			const auto start = std::chrono::steady_clock::now();
+			fn.call(args...);
+			const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
+			if (&fn == &act) {
+				++measure->act_count;
+				measure->act_ns += ns;
+			} else if (&fn == &draw || &fn == &draw_held || &fn == &plate) {
+				++measure->draw_count;
+				measure->draw_ns += ns;
+			} else {
+				measure->other_ns += ns;
+			}
+		}
 	};
 	struct Beat {
 		Node3D *lead;
@@ -106,6 +133,7 @@ public:
 	void refresh_cells(const Array &people);
 	static PackedInt32Array street_distances(const PackedByteArray &solid, Vector2i origin, Vector2i size,
 			Vector2i corner, int reach);
+	void set_walls_from_native(const Ref<NavFieldOps> &ops);
 	void set_walls(const PackedByteArray &solid, Rect2 bounds, Vector2i dimensions, double cell);
 	int ground_state(const Vector3 &at) const;
 	bool wall_ahead(const Vector3 &at, const Vector3 &dir, double gap) const;
@@ -114,6 +142,7 @@ public:
 	// Everyone's tick in the given order: the decision of those whose turn it is,
 	// the step, the drawing. `calls` are what GDScript still decides (crowd.gd).
 	// Returns those who are too far behind to be kept.
+	PackedInt64Array last_split() const;
 	Array advance(const Array &snapshot, const Dictionary &tick, const Dictionary &calls);
 	void set_batches(const Dictionary &buffers);
 };

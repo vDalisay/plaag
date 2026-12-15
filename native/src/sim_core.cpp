@@ -151,7 +151,6 @@ SimCore::SimCore() {
 	rng.seed(97);
 	grow(INITIAL_CAP);
 	hash.build_storage(nav.bx, nav.bz, nav.bw, nav.bh);
-	folk_head.assign(hash.head.size(), -1);
 }
 
 void SimCore::grow(int new_cap) {

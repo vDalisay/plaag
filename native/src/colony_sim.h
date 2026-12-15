@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "sim_core.h"
+#include "nav_field_ops.h"
 
 using namespace godot;
 
@@ -50,6 +51,9 @@ private:
 		PackedFloat32Array upload;
 		int room = 0;
 	};
+	// Own the packed storage behind core.nav's read-only views.
+	std::shared_ptr<const NavGridData> field;
+	void install_grid(std::shared_ptr<const NavGridData> grid, float wall_cell, float flow_cell, bool patch);
 	plaag::SimCore core;
 	Batch batches[plaag::BATCHES];
 
@@ -71,7 +75,7 @@ public:
 	// Without them (empty, or nulls) Breed Adults are drawn with the plain Adults.
 	void set_breed_multimeshes(const Array &meshes);
 	void set_nav_grid(const Dictionary &grid);
-	void patch_nav_grid(const Dictionary &grid, const PackedInt32Array &walls, const PackedInt32Array &flow);
+	void set_nav_grid_from_native(const Ref<NavFieldOps> &ops, bool patch);
 	static bool pocket_sealed(const PackedByteArray &solid, const PackedInt32Array &overlay,
 			Vector2i size, Vector2 origin, double cell, Vector2 lead, int min_cells, double min_reach);
 	void set_lead(const Vector3 &position, const Vector3 &velocity, float max_speed, float frenzy_mult);

@@ -171,8 +171,12 @@ func apply(changes: Dictionary) -> void:
 	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), (round_node.bite_chunk() + amount("bite_chunk")) * might, 0.5 + amount("breaker") * 0.6)
 
 func birth(count: int, pos := Vector3.INF) -> void:
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
 	for i in count:
 		colony.spawn_pup(pos if pos.is_finite() else lead.position)
+	if PerfCounters.on:
+		PerfCounters.add(&"birth_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"birth_calls", 1000)
 
 func _bite(target: Node3D, chunk: float) -> void:
 	if arms.cause.is_empty():
@@ -206,6 +210,13 @@ func _queue_area(area: Dictionary) -> void:
 		areas.append(area)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	_payout_now(_kind, _n, pos)
+	if PerfCounters.on:
+		PerfCounters.add(&"payout_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"payout_calls", 1000)
+
+func _payout_now(_kind: String, _n: int, pos: Vector3) -> void:
 	if director.dead_count == last_dead:
 		return
 	var delta_dead := director.dead_count - last_dead
@@ -281,15 +292,11 @@ func _meal(pos: Vector3) -> void:
 	colony.frenzy_left = maxf(colony.frenzy_left, 3 * amount("frenzy"))
 
 func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
-	var reached := false
-	var nearby := arms.borrow_nearby(pos, radius)
-	for p in nearby:
-		if is_instance_valid(p) and p.is_in_group("townsfolk") and p.position.distance_squared_to(pos) <= radius * radius:
-			var infection := arms.infection_of(p)
-			if infection and not infection.is_dead():
-				reached = true
-				infection.catch_plague(rate, power)
-	arms.release_nearby(nearby)
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	var reached: bool = arms.targets.pulse(pos, radius, power, rate)
+	if PerfCounters.on:
+		PerfCounters.add(&"pulse_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"pulse_calls", 1000)
 	return reached
 
 ## The Champion's Sword: a greatsword cut dragged from the Lead Rat down the street

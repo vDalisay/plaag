@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "nav_grid.h"
+#include "target_grid.h"
 #include "trail.h"
 
 namespace plaag {
@@ -412,9 +413,9 @@ struct SimCore {
 	std::vector<int64_t> folk_handle;
 	std::vector<float> folk_x, folk_z;
 	bool index_bites = false;
-	std::vector<int32_t> folk_head; // per hash cell
-	std::vector<int32_t> folk_entry_next, folk_entry_k;
-	std::vector<int32_t> folk_touched;
+	TargetGrid bite_grid;
+	struct Reach { int left, right, top, bottom; };
+	std::vector<Reach> bite_bounds;
 
 	// Corpse snapshot.
 	std::vector<int64_t> corpse_handle;

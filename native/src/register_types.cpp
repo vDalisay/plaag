@@ -8,10 +8,12 @@
 #include <godot_cpp/godot.hpp>
 
 #include "colony_sim.h"
+#include "nav_field_ops.h"
 #include "area_sheet.h"
 #include "effect_slots.h"
 #include "ink_motes.h"
 #include "town_targets.h"
+#include "crowd_infection_sim.h"
 #include "street_copies.h"
 #include "street_walk.h"
 #include "street_pose_buffer.h"
@@ -23,11 +25,13 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 		return;
 	}
 	GDREGISTER_CLASS(WindowCut);
+	GDREGISTER_CLASS(NavFieldOps);
 	GDREGISTER_CLASS(ColonySim);
 	GDREGISTER_CLASS(AreaSheet);
 	GDREGISTER_CLASS(EffectSlots);
 	GDREGISTER_CLASS(InkMotes);
 	GDREGISTER_CLASS(TownTargets);
+	GDREGISTER_CLASS(CrowdInfectionSim);
 	GDREGISTER_CLASS(StreetCopies);
 	GDREGISTER_CLASS(StreetWalker);
 	GDREGISTER_CLASS(StreetWalk);
