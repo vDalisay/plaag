@@ -1,0 +1,154 @@
+# Harbour lane notes: the Quarantine Master and the Net-Caster
+
+The Opus lane of the boss animation pass (`boss_pass_brief.md`) for the Harbour. The rule
+is "A boss's attack" in `docs/guidance/woodcut-animation.md`. The worked examples are
+`town.md` and `elites.md`.
+
+## The playground
+
+Commit `64d74fbf` (and `526ee966` for framing) makes both bosses filmable on their own ground:
+
+- `--area=harbour` stands the playground on a row of the Harbour's quays (`playground.gd` GROUNDS, two lines in `round.gd configure_town`): water, its walls, the moored lighter, fisher and rowing boat, and no buildings.
+- `pen` and `boat` for the Quarantine Master, `net` for the Net-Caster (`playground_move` in each script).
+- `ward=<seconds>` holds a forced Ward that long before breaking it, so the Ward's cast can be filmed.
+- `--playground-frame[=<metres>]` holds the view halfway between the Lead Rat and the hunter's middle.
+
+Both kinds already had a Barrage (`barrage.gd TURNS`), so `barrage` works for both. Their Journeymen spawn in the playground (`kind:journeyman`) but never in the game: `vigilance_director.gd JOURNEYMAN_KINDS` holds the Town's four only. They have no `*_journeyman_meshes.gd` and wear their master's drawings at 0.8.
+
+## Telegraphs, measured from the code (before)
+
+| Boss | Attack | Warning | Mark | Damage | Then |
+|---|---|---|---|---|---|
+| Master | Pen (`mark_pen`) | 1.35 s | a lane per chain side, a circle r 3.8, flags limp then raised at 45 % | none: a 0.6 s stun inside the chain | `recover` 1.55 s, open |
+| Master | Boat (`mark_boat`) | 1.35 s (brand thrown at 0.35) | a lane down the deck, a circle r ≥ 2.2 | fire: 1.0 per 0.85 s on the deck after 0.65 s; rats a wound per 0.65 s; 7.5 s | `recover` 1.45 s, open |
+| Master | Barrage (posts) | 1.6 s | six circles r 1.75 in a line, 3.2 m apart, one gap | 1.0 | `recover` 1.65 s |
+| Master | Ward pens / Ward boats | 1.05 s / 1.35 s | as above | none / fire | runs during the Ward |
+| Net-Caster | Net (`cast_mark`) | 1.15 s (net thrown at 0.35) | a ring r 2.6 and a haul lane to the water | 1.0 under it | `cast_throw` 0.35 s, `haul` 2.1 s if it caught, `recover` 1.35 s (or `recover` 1.25 s if empty) |
+| Net-Caster | Barrage (weights) | 1.3 s, twice, 0.55 s apart | two circles r 2.45 a wave, in pairs | 1.0 | `recover` 1.65 s |
+| Net-Caster | Ward nets | 1.00 s | as the net | 1.0 | a new one every 1.4 s |
+
+Floors for new attacks (the brief: at least his shortest warning for that damage, outside a Ward): the Master's damaging warnings are 1.35 s (boat) and 1.6 s (barrage), so **1.35 s at 1.0 damage**; the Net-Caster's are 1.15 s and 1.3 s, so **1.15 s at 1.0 damage**. Neither deals more than 1.0 a blow.
+
+## Pass sheet
+
+### The Quarantine Master
+
+**Pen (`mark_pen`, 1.35 s, and the Barrage's 1.6 s, which uses the same drawing).**
+- Gather: `gather` for 0.27 s. Fine.
+- Hold and its boil: `raise0`/`raise1` alternate every two drawings for 0.7 s; the same height all through. **Lacks growth.**
+- How the threat grows: it does not. **Lacks** the staff lifted higher, the flag bigger, step by step.
+- Strike drawing: `thump` from t 0.72, 0.38 s before the chain closes. **The blow lands early**: the staff is down while the mark still runs, and nothing happens when the pen snaps.
+- Overshoot and two returns: **none**; `thump` cuts to `stoop`.
+- Recovery and its cost: `stoop0/1`, winded on the staff, open. Good.
+- The world at the hit: `close_pen` lands (Impact 0.30, `trap_snap`). Good, but off the drawing by 0.38 s.
+- What trails: the flag. Its wave steps, fine.
+- How the marks follow: the chain lanes are where the posts go up. Fine.
+
+**Boat (`mark_boat`, 1.35 s).**
+- Gather: `brand` 0.19 s. Hold: `aloft` 0.28 s, one drawing. **Lacks** a boil and growth; the flame on the brand is the same size throughout.
+- Strike drawing: `hurl` at 0.35, when the brand leaves. Good.
+- Overshoot and two returns: **none**. `after` is held, still, for the last 0.79 s while the brand is in the air.
+- Cost: `recover` (`stoop`) as after a pen. **It reads as the pen's cost, not the throw's**: the action does not say which came first.
+- The world at the hit: the boat bursts alight (Impact 0.37, `torch_impact`). Good.
+
+**Walk.** Four drawings a beat of four; strut, staff planted, knee thrown. Fine.
+**Entrance.** Halt, the order read in a boil. Fine.
+**Recovery.** See the pen.
+**Ward.** `ward0/1`, akimbo, still for the whole Ward, while his ward pens are marked and close 1.05 s in. **Lacks** the blow that closes them.
+**Barrage.** The pen's drawing over 1.6 s, the posts falling at its end. Same faults as the pen.
+**Bitten.** `flinch` only while he walks (`figure.gd`'s list); his recovery is the open window and shows no flinch. A note for the spec.
+**Exhaustion.** `spent0/1`, sat on the stone. Fine; **lacks** the drop onto it.
+**Death.** `fall0` standing reeling, then at once flat (`fall1`). **Lacks** the fall between and its landing.
+
+### The Net-Caster
+
+**Net (`cast_mark`, 1.15 s).**
+- Gather and hold: `measure0/1` alternate for 0.40 s. **Lacks growth** (the brief calls it good; it only lacks the last swing back).
+- Strike drawing: `throw0` at t 0.35, when the net leaves. Good.
+- Overshoot and returns: `throw1`, `payout`. Good.
+- The world at the hit: the net lands as `cast_mark` ends (Impact 0.26, `trap_snap`); he then shows `snap` for 0.35 s.
+- **`snap` is one static drawing** (the brief): the jerk on the rope when the net bites shows nothing moving.
+
+**Haul.** `haul0/1/2` hand over hand. Good.
+**Recovery.** `blown0/1`, hands on his knees. Good.
+**Barrage (`cast_throw` over 1.85 s).** **One static drawing** (`snap`) while two pairs of weights fall. Lacks everything.
+**Ward.** `ward0/1`, the net held up like a wall. Fine.
+**Exhaustion.** `spent0/1`. Fine.
+**Death.** Stagger, knees, face down, the net over him. **Lacks** the landing.
+
+## New attacks (the masters' only; for the Astra lane, then my poses in step 4)
+
+### The Master: "Order!" (the gavel)
+- **He brings his staff of office down on the stone like a gavel, and the quay jumps round him.** Close work: the answer when the swarm and the Lead Rat crowd him (he backs off at 3.8 m today and has nothing to strike with).
+- Tell: the staff taken up in both fists, lifted overhead in three steps, the flag spread wide and growing; the knob grown with it.
+- Strike: the staff's foot on the stone before his toes at the drawing the ring bites; overshoot (bent over it, hat forward), two returns.
+- Marks: a ring round him, r 3.4, filled in from the outside in.
+- Damage 1.0 to the Lead Rat in the ring, followers in it killed as a Barrage circle kills. **Warning 1.45 s** (floor 1.35).
+- Recovery: 1.3 s open, leaning on the staff, shaking his hand.
+- Poses: `gavel0`, `gavel1`, `gavel2` (hold, growing), `gavel_hit`, `gavel_past`, `gavel_back`.
+
+### The Master: "The Cordon" (the chain laid)
+- **He swings his chain of office off his shoulders and lashes it down across the quay in a line.**
+- Tell: the chain lifted off over his head and swung in two growing loops beside him.
+- Strike: the chain laid flat, end to end across the line, at the drawing the lane bites; overshoot and two returns.
+- Marks: a lane 9 m long, 0.9 m wide, across the line from him to the swarm's middle, as a pen side is marked.
+- Damage 1.0 to the Lead Rat in the lane; it leaves no wall. **Warning 1.5 s.**
+- Recovery: 1.4 s open, putting the chain back over his head.
+- Poses: `cordon0`, `cordon1`, `cordon2`, `cordon_hit`, `cordon_past`, `cordon_back`.
+
+### The Net-Caster: "The Bolas" (the weighted rope end)
+- **He whirls the leaded end of his haul rope round his head and lets it fly round him in a ring.**
+- Tell: the rope's lead swung overhead in widening circles, three steps.
+- Strike: the rope out at full length, flat round him, at the drawing the ring bites; overshoot, two returns.
+- Marks: a ring round him r 5.0, 1.6 wide (inner 3.4), so standing close is safe.
+- Damage 1.0. **Warning 1.3 s** (floor 1.15).
+- Recovery: 1.2 s open, coiling the rope.
+- Poses: `whirl0`, `whirl1`, `whirl2`, `lash`, `lash_past`, `coil0`, `coil1`.
+
+### The Net-Caster: "The Trawl" (the net dragged home)
+- **He throws the net long down the quay and drags it back to his boots through everything in its way.**
+- Tell: the net set low and wide before him, then leaned back on the rope, growing.
+- Strike: the heave, his weight thrown back, as the drag lane bites; overshoot (on his heels), two returns.
+- Marks: a lane 8 m from him toward the swarm, 2.2 wide; rats in it are dragged to his feet (a net's lure, never drowned).
+- Damage 1.0 to the Lead Rat in the lane. **Warning 1.3 s.**
+- Recovery: 1.4 s open, the net in a heap at his feet.
+- Poses: `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back`, plus `blown0/1`.
+
+## Behaviour spec for the Astra lane
+
+Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see the art table).
+
+1. `quarantine_master.gd`
+   - Done in this lane, as a key read only: `pose_action()` shows the 1.45 s `recover` after a boat as `boat_rest` (he watches his fire); the 1.55 s one after a pen stays `recover` (past the blow, then winded). If either length changes, keep the boat's under 1.5 s or give it its own action name.
+   - Make the brand token fly oversized: `Marks.token(self, "brand", 1.25)` to 2.0.
+   - New attack "Order!": when the Lead Rat is within 3.6 m at a walk turn and none has been in the last 6 s, `enter("gavel", 1.45)`; a Barrage-style circle mark r 3.4 round his feet; at its end `Impact.land(lead, at, 0.34, heading)` and `Vfx` `stomp` 1.4, hit 1.0 inside, kill followers inside; then `enter("gavel_rest", 1.3, true)`. Playground move `gavel`.
+   - New attack "The Cordon": `enter("cordon", 1.5)`; a `Light.LANE` 9 × 0.9 m from 1.2 m in front of him toward the swarm's focus; at its end hit 1.0 and kill followers in the lane, `Vfx` `topple` along it; then `enter("cordon_rest", 1.4, true)`. One in four turns when no boat has rats aboard. Playground move `cordon`.
+   - Add `"mark_pen", "mark_boat", "recover", "boat_rest", "gavel", "cordon", "gavel_rest", "cordon_rest"` handling as written in `drawing()`; they are already in `BLOWS` there.
+2. `net_caster.gd`
+   - Make the net token fly oversized: `net_fly` scale `lerpf(0.45, 1.0, u * u)` to `lerpf(0.7, 1.4, u * u)` for a normal cast.
+   - New attack "The Bolas": `enter("bolas", 1.3)`; a ring mark (inner 3.4, outer 5.0) round him; at its end hit 1.0 in the ring, kill followers in it, `stomp` round it; `enter("bolas_rest", 1.2, true)`. Use it when the Lead Rat is within 6 m. Playground move `bolas`.
+   - New attack "The Trawl": `enter("trawl", 1.3)`; a lane 8 × 2.2 m toward the swarm; at its end hit 1.0 in the lane and lure every follower in it to his feet (as a net holds, then release at once); `enter("trawl_rest", 1.4, true)`. Playground move `trawl`.
+3. `barrage.gd` (Astra's to touch; nothing needed now). The Master's barrage keeps `mark_pen`/`recover`; the Net-Caster's keeps `cast_throw`/`recover`. `drawing()` tells the barrage's `cast_throw` (longer than 1 s) from the landing's (0.35 s) by its length.
+4. `figure.gd` (shared): a bite in the Master's `recover` or the Net-Caster's `haul` shows no flinch today. If wanted, add `"recover"` to the flinch list for these two kinds only.
+5. Checks: the headless playground of every forced move (above), and a check that no telegraph above got shorter.
+
+## Art table
+
+| Key | Boss | State | What it is |
+|---|---|---|---|
+| `raise2`, `raise3`; `raise4`, `raise5` | Master | cut | the pen's hold, second and third steps (each a boiling pair): the staff higher and drawn out (`long` 1.08, 1.16), the knob and the flag bigger (`big` 1.2, 1.4) |
+| `slam` | Master | cut | coming down: hips first, the staff's foot halfway to the stone, the flag left behind |
+| `thump` | Master | recut | the blow: the foot on the stone 2.2 m before him, the staff `long` 1.25 |
+| `drive`, `jar` | Master | cut | past the blow (deeper, the hat pitched forward) and the first return; the foot stays where it struck, as it does in `stoop0/1` now |
+| `brand1`, `aloft1` | Master | cut | the brand catching (`blaze` 1.35), and wound furthest back (`blaze` 1.9); `aloft` is 1.5 now |
+| `follow` | Master | cut | up off the throw, the arm still out after the brand (the return after `after`) |
+| `watch0`, `watch1` | Master | cut | pointing his fire home, chin up: the end of `mark_boat` and all of `boat_rest` |
+| `topple` | Master | cut | halfway over backwards, a foot off the stone, the staff going |
+| `gavel*`, `cordon*` | Master | step 4 | "Order!" and "The Cordon": pre-wired to the pen's blow (`gather` … `raise5`, `slam`, `thump`) and their rests to `recover`'s (`thump`, `drive`, `jar`, `stoop`) |
+| `measure2` | Net-Caster | cut | the net swung furthest back before the throw |
+| `snap0`, `snap1` | Net-Caster | cut | the jerk on the rope as the net bites, and back on his heels after it (with `snap`, the return) |
+| `swing0`, `swing1`, `swing2`, `slam` | Net-Caster | cut | the Barrage: the net whirled overhead, growing, and brought down as each pair of weights lands |
+| `whirl0-2`, `lash`, `lash_past`, `coil0`, `coil1` | Net-Caster | step 4 | "The Bolas"; pre-wired to `swing0-2`, `slam`, `snap1`, `blown0/1` |
+| `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back` | Net-Caster | step 4 | "The Trawl"; pre-wired to `measure0`, `measure1`, `haul2`, `snap1`, `haul1` |
+
+Old timetable rows that change: the Master's `mark_pen` (thump moved to its last drawing), `mark_boat` (hold, overshoot, returns), `recover` (overshoot and return first), `ward` (the gavel that closes his ward pens), `exhausted` (the drop), `death` (the topple); the Net-Caster's `cast_mark` (the third swing back), `cast_throw` (snap in three drawings; the Barrage's whirl), `death` (the landing).

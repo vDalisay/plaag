@@ -122,6 +122,12 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.45, true)
 
 
+## The drawings tell his two recoveries apart (quarantine_master_meshes.gd): after a
+## boat (the shorter) he watches his fire; after a pen he is winded on his staff.
+func pose_action() -> String:
+	return "boat_rest" if action == "recover" and duration < 1.5 else super()
+
+
 ## Dev (playground.gd): `pen` marks a pen where his turn would; `boat` sets the
 ## nearest moored deck alight, rats aboard or not (on the Harbour's ground).
 func playground_move(move_name: String) -> bool:
