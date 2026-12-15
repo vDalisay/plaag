@@ -885,10 +885,8 @@ func _set_task_open(s: Soul, open_now: bool) -> void:
 			s.add_to_group("townsfolk")
 		if not s.is_in_group("raid_quarry"):
 			s.add_to_group("raid_quarry")
-		if s.infection.value > 0.0 and not s.is_in_group("bitten_townsfolk"):
-			s.add_to_group("bitten_townsfolk")
 	else:
-		for grp: String in ["townsfolk", "raid_quarry", "bitten_townsfolk"]:
+		for grp: String in ["townsfolk", "raid_quarry"]:
 			if s.is_in_group(grp):
 				s.remove_from_group(grp)
 

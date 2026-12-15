@@ -37,10 +37,9 @@ const TEMPER := {
 	"hen": [3.2, 0.50, 2.6, 0.42, 0.66, 0.5],
 	"rooster": [5.6, 0.55, 4.4, 0.5, 0.9, 0.75],
 }
-## A blow throws it this fast (m/s), and the larger ones wear a small bar.
+## A blow throws it this fast (m/s).
 const KNOCK := {"pigeon": 5.0, "chick": 6.0, "hen": 4.6, "rooster": 3.4, "rat": 4.2, "cat": 3.4, "dog": 2.2, "pig": 1.3}
-const BARS := {"rooster": Vector2(26, 4), "cat": Vector2(26, 4), "dog": Vector2(32, 4), "pig": Vector2(36, 4)}
-const BAR_TIME := 4.0
+const LARGE := ["rooster", "cat", "dog", "pig"]
 const HURT := 0.25              # three drawings: struck, sprung back, reeling
 const NICK_GAP := 0.28
 const ROOSTER := 0.68           # of the hens' flocks have one
@@ -166,7 +165,6 @@ class Creature extends Node3D:
 	var threat := Vector3.INF   # where the nearest rat is, if one is near
 	var hurt := 0.0
 	var nick := 0.0
-	var bar := 0.0
 	var peck := 0.0
 	var knock := Vector3.ZERO
 	var aloft := 0.0            # a pigeon's: how long it has flown, or been back down
@@ -215,7 +213,6 @@ var kinds_eaten := {}
 var _idle: Array[Creature] = []
 var _meals: Array[Meal] = []
 var _carcasses: Array[Dictionary] = []
-var _last_bars: Array[Array] = []
 var _clock := 0.0
 var _drawn_at := 0.0
 var _direct := 0.0
@@ -409,7 +406,6 @@ func _put(kind: String, at: Vector3, spread: float) -> Creature:
 	c.threat = Vector3.INF
 	c.hurt = 0.0
 	c.nick = 0.0
-	c.bar = 0.0
 	c.peck = 0.0
 	c.aloft = 1.0
 	c.bank = 0.0
@@ -465,20 +461,6 @@ func adopt(cat: Node3D) -> void:
 	cat.queue_free()
 
 
-## [over its head, 0..1 bitten, size] for the larger ones, while they are fought.
-func bars() -> Array:
-	var now := Run.now_ms()
-	var out := []
-	for i in range(_last_bars.size() - 1, -1, -1):
-		if _last_bars[i][3] > now:
-			out.append(_last_bars[i])
-		else:
-			_last_bars.remove_at(i)
-	for c in creatures:
-		if (c.bar > 0.0 or c.infection.struck_until > now) and BARS.has(c.kind):
-			out.append([c.position + Vector3.UP * (1.9 if c.kind != "pig" else 1.7) * c.size, c.infection.value * 0.01, BARS[c.kind], c.infection.struck_until])
-	return out
-
 # ------------------------------------------------------------------ what they do
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or scene == null:
@@ -521,7 +503,6 @@ func _step(c: Creature, delta: float) -> void:
 	c.gap -= delta
 	c.hurt = maxf(0.0, c.hurt - delta)
 	c.nick -= delta
-	c.bar = maxf(0.0, c.bar - delta)
 	c.peck = maxf(0.0, c.peck - delta)
 	if c.state != FLY and gap > _forget:
 		_leave(c)
@@ -1031,8 +1012,6 @@ func _pounce_on(c: Creature) -> void:
 
 ## Struck: a red block, squashed, thrown back; a nick and what flies off it.
 func _bitten(chunk: float, c: Creature) -> void:
-	if c.state != AWAY and chunk > 0.0:
-		c.bar = BAR_TIME
 	if c.state == AWAY or chunk < 0.5 or c.hurt > HURT * 0.5:
 		return
 	c.hurt = HURT
@@ -1045,7 +1024,7 @@ func _bitten(chunk: float, c: Creature) -> void:
 		return
 	c.nick = NICK_GAP
 	var middle := c.position + Vector3.UP * 0.5 * c.size
-	InkEffects.play(get_tree(), &"bitten", middle, Vector3.ZERO, 0.6 + 0.6 * float(BARS.has(c.kind)))
+	InkEffects.play(get_tree(), &"bitten", middle, Vector3.ZERO, 0.6 + 0.6 * float(LARGE.has(c.kind)))
 	if figures:
 		if c.kind in ["pigeon", "hen", "chick", "rooster"]:
 			figures.puff(c.position, 3)
@@ -1090,11 +1069,7 @@ func _fall(c: Creature) -> void:
 	var away := at - lead.position
 	away.y = 0.0
 	away = away.normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
-	var large: bool = BARS.has(c.kind)
-	if large and figures and c.infection.struck_until > Run.now_ms():
-		# The creature can return to the pool before the HUD draws the blow.
-		var head := at + Vector3.UP * (1.7 if c.kind == "pig" else 1.9) * c.size
-		_last_bars.append([head, 1.0, BARS[c.kind], c.infection.struck_until])
+	var large: bool = LARGE.has(c.kind)
 	InkEffects.play(get_tree(), &"fell", at, Vector3.ZERO)
 	InkEffects.play(get_tree(), &"rat_splat", at, Vector3.ZERO, 0.6 + 0.6 * float(large))
 	if figures:

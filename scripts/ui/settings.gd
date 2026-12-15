@@ -26,7 +26,7 @@ const STICK_DEADZONE := 0.35
 ## 0..1, scales every camera shake. 0 = off.
 var screen_shake := 1.0
 var cursor_speed := 1.0
-## Floating Bite numbers over townsfolk.
+## Damage numbers show Infection from every source in the street.
 var damage_numbers := true
 ## Shorter, smaller UI animations: no punch scales, no shakes, no flying icons
 ## (they jump straight to the counter), fades kept.

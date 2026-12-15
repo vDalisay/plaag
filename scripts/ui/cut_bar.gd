@@ -1,6 +1,6 @@
 extends RefCounted
-## The enemy's bars as the block cuts them (world_overlay.gd over heads, hud_marks.gd
-## for a boss): a black strip whose ends are cut on the slant, a splinter standing off
+## The enemy's bars as the block cuts them (world_overlay.gd for Journeymen and siege
+## engines, hud_marks.gd for a boss): a black strip whose ends are cut on the slant, a splinter standing off
 ## the far one, printed over its own shape in bone set a little up and along, so the
 ## light lies on its top and far end and never round the whole; the fill in the
 ## enemy's ink with its edge cut on the slant; nicks cut up into it from below. A few
