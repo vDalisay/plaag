@@ -13,7 +13,7 @@ const LINEN := Knife.LINEN
 const TRIM := Knife.TRIM
 const RIM := 0.10
 ## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"gather": false, "raise0": false, "raise1": false, "sweep": false, "past": false, "fling": false}
+const AIMED := {"gather": false, "raise0": false, "raise1": false, "sweep": false, "past": false, "fling": false, "pitch": false, "pitch_past": false}
 const SHOWN := ["walk0", "raise1", "sweep", "walk2", "spent0", "ward1", "cough0", "fling"]
 ## Timed from their own start (figure.gd), so the fire is laid on the drawing the line catches;
 ## the Ward's lines (field_burner.gd pose_action), his Barrage (barrage.gd TURNS) and the new
@@ -55,13 +55,29 @@ const POSES := {
 	"past": {"bend": [36, 48, 52, 38], "twist": 46, "sink": 0.34, "rf": Vector3(-0.48, 0.40, -0.75), "lf": Vector3(0.46, 0.20, 0.95), "right": Vector3(1.35, 0.95, 2.20), "torch": Vector3(0.9, 0.05, 0.1), "fire": 1.6, "wind": Vector3(1.2, 0.2, 0.6), "left": Vector3(1.35, 2.00, -0.30), "open": 0.8, "brim": 22, "chin": 16, "look": 14},
 	"back": {"bend": [16, 24, 28, 16], "twist": 12, "sink": 0.10, "rf": Vector3(-0.40, 0.20, -0.20), "lf": Vector3(0.40, 0.20, 0.40), "right": Vector3(-0.30, 1.75, 1.60), "torch": Vector3(0.4, 0.6, 0.4), "fire": 1.15, "wind": Vector3(0.8, 0.4, -0.4), "left": Vector3(1.05, 2.20, 0.70), "fork": Vector3(0.05, 1.0, 0.05), "brim": 6, "chin": 10, "look": 4},
 	# The cost: bent over the planted fork, coughing in his own smoke, the torch hung low.
-	"cough0": {"bend": [30, 44, 52, 46], "sink": 0.22, "rf": Vector3(-0.38, 0.20, 0.30), "lf": Vector3(0.38, 0.20, -0.10), "right": Vector3(-0.95, 1.05, 1.10), "torch": Vector3(-0.3, -0.2, 0.9), "fire": 0.6, "wind": Vector3(0.4, 0.6, -0.2), "left": Vector3(0.70, 2.05, 1.55), "fork": Vector3(0.0, 1.0, 0.15), "brim": -6, "chin": 2, "roll": 22},
-	"cough1": {"bend": [36, 52, 60, 54], "sink": 0.28, "rf": Vector3(-0.38, 0.20, 0.30), "lf": Vector3(0.38, 0.20, -0.10), "right": Vector3(-0.92, 0.90, 1.20), "torch": Vector3(-0.3, -0.25, 0.9), "fire": 0.5, "wind": Vector3(0.3, 0.6, -0.2), "left": Vector3(0.68, 1.95, 1.60), "fork": Vector3(0.0, 1.0, 0.15), "brim": -10, "chin": -4, "roll": -14},
+	# The cough: doubled over the fork, the hat knocked off his head by it and hanging down his
+	# back on its cord, so that from over him the stooped man shows, straw out of his crown and
+	# his smoke coughed out to the side (the owner's eye: it read as a rocking hat).
+	"cough0": {"bend": [30, 44, 52, 46], "sink": 0.22, "rf": Vector3(-0.38, 0.20, 0.30), "lf": Vector3(0.38, 0.20, -0.10), "right": Vector3(-0.95, 1.05, 1.10), "torch": Vector3(-0.3, -0.2, 0.9), "fire": 0.6, "wind": Vector3(0.4, 0.6, -0.2), "left": Vector3(0.70, 2.05, 1.55), "fork": Vector3(0.0, 1.0, 0.15), "brim": -6, "chin": 2, "roll": 22, "slide": Vector3(0.0, -0.55, -0.75), "tip": -75, "cough": 0.0},
+	"cough1": {"bend": [36, 52, 60, 54], "sink": 0.28, "rf": Vector3(-0.38, 0.20, 0.30), "lf": Vector3(0.38, 0.20, -0.10), "right": Vector3(-0.92, 0.90, 1.20), "torch": Vector3(-0.3, -0.25, 0.9), "fire": 0.5, "wind": Vector3(0.3, 0.6, -0.2), "left": Vector3(0.68, 1.95, 1.60), "fork": Vector3(0.0, 1.0, 0.15), "brim": -10, "chin": -4, "roll": -14, "slide": Vector3(0.15, -0.65, -0.70), "tip": -85, "cough": 1.0},
 	# The Barrage: the torch thrust straight up and the brands flung off it into the wind; then
 	# held high, watching them fall.
 	"fling": {"bend": [-16, -22, -20, -14], "twist": -8, "bob": 0.14, "rf": Vector3(-0.46, 0.30, 0.10), "lf": Vector3(0.44, 0.22, -0.05), "right": Vector3(-0.55, 5.35, 0.45), "torch": Vector3(0.0, 1.0, 0.15), "fire": 1.3, "wind": Vector3(0.5, 1.2, 0.2), "left": Vector3(1.35, 3.30, 0.90), "open": 1.0, "brim": 24, "chin": 30, "sparks": Vector3(0.3, 1.0, 0.2)},
 	"watch0": {"bend": [-6, -10, -10, -12], "twist": -10, "rf": Vector3(-0.42, 0.20, 0.20), "lf": Vector3(0.42, 0.20, -0.10), "right": Vector3(-1.05, 4.55, 0.35), "torch": Vector3(-0.15, 1.0, 0.0), "fire": 1.2, "wind": Vector3(1.2, 0.3, -0.4), "left": Vector3(1.00, 2.40, 0.80), "fork": Vector3(0.05, 1.0, 0.05), "brim": 14, "chin": 26},
 	"watch1": {"bend": [-8, -12, -12, -14], "twist": -14, "bob": 0.05, "rf": Vector3(-0.42, 0.20, 0.20), "lf": Vector3(0.42, 0.20, -0.10), "right": Vector3(-1.00, 4.65, 0.30), "torch": Vector3(-0.2, 1.0, 0.05), "fire": 1.35, "wind": Vector3(1.4, 0.4, -0.3), "left": Vector3(1.00, 2.45, 0.80), "fork": Vector3(0.05, 1.0, 0.05), "brim": 18, "chin": 30},
+	# Pitch the Sheaf: stooped, a sheaf speared on the tines off the stubble and his torch put
+	# to it; the fork swung back low to his left, the sheaf 1.6 times and burning; then up and
+	# out over his brim on his toes, 2.0 and blazing, held shaking (two drawings boil).
+	"sheaf0": {"bend": [26, 36, 40, 24], "twist": 12, "sink": 0.28, "rf": Vector3(-0.46, 0.20, -0.25), "lf": Vector3(0.44, 0.20, 0.60), "right": Vector3(-0.15, 1.55, 1.75), "torch": Vector3(0.65, -0.25, 0.7), "fire": 1.0, "wind": Vector3(0.2, 0.7, -0.2), "left": Vector3(0.95, 1.50, 1.30), "fork": Vector3(0.12, -0.30, 1.0), "sheaf": 1.2, "sfire": 0.6, "brim": 0, "chin": 8, "look": -8},
+	"sheaf1": {"bend": [6, 10, 12, 6], "twist": 44, "sink": 0.16, "rf": Vector3(-0.46, 0.20, 0.60), "lf": Vector3(0.46, 0.20, -0.40), "right": Vector3(-1.55, 2.55, 1.10), "torch": Vector3(-0.45, 0.8, 0.5), "fire": 1.2, "wind": Vector3(0.4, 0.4, -0.6), "left": Vector3(1.55, 1.30, -0.70), "fork": Vector3(0.45, 0.30, -1.0), "sheaf": 1.6, "sfire": 1.3, "swind": Vector3(0.6, 0.5, 0.4), "brim": 6, "chin": 14, "look": -34},
+	"sheaf2": {"bend": [-12, -16, -14, -6], "twist": 34, "bob": 0.12, "rf": Vector3(-0.48, 0.34, 0.65), "lf": Vector3(0.46, 0.30, -0.45), "right": Vector3(-1.85, 2.35, 1.45), "torch": Vector3(-0.35, 0.65, 0.65), "fire": 1.0, "wind": Vector3(0.4, 0.4, -0.6), "left": Vector3(1.65, 3.45, -0.45), "fork": Vector3(0.65, 0.62, -0.45), "sheaf": 2.0, "sfire": 2.0, "swind": Vector3(0.7, 0.5, 0.5), "brim": 18, "chin": 22, "look": -26},
+	"sheaf2b": {"bend": [-14, -18, -16, -8], "twist": 38, "bob": 0.15, "rf": Vector3(-0.48, 0.38, 0.65), "lf": Vector3(0.46, 0.32, -0.45), "right": Vector3(-1.90, 2.30, 1.50), "torch": Vector3(-0.35, 0.65, 0.65), "fire": 1.1, "wind": Vector3(0.5, 0.4, -0.5), "left": Vector3(1.75, 3.55, -0.55), "fork": Vector3(0.65, 0.60, -0.50), "sheaf": 2.05, "sfire": 2.25, "swind": Vector3(0.9, 0.4, 0.3), "brim": 20, "chin": 24, "look": -28},
+	# Pitched: thrown over after it, the fork flung out at the line with the tines up, the
+	# sheaf gone off them (the token) and its sparks after it; past, the tines in the stubble;
+	# back, the fork planted, watching it fall.
+	"pitch": {"bend": [30, 42, 46, 26], "twist": -30, "sink": 0.26, "rf": Vector3(-0.46, 0.44, -0.75), "lf": Vector3(0.46, 0.20, 1.00), "right": Vector3(-1.70, 2.55, -1.35), "torch": Vector3(-0.45, 0.5, -0.7), "fire": 1.4, "wind": Vector3(0.3, 0.3, -0.7), "left": Vector3(0.85, 2.65, 2.35), "fork": Vector3(0.0, 0.45, 1.0), "embers": Vector3(0.0, 0.45, 1.0), "brim": 30, "chin": 16},
+	"pitch_past": {"bend": [38, 50, 54, 34], "twist": -44, "sink": 0.34, "rf": Vector3(-0.46, 0.48, -0.85), "lf": Vector3(0.46, 0.20, 1.05), "right": Vector3(-1.55, 2.20, -1.05), "torch": Vector3(-0.45, 0.6, -0.5), "fire": 1.2, "wind": Vector3(0.3, 0.4, -0.6), "left": Vector3(0.35, 1.25, 2.45), "fork": Vector3(-0.25, -0.32, 1.0), "brim": 22, "chin": 20},
+	"pitch_back": {"bend": [12, 18, 22, 8], "twist": -10, "sink": 0.10, "rf": Vector3(-0.42, 0.20, -0.15), "lf": Vector3(0.42, 0.20, 0.55), "right": Vector3(-1.05, 2.60, 0.65), "torch": Vector3(-0.15, 0.9, -0.3), "fire": 1.0, "wind": Vector3(0.6, 0.3, -0.5), "left": Vector3(0.90, 2.25, 1.35), "fork": Vector3(0.05, 1.0, 0.1), "brim": 12, "chin": 26},
 	# His Ward: by his stacks, the fork driven in, the torch held out over the stubble.
 	"ward0": {"bend": [4, 8, 10, 4], "twist": -16, "rf": Vector3(-0.44, 0.20, 0.25), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-1.75, 3.55, 0.90), "torch": Vector3(-0.8, 0.55, 0.2), "fire": 1.25, "wind": Vector3(1.2, 0.3, -0.4), "left": Vector3(0.95, 2.20, 0.80), "fork": Vector3(0.0, 1.0, 0.05), "brim": 6, "chin": 14, "look": -12},
 	"ward1": {"bend": [2, 6, 8, 2], "twist": -20, "bob": 0.05, "rf": Vector3(-0.44, 0.20, 0.25), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-1.85, 3.70, 0.80), "torch": Vector3(-0.85, 0.55, 0.15), "fire": 1.45, "wind": Vector3(1.5, 0.4, -0.3), "left": Vector3(0.95, 2.25, 0.80), "fork": Vector3(0.0, 1.0, 0.05), "brim": 8, "chin": 16, "look": -16},
@@ -104,13 +120,21 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["raise1", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
 		"brands":
 			return _fling(t, since, beat)
-		"mark_line", "ward_line", "sheaf", "round":
-			# The Ward's lines and the new moves until their own drawings are cut: the line's
-			# wind-up, on their own length.
+		"mark_line", "ward_line", "round":
+			# The Ward's lines, and the round's until its own drawings are cut.
 			return _wind(t, since)
+		"sheaf":
+			return _sheaf(t, since)
 		"ignite", "ward_lit":
 			return _laid(since)
-		"recover", "brands_rest", "sheaf_rest", "round_rest":
+		"sheaf_rest":
+			# He watches it burn down his line on the fork, then the cost takes him.
+			if n < 4:
+				return ["pitch_back", 0.0, 0.8]
+			if _left(t, since) < 0.17:
+				return ["back", 0.0, 0.6]
+			return ["cough%d" % posmod(n / 5, 2), 0.0, 0.5, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if n == 4 else Vector3.ONE]
+		"recover", "brands_rest", "round_rest":
 			# The cost, open: winded on the fork in his own smoke; up again at the last.
 			if n < 1:
 				return ["back", 0.0, 0.8]
@@ -156,6 +180,31 @@ static func _wind(t: float, since: float) -> Array:
 	return ["gather", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 3 == 0 else Vector3.ONE]
 
 
+## Pitch the Sheaf (`sheaf`, 1.6 s; the sheaf leaves the tines at half of it, the drawing on
+## then carrying `left` and `fork` for field_burner.gd's release): speared and lit, swung back
+## low to his left, raised up and out blazing and held shaking, then pitched, the tines driven
+## past into the stubble, and back up on the fork to watch it land.
+static func _sheaf(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		return ["sheaf0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var whole := since + _left(t, since)
+	var thrown := floori(whole * 6.0 + 0.0001)
+	if n >= thrown:
+		var after := n - thrown
+		if after < 2:
+			return ["pitch", 0.0, 1.0, 0.0, 0.0, HIT if after == 0 else Vector3.ONE]
+		if after < 5:
+			return ["pitch_past", 0.0, 1.0]
+		return ["pitch_back", 0.0, 0.8]
+	if n * 3 < thrown:
+		return ["sheaf0", 0.0, 1.0]
+	if n * 3 < thrown * 2:
+		return ["sheaf1", 0.0, 1.0, 0.0, 0.0, JOLT if (n - 1) * 3 < thrown else Vector3.ONE]
+	var first := (n - 1) * 3 < thrown * 2
+	return ["sheaf2" if n % 2 == 0 or first else "sheaf2b", 0.0, 1.0, 0.0, 0.0, JOLT if first else (SHAKE if n % 2 == 1 else Vector3.ONE)]
+
+
 ## The fire laid (`ignite`, 0.45 s; the line catches as it begins): swept along the stubble on
 ## the first drawing, past it, and back.
 static func _laid(since: float) -> Array:
@@ -188,7 +237,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
 	var hip := Vector3(0, (1.0 if kneel else HIP) - float(p.get("sink", 0.0)) + float(p.get("bob", 0.0)), 0.0)
-	var pts: Array = Knife.spine(hip, [0.50, 0.66, 0.50, 0.26], p.bend)
+	var pts: Array = Knife.spine(hip, [0.50, 0.66, 0.50, 0.26], p.bend, p.get("sway", []))
 	_legs(k, p, hip, kneel)
 	var hem := hip + Vector3(0, -0.78 if not kneel else -0.62, -0.06)
 	var h := Knife.Hide.new([hem, hem.lerp(hip, 0.5)] + pts,
@@ -212,6 +261,13 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		for c: Array in [[0.6, 0.25, 0.13], [1.2, -0.35, 0.10], [1.9, 0.1, 0.08], [2.5, 0.55, 0.06]]:
 			var at := top + way * float(c[0]) + Vector3.RIGHT * float(c[1])
 			k.sliver(at - way * 0.42, at, float(c[2]), Vector3.BACK, TRIM)
+	if p.has("embers"):
+		# Sparks thrown on off the tines after the sheaf that left them.
+		var way: Vector3 = (p.embers as Vector3).normalized()
+		var tines: Vector3 = (p.left as Vector3) + (p.fork as Vector3).normalized() * 2.1
+		for c: Array in [[0.5, 0.3, 0.12], [1.1, -0.25, 0.10], [1.7, 0.45, 0.08], [2.3, -0.1, 0.06]]:
+			var at := tines + way * float(c[0]) + Vector3.UP * float(c[1])
+			k.sliver(at - way * 0.46, at, float(c[2]), Vector3(0, 0.59, 0.81), TRIM)
 	if p.has("lie"):
 		# The torch flung down, still burning a little.
 		var lie: Array = p.lie
@@ -269,10 +325,26 @@ static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
 	k.tail(k.pale, at + b.x * 0.30 - b.z * 0.22, -b.z * 0.6 + Vector3(0.2, -0.3, 0), 0.42, 0.3, LINEN, 0.045)
 	# Two slits looking out between the brim and the rag.
 	k.slits(at + b.z * 0.36 + b.y * 0.04, b.z, b.x, 0.08, 0.15, BONE, 0.3)
+	if p.has("cough"):
+		# His own smoke coughed out through the rag.
+		smoke(k, at + b.z * 0.55 - b.y * 0.05, 0.8, float(p.cough))
 	# The brim is the picture from over his head: it keeps its face to the page whatever his
 	# chin does, tipped a little down before him; in a blow its front lifts in the wind.
 	var hat := Basis(Vector3.UP, deg_to_rad(float(p.get("twist", 0.0)) + float(p.get("look", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(10.0 + float(bend[3]) * 0.8)) * Basis(Vector3.BACK, deg_to_rad(float(p.get("roll", 0.0))))
-	_brim(k, at + b.y * 0.24, hat, deg_to_rad(float(p.get("brim", 0.0))))
+	# Knocked off his head (`slide`, in the head's own frame) and hanging by its cord, tipped
+	# (`tip`, degrees) so that from over him the man shows and not only his hat.
+	var slide: Vector3 = p.get("slide", Vector3.ZERO)
+	if p.has("tip"):
+		hat = hat * Basis(Vector3.RIGHT, deg_to_rad(float(p.tip)))
+	_brim(k, at + b.y * 0.24 + b * slide, hat, deg_to_rad(float(p.get("brim", 0.0))))
+	if slide.length_squared() > 0.01:
+		# The cord it hangs by, from his throat to the crown.
+		var crown := at + b.y * 0.24 + b * slide
+		k.dark.tube([at - b.y * 0.12 + b.z * 0.2, (at - b.y * 0.12 + b.z * 0.2).lerp(crown, 0.5) - Vector3.UP * 0.15, crown], [0.03, 0.03, 0.03], INK, 4)
+		# Bare-headed, the stuffing of him shows: straw out of his crown.
+		for c: Array in [[-0.9, 0.42, 0.07], [-0.3, 0.55, 0.06], [0.35, 0.48, 0.07], [0.95, 0.36, 0.055], [2.6, 0.40, 0.06]]:
+			var out := (b.y * 0.8 + b.x * sin(float(c[0])) * 0.7 - b.z * cos(float(c[0])) * 0.35).normalized()
+			k.sliver(at + b.y * 0.16 + out * 0.08, at + b.y * 0.16 + out * float(c[1]), float(c[2]), b.z + b.y * 0.5)
 
 
 ## The great straw brim, torn by the wind, wider than his shoulders: a black disc with a bitten
@@ -333,7 +405,15 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			torch(k, to, (p.torch as Vector3).normalized(), float(p.get("fire", 1.0)), p.get("wind", Vector3.UP))
 		elif s == 1 and p.has("fork"):
 			k.hand(k.dark, to - way * 0.06, way, lit, 0.95, 0.9, INK, 0.1, side)
-			fork(k, to, (p.fork as Vector3).normalized())
+			var tines := (p.fork as Vector3).normalized()
+			fork(k, to, tines)
+			if float(p.get("sheaf", 0.0)) > 0.0:
+				# A sheaf speared on the tines, lying across them, its ears up.
+				var across := tines.cross(Vector3.BACK if absf(tines.z) < 0.8 else Vector3.UP).normalized()
+				var axis := (across + Vector3.UP * 0.6).normalized()
+				if axis.y < 0.0:
+					axis = (-across + Vector3.UP * 0.6).normalized()
+				sheaf(k, to + tines * (1.55 + 0.2 * float(p.sheaf)), axis, float(p.sheaf), float(p.get("sfire", 0.0)), p.get("swind", Vector3(0.3, 0.5, -0.4)))
 		else:
 			k.hand(k.dark, to - way * 0.06, way, lit, 1.0, 1.0 - float(p.get("open", 0.6)), INK, 0.4, side)
 		k.sliver(to + lit * 0.13 - way * 0.12, to + lit * 0.13 + way * 0.24, 0.06, lit)
@@ -379,3 +459,58 @@ static func flame(k: Knife, at: Vector3, size: float, wind: Vector3) -> void:
 		var lift := eye * w * 0.85
 		k.marks.tube([toe + lift, toe.lerp(tip, 0.3) + bow + lift, toe.lerp(tip, 0.62) - bow * 0.6 + lift * 0.7, toe.lerp(tip, 0.86) + bow * 0.5 + lift * 0.4], [w * 0.16, w * 0.3, w * 0.16, 0.01], TRIM, 5)
 	k.marks.gem(at + up * 0.12 * size + eye * 0.24 * size, eye, 0.12 * size, BONE)
+
+
+## A sheaf of the stubble's straw bound at its waist with a black twist: a pale bundle of
+## stalks with the dark between them cut along it, its heavy ears splayed black at one end and
+## its cut butts at the other, his fire off the ears. `size` 1 is life, a metre long; `fire` 0
+## is unlit.
+static func sheaf(k: Knife, at: Vector3, along: Vector3, size: float, fire: float, wind: Vector3) -> void:
+	along = along.normalized()
+	var eye := Vector3(0, 0.59, 0.81)
+	var side := along.cross(eye).normalized()
+	if side.length_squared() < 0.1:
+		side = along.cross(Vector3.UP).normalized()
+	var face := side.cross(along).normalized()
+	if face.dot(eye) < 0.0:
+		face = -face
+	var s := size * 1.3
+	k.pale.tube([at - along * 0.50 * s, at - along * 0.30 * s, at - along * 0.02 * s, at + along * 0.24 * s, at + along * 0.44 * s], [0.24 * s, 0.20 * s, 0.13 * s, 0.23 * s, 0.28 * s], LINEN, 8)
+	# The dark between the stalks, cut along them, uneven and stopping short.
+	for c: Array in [[-0.46, -0.55, -0.10, -0.35, 0.040], [-0.30, 0.15, 0.36, 0.30, 0.045], [0.06, -0.62, 0.40, -0.80, 0.035], [-0.44, 0.70, -0.16, 0.45, 0.035]]:
+		k.sliver(at + along * float(c[0]) * s + side * float(c[1]) * 0.15 * s + face * 0.21 * s, at + along * float(c[2]) * s + side * float(c[3]) * 0.15 * s + face * 0.22 * s, float(c[4]) * s, face, INK)
+	# The ears: a fan of heavy black heads off the top, uneven, one drooping.
+	for c: Array in [[-1.0, 0.34, 0.08, 0.2], [-0.45, 0.52, 0.09, 0.0], [0.1, 0.46, 0.085, -0.1], [0.65, 0.54, 0.09, 0.1], [1.1, 0.32, 0.07, -0.5]]:
+		var root := at + along * 0.40 * s + side * float(c[0]) * 0.15 * s
+		var tip := root + (along + side * float(c[0]) * 0.55 + face * float(c[3])).normalized() * float(c[1]) * s
+		k.dark.tube([root, root.lerp(tip, 0.55) + face * 0.03 * s, tip], [float(c[2]) * s, float(c[2]) * 1.3 * s, 0.01], INK, 5)
+	# The butts, ragged, pale.
+	for c: Array in [[-0.9, 0.18], [-0.3, 0.26], [0.35, 0.16], [0.9, 0.12]]:
+		var root := at - along * 0.44 * s + side * float(c[0]) * 0.14 * s
+		k.pale.tube([root, root - (along - side * float(c[0]) * 0.4).normalized() * float(c[1]) * s], [0.065 * s, 0.012], LINEN, 4)
+	# The band, a black twist.
+	k.dark.tube([at - side * 0.17 * s + face * 0.02 * s, at + face * 0.15 * s, at + side * 0.17 * s + face * 0.02 * s], [0.06 * s, 0.075 * s, 0.055 * s], INK, 5)
+	if fire > 0.0:
+		flame(k, at + along * 0.50 * s + face * 0.05 * s, fire * 0.8, wind)
+
+
+## The sheaf pitched, as it flies (token_meshes.gd `sheaf`, thrown at twice life): burning, its
+## ears up and its fire streaming back off them.
+static func thrown_sheaf(k: Knife) -> void:
+	sheaf(k, Vector3.ZERO, Vector3(0.35, 1.0, 0.0), 1.0, 1.1, Vector3(-0.6, 0.2, 0.0))
+
+
+## Smoke as the page cuts it: three pale curls rising off him, a black cut in the first;
+## `puff` turns them. Pale so that it shows over his black.
+static func smoke(k: Knife, at: Vector3, size: float, puff: float) -> void:
+	var eye := Vector3(0, 0.59, 0.81)
+	var side := Vector3.RIGHT
+	for i in 3:
+		var swing := sin(puff * 2.1 + i * 2.4)
+		var base := at + Vector3.UP * (0.38 * i * size) + side * (0.16 * swing * size) + eye * 0.25
+		var curl := 1.0 if (i + int(puff)) % 2 == 0 else -1.0
+		var w := (0.15 - 0.03 * i) * size
+		k.pale.tube([base, base + (Vector3.UP * 0.22 + side * 0.16 * curl) * size, base + (Vector3.UP * 0.40 - side * 0.02 * curl) * size, base + (Vector3.UP * 0.36 - side * 0.20 * curl) * size],
+			[w * 0.6, w, w * 0.75, 0.01], LINEN, 6)
+		if i == 0:
+			k.sliver(base + (Vector3.UP * 0.12 + side * 0.10 * curl) * size + eye * w, base + (Vector3.UP * 0.34 - side * 0.02 * curl) * size + eye * w, 0.035 * size, eye, INK)
