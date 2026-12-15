@@ -319,7 +319,7 @@ func show_form(delta: float) -> void:
 				# It rocks, then goes down into the street, the street cutting it off.
 				wind = [0.0, -0.22, 0.1, -0.05, 0.0][mini(n, 4)]
 				sink = 0.0 if n < 5 else [0.15, 0.4, 0.8, 1.3, 1.9, 2.6][mini(n - 5, 5)]
-			arms.figures.draw_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
+			arms.figures.draw_foe_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
 		"great_crow":
 			var crow := body.god
 			if arms.murder.ensure_pools() and crow._ensure_drawings():

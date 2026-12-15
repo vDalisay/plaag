@@ -13,6 +13,8 @@ const OLD_BONE := Shrouds.LINEN
 const GREY := Shrouds.GREY
 const INK := Shrouds.INK
 const RED := Shrouds.RED
+## Turned on the Colony (Wrath): the enemy's ink, for the eyes and the bite.
+const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
 
 ## Length to the next joint, half width, half height; from the tail to the nose.
 const JOINTS := [[0.07, 0.060, 0.055], [0.12, 0.185, 0.165], [0.16, 0.275, 0.245], [0.17, 0.290, 0.270], [0.16, 0.255, 0.250], [0.13, 0.215, 0.215],
@@ -690,8 +692,9 @@ const SMALL := {"fur": INK, "cut": BONE, "girth": 1.16, "long": 0.94}
 
 ## What reads at forty pixels: one black shape inside one bone rim, one ear, one
 ## red eye, three cuts in the back and a black tail. Only the body carries a rim,
-## so that rats laid over one another read like shingles.
-static func little(figures: Node, pose: Dictionary, flank: float) -> ArrayMesh:
+## so that rats laid over one another read like shingles. `foe`: one of a Wrath's
+## (the Wheel, the mother sore's), its eye in the enemy's ink and a little larger.
+static func little(figures: Node, pose: Dictionary, flank: float, foe := false) -> ArrayMesh:
 	var skin := Block.new()
 	var marks := Block.new()
 	var sp := Spine.new(pose, SMALL)
@@ -736,7 +739,7 @@ static func little(figures: Node, pose: Dictionary, flank: float) -> ArrayMesh:
 			marks.tri(mid, mid + (out * cos(a) * 1.1 + across * sin(a) * 0.85) * r, mid + (out * cos(b) * 1.1 + across * sin(b) * 0.85) * r, BONE if layer else INK, mid - face)
 	# The eye, on the same side.
 	var up := PI * 0.5 - flank * 0.55
-	marks.gem(sp.hide(9.5, up, 0.012), (sp.out(9.5, up) + Vector3.UP * 0.4).normalized(), 0.082, RED)
+	marks.gem(sp.hide(9.5, up, 0.012), (sp.out(9.5, up) + Vector3.UP * 0.4).normalized(), 0.10 if foe else 0.082, FOE if foe else RED)
 	for cut: Array in [[3.6, 0.50], [5.2, -0.30], [2.5, -0.55]]:
 		_leaf(marks, sp, cut[0], PI * 0.5 - flank * float(cut[1]), 0.24, 0.054, BONE, flank * 0.04)
 	# The tail, black and alone.
@@ -794,6 +797,21 @@ static func fill(figures: Node) -> void:
 	if not _pool_cache.has("carried"):
 		_pool_cache["carried"] = limp(figures)
 	figures.pool("carried", _pool_cache["carried"] as ArrayMesh, 10, false)
+
+
+## A Wrath's own rats ("rat_foe0".."rat_foe3": the Wheel's rim, the mother sore's),
+## the four gallops with the enemy's eye, over the Colony's marks as the other turned
+## beasts are. Cut the first time a Wrath draws them; a few hundred triangles each.
+const FOE_SLOTS := 32
+
+static func fill_foe(figures: Node) -> void:
+	for k in RUN.size():
+		var key := "rat_foe%d" % k
+		if not _pool_cache.has(key):
+			var mesh := little(figures, RUN[k], 1.0 if k % 2 else -1.0, true)
+			preload("res://scripts/modes/endless/beast_figures.gd")._above_marks(mesh)
+			_pool_cache[key] = mesh
+		figures.pool(key, _pool_cache[key] as ArrayMesh, FOE_SLOTS, true)
 
 
 ## Heavy enough to part the wheel from a thousand black backs.

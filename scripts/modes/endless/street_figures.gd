@@ -31,6 +31,8 @@ var pools := {}
 var counts := {}
 var _batches := {}
 var _running := PackedStringArray()
+## A Wrath's own rats (rat_meshes.gd fill_foe), drawn by place("rat_foe").
+const RUNNING_FOE := ["rat_foe0", "rat_foe1", "rat_foe2", "rat_foe3"]
 var _runs := 0
 var _drawing := 0
 var _beams := 0
@@ -78,6 +80,11 @@ func _awakened(_kind: String, _title: String, _text: String) -> void:
 func _ensure_rats() -> void:
 	if not pools.has("rat0"):
 		Rats.fill(self)
+
+
+func _ensure_foe_rats() -> void:
+	if not pools.has("rat_foe0"):
+		Rats.fill_foe(self)
 
 
 func _ensure_pool(key: String) -> void:
@@ -309,16 +316,22 @@ func begin(lead: Vector3) -> void:
 	_drawing = floori(Run.now_ms() * 0.012)
 	RenderingServer.global_shader_parameter_set("endless_lead_at", lead)
 
-## "rat" is whichever drawing of the gallop the next rat is at.
+## "rat" is whichever drawing of the gallop the next rat is at; "rat_foe" one of a
+## Wrath's own.
 func place(key: String, xf: Transform3D) -> void:
 	if key == "rat":
 		key = _running[(_runs * 3 + _runs / 4 + _drawing) & 3]
+		_runs += 1
+	elif key == "rat_foe":
+		key = RUNNING_FOE[(_runs * 3 + _runs / 4 + _drawing) & 3]
 		_runs += 1
 	if not pools.has(key):
 		if key in POOLS:
 			_ensure_pool(key)
 		elif key in Mother.KEYS or key in Young.KEYS:
 			_ensure_pose(key)
+		elif key in RUNNING_FOE:
+			_ensure_foe_rats()
 		else:
 			_ensure_rats()
 	var n: int = counts[key]
@@ -356,6 +369,15 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 	_ensure_rats()
 	_ensure_pool("bone_bar")
 	_runs = StreetPoseBuffer.wheel(pools, counts, _running, _runs, _drawing, at, dir, size, turned)
+
+## A Wrath's wheel, its rim of its own rats. It holds its writes between the street's
+## drawings as draw_wheel does where the street holds them (street_arms.gd).
+func draw_foe_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+	if get("holding"):
+		return
+	_ensure_foe_rats()
+	_ensure_pool("bone_bar")
+	_runs = StreetPoseBuffer.wheel(pools, counts, PackedStringArray(RUNNING_FOE), _runs, _drawing, at, dir, size, turned)
 
 ## A bar from one point to another.
 func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:
