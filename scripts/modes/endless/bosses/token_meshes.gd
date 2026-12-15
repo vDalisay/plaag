@@ -41,7 +41,9 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	match name:
 		"trap": _trap(k, 0.16)
 		"snapped": _trap(k, 1.30)
-		"bottle": bottle(k, Vector3(0, -0.45, 0), Vector3(0.18, 1, 0), 1.0)
+		# As large as the flask he holds (doctor_meshes.gd, fsize 1.25), so that it flies at
+		# 1.6 times life (marks.gd fly_flask), as big as he holds it aloft.
+		"bottle": bottle(k, Vector3(0, -0.57, 0), Vector3(0.18, 1, 0), 1.25)
 		# The Fumigator's pot, as he carries it, smoking from the lid.
 		"pot": preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd").pot(k, Vector3(0, -0.45, 0), 0.7, 1)
 		"fume": _fume(k)
