@@ -1,11 +1,13 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## The Field-Burner (Countryside Exterminator).
 ## Sets the stubble alight in lines of fire that creep downwind a few metres a
 ## second and close pockets from either side, always leaving a runnable gap
 ## verified against NavField.would_seal_pocket(). Reuses shared wind (wind.gd)
 ## and WeaponComponent.FirePatch for burning.
 
-const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Drawings := preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd")
+const SHEAF_STEP := 0.2
+const SHEAF_COUNT := 4
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Wind := preload("res://scripts/modes/endless/bosses/wind.gd")
@@ -44,6 +46,9 @@ var line_burned_ids: Dictionary = {}
 var pocket_rejections := 0
 var ward_stacks_broken := 0
 
+var _field_turn := 0
+var _round_ready := 0.0
+var _lighting: Array[Dictionary] = []
 var _wind_wisps: Array[Node3D] = []
 var _fire_dwell: Dictionary = {}      # rat id -> seconds inside fire line since last wound
 var _fire_tick_left := 0.0
@@ -113,16 +118,35 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover":
+		"entrance", "recover", "sheaf_rest", "round_rest":
 			enter("walk", 1.45)
 		"walk":
 			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
+			if not has_meta("journeyman"):
+				if age >= _round_ready and flat_dist(global_position, lead.global_position) <= 4.2:
+					_begin_round(lead)
+					return
+				_field_turn += 1
+				if _field_turn % 3 == 0:
+					_begin_sheaf(lead)
+					return
 			beat_count += 1
 			var pincer: bool = (beat_count % 2 == 0)
 			if not begin_fire_lines(target_at, pincer, false):
 				enter("walk", 0.7)
+		"sheaf":
+			_burst(lead)
+			enter("sheaf_rest", 1.3, true, true)
+		"round":
+			strike_mark(lead, zone)
+			land(lead, zone.danger_center, 0.38, heading)
+			zone.patch.burn()
+			for i in 16:
+				var spoke := heading.rotated(Vector3.UP, TAU * i / 16.0)
+				Vfx.play(get_tree(), &"enemy_flame", zone.danger_center + spoke * 3.1, spoke, 1.5)
+			enter("round_rest", 1.3, true)
 		"mark_line":
 			_ignite_pending_lines()
 			enter("ignite", 0.45)
@@ -130,10 +154,48 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.35, true)
 
 
+func _begin_round(lead: Node3D) -> bool:
+	aim(lead.global_position)
+	enter("round", 1.5)
+	zone = HarbourMark.new().ring(self, 1.8, 4.4)
+	if not zone:
+		enter("walk", 0.5)
+		return false
+	_round_ready = age + 6.0
+	return true
+
+
+func _begin_sheaf(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("sheaf", 1.6)
+	var first := flat(global_position) + heading * clampf(flat_dist(global_position, focus), 7.0, 9.0)
+	for i in SHEAF_COUNT:
+		mark_landing(first + wind_dir * (2.4 * i), 1.5, SHEAF_STEP * i)
+
+
+func _burst(lead: Node3D) -> void:
+	var mark: DangerZone = landings.pop_front()
+	strike_mark(lead, mark)
+	land(lead, mark.danger_center, 0.31, wind_dir)
+	Vfx.play(get_tree(), &"enemy_flame", mark.danger_center, wind_dir, 1.6)
+	mark.retire()
+	if not flights.is_empty():
+		var sheaf: Node3D = flights.pop_back()
+		sheaf.hide()
+		sheaf.queue_free()
+
+
 ## Dev (playground.gd): `line` marks one line of fire upwind of the Lead Rat where his
 ## turn would, `pincer` the two that close on him from either side. A layout that
 ## would seal him in is refused, and the move waits for the next turn.
 func playground_move(move_name: String) -> bool:
+	if move_name in ["sheaf", "round"]:
+		if has_meta("journeyman") or not playground_in_range(4.2 if move_name == "round" else 16.0):
+			return false
+		if move_name == "round":
+			return _begin_round(lead_rat())
+		_begin_sheaf(lead_rat())
+		return true
 	if move_name not in ["line", "pincer"]:
 		return super(move_name)
 	if not playground_in_range(16.0):
@@ -510,8 +572,10 @@ func ignite_fire_line(spec: Dictionary) -> Dictionary:
 			var fp := WeaponComponent.FirePatch.new()
 			fp.name = "FieldFireLine_%d_%d_%d" % [lines_lit, seg_idx, k]
 			fp.setup(_props, FIRE_PATCH_RADIUS, life + 0.8, FIRE_BURN_DELAY, 2.5)
+			fp.flame_effect = &"enemy_flame"
 			fp.position = at
 			host.add_child(fp)
+			fp._light.light_color = fp.Dress.TRIM
 			patch_entries.append({"patch": fp, "off": off})
 		if lm != null:
 			var lp: Light.Patch = lm.open(Light.LANE, seg["start"] as Vector3, x_axis, Vector2(seg_len, half_w), 3)
@@ -545,10 +609,12 @@ func ignite_fire_line(spec: Dictionary) -> Dictionary:
 	}
 	fire_lines.append(line_data)
 	lines_lit += 1
+	if figure and not segs.is_empty():
+		_lighting.append({"segments": segs, "start": age, "next": 0})
 	if DisplayServer.get_name() != "headless":
 		for seg: Dictionary in segs:
-			Impact.land(lead_rat(), seg["center"] as Vector3, 0.26, cdir)
-			Vfx.play(get_tree(), &"flame", seg["center"] as Vector3, cdir, 1.35)
+			land(lead_rat(), seg["center"] as Vector3, 0.26, cdir)
+			Vfx.play(get_tree(), &"enemy_flame", seg["center"] as Vector3, cdir, 1.35)
 	return line_data
 
 
@@ -576,16 +642,90 @@ func _retire_fire_line(idx: int) -> void:
 
 
 func _clear_all_fire_lines() -> void:
+	_lighting.clear()
 	while not fire_lines.is_empty():
 		_retire_fire_line(fire_lines.size() - 1)
 	_fire_dwell.clear()
 
 
 func during(delta: float, lead: Node3D) -> void:
+	if zone is HarbourMark:
+		zone.warn(1.0 - maxf(remaining - delta, 0.0) / duration)
+	if not landings.is_empty():
+		# The remaining circles count down through the open recovery.
+		var left := maxf(0.0, remaining - delta) if action == "sheaf" else remaining - delta - duration
+		for i in landings.size():
+			landings[i].danger_time_left = left + (SHEAF_COUNT - landings.size() + i) * SHEAF_STEP
+		while action == "sheaf_rest" and not landings.is_empty() and landings[0].danger_time_left <= 0.00001:
+			_burst(lead)
 	if not _wind_wisps.is_empty():
 		Wind.step_wisps(_wind_wisps, global_position, wind_dir, 4.8, 1.2, age, 0.65)
 	_step_pending_lines(delta)
 	_step_fire_lines(delta, lead)
+
+
+## After the figure has turned, use the flame root or tines on that drawing.
+func fly() -> void:
+	if _lighting.is_empty() and not barrage and action != "sheaf":
+		return
+	var pose: Dictionary = Drawings.POSES[figure.pose_key]
+	if action == "sheaf" and remaining <= duration * 0.5 + 0.00001:
+		if flights.is_empty():
+			released_at = figure.block.to_global(pose.left + (pose.fork as Vector3).normalized() * 2.0)
+			flights.append(Marks.thrown(self, "sheaf", 2.0, "torch_brand"))
+		var t := clampf(1.0 - remaining / (duration * 0.5), 0.0, 1.0)
+		flights[0].global_position = Marks.toss(released_at, landings[0].danger_center, t, released_at.y + 2.5)
+		flights[0].rotation.z = TAU * t
+	if barrage:
+		_fling_brands(pose)
+	if not _lighting.is_empty():
+		_trace_fire(pose)
+
+
+func _fling_brands(pose: Dictionary) -> void:
+	for wave in barrage.waves:
+		if wave.zones.is_empty():
+			continue
+		# The first raised torch snaps up on drawing 2. The second
+		# row leaves as its warning opens, 0.95 s into the Barrage.
+		var start := maxf(wave.delay, 2.0 / 12.0)
+		if barrage.elapsed + 0.00001 < start:
+			continue
+		if wave.art.is_empty():
+			wave.launched_from = _torch(pose)
+			for at in wave.points:
+				wave.art.append(Marks.thrown(self, "torch_brand", 1.6 * figure.scale_by))
+		var t := clampf((barrage.elapsed - start) / (wave.delay + wave.warn - start), 0.0, 1.0)
+		for i in wave.art.size():
+			var prop := wave.art[i]
+			prop.global_position = Marks.toss(wave.launched_from, wave.points[i], t, wave.launched_from.y + 3.0)
+			prop.rotation.z = t * TAU * (1 if i % 2 else -1)
+
+
+func _trace_fire(pose: Dictionary) -> void:
+	for stroke in _lighting:
+		if not stroke.has("from"):
+			var tip := _torch(pose)
+			var nearest := Vector3.INF
+			for seg: Dictionary in stroke.segments:
+				var p := Geometry3D.get_closest_point_to_segment(tip, seg.start, seg.end)
+				if tip.distance_squared_to(p) < tip.distance_squared_to(nearest):
+					nearest = p
+			stroke.from = tip
+			stroke.to = nearest
+			stroke.steps = clampi(ceili(tip.distance_to(nearest)), 1, 16)
+		# Purely a trace. Only the marked stretches burn.
+		var ran := clampf((age - stroke.start) * 6.0, 0.0, 1.0)
+		while stroke.next <= ran * stroke.steps:
+			var at: Vector3 = stroke.from.lerp(stroke.to, float(stroke.next) / stroke.steps)
+			Vfx.play(get_tree(), &"enemy_flame", at, heading, 1.1)
+			stroke.next += 1
+	if age - _lighting[0].start >= 1.0 / 6.0:
+		_lighting.clear()
+
+
+func _torch(pose: Dictionary) -> Vector3:
+	return figure.block.to_global(pose.right + (pose.torch as Vector3).normalized() * 1.45)
 
 
 func _step_pending_lines(delta: float) -> void:
@@ -650,7 +790,7 @@ func _step_fire_lines(delta: float, _lead: Node3D) -> void:
 			var seg_pick: Dictionary = segs[_rng.randi() % segs.size()]
 			Wind.emit_drift_vfx(get_tree(), seg_pick["center"] as Vector3, wind_dir, 3.6, 0.95, _rng, &"smoke")
 			if DisplayServer.get_name() != "headless":
-				Vfx.play(get_tree(), &"flame", seg_pick["center"] as Vector3, cdir, 0.9)
+				Vfx.play(get_tree(), &"enemy_flame", seg_pick["center"] as Vector3, cdir, 0.9)
 
 	if fire_lines.is_empty():
 		_fire_dwell.clear()
@@ -732,7 +872,7 @@ func _spawn_ward_stack(spot: Vector3) -> void:
 	if figure != null:
 		tok_block = Marks.token(self, "block", 0.10)
 		tok_block.global_position = spot + Vector3.UP * 0.28
-		tok_lantern = Marks.token(self, "lantern", 1.05)
+		tok_lantern = Marks.token(self, "torch_brand", 1.05)
 		tok_lantern.global_position = spot + Vector3.UP * 0.60
 	ward_stacks.append({
 		"pos": spot,

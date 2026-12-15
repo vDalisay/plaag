@@ -10,6 +10,8 @@ const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const PreyFigures := preload("res://scripts/modes/endless/prey_figures.gd")
 
+const HarbourMark := preload("res://scripts/modes/endless/bosses/harbour_mark.gd")
+
 const MAX_KNOT_RATS := 14
 const BASE_SWING_REACH := 3.6
 const REACH_PER_RAT := 0.32
@@ -39,6 +41,9 @@ var swing_kills := 0
 var last_swing_reach := 0.0
 var last_swing_half := 0.0
 
+var _swing_turn := 0
+var _whirl_ready := 0.0
+var _knot_action := ""
 var _knot_cord: MeshInstance3D
 var _sweep_trail: MeshInstance3D
 var _knot_nodes: Array[Node3D] = []
@@ -48,7 +53,6 @@ var _trail_origin := Vector3.ZERO
 var _trail_dir := Vector3.RIGHT
 var _trail_reach := BASE_SWING_REACH
 var _trail_half := BASE_SWING_HALF
-var _trail_flip := 1.0
 var _knot_tick := -1
 var _ward_phase_active := 0
 var _ward_swings_started := 0
@@ -111,13 +115,16 @@ func pose_phase() -> float:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "tie", "recover":
+		"entrance", "tie", "recover", "flail_rest", "whirl_rest":
 			enter("walk", 1.35)
 		"walk":
 			var dist: float = flat_dist(global_position, target_at)
 			var reach: float = swing_reach()
 			if dist > maxf(9.5, reach + 3.0):
 				enter("walk", 0.45)
+				return
+			if not has_meta("journeyman") and age >= _whirl_ready and flat_dist(global_position, lead.global_position) <= reach * 0.6:
+				_begin_whirl(lead)
 				return
 			beat_count += 1
 			var has_followers: bool = colony != null and colony.sim != null and colony.sim.rat_count() > 0
@@ -126,11 +133,46 @@ func advance(lead: Node3D) -> void:
 				var spot: Vector3 = target_at if defence.knot.is_finite() else _pick_snatch_spot(target_at)
 				begin_snatch_mark(spot)
 			else:
-				begin_swing_mark(target_at, false)
+				_swing_turn += 1
+				if not has_meta("journeyman") and _swing_turn % 3 == 0:
+					_begin_flail(lead)
+				else:
+					begin_swing_mark(target_at, false)
+		"flail", "whirl":
+			var at := zone.danger_center
+			if colony:
+				colony.kill_followers_where(zone.danger_contains)
+			if zone.danger_contains(lead.global_position):
+				lead.hit(1.25, at, kind, self)
+			Impact.land(lead, at, 0.42, heading)
+			Impact.jolt(lead, at, 0.84)
+			if action == "whirl":
+				zone.patch.burn()
+				enter("whirl_rest", 1.4, true)
+			else:
+				enter("flail_rest", 1.3, true)
 		"mark_snatch":
 			_land_snatch()
 		"mark_swing":
 			_land_swing()
+
+
+func _begin_flail(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("flail", 1.35 + SWING_EXTRA_TIME_PER_RAT * knot_size())
+	focus = flat(global_position) + heading * swing_reach() * 0.85
+	circle(focus, 2.4)
+
+
+func _begin_whirl(lead: Node3D) -> bool:
+	aim(lead.global_position)
+	enter("whirl", 1.5)
+	zone = HarbourMark.new().ring(self, 1.4, swing_reach())
+	if not zone:
+		enter("walk", 0.5)
+		return false
+	_whirl_ready = age + 6.0
+	return true
 
 
 ## Dev (playground.gd): `snatch` marks the grab where his turn would (in the swarm's
@@ -138,6 +180,13 @@ func advance(lead: Node3D) -> void:
 ## its reach and width by the rats in it.
 func playground_move(move_name: String) -> bool:
 	match move_name:
+		"flail", "whirl":
+			if has_meta("journeyman") or not playground_in_range(swing_reach() * 0.6 if move_name == "whirl" else swing_reach() * 0.85 + 2.4):
+				return false
+			if move_name == "whirl":
+				return _begin_whirl(lead_rat())
+			_begin_flail(lead_rat())
+			return true
 		"snatch", "swing":
 			if not playground_in_range(maxf(9.5, swing_reach() + 3.0) if move_name == "swing" else 9.5):
 				return false
@@ -247,6 +296,7 @@ func _land_snatch() -> void:
 		lead.call("hit", 1.0, at, "rat_knotter_snatch")
 	if DisplayServer.get_name() != "headless":
 		Impact.land(lead, at, 0.24, heading)
+		Impact.jolt(lead, at, 0.48)
 		Vfx.play(get_tree(), &"trap_snap", at)
 	if caught_now > 0:
 		enter("tie", 0.85, true)
@@ -376,18 +426,23 @@ func _land_swing() -> void:
 	last_swing_reach = reach
 	last_swing_half = half
 
-	_trail_left = TRAIL_TIME
-	_trail_origin = origin
-	_trail_dir = dir
-	_trail_reach = reach
-	_trail_half = half
-	_trail_flip = -_trail_flip
+	sweep_trail(origin, dir, reach, half)
 
 	if is_ward:
 		if raid != null and raid.active:
 			raid.steps += 1
 	else:
 		enter("recover", 1.45, true)
+
+
+## Barrage turns him for the next mark before the first one lands. Keep
+## the actual striking wave's direction through its sweep.
+func sweep_trail(origin: Vector3, dir: Vector3, reach: float, half: float) -> void:
+	_trail_left = TRAIL_TIME
+	_trail_origin = origin
+	_trail_dir = dir
+	_trail_reach = reach
+	_trail_half = half
 
 
 ## Frees all surviving knotted rats back into the Colony when the Rat-Knotter falls.
@@ -423,6 +478,8 @@ func release_knot() -> int:
 
 
 func during(delta: float, _lead: Node3D) -> void:
+	if zone is HarbourMark:
+		zone.warn(1.0 - maxf(remaining - delta, 0.0) / duration)
 	if not pending_snatch.is_empty():
 		pending_snatch["t"] = float(pending_snatch["t"]) + delta
 		var dur: float = maxf(0.05, float(pending_snatch["dur"]))
@@ -440,16 +497,20 @@ func during(delta: float, _lead: Node3D) -> void:
 		if dz != null and is_instance_valid(dz):
 			dz.danger_time_left = maxf(0.01, dur - float(pending_swing["t"]))
 	_trail_left = maxf(0.0, _trail_left - delta)
-	_update_knot_visuals()
+
+
+## Hunt has now turned the fist and resolved any contact on this drawing.
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if figure and not is_beaten:
+		_update_knot_visuals()
 
 
 func _update_knot_visuals() -> void:
-	if figure == null:
+	if figure._frame == _knot_tick and figure._action == _knot_action and _trail_left != TRAIL_TIME:
 		return
-	var tick: int = floori(age * 12.0)
-	if tick == _knot_tick:
-		return
-	_knot_tick = tick
+	_knot_tick = figure._frame
+	_knot_action = figure._action
 	var lift: Vector3 = Marks.over_crowd(self)
 	var hand: Vector3 = flat(global_position) + Vector3.UP * 1.65
 	# stroke() moves the whole cord along the view axis. Use the actual grip
@@ -459,7 +520,26 @@ func _update_knot_visuals() -> void:
 	var reach: float = swing_reach()
 	var k_dir: Vector3 = heading
 	var k_dist: float = clampf(1.5 + float(knot_size()) * 0.22, 1.5, reach * 0.72)
-	if not pending_swing.is_empty():
+	var height := 0.45 + 0.15 * sin(age * 5.0)
+	var elapsed := duration - remaining
+	var phase := elapsed / duration
+	if action == "flail":
+		k_dir = heading.rotated(Vector3.UP, TAU * (1.0 - phase * phase) * 2.0)
+		k_dist = lerpf(k_dist, 0.85 * reach, phase)
+		height = lerpf(1.0, 5.8, smoothstep(0.0, 0.24, phase))
+	elif action == "flail_rest":
+		var haul := smoothstep(0.25, 1.1, elapsed)
+		k_dist = lerpf(flat_dist(global_position, focus), k_dist, haul)
+		height = lerpf(0.18, height, haul)
+	elif action == "whirl":
+		k_dir = heading.rotated(Vector3.UP, 1.4 - TAU * (phase + phase * phase))
+		k_dist = lerpf(k_dist, reach * 0.92, phase)
+		height = 0.85
+	elif action == "whirl_rest":
+		var turn := minf(1.0, elapsed / TRAIL_TIME)
+		k_dir = heading.rotated(Vector3.UP, 1.4 - TAU * turn)
+		k_dist = lerpf(reach * 0.92, k_dist, smoothstep(TRAIL_TIME, 1.1, elapsed))
+	elif not pending_swing.is_empty():
 		var u: float = clampf(float(pending_swing["t"]) / maxf(0.05, float(pending_swing["dur"])), 0.0, 1.0)
 		# Wound back on his left, the fist's side, as he is drawn winding it (rat_knotter_meshes.gd).
 		k_dir = (pending_swing["dir"] as Vector3).rotated(Vector3.UP, lerpf(0.6, 1.4, u))
@@ -470,12 +550,19 @@ func _update_knot_visuals() -> void:
 		var sweep_ang: float = lerpf(_trail_half, -_trail_half, u)
 		k_dir = _trail_dir.rotated(Vector3.UP, sweep_ang)
 		k_dist = _trail_reach * 0.92
+	elif barrage and not barrage.waves.is_empty():
+		var wave: Barrage.Wave = barrage.waves.front()
+		var left := wave.delay + wave.warn - barrage.elapsed
+		var wind := smoothstep(0.0, 0.4, left)
+		k_dir = wave.dir.rotated(Vector3.UP, wave.half + TAU * maxf(0.0, left - 0.4) * 1.5)
+		k_dist = lerpf(wave.radius * 0.75, 3.2, wind)
+		height = lerpf(1.6, 5.8, wind)
 	else:
 		k_dir = heading.rotated(Vector3.UP, sin(age * 2.4) * 0.45)
-	_knot_pos = flat(global_position) + k_dir * k_dist + Vector3.UP * (0.45 + 0.15 * sin(age * 5.0))
+	_knot_pos = flat(global_position) + k_dir * k_dist + Vector3.UP * height
 	if _knot_cord != null and is_instance_valid(_knot_cord):
 		var mid: Vector3 = hand.lerp(_knot_pos, 0.5) - Vector3.UP * 0.35
-		Marks.stroke(_knot_cord, PackedVector3Array([hand, mid, _knot_pos]), 0.085 + 0.008 * float(knot_size()), Color("191512"), lift)
+		Marks.stroke(_knot_cord, PackedVector3Array([hand, mid, _knot_pos]), 1.6 * (0.085 + 0.008 * float(knot_size())), Color("191512"), lift)
 		_knot_cord.show()
 	for i in _knot_nodes.size():
 		var n: Node3D = _knot_nodes[i]
@@ -486,7 +573,7 @@ func _update_knot_visuals() -> void:
 		var offset := Vector3(cos(a) * ring_r, 0.14 * sin(a * 2.0 + float(i)), sin(a) * ring_r)
 		n.global_position = _knot_pos + offset + lift * 0.25
 		n.rotation = Vector3(0.0, a + PI * 0.5, 0.35 * sin(age * 6.0 + float(i)))
-		n.scale = Vector3.ONE * 0.78
+		n.scale = Vector3.ONE * 1.25
 	if _sweep_trail != null and is_instance_valid(_sweep_trail):
 		_sweep_trail.visible = _trail_left > 0.0
 		if _sweep_trail.visible:
