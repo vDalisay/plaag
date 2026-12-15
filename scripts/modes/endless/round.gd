@@ -224,7 +224,7 @@ func configure_town() -> void:
 	var carried_area: String = str(_carry.get("area_id", "")) if not _carry.is_empty() else ""
 	var flag_area: String = Areas.from_args(OS.get_cmdline_user_args())
 	if playground:
-		area_id = Areas.first_id()
+		area_id = playground.area_of(flag_area)
 	elif carried_area != "" and Areas.has_id(carried_area):
 		area_id = carried_area
 	elif flag_area != "":
@@ -288,7 +288,7 @@ func configure_town() -> void:
 		if hanged_top != Vector2i.MAX:
 			for c: Vector2i in [hanged_top, hanged_top + Vector2i.RIGHT, hanged_top + Vector2i.DOWN, hanged_top + Vector2i.ONE]:
 				reservations[c] = FieldChunk.HANGED
-	streaming_build(town_seed, ["square"] if playground else lean.streets(area_streets))
+	streaming_build(town_seed, playground.streets(area_id) if playground else lean.streets(area_streets))
 	if first_night != null:
 		first_night.lay_bounds()
 
