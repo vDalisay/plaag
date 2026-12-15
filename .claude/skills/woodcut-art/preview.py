@@ -40,7 +40,11 @@ class Vector2:
     def __sub__(a,b): return Vector2(a.x-b.x,a.y-b.y)
     def __mul__(a,b): return Vector2(a.x*b.x,a.y*b.y) if isinstance(b,Vector2) else Vector2(a.x*b,a.y*b)
     __rmul__=__mul__
+    def __neg__(a): return Vector2(-a.x,-a.y)
+    def __truediv__(a,b): return Vector2(a.x/b,a.y/b)
     def lerp(a,b,t): return a+(b-a)*t
+    def dot(a,b): return a.x*b.x+a.y*b.y
+    def length(a): return sqrt(a.length_squared())
     def length_squared(a): return a.x*a.x+a.y*a.y
     def normalized(a):
         l=sqrt(a.length_squared()) or 1; return a*(1/l)
