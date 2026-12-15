@@ -180,11 +180,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# Down on its mouth over the mark; it jumps once; hauled home in two
 			# pulls, smaller at each; hitched on, and the pole picked up.
 			if t < 0.10:
-				return ["drop_slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+				return ["drop_slam", 0.0, 1.0, -0.21, 0.0, Vector3(1.05, 0.94, 1.05)]
 			if t < 0.22:
-				return ["drop_bounce", 0.0, 1.0]
+				return ["drop_bounce", 0.0, 1.0, -0.21]
 			if t < 0.80:
-				return ["haul0" if t < 0.50 else "haul1", 0.0, 1.0]
+				return ["haul0" if t < 0.50 else "haul1", 0.0, 1.0, -0.12]
 			return ["hitch", 0.0, 0.6]
 		"snare":
 			# The pole drawn back low along him, then further in two steps, the jaws
@@ -196,11 +196,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# Shot out to the lane's end and bitten in; wrenched loose and reeled in
 			# hand over hand, shorter at each haul.
 			if t < 0.12:
-				return ["snare_thrust", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04)]
+				return ["snare_thrust", 0.0, 1.0, -0.21, 0.0, Vector3(1.04, 0.95, 1.04)]
 			if t < 0.36:
-				return ["reel0", 0.0, 1.0]
+				return ["reel0", 0.0, 1.0, -0.21]
 			if t < 0.80:
-				return ["reel1" if t < 0.58 else "reel2", 0.0, 1.0]
+				return ["reel1" if t < 0.58 else "reel2", 0.0, 1.0, -0.1]
 			return ["stand2", 0.0, 0.6]
 		"rage":
 			# Down and round away from it; wound up in two steps, the jaws bigger
@@ -209,16 +209,16 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["gather" if t < 0.14 else "gather1", 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.95, 1.03) if t >= 0.14 else Vector3.ONE]
 			if t < 0.78:
 				return [("wind0" if t < 0.55 else "wind1") + ("b" if two else ""), 0.0, 1.0, 0.0, 0.0, Vector3(0.98, 1.04, 0.98) if t >= 0.55 else Vector3.ONE]
-			return ["unwind" if t < 0.90 else "slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05) if t >= 0.90 else Vector3.ONE]
+			return ["unwind" if t < 0.90 else "slam", 0.0, 1.0, -0.21 if t >= 0.90 else 0.0, 0.0, Vector3(1.05, 0.94, 1.05) if t >= 0.90 else Vector3.ONE]
 		"rage_rest":
 			# The strike held, one overshoot, the jaws stuck in the stones and
 			# wrenched loose in two pulls, and the cage hitched up.
 			if t < 0.12:
-				return ["slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+				return ["slam", 0.0, 1.0, -0.21, 0.0, Vector3(1.05, 0.94, 1.05)]
 			if t < 0.26:
-				return ["slam1", 0.0, 1.0]
+				return ["slam1", 0.0, 1.0, -0.21]
 			if t < 0.78:
-				return ["tug0" if t < 0.44 or (t >= 0.62) else "tug1", 0.0, 1.0]
+				return ["tug0" if t < 0.44 or (t >= 0.62) else "tug1", 0.0, 1.0, -0.21]
 			return ["stand2", 0.0, 0.6]
 		"shrug":
 			# Up with your rats still on him, then thrown off.

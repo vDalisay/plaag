@@ -165,7 +165,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"gape_rest":
 			# Slammed shut across the arc; tangled in it; shaken loose; up again.
 			if t < 0.15:
-				return ["gape_shut", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+				return ["gape_shut", 0.0, 1.0, -0.21, 0.0, Vector3(1.05, 0.94, 1.05)]
 			if t < 0.75:
 				return ["tangle0" if t < 0.35 else "tangle1" if t < 0.55 else "shake", 0.0, 0.6]
 			return ["bow0", 0.0, 0.5]
