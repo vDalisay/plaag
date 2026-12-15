@@ -47,7 +47,7 @@ func setup(district: Node) -> void:
 	get_tree().node_added.connect(_actor_entered)
 	for chunk in district.chunks.values():
 		_collect(chunk)
-	_join(1 << 40)
+	_join(0)
 	district.chunk_loaded.connect(func(_at: Vector2i, chunk: Node): _collect(chunk))
 
 func _actor_entered(node: Node) -> void:
@@ -119,15 +119,18 @@ func _collect(chunk: Node) -> void:
 
 ## Until a piece has joined its batch it simply draws itself.
 func _join(budget_us: int) -> void:
-	# A pinned check joins all that waits, never as much as the machine's speed allows.
-	var until := Time.get_ticks_usec() + (budget_us if not Run.pinned else 1 << 40)
+	# Zero drains the initial wards while loading. In play bound new roots
+	# even on a fast machine. Only live play also observes a time budget.
+	var limit := _pending.size() if budget_us == 0 else mini(2, _pending.size())
+	var until := Time.get_ticks_usec() + budget_us if budget_us and not Run.pinned else 0
 	var done := 0
-	while done < _pending.size() and Time.get_ticks_usec() < until:
+	while done < limit and (not until or Time.get_ticks_usec() < until):
 		var root: Variant = _pending[done][0]
 		var ward: Ward = _pending[done][1]
 		done += 1
 		if not is_instance_valid(root) or not root.is_inside_tree():
 			continue
+		var started := Time.get_ticks_usec() if PerfCounters.on else 0
 		var details := ward.detail.size()
 		if root is OmniLight3D and root.visible:
 			ward.detail.append(root)
@@ -142,6 +145,10 @@ func _join(budget_us: int) -> void:
 			_register(root)
 		if ward.detail.size() > details:
 			ward.wide_applied = false
+		if PerfCounters.on:
+			PerfCounters.add(&"wide_roots_count", 1)
+			if Time.get_ticks_usec() - started > 1000:
+				PerfCounters.add(StringName("wide_slow_" + String(root.name).get_slice("@", 0)), Time.get_ticks_usec() - started)
 	_pending = _pending.slice(done)
 
 func _queue_prune() -> void:
@@ -192,9 +199,18 @@ func _register(part: MeshInstance3D) -> void:
 			multimesh.mesh = mesh
 			group.draw.material_override = key[3]
 		else:
-			var shared := mesh.duplicate() as ArrayMesh
-			for surface in shared.get_surface_count():
-				shared.surface_set_material(surface, key[3 + surface])
+			# The kit and yards already carry the final inks. Compare every
+			# active override and never write one back into the shared mesh.
+			var base: ArrayMesh = _round.kit_draw_mesh(mesh)
+			var shared := base
+			for surface in mesh.get_surface_count():
+				if base.surface_get_material(surface) != key[3 + surface]:
+					if shared == base:
+						var copying := Time.get_ticks_usec() if PerfCounters.on else 0
+						shared = base.duplicate() as ArrayMesh
+						if PerfCounters.on:
+							PerfCounters.add(&"wide_copy", Time.get_ticks_usec() - copying)
+					shared.surface_set_material(surface, key[3 + surface])
 			multimesh.mesh = shared
 		group.draw.multimesh = multimesh
 		group.copies.setup(group.draw, mesh.get_aabb())
@@ -208,7 +224,10 @@ func _register(part: MeshInstance3D) -> void:
 func _process(delta: float) -> void:
 	draw_us = 0
 	if _round.light_frame and not _pending.is_empty():
+		var joining := Time.get_ticks_usec() if PerfCounters.on else 0
 		_join(JOIN_US)
+		if PerfCounters.on:
+			PerfCounters.add(&"wide_join", Time.get_ticks_usec() - joining)
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -250,6 +269,7 @@ func _process(delta: float) -> void:
 	_stripe = (_stripe + steps) % STRIPES
 	if started:
 		draw_us = Time.get_ticks_usec() - started
+		PerfCounters.add(&"wide_draw", draw_us)
 
 func _switch(wide: bool) -> void:
 	_wide = wide

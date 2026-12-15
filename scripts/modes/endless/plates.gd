@@ -317,18 +317,24 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	var printing := Time.get_ticks_usec() if PerfCounters.on else 0
 	if (_task >= 0 or not _prints.is_empty()) and PrintBudget.available():
 		if _task >= 0 and Run.task_done(_task):
 			_collect()
 		if _task < 0 and not _prints.is_empty():
 			_ensure(_prints.keys()[0])
+	var foundry := Time.get_ticks_usec() if PerfCounters.on else 0
 	Foundry.turn()
+	if PerfCounters.on:
+		PerfCounters.add(&"foundry", Time.get_ticks_usec() - foundry)
 	if _word_task >= 0 and Run.task_done(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])
 	if PrintBudget.available():
 		_death.poll(1)
+	if PerfCounters.on:
+		PerfCounters.add(&"printing", Time.get_ticks_usec() - printing)
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
 	var dying := real
 	if film_step > 0.0 and _death.running():

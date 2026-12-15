@@ -7,6 +7,8 @@ signal chunk_unloading(coordinate: Vector2i, chunk: Node3D)
 ## Character and town kit GLB PackedScenes kept resident across Runs in one session
 ## so leaving to the title or Nest never evicts and reloads them from disk.
 static var _warm_kit: Array[PackedScene] = []
+static var _kit_inks: Array[Material] = []
+static var _kit_draws: Dictionary[ArrayMesh, ArrayMesh] = {}
 
 @export var round_title := ""
 var warm_scenes: Array[PackedScene] = []
@@ -17,6 +19,52 @@ var _chunks_ms := 0
 
 static func clear_warm_kit() -> void:
 	_warm_kit.clear()
+	_kit_inks.clear()
+	_kit_draws.clear()
+
+
+# WideStreet's MultiMeshes need their materials on the mesh. Keep one
+# converted copy of each multi-surface building with the loaded kit.
+func kit_draw_mesh(mesh: ArrayMesh) -> ArrayMesh:
+	return _kit_draws.get(mesh, mesh)
+
+
+# Ink's conversion cache is weak. Keep only the reusable kit materials warm,
+# never a street's procedural materials or a mutable instance override.
+static func _keep_inks(packed: PackedScene) -> void:
+	var state := packed.get_state()
+	for i in state.get_node_count():
+		if state.get_node_type(i) != &"MeshInstance3D":
+			continue
+		for j in state.get_node_property_count(i):
+			if state.get_node_property_name(i, j) != &"mesh":
+				continue
+			var mesh := state.get_node_property_value(i, j) as Mesh
+			if not mesh:
+				continue
+			var building: ArrayMesh
+			if mesh.get_surface_count() > 1 and mesh.resource_path.begins_with("res://Assets/kit/buildings/"):
+				building = mesh as ArrayMesh
+			if building and _kit_draws.has(building):
+				continue
+			var shared := mesh
+			for surface in mesh.get_surface_count():
+				var source := mesh.surface_get_material(surface)
+				if not source is BaseMaterial3D or Ink.surface_of(source.resource_name) == &"Water":
+					continue
+				var ink := Ink.convert_material(source)
+				if ink == source:
+					continue
+				if not _kit_inks.has(ink):
+					_kit_inks.append(ink)
+				if building:
+					if shared == mesh:
+						shared = mesh.duplicate() as ArrayMesh
+					shared.surface_set_material(surface, ink)
+			if shared != mesh:
+				_kit_draws[building] = shared as ArrayMesh
+
+
 var chunks := {}
 var pending: Array[Vector2i] = []
 var build_stage := 0
@@ -27,7 +75,12 @@ var world_seed: int
 var themes: Array
 var centre := Vector2i.MAX
 var worker := Thread.new()
+# A pinned street has a fixed publication frame. Its immutable regions are
+# available several resident stages earlier. Never publish on worker timing.
+var _ahead: Array[NavField] = []
+var _ahead_bounds: Rect2
 var retired: Array[Node3D] = []
+var _shells: Array[Node3D] = []
 var dirty := false
 var needs_field := false
 var look_left := 0.0
@@ -103,6 +156,7 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 					var packed := load(path) as PackedScene
 					if packed != null:
 						_warm_kit.append(packed)
+						_keep_inks(packed)
 					LoadingScreen.pump()
 		for folder: String in ["buildings", "props"]:
 			var directory := KIT + folder + "/"
@@ -111,6 +165,7 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 					var packed := load(directory + file) as PackedScene
 					if packed != null:
 						_warm_kit.append(packed)
+						_keep_inks(packed)
 					LoadingScreen.pump()
 	else:
 		LoadingScreen.pump()
@@ -121,6 +176,8 @@ func streaming_build(town_seed: int, theme_list: Array) -> void:
 	bounds = Rect2(Vector2.ONE * -1.5 * Chunk.SIZE, Vector2.ONE * 3 * Chunk.SIZE)
 	_camera.set("bounds", Rect2(Vector2.ONE * -1e6, Vector2.ONE * 2e6))
 	_camera.call("snap")
+	if "riverside" in themes:
+		Chunk.warm_canal()
 	_schedule(Vector2i.ZERO)
 
 
@@ -190,6 +247,8 @@ func _advance_chunk() -> void:
 	var houses := active.house_count()
 	if build_stage < houses:
 		active.build_house(build_stage)
+		if build_stage + 1 == houses and active.get_script() == Chunk and streaming and not _index_wait and not OS.has_feature("web"):
+			active.prepare_ground()
 	elif build_stage == houses:
 		active.dress_ground()
 	elif build_stage == houses + 1:
@@ -203,6 +262,12 @@ func _advance_chunk() -> void:
 		active.place_scenery()
 	elif build_stage == houses + 4:
 		active.stock()
+		if streaming and not _index_wait and not dirty and Run.pinned and not OS.has_feature("web") and not worker.is_started():
+			_ahead = _regions()
+			_ahead.append(active.region)
+			_ahead_bounds = bounds.merge(active.bounds)
+			if worker.start(_bake.bind(_ahead_bounds, _ahead)) != OK:
+				_ahead = []
 	elif build_stage == houses + 5:
 		if houses == 0:
 			# A street with no house (the Countryside's Hanged King's lea): nobody lives there.
@@ -307,19 +372,44 @@ func _is_light() -> bool:
 	return true
 
 
+func _stream_stage() -> void:
+	if not PerfCounters.on:
+		_advance_chunk()
+		return
+	var offset := build_stage - active.house_count()
+	var stage: String = "house" if offset < 0 else ["ground", "pave", "furnish", "scenery", "stock", "wander", "resident"][mini(offset, 6)]
+	var label := StringName("chunk_" + stage + "_" + active.kind)
+	var started := Time.get_ticks_usec()
+	_advance_chunk()
+	var elapsed := Time.get_ticks_usec() - started
+	PerfCounters.add(&"chunk_step", elapsed)
+	PerfCounters.add(label, elapsed)
+
+
 func _process(delta: float) -> void:
 	if streaming:
 		var p := _rat.global_position
 		var cell := coordinate_at(p)
 		light_frame = _is_light()
+		if light_frame and not _shells.is_empty():
+			var shell: Node3D = _shells.pop_front()
+			shell.queue_free()
+			PerfCounters.add(&"shell_count", 1)
 		if light_frame and not retired.is_empty():
 			var old: Node3D = retired.pop_back()
+			PerfCounters.add(&"retire_count", 1)
+			# Leave actors, bodies and groups on their original deletion frame.
+			# Only the visual roots can outlive it, detached after callbacks.
+			_detach_shells.call_deferred(old)
 			old.queue_free()
 		look_left -= delta
 		if cell != centre or look_left <= 0.0:
 			look_left = 0.25
+			var schedule_start := Time.get_ticks_usec() if PerfCounters.on else 0
 			_schedule(cell)
 			_rest_far()
+			if PerfCounters.on:
+				PerfCounters.add(&"schedule", Time.get_ticks_usec() - schedule_start)
 		if not light_frame:
 			pass
 		elif active == null:
@@ -329,27 +419,55 @@ func _process(delta: float) -> void:
 			# A pinned check counts steps, never microseconds: always the second, never a third.
 			var budget := second_stage_budget_us if not Run.pinned else 0
 			var began := Time.get_ticks_usec() if budget else 0
-			_advance_chunk()
+			_stream_stage()
 			# An approaching street can take a second step in a light frame.
 			if active and (not budget or Time.get_ticks_usec() - began < budget):
 				if view_rect(6.0).intersects(active.bounds):
-					_advance_chunk()
+					_stream_stage()
 					# A frame without a physics step has room for a third.
 					if active and _spare and Time.get_ticks_usec() - began < 2 * budget:
-						_advance_chunk()
-		if worker.is_started() and not worker.is_alive():
+						_stream_stage()
+		if _ahead.is_empty() and worker.is_started() and not worker.is_alive():
 			var field: NavField = worker.wait_to_finish()
 			_colony.install_nav(field)
 		if dirty and light_frame:
+			var index_start := Time.get_ticks_usec() if PerfCounters.on else 0
 			_index_chunks()
+			if PerfCounters.on:
+				PerfCounters.add(&"chunk_index", Time.get_ticks_usec() - index_start)
 			needs_field = true
-		if needs_field and not worker.is_started():
+		if needs_field and (not worker.is_started() or not _ahead.is_empty()):
 			var regions := _regions()
-			# A pinned check bakes at once: a worker would finish on whichever frame the machine allows.
-			if OS.has_feature("web") or Run.pinned or worker.start(_bake.bind(bounds, regions)) != OK:
+			var nav_start := Time.get_ticks_usec() if PerfCounters.on else 0
+			var ready: NavField
+			if not _ahead.is_empty():
+				var prepared: NavField = worker.wait_to_finish()
+				# Unloads, a fallen house or a square can replace a region.
+				if bounds == _ahead_bounds and regions == _ahead:
+					ready = prepared
+					PerfCounters.add(&"nav_ready_count", 1)
+				_ahead = []
+			if ready:
+				_colony.install_nav(ready)
+			elif OS.has_feature("web") or Run.pinned or worker.start(_bake.bind(bounds, regions)) != OK:
 				_colony.install_nav(_bake(bounds, regions))
+			if PerfCounters.on:
+				PerfCounters.add(&"nav_join", Time.get_ticks_usec() - nav_start)
 			needs_field = false
 	super(delta)
+
+
+func _detach_shells(old: Chunk) -> void:
+	if not is_inside_tree() or not is_instance_valid(old) or old.get_script() != Chunk:
+		return
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
+	for lot: Dictionary in old._houses:
+		var shell: Node3D = lot.root
+		if is_instance_valid(shell) and shell.get_parent() == old and not shell.is_queued_for_deletion():
+			old.remove_child(shell)
+			_shells.append(shell)
+	if PerfCounters.on:
+		PerfCounters.add(&"detach", Time.get_ticks_usec() - started)
 
 
 func _regions() -> Array[NavField]:
@@ -366,6 +484,9 @@ static func _bake(rect: Rect2, regions: Array[NavField]) -> NavField:
 
 
 func _exit_tree() -> void:
+	for shell in _shells:
+		shell.free()
+	_shells.clear()
 	if worker.is_started():
 		worker.wait_to_finish()
 

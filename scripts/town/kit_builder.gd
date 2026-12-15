@@ -291,9 +291,13 @@ static func kit_water_surface(pos: Vector3, kind: String, size: float) -> Array:
 
 ## True if a circle of `radius` at p overlaps no footprint and lies inside the bounds.
 func is_free(p: Vector3, radius: float) -> bool:
-	if not bounds.grow(-radius - 0.3).has_point(Vector2(p.x, p.z)):
+	return free_in(p, radius, bounds, _blockers)
+
+
+static func free_in(p: Vector3, radius: float, rect: Rect2, blockers: Array[Dictionary]) -> bool:
+	if not rect.grow(-radius - 0.3).has_point(Vector2(p.x, p.z)):
 		return false
-	for b in _blockers:
+	for b in blockers:
 		var xf: Transform3D = b["xf"]
 		var half: Vector2 = b["half"]
 		var l := xf.affine_inverse() * p
