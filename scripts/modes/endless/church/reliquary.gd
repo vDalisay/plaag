@@ -580,7 +580,15 @@ func draw() -> void:
 			rock = 0.02 * (1.0 if beat % 2 else -1.0)
 		var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
 		var squash: Vector3 = shown[2] if not UiKit.reduce_motion() else Vector3.ONE
-		cast.place(Meshes.STAND_IN.get(key, key), Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG) * Basis.from_scale(squash), position + base + Vector3(0, bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag)), 0)))
+		var body := Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG) * Basis.from_scale(squash), position + base + Vector3(0, bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag)), 0))
+		cast.place(Meshes.STAND_IN.get(key, key), body)
+		if Meshes.ARMS.has(key):
+			# The saint's arm, turned from the shrine's way to where it throws.
+			var aim := 0.0
+			if _patch:
+				var to := _patch.at - position
+				aim = angle_difference(yaw, atan2(to.x, to.z))
+			cast.place(Meshes.ARMS[key], body * Transform3D(Basis(Vector3.UP, aim), Meshes.ROOT))
 		if burning_now:
 			for k in 3:
 				var a := dice.randf() * TAU
