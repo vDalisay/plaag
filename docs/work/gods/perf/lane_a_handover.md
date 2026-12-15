@@ -102,3 +102,122 @@ Headless runs used `pwsh -NoProfile -Command "./tests/run_tests.ps1 ..."` with a
 | run_checks final | PASS 138 checks | 20261215-075349-44568-15397d1c (89.78s) |
 | Endless final | PASS 357 checks | 20261215-075520-33780-d81c8463 (51.06s) |
 | Pits streets | PASS 21 checks | 20261215-075611-4188-b0c1a7af (29.22s) |
+
+## Fixed-step follow-up, 15 December 2026
+
+**The fixed course repeated.** Across three runs per preset the largest p95 spread was 0.76 ms. All 12 laps passed the full-population and tick-count checks. The four combinations of preset and lap each reproduced their signature, end counts, distance, visible mean, primitives and draws. This is a new baseline on 5770d9d5 with instrumentation. The earlier wall-clock results cannot establish a frame-level win or regression.
+
+**Opus decision.** Prioritize Crowd and Effects over a physics-server change. On Late lap 2 a tick frame costs an extra 9.27 ms on average. Physics callbacks excluding the native step account for 7.46 ms. The native call accounts for 0.54 ms. The window containing both server steps is just 0.06 ms. Separately, the slowest 1% spend more time between idle processing and pre-draw than in physics callbacks. Investigate both before moving work across frames.
+
+### How to reproduce it
+
+From this worktree use `pwsh -NoProfile -File docs/work/gods/perf/perf_run.ps1 pack` after code changes. Then alternate `laps_street_fixed` and `laps_late_fixed` with that same command in place of `pack`. The presets retain seed 43, pinned streaming, the rendered release build, 45 m view and 1920×1080. The ordinary wall-clock presets are still available. Keep these two series separate. Fixed laps continually replace losses and measure wall time for a set amount of simulation. They are a heavier workload than the old half-second top-ups, especially on Late lap 2.
+
+- `docs/work/gods/perf/perf_run.ps1` adds the presets and selects the newest export by its run directory. Copied executables inherit the template timestamp. The script was untracked at the start of this follow-up and needs adding to the commit.
+- `tests/run_tests.ps1` keeps the existing 30 FPS film default for `-FixedFps`. Only these presets request `-FixedFps -FixedFpsRate 144` with `--fixed-laps`. No new runner route or game code.
+- `tests/rites_flow.gd` schedules warm-up, replenishment, turning and Surge against frame count. Both presets settled in 360 frames. Late grants the existing 20 Perks and waits its usual 120 physics ticks. The measurement starts on a post-draw boundary. Each lap is 1,440 frames, 360 per direction, with exactly 600 physics ticks. The original 1.1 s on / 1.7 s cycle for Surge is sampled on the fixed clock. Times, fps and percentiles still use actual microseconds between post-draw signals, including the driver. Never use simulated delta as the frame measurement.
+- Every input frame starts with 440 Crowd members and the kit's follower cap (100 or 660). Live losses, movement, births and doors still run. The first attempt (080926) showed that filling to the cap alone failed the population assertion. People can return above the cap. The driver tracks its own injected extras by node and recruitment seed, yielding places only from unattached, uninfected extras. The end counts are sampled after the last frame's events, before refilling. The rolling signature covers every frame's tick presence, Lead position, pre-refill counts, death toll and Crowd RNG state. This checks the course and encounters. It is not a full state comparison.
+- All six runs use pack `20261215-081147-41744-ab478bc1`. Its editor log again reported the Windows root certificate store error, so the pack check itself is marked FAIL. The staged executable, PCK and DLL ran successfully. I used the temporary Git CA override during the runs and restored the previous configuration. The headless Town route passed 28 checks in `20261215-080730-26012-12d9461b` before the population correction. Final headless `run_checks` passed 138 checks in `20261215-082304-43392-8740fe01` (102.88 s including lock). No film or visible runs. No new art or gameplay changes.
+
+### Six packed runs at 1920×1080
+
+Frame p95/p99 in real ms. Runner elapsed includes lock wait. Each run has two laps, in order. IDs are under `builds/test-runs`, with raw measurements in `endless/godot.log`.
+
+| Run | ID | Elapsed | Lap 1 | Lap 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Street 1 | `20261215-081356-43016-6aaca975` | 130.33s | 10.04/17.74 | 10.59/18.91 |
+| Late 1 | `20261215-081609-45436-e2dc6b96` | 89.22s | 14.78/19.06 | 19.98/23.82 |
+| Street 2 | `20261215-081741-46360-301dc5d9` | 86.45s | 9.38/17.03 | 10.26/19.49 |
+| Late 2 | `20261215-081910-22896-086e20c2` | 93.56s | 15.34/19.36 | 20.34/25.24 |
+| Street 3 | `20261215-082045-34020-e6e1616b` | 79.53s | 9.48/16.49 | 10.45/18.08 |
+| Late 3 | `20261215-082207-8488-4a71d9e5` | 56.22s | 15.41/19.35 | 20.74/24.40 |
+
+Median of the three run percentiles and spread (max minus min) in ms, kept separate by lap.
+
+| Preset and lap | p95 median | p95 spread | p99 median | p99 spread |
+| --- | ---: | ---: | ---: | ---: |
+| Street 1 | 9.48 | 0.66 | 17.03 | 1.25 |
+| Street 2 | 10.45 | 0.33 | 18.91 | 1.41 |
+| Late 1 | 15.34 | 0.63 | 19.35 | 0.30 |
+| Late 2 | 20.34 | 0.76 | 24.40 | 1.42 |
+
+Population after the last frame, before any top-up. A single value means all runs agreed.
+
+| Preset and lap | Crowd | Followers | Metres | Visible mean | Withdrawn | Signature | Primitives | Draws |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Street 1 | 440 | 100 | 49.2 | 394.3 | 12 | 2577598181 | 1192480 | 1523 |
+| Street 2 | 440 | 100 | 47.5 | 314.6 | 0 | 2763012653 | 1211383 | 1663 |
+| Late 1 | 437 | 659 | 45.9 | 348.9 | 6 | 2154779250 | 2728768 | 2076 |
+| Late 2 | 440 | 660 | 43.2 | 417.2 | 5 | 2938553636 | 2702013 | 2216 |
+
+### Timing boundaries and limits
+
+The new `LAP_PHASE` rows partition the same frames, with additive means. `LAP_COST` retains medians and p95s. Do not subtract independent percentiles or sum the subsystem tails. The old `phys_engine` monitor includes script time and can still carry a startup reading.
+
+- **Callbacks** run from `SceneTree.physics_frame` to a final high-priority-number physics node, less the separately timed native call. This covers the physics callback path, including engine dispatch, native helpers such as StreetWalk, immediate movement queries and signals invoked by scripts. It does not isolate GDScript interpreter time. `native` is the per-tick change in the Colony's existing `native_step_total_us`, covering `step_colony` plus its MultiMesh upload. The old `sim` column includes all of this plus snapshots, event handling and other Colony work.
+- **Flush** runs from the last node through scene-tree cleanup, timers, transforms and navigation to a physics timer's deferred signal. **Server window** runs from that signal to `process_frame`. This is a wall-time upper bound on the two server steps together, including end-sync, the following queue flush, input and the transition to idle. The timer is emitted after the first scene-tree queue flush and delivered on the following flush just before the server steps. See Godot 4.6.3 [SceneTree processing](https://github.com/godotengine/godot/blob/4.6.3-stable/scene/main/scene_tree.cpp#L586-L657) and [main loop order](https://github.com/godotengine/godot/blob/4.6.3-stable/main/main.cpp#L4510-L4617). A release build does not expose a timer for just the internal 3D step here.
+- **Other frame difference** includes driver work, front of frame (including pre-tick server sync and query delivery), idle processing to pre-draw including any render sync wait, and wall time through post-draw. Some accrue on both frame types. The draw interval is not a GPU execution timer. `arms`, `stream` and `bodies` are per-render-frame work sampled on tick frames and excluded from the callbacks breakdown.
+
+### What a tick costs
+
+Mean ms across all three runs. Each row represents 1,800 tick frames and 2,520 idle frames. The last five columns add to the tick minus idle difference within rounding.
+
+| Preset and lap | Tick | Idle | Difference | Callbacks less native | Native step | Flush | Server window | Other frame difference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Street 1 | 7.28 | 3.79 | 3.50 | 2.86 | 0.09 | 0.08 | 0.06 | 0.41 |
+| Street 2 | 8.26 | 4.47 | 3.79 | 3.38 | 0.10 | 0.09 | 0.08 | 0.15 |
+| Late 1 | 11.82 | 5.12 | 6.71 | 5.56 | 0.50 | 0.08 | 0.05 | 0.52 |
+| Late 2 | 15.89 | 6.62 | 9.27 | 7.46 | 0.54 | 0.08 | 0.06 | 1.13 |
+
+Inside callbacks, mean ms per tick. The target snapshot is already in Colony. Colony excludes the native step. The remainder includes other nodes, engine callbacks and dispatch.
+
+| Preset and lap | Crowd | Colony | Of which targets | Effects | Breeds | Motes | Prey | Residents | Remainder |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Street 1 | 1.42 | 0.44 | 0.32 | 0.01 | 0.01 | 0.02 | 0.32 | 0.29 | 0.35 |
+| Street 2 | 1.57 | 0.54 | 0.39 | 0.01 | 0.01 | 0.04 | 0.29 | 0.52 | 0.40 |
+| Late 1 | 2.42 | 0.95 | 0.32 | 0.74 | 0.09 | 0.29 | 0.22 | 0.31 | 0.54 |
+| Late 2 | 2.81 | 1.04 | 0.37 | 1.95 | 0.22 | 0.29 | 0.21 | 0.29 | 0.64 |
+
+### Where the worst frames spend their time
+
+Means of frames at or above each run’s own percentile in real ms. The numerator counts frames with ticks. Front-of-frame, driver and flush columns are omitted here and visible in the logs.
+
+| Preset, lap, tail | Tick frames | Frame | Callbacks less native | Native step | Server window | Process to pre-draw | Draw |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Street 1 p95 | 171/219 | 13.78 | 3.02 | 0.08 | 0.05 | 7.13 | 3.07 |
+| Street 1 p99 | 17/48 | 22.16 | 1.08 | 0.03 | 0.02 | 17.46 | 2.99 |
+| Street 2 p95 | 165/219 | 14.55 | 3.36 | 0.08 | 0.06 | 7.27 | 3.42 |
+| Street 2 p99 | 12/48 | 23.18 | 0.66 | 0.02 | 0.02 | 19.09 | 3.15 |
+| Late 1 p95 | 187/219 | 18.26 | 6.71 | 0.45 | 0.05 | 6.66 | 3.94 |
+| Late 1 p99 | 31/48 | 23.93 | 3.92 | 0.33 | 0.04 | 14.97 | 4.01 |
+| Late 2 p95 | 172/219 | 23.65 | 7.64 | 0.43 | 0.05 | 10.66 | 4.50 |
+| Late 2 p99 | 38/48 | 30.89 | 6.74 | 0.42 | 0.06 | 18.74 | 4.60 |
+
+Variation in phase means across runs, max minus min in ms. The last three columns use the 5% tail, which can include different frame numbers.
+
+| Preset and lap | Tick callbacks | Tick native | Tick servers | Tick process | Tick draw | Tail callbacks | Tail process | Tail draw |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Street 1 | 0.16 | 0.01 | 0.00 | 0.08 | 0.16 | 0.16 | 0.31 | 0.37 |
+| Street 2 | 0.13 | 0.00 | 0.00 | 0.08 | 0.17 | 0.11 | 0.29 | 0.11 |
+| Late 1 | 0.14 | 0.00 | 0.00 | 0.07 | 0.10 | 0.23 | 0.12 | 0.16 |
+| Late 2 | 0.30 | 0.01 | 0.00 | 0.12 | 0.20 | 0.79 | 0.49 | 0.23 |
+
+**Reading the gaps.** On Late, the callback path excluding the native step accounts for about 83% and 80% of the tick premium. Crowd and Effects alone total 3.16 and 4.76 ms. Effects rises by 1.21 ms between laps as the encounter changes. The native call is only part of Colony's 1.45 and 1.57 ms. Even perfect overlap of that entire call would save at most 0.50 and 0.54 ms of mean tick-frame time before worker overhead.
+
+On Late laps 1 and 2, the pre-callback front of frame was approximately 0.02 ms shorter on both tick-frame samples. That comparison includes other work and cannot isolate sync. The process-to-pre-draw interval rose by 0.01 and 0.52 ms, and the draw interval by 0.57 and 0.73 ms. Driver and bookkeeping were 0.05 and 0.10 ms shorter. These differences explain the remaining frame gap within rounding.
+
+**The tails differ.** Across Late laps, 359/438 frames at or above p95 and 69/96 at or above p99 had a tick. Street had only 29/96 tick frames at or above p99. In the Late p99 tail, process-to-pre-draw alone averaged 14.97 and 18.74 ms. That interval can include worker waits and render synchronization. More precise probes are needed before attributing it to a particular script. The matching workloads still show real execution-time variation, especially in the tail. For instance, Late lap 2 p95 rose from 19.98 to 20.74 ms while mean tick callback and draw costs rose by 0.30 and 0.20 ms. The experiment does not identify a hardware or OS cause.
+
+### What can safely move
+
+**Keep the authoritative tick together.** No whole measured gameplay callback is safe to shift to the next rendered frame. At 144 FPS there is a gap after a physics tick, but render-frame attacks and effects read the results before the next tick. At ordinary frame rates a frame can even contain several ticks. Each result has to be ready for its first reader.
+
+| Work | Earliest safe choice | Why |
+| --- | --- | --- |
+| Godot physics servers | Leave in engine order | Their step window is tiny. CharacterBody movement queries charge the calling callbacks. Deferring the server would not remove that work. |
+| ColonySim | Worker only with exclusive ownership of an input snapshot and mutable sim state, joined before any reader | `ColonySim::step` currently computes the step and uploads MultiMeshes. Isolate plain `step_colony`, publish on the main thread and apply bites, deaths, births and meals in original order. Do not let Crowd, motes or arms read the previous rat hash. The full native column is a ceiling before upload, synchronization and job cost. There is no demonstrated full frame of independent work here. |
+| Crowd and Prey | Prepare detached pose data, visibility and transforms on workers for the same draw | `walk.advance` calls back into decisions, room handling and drawing. Keep contact decisions, damage, movement, doors, strike timing and corpse availability on the original tick. Snapshot the results before parallel packing. No worker should walk live nodes or call the scene's common RNG. |
+| Effects, Breeds and motes | Consider batched, read-only candidate queries or instance preparation, with a same-tick join before ordered application | `_tick_areas` consumes a budget and pulse hits can immediately change later targets. Keep the original iteration order, dice and hit callbacks. Mote collection credits Blight during the tick. Its `_upload` and cosmetic flight transforms are separable from crediting, but the result must be ready for the same draw to preserve appearance. |
+| Work on the following frame or overlapping rendering | Prepare data for a later deadline, such as next-pose lookup tables, spare buffers or already-scheduled spatial field work | Use immutable inputs and invalidate on revision. Keep a deterministic join or synchronous fallback at the consumer. Crowd paths already run as a worker with that pattern. Work whose output is due this draw cannot overlap that draw unchanged. |
+
+**Recommendation.** Instrument Crowd decisions versus pose submission and Effects area enumeration versus synchronous damage first. Also split the idle process window into streaming, arms indexing, damage and render synchronization for the long frames. These are measurements to make before a scheduling change. No scheduling change is in this worktree.
