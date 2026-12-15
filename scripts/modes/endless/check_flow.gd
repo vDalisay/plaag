@@ -4664,8 +4664,8 @@ func _clock_review() -> void:
 		t.fight._warn(lead.position - t.person.position)
 		await wait_seconds(0.35 if distance == 3 else 0.52)
 		check(t.fight.marks.size() == 3, "Three Cerberus warnings")
-		await capture_frame("cerberus_" + t.fight.hound_move)
-		var move: String = t.fight.hound_move
+		await capture_frame("cerberus_" + t.fight.move)
+		var move: String = t.fight.move
 		t.fight._strike()
 		# What three heads leave on the street.
 		await wait_seconds(0.05)

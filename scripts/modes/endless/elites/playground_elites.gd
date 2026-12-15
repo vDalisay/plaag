@@ -8,10 +8,18 @@ extends RefCounted
 const Elite := preload("res://scripts/modes/endless/elites.gd")
 ## Every Elite: its blow at its next turn, one bite on him, his death.
 const MOVES := ["strike", "bite", "death"]
-## The Houndmaster's three blows by name (elites.gd _warn()).
+## Where to stand for a forced blow. A borrowed blow waits for its own turn.
+const SPECIAL := {
+	"Butcher": "chop", "Leper": "embrace", "Sexton": "coffin", "Midwife": "cup",
+	"Miller": "bowl", "Knight": "thrust", "Torchbearer": "hurl",
+}
+const RANGE := {
+	"chop": Vector2(1.6, 2.8), "embrace": Vector2(1.6, 3.0),
+	"coffin": Vector2(2.0, 3.5), "cup": Vector2(1.5, 2.6),
+	"bowl": Vector2(2.8, 3.8), "thrust": Vector2(3.0, 4.1),
+	"hurl": Vector2(5.2, 6.6), "jaws": Vector2(0.0, 3.4), "fire": Vector2(5.6, INF),
+}
 const HOUND := ["dogs", "jaws", "fire"]
-## Its heads bite within this far of the Lead Rat, and fire beyond it.
-const JAWS := 4.0
 ## A free turn: this close to the end of its rest.
 const TURN := 0.1
 ## Most Infection a second the first one takes while it still has moves to show.
@@ -52,8 +60,12 @@ static func knows(entry: String) -> bool:
 
 static func moves(entry: String) -> Array:
 	var out: Array = MOVES.duplicate()
-	if kind_of(entry.get_slice(":", 0)) == "Houndmaster":
-		out.append_array(HOUND)
+	for name in entry.split(":"):
+		var kind := kind_of(name)
+		if kind == "Houndmaster":
+			out.append_array(HOUND)
+		else:
+			out.append(SPECIAL[kind])
 	return out
 
 
@@ -120,15 +132,16 @@ func step() -> void:
 	if _asked != "":
 		if fight.phase == "warning":
 			_walk(0.0)
-			_took(_asked + (" blow=" + fight.hound_move if fight.kind == "Houndmaster" else ""), fight.kind)
+			_took(_asked + (" blow=" + fight.move if fight.move != "" else ""), fight.kind)
 			_asked = ""
 		elif _reach != Vector2.ZERO:
 			var gap: float = first.person.position.distance_to(game._rat.position)
 			var way := -1.0 if gap < _reach.x else 1.0 if gap > _reach.y else 0.0
-			fight.left = TURN if way != 0.0 else 0.0
+			if way != 0.0:
+				fight.left = TURN
 			_walk(way)
 		return
-	if fight.phase != "approach" or fight.left > TURN:
+	if fight.phase != "approach" or fight.rest > 0.0 or fight.left > TURN:
 		return
 	var move: String = ground._moves[0]
 	if move.begins_with("walk="):
@@ -145,12 +158,13 @@ func step() -> void:
 			first.person.infection._set_value(100.0)
 			_took(move, fight.kind)
 		_:
+			if move != "strike" and move not in moves(fight.kind.to_lower()):
+				return  # Let the other kind take its turn.
 			_asked = move
-			if fight.kind == "Houndmaster" and move in HOUND:
-				fight.hound_turn = 2 if move == "dogs" else 0
-			if fight.kind == "Houndmaster" and move in ["jaws", "fire"]:
-				_reach = Vector2(0.0, JAWS * 0.85) if move == "jaws" else Vector2(JAWS * 1.4, INF)
-			fight.left = TURN if _reach != Vector2.ZERO else 0.0
+			fight.forced = "bite" if move == "jaws" else move
+			_reach = RANGE.get(move, Vector2.ZERO)
+			if _reach != Vector2.ZERO:
+				fight.left = TURN
 
 
 func _took(move: String, kind: String) -> void:
@@ -166,6 +180,8 @@ func _walk(way: float) -> void:
 	var wish := Vector3.ZERO
 	if way != 0.0:
 		wish = (first.person.position - game._rat.position).normalized() * way
+		if wish.is_zero_approx():
+			wish = Vector3.RIGHT  # A charge can finish exactly on the Lead Rat.
 	else:
 		_reach = Vector2.ZERO
 	for pair in [["move_right", wish.x], ["move_left", -wish.x], ["move_down", wish.z], ["move_up", -wish.z]]:

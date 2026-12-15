@@ -38,7 +38,6 @@ class Figure extends RefCounted:
 	var white := false               # printed in paper: a hit has just landed
 	var seen := 0.0
 	var blessed := false             # an Anointed: its glory on (anoint.gd)
-	var acting := ""                 # whose blow its last warning gave
 
 
 class Fallen extends RefCounted:
@@ -99,13 +98,13 @@ func draw_loose() -> void:
 
 
 ## What a blow leaves on the stones while it lasts. `left` counts 2.5 s down.
-func _leave(f: Figure, fight: RefCounted) -> void:
-	if fight.phase != "hazard":
+func _leave(fight: RefCounted) -> void:
+	if fight.phase != "hazard" or fight.move != "":
 		return
 	var beat := floori(_clock * 8.0)
 	var t := 2.5 - float(fight.left)
 	var fade := clampf(floorf(float(fight.left) * 8.0) / 3.0, 0.0, 1.0)
-	if f.kind == "Torchbearer":
+	if fight.kind == "Torchbearer":
 		for i in fight.marks.size():
 			# Each lights as he comes to it.
 			var up := clampf(floorf((t - 0.2 * i) * 12.0) / 2.0, 0.0, 1.0) * fade
@@ -115,7 +114,7 @@ func _leave(f: Figure, fight: RefCounted) -> void:
 			for n in 2:
 				var side := Vector3(0.55 if n else -0.5, 0, 0.45 if n else -0.35)
 				_pools.place("blaze%d" % ((beat + i + n) % 3), Transform3D(Basis.from_scale(Vector3(1.0 if (i + n) % 2 else -1.0, 1, 1) * up * (0.82 if n else 1.0)), mark.danger_center + side))
-	elif f.kind == "Leper" and fight.marks.size() > 0:
+	elif fight.kind == "Leper" and fight.marks.size() > 0:
 		var zone: DangerZone = fight.marks[0]
 		for i in 6:
 			var up := clampf(floorf((t - 0.05 * i) * 12.0) / 3.0, 0.0, 1.0) * fade
@@ -143,7 +142,7 @@ func _of(fight: RefCounted) -> Figure:
 			return f
 	var f := Figure.new()
 	f.fight = fight
-	f.kind = fight.kind
+	f.kind = fight.drawn
 	f.block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	f.block.top_level = true
 	f.block.hide()
@@ -187,6 +186,7 @@ func draw(p: Person) -> void:
 	var phase: String = fight.phase
 	if fight.casts > f.casts:
 		f.casts = fight.casts
+		f.tick = -1
 		f.loosed = true
 	if phase == "approach" and f.casts > 0:
 		phase = "after"
@@ -195,17 +195,17 @@ func draw(p: Person) -> void:
 		f.phase = phase
 		f.since = _clock
 		f.tick = -1
-		if phase == "warning":
-			f.acting = fight.kind
 	if f.kind == "Houndmaster" and fight.left <= 0.0 and fight.phase == "approach":
 		f.loosed = false
 	var tick := floori(_clock * 12.0)
 	var into := (tick + 0.5) / 12.0 - f.since if tick > floori(f.since * 12.0) else 0.0
+	if phase == "warning" and fight.kind == "Miller" and fight.move == "":
+		into = fight.ring_time()
 	var pose := ""
-	if f.blessed and f.acting != "" and f.acting != f.kind:
-		pose = Play.borrowed(f.kind, f.acting, phase, into, moving)
+	if f.blessed and fight.acting != "" and fight.acting != f.kind:
+		pose = Play.borrowed(f.kind, fight.acting, phase, into, moving, fight.move)
 	else:
-		pose = Play.pose(f.kind, phase, into, moving)
+		pose = Play.pose(f.kind, phase, into, moving, fight.move)
 		if pose != "" and f.blessed:
 			pose += "+a"
 	if pose == "":
@@ -216,7 +216,7 @@ func draw(p: Person) -> void:
 			pose = "flinch"
 		if f.blessed:
 			pose += "+a"
-	_leave(f, fight)
+	_leave(fight)
 	_stand(f, p.position, p.yaw, pose, tick)
 
 

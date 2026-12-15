@@ -2,6 +2,9 @@ extends RefCounted
 ## Snapshot the attacker now. A wound can outlive its owner and its street.
 const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 const SOURCES := {
+	"butcher_chop": "Butcher", "leper_embrace": "Leper", "sexton_coffin": "Sexton",
+	"midwife_cup": "Midwife", "miller_bowl": "Miller", "knight_thrust": "Knight",
+	"torchbearer_hurl": "Torchbearer",
 	"executioner_arc": "executioner", "axe": "executioner", "butcher_charge": "Butcher",
 	"knight_arc": "Knight", "arrow": "archer", "Siege Cow": "caffa", "Siege of Caffa": "caffa",
 	"the Siege of Caffa": "caffa", "The Siege of Caffa": "caffa", "trap or cat": "cat",
