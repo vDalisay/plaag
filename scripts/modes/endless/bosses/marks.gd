@@ -32,7 +32,8 @@ static func band(parent: Node3D) -> MeshInstance3D:
 
 
 static func over_crowd(node: Node3D) -> Vector3:
-	var cam := node.get_viewport().get_camera_3d()
+	var view := node.get_viewport()
+	var cam := view.get_camera_3d() if view else null
 	return cam.global_basis.z * Layers.OVER_CROWD if cam else Vector3.ZERO
 
 
@@ -83,6 +84,20 @@ static func token(parent: Node3D, key: String, size: float) -> Token:
 	art.top_level = true
 	art.global_basis = Basis.IDENTITY
 	return art
+
+
+## Parabola through both heights with its vertex at the given height.
+static func toss(from: Vector3, to: Vector3, t: float, apex: float) -> Vector3:
+	var at := from.lerp(to, t)
+	var drop := lerpf(-sqrt(apex - from.y), sqrt(apex - to.y), t)
+	at.y = apex - drop * drop
+	return at
+
+
+static func fly_flask(prop: Node3D, from: Vector3, to: Vector3, t: float) -> void:
+	prop.global_position = from.lerp(to, t) + Vector3.UP * (2.7 * (1.0 - t) + 3.5 * sin(PI * t))
+	prop.rotation.z = -4.5 * t
+	prop.scale = Vector3.ONE * 1.6
 
 
 ## Another drawing of the same thing: a trap snapped, a lantern gnawed down.

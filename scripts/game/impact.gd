@@ -24,6 +24,17 @@ static func shake(lead: Node3D, at: Vector3, strength: float) -> void:
 		GameFeel.shake_camera(lead.get_tree(), strength * near)
 
 
+## Lunge independently of damage. FollowCamera applies the motion settings.
+static func jolt(lead: Node3D, at: Vector3, strength: float) -> void:
+	if not is_instance_valid(lead) or DisplayServer.get_name() == "headless":
+		return
+	var view := lead.get_viewport()
+	var cam := view.get_camera_3d() if view else null
+	if cam and cam.has_method("lunge"):
+		var gap := lead.global_position - at
+		cam.call("lunge", strength * (1.0 - smoothstep(2.0, 20.0, Vector2(gap.x, gap.z).length())))
+
+
 ## One contact per blow, even for a volley of simultaneous impacts. Reuse
 ## the sideways dust and stone chips without printing another danger area.
 static func land(lead: Node3D, at: Vector3, strength: float, ahead := Vector3.ZERO) -> void:
@@ -90,13 +101,15 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 			colony.settle()
 	# The ring throws followers. Only a damaging hit inside the advertised
 	# core can take the controls away from the Lead Rat.
+	var wounded := false
 	if within and away <= core and lead_damage > 0.0 and not lead.is_dead and not lead.is_hidden:
 		var health: float = lead.health
 		if source == null:
 			lead.call("hit", lead_damage, at, cause)
 		else:
 			lead.call("hit", lead_damage, at, cause, source)
-		if lead.health < health and not lead.is_dead:
+		wounded = lead.health < health
+		if wounded and not lead.is_dead:
 			lead.call("knockback", at, 3.0 if cause == "rage_sweep" else minf(strength * 0.25, LEAD_THROW))
 	if core <= 0.0 or away > SEEN + ring or DisplayServer.get_name() == "headless":
 		return dead.size()
@@ -105,10 +118,15 @@ static func _blow(colony: Node, at: Vector3, core: float, ring: float, strength:
 	InkEffects.play(tree, &"foe_blow", at, ahead, core, dead.size())
 	if weight > 0.05:
 		var kick := 0.10 + 0.48 * weight
+		var contact := at
 		if half > 0.0 and weight > 0.3:
-			land(lead, at + ahead * core * 0.7, kick, ahead)
+			contact += ahead * core * 0.7
+			land(lead, contact, kick, ahead)
 		else:
 			shake(lead, at, kick)
-	if weight > 0.3 and away < ring + 5.0:
-		GameFeel.hitstop(tree, 0.03 + 0.06 * weight, 0.15, 1)
+		# The Executioner already lunges and shoves the view on this frame.
+		if not (source is Node and source.has_method("_jolt")):
+			jolt(lead, contact, kick * 2.0)
+	if weight > 0.3 and wounded:
+		GameFeel.hitstop(tree, 0.03 + 0.06 * weight, 0.15, 1, GameFeel.Stop.WOUND)
 	return dead.size()

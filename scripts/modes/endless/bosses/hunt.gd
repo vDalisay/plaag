@@ -7,6 +7,8 @@ var defence := Defence.new()
 var barrage: Barrage
 var turns_to_barrage := 1
 var playground_turn := Callable()
+var _stand_until := 0.0
+var _retry_direction := 0
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
@@ -56,7 +58,19 @@ func art_kind() -> String:
 
 
 func pose_action() -> String:
+	if raid.shrug.active and kind in ["catcher", "doctor", "piper"]:
+		return "shrug"
 	return action
+
+
+func pose_position() -> Vector3:
+	return global_position
+
+
+func pose_phase() -> float:
+	if raid.shrug.active and kind in ["catcher", "doctor", "piper"]:
+		return 1.0 - raid.shrug.left / raid.shrug.WARN
+	return 0.55
 
 
 func runs_during_ward() -> bool:
@@ -93,14 +107,15 @@ func _physics_process(delta: float) -> void:
 	age += delta
 	if not is_beaten and raid.tick(delta):
 		if figure:
-			figure.pose(global_position, heading, age, pose_action(), 0.55, 0.0)
+			figure.pose(global_position, heading, age, pose_action(), pose_phase(), 0.0)
 		if runs_during_ward():
 			during(delta, lead_rat())
 		return
 	var lead := lead_rat()
 	if not is_beaten and lead:
 		if action == "walk_in":
-			var cam := get_viewport().get_camera_3d()
+			var view := get_viewport()
+			var cam := view.get_camera_3d() if view else null
 			var range_in_view := clampf(cam.size * 0.42, 6.0, 13.0) if cam else 10.0
 			if flat_dist(global_position, lead.global_position) > range_in_view and age < 15.0:
 				approach(lead.global_position, 5.6, delta)
@@ -117,7 +132,12 @@ func _physics_process(delta: float) -> void:
 		if barrage:
 			barrage.step(self, lead, delta)
 		if action == "walk" or walks_in_action():
-			if defence.knot.is_finite() and action == "walk":
+			if action == "walk" and age < _stand_until:
+				velocity = Vector3.ZERO
+			elif action == "walk" and _retry_direction != 0:
+				var toward := flat(lead.global_position - global_position).normalized()
+				approach(global_position + (toward if toward != Vector3.ZERO else heading) * _retry_direction, walk_speed, delta, 0.0)
+			elif defence.knot.is_finite() and action == "walk":
 				approach(defence.knot, walk_speed, delta)
 			else:
 				travel(delta, lead)
@@ -156,7 +176,7 @@ func _physics_process(delta: float) -> void:
 			pose = Barrage.TURNS[kind][2]
 			if figure.drawn == "executioner":
 				pose = "dash_rest"
-		figure.pose(global_position, heading, age, pose, phase, _walk_stride())
+		figure.pose(pose_position(), heading, age, pose, phase, _walk_stride())
 
 
 func _walk_stride() -> float:
@@ -201,13 +221,37 @@ func _try_barrage(lead: Node3D) -> bool:
 
 ## Only called at a free turn. False keeps the ordered move until in reach.
 func playground_move(move_name: String) -> bool:
-	if move_name == "ward":
-		raid.playground_ward()
+	if move_name.begins_with("walk="):
+		enter("walk", float(move_name.trim_prefix("walk=")))
+		_stand_until = age + minf(1.0, duration * 0.5)
 		return true
+	match move_name:
+		"bite":
+			enter("walk", 0.5, true)
+			if figure:
+				figure.struck = age
+			return true
+		"death":
+			infection._set_value(100.0)
+			return true
+		"ward", "exhausted":
+			if not raid.active:
+				raid.playground_ward()
+			if move_name == "exhausted":
+				raid.finish_ward()
+			return true
 	var lead := lead_rat()
-	if move_name != "barrage" or flat_dist(global_position, defence.target(lead.global_position)) > Barrage.TURNS[kind][0]:
+	if move_name != "barrage" or not Barrage.TURNS.has(kind) or flat_dist(global_position, defence.target(lead.global_position)) > Barrage.TURNS[kind][0]:
 		return false
 	return _start_barrage(lead)
+
+
+## A circling Piper will never close to reel, nor a planted catcher
+## back up for a snare. Walk to range on a scripted retry only.
+func playground_in_range(far: float, near := 0.0) -> bool:
+	var distance := flat_dist(global_position, lead_rat().global_position)
+	_retry_direction = 1 if distance > far else -1 if distance < near else 0
+	return _retry_direction == 0
 
 
 func _start_barrage(lead: Node3D) -> bool:
@@ -227,6 +271,8 @@ func held() -> bool:
 
 
 func enter(pose: String, seconds: float, exposed := false, keep_zone := false) -> void:
+	_retry_direction = 0
+	_stand_until = 0.0
 	if not keep_zone:
 		clear_zone()
 	if pose == "walk" and action != "walk":
@@ -314,6 +360,29 @@ func arc(radius: float, half: float) -> void:
 	zone = world_zone("AxeArc", global_position)
 	zone.set_meta(&"priority_telegraph", true)
 	zone.set_arc(global_position, heading, radius, half, 0.5, remaining)
+
+
+## A stationary thrust uses the charge's printed strip and its exact hit test.
+func thrust(reach: float, half_width: float) -> void:
+	var lane := Barrage.Charge.new()
+	lane.start = flat(global_position)
+	lane.direction = heading
+	lane.finish = lane.start + heading * reach
+	lane.set_meta(&"barbed", true)
+	lane.mark(self, half_width, remaining)
+	zone = lane
+	focus = lane.finish
+
+
+func strike_thrust(lead: Node3D, tip: DangerZone = null) -> void:
+	var inside := func(p: Vector3) -> bool:
+		return zone.danger_contains(p) or (tip != null and tip.danger_contains(p))
+	if colony:
+		colony.kill_followers_where(inside)
+	if inside.call(lead.global_position):
+		lead.hit(1.0, global_position, "impact", self)
+	Impact.land(lead, focus, 0.4, heading)
+	Impact.jolt(lead, focus, 0.8)
 
 
 func clear_zone() -> void:

@@ -8,7 +8,13 @@ var vein: MeshInstance3D
 var fumes: Array[Node3D] = []
 var plume_at := 0.0
 var _second_dose := false
+var _bow_pose := "bow"
 const PURGE_RADIUS := 5.0
+const GAPE_REACH := 4.6
+const GAPE_HALF := 0.85
+const LANCE_REACH := 6.5
+const TURNS := ["flask", "lance", "vapour", "bleed", "gape", "flask"]
+const LESSER_TURNS := ["flask", "bleed", "flask", "vapour"]
 var bled := 0
 var interrupted := 0
 
@@ -35,6 +41,62 @@ func _build() -> void:
 			fumes.append(fume)
 
 
+func enter(pose: String, seconds: float, exposed := false, keep_zone := false) -> void:
+	_bow_pose = action + "_rest" if pose == "bow" and action in ["flask", "vapour", "bleed"] else "bow"
+	super(pose, seconds, exposed, keep_zone)
+
+
+func pose_action() -> String:
+	return _bow_pose if action == "bow" else super()
+
+
+func _gape(lead: Node3D) -> void:
+	enter("gape", 1.40)
+	aim(lead.global_position)
+	arc(GAPE_REACH, GAPE_HALF)
+
+
+func _lance(lead: Node3D) -> void:
+	aim(defence.target(lead.global_position))
+	enter("lance", 1.25)
+	thrust(LANCE_REACH, 0.75)
+
+
+func _start_move(move_name: String, lead: Node3D, double := false) -> void:
+	match move_name:
+		"flask":
+			_second_dose = double
+			begin_flask(defence.target(lead.global_position + (lead as CharacterBody3D).velocity * 0.38))
+		"vapour":
+			enter("vapour", 2.0)
+			circle(global_position, PURGE_RADIUS)
+		"bleed":
+			begin_bleeding()
+		"gape":
+			_gape(lead)
+		"lance":
+			_lance(lead)
+
+
+func playground_move(move_name: String) -> bool:
+	match move_name:
+		"bleed":
+			# The empty square has no retinue. Show the real interrupted drain.
+			aim(lead_rat().global_position)
+			begin_bleeding(true)
+			return true
+		"flask", "vapour":
+			if not playground_in_range(PURGE_RADIUS if move_name == "vapour" else 14.0):
+				return false
+		"gape", "lance":
+			if has_meta("journeyman") or not playground_in_range(5.0 if move_name == "gape" else LANCE_REACH):
+				return false
+		_:
+			return super(move_name)
+	_start_move(move_name, lead_rat())
+	return true
+
+
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
@@ -44,17 +106,14 @@ func advance(lead: Node3D) -> void:
 			if flat_dist(global_position, target_at) > 14:
 				enter("walk", 0.5)
 				return
+			var lesser := has_meta("journeyman")
+			var moves := LESSER_TURNS if lesser else TURNS
+			var turn := beat_count % moves.size()
+			var move_name: String = moves[turn]
+			if move_name == "gape" and flat_dist(global_position, lead.global_position) > 5.0:
+				move_name = "flask"
 			beat_count += 1
-			match beat_count % 4:
-				1, 3:
-					var runner := lead as CharacterBody3D
-					_second_dose = beat_count % 4 == 3
-					begin_flask(defence.target(lead.global_position + runner.velocity * 0.38))
-				0:
-					enter("vapour", 2.0)
-					circle(global_position, PURGE_RADIUS)
-				2:
-					begin_bleeding()
+			_start_move(move_name, lead, turn == (2 if lesser else 5))
 		"flask":
 			_finish_flask()
 			if _second_dose:
@@ -67,7 +126,22 @@ func advance(lead: Node3D) -> void:
 			if colony:
 				Impact.boom(colony, global_position, PURGE_RADIUS, 5.8, 4.0, 1.0, -1, true, "impact", self)
 			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, PURGE_RADIUS)
+			if figure:
+				Vfx.play(get_tree(), &"ward_swing", global_position, heading, PURGE_RADIUS, 0.0, PI)
 			enter("bow", 1.8, true)
+		"gape":
+			if colony:
+				Impact.sweep(colony, global_position, GAPE_REACH, 5.6, 6.0, 1.0, heading, GAPE_HALF, true, "impact", self)
+			if figure:
+				Vfx.play(get_tree(), &"ward_swing", global_position, heading, GAPE_REACH, 0.0, GAPE_HALF)
+			enter("gape_rest", 1.5, true)
+		"lance":
+			strike_thrust(lead)
+			if figure:
+				Vfx.play(get_tree(), &"groove", zone.danger_center, heading, LANCE_REACH, 0.18)
+			enter("lance_rest", 1.3, true)
+		"gape_rest", "lance_rest":
+			enter("walk", 2.3 - duration)
 		"bleed":
 			if patient_ok():
 				patient.infection.bite(101.0 / maxf(0.001, patient.infection.gain_multiplier), 0, &"town")
@@ -82,13 +156,14 @@ func advance(lead: Node3D) -> void:
 			enter("bow", 2.0, true)
 
 
-func begin_bleeding() -> void:
+func begin_bleeding(forced := false) -> void:
 	patient = nearest_patient()
-	if not patient:
+	if patient:
+		patient_seed = patient.seed_value
+		aim(patient.global_position)
+	elif not forced:
 		enter("bow", 2.2, true)
 		return
-	patient_seed = patient.seed_value
-	aim(patient.global_position)
 	enter("bleed", 2.55, true)
 
 
@@ -142,8 +217,7 @@ func during(delta: float, _lead: Node3D) -> void:
 	if action == "flask" and bottle and t >= 0.38:
 		var u := clampf((t - 0.38) / 0.62, 0.0, 1.0)
 		bottle.show()
-		bottle.global_position = global_position.lerp(focus, u) + Vector3.UP * (2.7 * (1 - u) + 3.5 * sin(PI * u))
-		bottle.rotation.z = -4.5 * u
+		Marks.fly_flask(bottle, global_position, focus, u)
 	plume_at -= delta
 	if plume_at > 0:
 		return

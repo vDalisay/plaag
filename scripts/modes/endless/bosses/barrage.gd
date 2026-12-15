@@ -11,9 +11,9 @@ const Impact := preload("res://scripts/game/impact.gd")
 const SLASH_LAG := 0.08
 # Range to begin, casting pose, recovery pose.
 const TURNS := {
-	"catcher": [10.0, "rage", "taunt"],
-	"doctor": [14.0, "flask", "bow"],
-	"piper": [16.0, "note", "curtsy"],
+	"catcher": [10.0, "fling", "fling_rest"],
+	"doctor": [14.0, "dose", "dose_rest"],
+	"piper": [16.0, "chord", "chord_rest"],
 	"executioner": [8.5, "dash", "stuck"],
 	"quarantine_master": [16.0, "mark_pen", "recover"],
 	"net_caster": [16.5, "cast_throw", "recover"],
@@ -37,6 +37,7 @@ class Wave:
 	var half := 0.0
 	var zones: Array[DangerZone] = []
 	var art: Array[Node3D] = []
+	var launched_from: Vector3
 
 	func clear() -> void:
 		for zone in zones:
@@ -148,11 +149,14 @@ func prepare(boss, lead: Node3D) -> bool:
 
 
 func _show(boss, lead: Node3D, wave: Wave) -> void:
+	wave.launched_from = boss.global_position
 	if wave.track:
 		wave.points[0] = boss.flat(boss.defence.target(lead.global_position))
 		boss.aim(wave.points[0])
 	if wave.half > 0.0:
-		boss.heading = wave.dir
+		# Overlapping chord tells must not turn him away from the first blast.
+		if boss.kind != "piper" or wave == waves.front():
+			boss.heading = wave.dir
 		if boss.kind == "piper":
 			boss.sound(false)
 	for p in wave.points:
@@ -172,6 +176,12 @@ func _fall(wave: Wave, t: float) -> void:
 		var prop := wave.art[i]
 		var at := wave.points[i]
 		match wave.token:
+			"trap":
+				prop.global_position = Marks.toss(wave.launched_from + Vector3.UP * 3.0, at, t, 7.0)
+				prop.rotation.z = t * TAU * (1.0 if i % 2 else -1.0)
+				prop.scale = Vector3.ONE * 1.6
+			"bottle":
+				Marks.fly_flask(prop, wave.launched_from, at, t)
 			"note":
 				prop.global_position = at + wave.dir * (0.8 + 14.0 * t) + Vector3.UP * (1.0 + sin(PI * t))
 			"splinter":
@@ -184,6 +194,8 @@ func _fall(wave: Wave, t: float) -> void:
 
 
 func _strike(boss, lead: Node3D, wave: Wave) -> void:
+	if boss.kind == "piper":
+		boss.heading = wave.dir
 	if boss.colony:
 		if wave.half > 0.0:
 			boss.colony.kill_followers_in_arc(wave.points[0], wave.dir, wave.radius, wave.half, 0.0)
@@ -201,9 +213,12 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 		if lead.global_position.distance_squared_to(z.danger_center) < lead.global_position.distance_squared_to(nearest):
 			nearest = z.danger_center
 	if wave.half > 0.0:
-		Impact.land(lead, nearest + wave.dir * wave.radius * 0.5, 0.35, wave.dir)
+		nearest += wave.dir * wave.radius * 0.5
+		Impact.land(lead, nearest, 0.35, wave.dir)
 	else:
 		Impact.land(lead, nearest, 0.27 + 0.02 * wave.points.size(), boss.heading)
+	if boss.kind in ["catcher", "doctor", "piper"]:
+		Impact.jolt(lead, nearest, 0.7)
 	wave.clear()
 
 

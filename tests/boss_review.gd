@@ -42,6 +42,52 @@ func hunter(id: String) -> Node3D:
 	b.has_arrived = true
 	return b
 
+
+func town_tells() -> void:
+	# Seconds to first contact on the actual mark, including the note's capture.
+	var tells := {
+		"catcher": {"rage": 1.05, "drop": 1.30, "snare": 1.20},
+		"doctor": {"flask": 1.35, "vapour": 2.00, "gape": 1.40, "lance": 1.25},
+		"piper": {"note": 0.99, "reel": 1.40, "leap": 1.50},
+	}
+	var barrages := {"catcher": [1, 1.48], "doctor": [4, 1.18], "piper": [3, 1.35]}
+	for kind: String in tells:
+		var b := hunter(kind)
+		b.position = home - Vector3.RIGHT * 4.1
+		for move_name: String in tells[kind]:
+			b.enter("walk", 0.1)
+			var started: bool = b.playground_move(move_name)
+			var seconds: float = tells[kind][move_name]
+			f.check(started and b.zone != null and b.zone.danger_time_left + 0.00001 >= seconds, kind + " tell " + move_name)
+			if started and move_name in ["drop", "snare", "gape", "lance", "reel", "leap"]:
+				# At 4.1 m all six marks cover the Lead Rat. Step to contact,
+				# then through the exposed recovery on the hunter's clock.
+				var before: float = lead.health
+				b._physics_process(b.duration)
+				f.check(lead.health < before and b.weak and b.action == move_name + "_rest", move_name + " contact")
+				var rest: float = b.duration
+				b._physics_process(rest)
+				f.check(b.action == "walk" and rest + b.duration >= 2.3, move_name + " recovery")
+				reset()
+		if kind == "catcher":
+			b._lost_dog()
+			f.check(b.zone.danger_time_left >= 1.30, "Lost dog tell")
+		b.enter("walk", 0.1)
+		var expected: Array = barrages[kind]
+		if b.playground_move("barrage"):
+			f.check(b.barrage.waves.size() == expected[0], kind + " waves")
+			for wave in b.barrage.waves:
+				f.check(wave.warn >= expected[1], kind + " barrage tell")
+		else:
+			f.check(false, kind + " barrage")
+		if kind == "piper":
+			b.raid.playground_ward()
+			f.check(b.raid.cast != null and b.raid.cast.left >= 2.50, "Silent lanes tell")
+			b.raid.finish_ward()
+		b.queue_free()
+		await frames(3)
+
+
 func run(flow: Node) -> void:
 	f = flow
 	g = f.scene
@@ -268,6 +314,9 @@ func run(flow: Node) -> void:
 	await frames(44)
 	await gnaw(piper, "Piper")
 	await frames(125)
+	if not film:
+		reset()
+		await town_tells()
 	await defend()
 	await inquisitor()
 

@@ -16,14 +16,15 @@ const JOURNEYMAN_SCALE := 0.8
 ## What each kind's hunter does in a street, and for how long (its behaviour
 ## script); "walk" is sampled at a stride and standing.
 const ACTIONS := {
-	"catcher": {"walk": 1.0, "entrance": 2.0, "whistle": 1.0, "bait": 1.0, "taunt": 2.4, "rage": 1.05, "death": 1.3},
-	"doctor": {"walk": 1.0, "entrance": 2.0, "flask": 1.35, "vapour": 2.0, "bleed": 2.55, "bow": 1.75, "death": 1.3},
+	"catcher": {"walk": 1.0, "entrance": 2.0, "whistle": 1.0, "bait": 1.0, "taunt": 2.4, "rage": 1.05, "rage_rest": 0.9, "death": 1.3},
+	"doctor": {"walk": 1.0, "entrance": 2.0, "flask": 1.35, "vapour": 2.0, "bleed": 2.55, "bow": 2.2, "flask_rest": 1.75,
+		"vapour_rest": 1.8, "bleed_rest": 2.0, "dose_rest": 1.65, "death": 1.3},
 	"executioner": {"walk": 1.0, "entrance": 2.0, "arc": 1.1, "dash": 2.33, "stuck": 0.95, "block": 1.55, "land": 3.3, "death": 1.3},
 	"piper": {"walk": 1.0, "entrance": 2.0, "note": 1.65, "curtsy": 2.5, "death": 1.3},
 }
 ## His warning and the phase of it to film, then his blow and its phase.
 const WARN := {"catcher": ["rage", 0.55], "doctor": ["flask", 0.30], "executioner": ["arc", 0.55], "piper": ["note", 0.20]}
-const STRIKE := {"catcher": ["rage", 0.90], "doctor": ["flask", 0.46], "executioner": ["stuck", 0.08], "piper": ["note", 0.62]}
+const STRIKE := {"catcher": ["rage_rest", 0.02], "doctor": ["flask", 0.46], "executioner": ["stuck", 0.08], "piper": ["note", 0.62]}
 
 var game: Node
 var _started := false
@@ -102,7 +103,7 @@ static func drawn_as(kind: String) -> String:
 func _drawings(kind: String) -> Array[String]:
 	var drawn := drawn_as(kind)
 	var out: Array[String] = []
-	var acts: Dictionary = ACTIONS[kind]
+	var acts: Dictionary = ACTIONS.get(kind, {"walk": 1.0})
 	for action: String in acts:
 		for stride: float in ([1.0, 0.0] if action == "walk" else [1.0]):
 			for i in 25:
@@ -212,8 +213,10 @@ func _gallery(kind: String, at: Vector3) -> void:
 ## walking, warning and striking.
 func _pair(kind: String, at: Vector3) -> void:
 	var drawn := drawn_as(kind)
-	var warn: Array = Foundry.KINDS[drawn].drawing(WARN[kind][0], WARN[kind][1], WARN[kind][1] * 1.0, 0.04, 0.0)
-	var hit: Array = Foundry.KINDS[drawn].drawing(STRIKE[kind][0], STRIKE[kind][1], 0.05, 0.04, 0.0)
+	var tell: Array = WARN.get(kind, ["walk", 0.0])
+	var blow: Array = STRIKE.get(kind, ["walk", 0.5])
+	var warn: Array = Foundry.KINDS[drawn].drawing(tell[0], tell[1], tell[1], 0.04, 0.0)
+	var hit: Array = Foundry.KINDS[drawn].drawing(blow[0], blow[1], 0.05, 0.04, 0.0)
 	var walk: Array = Foundry.KINDS[drawn].drawing("walk", 0.0, 0.0, 0.2, 1.0)
 	_stand(kind, kind, "walk1", at + Vector3(-5.6, 0.0, 0.0), 1.0)
 	_stand(kind, drawn, str(walk[0]), at + Vector3(-1.4, 0.0, 0.3), JOURNEYMAN_SCALE)
@@ -285,11 +288,15 @@ func _live(kind: String) -> void:
 	_check(_doing(id) not in ["walk_in", ""], "%s_came" % kind)
 	await _wait(0.7)
 	await _shot("jm_%s_street_in" % kind)
-	var warn: Array = WARN[kind]
+	# Outside the Town, sample the first move and its end until a kind
+	# has its own film timings. Never count the entrance or walk as a blow.
+	if not WARN.has(kind):
+		await _until(func() -> bool: return _doing(id) not in ["entrance", "walk", ""], 14.0)
+	var warn: Array = WARN.get(kind, [_doing(id), 0.25])
 	await _until(func() -> bool: return _doing(id) == warn[0] and _phase(id) >= float(warn[1]), 14.0)
-	_check(_doing(id) == warn[0], "%s_warned" % kind)
+	_check(_doing(id) == warn[0] and warn[0] not in ["entrance", "walk", ""], "%s_warned" % kind)
 	await _shot("jm_%s_street_warn" % kind)
-	var hit: Array = STRIKE[kind]
+	var hit: Array = STRIKE.get(kind, [warn[0], 0.85])
 	await _until(func() -> bool: return _doing(id) == hit[0] and _phase(id) >= float(hit[1]), 14.0)
 	_check(_doing(id) == hit[0], "%s_struck" % kind)
 	await _shot("jm_%s_street_strike" % kind)
