@@ -402,7 +402,7 @@ The poses the behaviour asks for ("Art the behaviour will ask for") are cut, wir
 - `89cb6e5e` The leap's drawings add no height: `piper.gd` lifts him (up to 2.6 m, 0.35-1.40 s).
 - `ab1ffbbf` The chord's blasts land on the strikes (1.35, 1.90, 2.45 s), and the drawings add no turn: `barrage.gd` turns him onto each arc.
 - `e71920d4` The Lead Rat's figure shows the Swipe's beat, and the Swipe's mark is one cut of the teeth (the two extras).
-- This handover, committed on its own.
+- `80c6c34e` This handover.
 
 ### What was drawn
 
