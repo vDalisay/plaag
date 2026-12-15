@@ -309,3 +309,146 @@ name and the page shows the fallback.
 | `angel_call_hit` | its arms thrown up and wide, leaning back | their strike |
 | `angel_curse_g` | the raised hand drawn down across it | the wheel's and field's gather |
 | `angel_curse_hit` | the hand thrust out at the street, the other flung back | their strike |
+
+## Handover (2026-12-15)
+
+### Commits (branch `gods-church2`, from `gods` d6ea1c79)
+
+- 71953420 the Cherub, the seraph and its wings back as Opus cut them (`cherub_meshes.gd`,
+  `seraph.gd` and `wings.gd` restored to `422b6fa2^`; `cherub_cast.gd`'s `printed` loop from
+  422b6fa2 kept)
+- 4aeddf1e these notes: pass sheet, telegraphs, redraw plan, new attacks, Astra spec
+- e2c305b4 Cherub: every blow on its own gather, hold and strike drawings
+- 19ec38e5 Forsworn: set, lift, heave, chop, cut, wrench; raise, burst, glare, clench, haul
+- 2dc21428 Archangel: gather, hold and strike on every cast; no ghost blades; light in bone
+- c7004c8e Boss review: the Church's sealed blows on their drawings, tells, triangles
+- 257e8aaa Cherub: its sweep drawings named `swing`, not the burning blade's cast key
+- 11ecced2 Archangel: its wings hauled up out of the arm's way on every arm blow
+- and the commit carrying this handover
+
+### What changed
+
+**The Cherub** (`bosses/cherub_meshes.gd`, `church/cherub_sealed.gd`). 35 drawings, 19 of them
+new. `cherub_meshes.gd drawing()` chooses every drawing by action and time; `cherub_sealed.gd
+_drawn_action()` names the action from the state and the live blows. Every blow opens on its
+gather and holds a shaking drawing to the strike: the Ox lands (`land0` squashed), yokes and
+ploughs on its own stride; the Lion draws breath (`inhale0`, held `inhale1`, swelling) and roars
+only while the breath is live (`roar`/`roar1`); the Eagle tucks (`tuck0`/`tuck1`) and stoops
+stretched, then lands; the Man winds (`wind0`/`wind1`, the sword held along its blade) and the
+whole figure turns with the sweep on `swing0`/`swing1`; for the name it aims (`aim0`/`aim1`),
+throws on `throw0` and the sword leaves the hand on that drawing, 1.8 times its size, point
+first on an arc, shrinking to its own size as it lands and standing in the mark (`name` after).
+Lowered is `bow`, exhausted `spent`, death `fall`. Strikes jolt (1.12/0.88), holds shiver.
+Gameplay `_pose()` is unchanged (it still places the Soul).
+
+**The Forsworn** (`bosses/forsworn_meshes.gd`, `church/forsworn_sealed.gd`). 38 drawings, 16
+new. The drag sets (`set0`/`set1`, the sword dug in at his sword side) then hauls on its stride
+(`drag`/`drag1`); the cut lifts (`lift`), heaves (`heave`, held `heave2`), chops on its last
+warning drawing (`chop`, the blade up along the lane), lands (`cut`, the blade drawn 1.25 long
+along the lane), bites (`cut2`) and wrenches (`wrench`). Every cutting drawing is turned at
+least 0.6 rad off end-on (`SHOWN_TURNED`), so the cut by the seal is seen side-on. The plant
+raises the sword point down in both fists (`raise0`/`raise1`) and drives it in; the split
+doubles him over (`burst`) before he tears; the gaze glares (`glare0`/`glare1`); the reach
+clenches (`clench0`/`clench1`), reaches, and hauls (`haul`) on each haul.
+
+**The Archangel** (`church/seraph.gd`, `church/archangel.gd`, `church/wings.gd`). 25 drawings,
+11 new (see the Art table). Every cast gathers for three drawings, holds its own drawing
+shaking harder toward the strike, and strikes as the first blow lands, the whole page of it
+thrown down on that drawing (`seraph.gd drawing()`, `archangel.gd _drawn()`). The arms are
+redrawn out and down under the wings' line. While an arm blow (sword, raise, curse) gathers,
+holds and strikes, the great wings are hauled up (`lift`) and the low wings go behind it, so
+the arm reads against the street; a gather of the other casts folds the wings in. The sweep's
+ghost blades are gone; the sword is drawn 1.2 long on its strike drawings. Its light prints
+bone where it printed white.
+
+**Shared files** (small named changes):
+- `church/light.gd`: `var white := Color.WHITE`, passed to the light shader's `white` in
+  `open()`. Only the Archangel sets it (to `Seraph.BONE` in `begin()`, back to white in
+  `_exit_tree()`); every other Church light prints as before.
+- `tests/boss_review.gd`: three checks after the Countryside's (`sealed_blows`, `sealed_tells`,
+  `sealed_cuts`) and their helper `_sealed_at`; `CHURCH_SEALED` lines print the drawings each
+  blow lands on, any shortened tell, and each boss's worst cut (best of three) and most
+  triangles.
+- No other shared Church file (`schedule.gd`, `sealed_fight.gd`, `playground_church.gd`, shared
+  meshes, ink) was touched, nor any Inquisitor, Bell or Reliquary file.
+
+### Telegraphs, before and after
+
+Unchanged, every one: the table "Telegraphs, measured from the code (before)" above is also the
+after. No timer, warning, damage or reach constant was touched; the redraw only chooses
+drawings. `sealed_tells` pins the warnings (`CHURCH_SEALED short []`), and `sealed_blows` checks
+that each blow lands on its strike drawing and is told from its gather: the Cherub's plough on
+`plough0`, roar on `roar`, stoop on `stoop`, sweep on `swing0`, name on `throw0`; the Forsworn's
+drag on `drag`, cut on `cut` (its last warning drawing `chop`), plant on `plant`, reach on
+`reach`, haul on `haul`; the Archangel's on `swing_r`/`swing_l`, `down_hit`, `call_hit`,
+`curse_hit`.
+
+### Checks (final code, hidden desktop, headless)
+
+| Check | Result line |
+|---|---|
+| `run_checks` | `CHECKS_QUICK checks=138 failures=0` (`PASS run_checks 172,97s`) |
+| `--endless-check --seed=43` | `ENDLESS_FLOW checks=357 failed=0` (`PASS endless 126,06s`) |
+| `--endless-check --boss-review` | `BOSS_REVIEW checks=217 failed=0` (`PASS endless 28,69s`; 213 before, the Church's sealed checks added) |
+| `--endless-check --church-check` | `ENDLESS_CHURCH checks=6 failed=0` (`PASS endless 62,00s`) |
+| `--endless-check --area=abbey --church-check` | `ENDLESS_CHURCH checks=6 failed=0` (`PASS endless 86,00s`) |
+| Archangel probe (`--church=archangel --church-start=250 --church-bot --limit=600`) | `PASS endless 59,29s [warnings: 1]`; the one warning is `ObjectDB instances leaked at exit`, and the same probe on the gods base files warns the same (`PASS endless 58,02s [warnings: 1]`), so it is not this lane's |
+| Cherub playground, every move, `--limit=69` | `PLAYGROUND PASS reason=limit age=69.02` (`PASS endless 39,67s`) |
+| Forsworn playground, every move, `--limit=55` | `PLAYGROUND PASS reason=limit age=55.02` (`PASS endless 112,74s`) |
+| Archangel playground, every move, `--limit=95` | `PLAYGROUND PASS reason=limit age=95.02` (`PASS endless 162,39s`) |
+
+All on the committed code, except that `run_checks` began a minute before the last change (the
+Archangel's `raise` and `curse` drawings added to `ARM_KEYS`, which only chooses the wings'
+drawing); every Archangel run came after it.
+
+### Films (seed 43, `--rats=0`, `--playground-frame`, `--playground-no-intro`, 1280×720, 30 fps)
+
+Films in `builds/anim/pass/<boss>_after.mp4` (with `.txt` and `.log`), the befores beside them
+as `<boss>_before.*`; per-move sheets in `builds/pv/<boss>_after_NN_<move>.jpg`. Frames deleted.
+
+- **Cherub** (1920 frames): plough 73, roar 429, rise 766, stoop 889, sweep 1094, name 1197,
+  walk 1489, bite 1549, death 1567.
+- **Forsworn** (1620 frames): drag 85, cut 225, plant 284, split 697, gaze 739, reach 850,
+  walk 1138, bite 1198, death 1216.
+- **Archangel** (2640 frames): sweep 133, fan 235, cross 338, rain 603, wheel 688, eyes 925,
+  judge 1018, eyeline 1168, field 1279, fan2 1394, star 1491, sweep2 1587, wheel_eyes 1690,
+  tempest 1903, walk 2030, bite 2090, death 2108.
+
+### Budgets (boss review, each drawing cut alone, best of three)
+
+| Boss | Drawings | Most triangles | Worst cut |
+|---|---|---|---|
+| Cherub | 35 | 4054 | 9.4 ms (`fall1`) |
+| Forsworn | 38 | 5670 | 13.6 ms (`reach`) |
+| Archangel | 25 | 1747 | 4.0 ms (`exhausted`) |
+
+One single-timed run with other lanes' Godot on the machine read the Forsworn at 24.0 ms, which
+is why the review now takes the best of three.
+
+### What is left
+
+- **Astra**: the six new attacks' behaviour, as specified above (the Cherub's Ran and Returned
+  and Four Ways, the Forsworn's Champion's Round and Hooks, the Archangel's Wings Close and
+  Cleaving). Their drawing names are pre-wired through `FALLBACK`.
+- **Opus**, the new attacks' own drawings (each now falls back): Cherub `dart0`, `dart1`
+  (crouched on its hooves, wings tight, sword low behind), `dash` (stretched), `skid`, `ways0`,
+  `ways1` (the sword upright before it in both hands, the four faces lifting), `ways_hit` (all
+  four breathing); Forsworn `round0`, `round1` (his back turned, the sword wound far round
+  behind him, low), `round_hit` (the turn at full length), `hooks0`, `hooks1` (tearing hooks
+  off his helm's ring, both fists full), `hooks_hit` (flung). The Archangel's two use drawings
+  it has (`call_g`, `raise_g`, `down_hit`), with the wings' `high` and `low`.
+- The Archangel's wings are the Opus cut restored (a few black masses with their eyes), not
+  regrouped again into 7 to 12 shapes; its `call` casts (rain, eyes, judgement) keep the wings
+  `high`, and their hands-to-breast hold reads as a hover from far off.
+
+### For the owner's eye
+
+- The Archangel in black: its wings now climb out of the way on the arm blows, the sword arm
+  and blade read against the street; the judgement strikes as enemy-ink rays on the bone page,
+  the figure never washed out.
+- Its light is bone, never white. `effects.md` still says holy light is white and green; for
+  the Archangel it is now bone and green.
+- Its death still floods the page, now bone, not white (kept as a flood).
+- The bitten flash (shared) shows each boss as a pale outline for a drawing; not changed here.
+- The Forsworn's red iris is as it was, deliberately.
+- The Cherub's name: the thrown sword reads well; its sweep turns the whole figure with the blade.
