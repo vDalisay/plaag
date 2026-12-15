@@ -24,6 +24,8 @@ const BRACED := ["rage_rest"]
 ## the right hand; grip: how much of it is behind that hand; off: the left hand
 ## holds it too. swing: the hung rat's sway (aside, ahead), or hang: which way it hangs; fling: it flies off
 ## the end. cord: the dog's cord in the left hand. cap: how far he looks up.
+## Where your rats hang on him in the shrug: [along him, round him, size].
+const RATS := [[1.5, 0.7, 0.48], [2.6, -1.3, 0.42], [3.1, 2.5, 0.52], [1.0, -2.3, 0.44]]
 const POSES := {
 	"walk0": {"bend": [22, 38, 62], "step": 0.45, "right": Vector3(-0.80, 1.30, 0.55), "pole": Vector3(-0.55, 0.62, 0.56), "left": Vector3(0.66, 1.10, 0.95), "cord": true, "twist": -8, "swing": Vector2(0.25, 0.30)},
 	"walk1": {"bend": [18, 34, 58], "step": 0.08, "bob": 0.12, "right": Vector3(-0.82, 1.42, 0.45), "pole": Vector3(-0.52, 0.66, 0.54), "left": Vector3(0.70, 1.20, 0.70), "cord": true, "twist": -2, "swing": Vector2(0.05, -0.10)},
@@ -44,6 +46,10 @@ const POSES := {
 	"warn2": {"bend": [-18, -20, 0], "step": -0.55, "twist": -60, "right": Vector3(-1.00, 2.85, -1.00), "pole": Vector3(-0.72, 0.60, -0.36), "grip": 0.75, "off": -0.5, "cap": 0.4, "hang": Vector3(-0.8, 0.3, -0.25)},	# And comes down before him; the rat flies on at the end of it.
 	"strike": {"bend": [48, 72, 94], "step": 0.65, "sink": 0.32, "fore": 0.22, "twist": 40, "right": Vector3(0.30, 0.95, 1.55), "pole": Vector3(0.35, -0.14, 0.93), "grip": 0.75, "off": -0.55, "fling": true},
 	"strike1": {"bend": [38, 60, 88], "step": 0.6, "sink": 0.26, "fore": 0.14, "twist": 56, "right": Vector3(0.65, 1.05, 1.20), "pole": Vector3(0.92, -0.12, 0.38), "grip": 0.75, "off": -0.55, "fling": true},
+	# The shrug: down on a knee, the pole held across over his head against your
+	# rats, and up again, the pole swung high and the rats flung off him.
+	"shrug0": {"bend": [40, 62, 86], "kneel": true, "sink": -0.08, "right": Vector3(-0.78, 2.05, 0.80), "pole": Vector3(1.0, 0.08, 0.12), "grip": 0.3, "off": 1.25, "cap": -0.3, "hang": Vector3(0.3, -1.0, 0.25), "gnawers": 0.12},
+	"shrug1": {"bend": [-14, -20, -4], "step": 0.35, "wide": 0.28, "bob": 0.1, "twist": -18, "right": Vector3(-1.20, 2.95, 0.25), "pole": Vector3(-0.35, 0.9, -0.3), "grip": 0.5, "left": Vector3(1.65, 2.35, 0.40), "open": 1.0, "cap": 0.45, "fling": true, "gnawers": 1.0},
 	"flinch": {"bend": [-14, -22, -8], "step": -0.42, "fore": -0.18, "twist": 22, "right": Vector3(-1.45, 2.10, 0.30), "pole": Vector3(-0.60, 0.60, 0.20), "left": Vector3(1.35, 2.30, 0.30), "open": 0.9, "cap": 0.6, "swing": Vector2(0.5, 0.3)},
 	# Beaten: his own rat gets away from him.
 	"fall0": {"bend": [-22, -30, -18], "step": -0.3, "right": Vector3(-1.50, 2.70, -0.30), "pole": Vector3(-0.30, 0.85, -0.40), "left": Vector3(1.60, 2.60, -0.10), "open": 1.0, "cap": 0.7, "fling": true},
@@ -80,7 +86,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"rage_rest":
 			return ["strike" if t < 0.2 else "strike1" if t < 0.55 else "bait1", 0.0, 1.0]
 		"shrug":
-			return ["bait" if t < 0.4 else "call0", 0.0, 0.35]
+			return ["shrug0" if t < 0.45 else "shrug1" if t < 0.8 else "walk1", 0.0, 0.35]
 		"ward":
 			return ["call%d" % posmod(beat / 4, 2), 0.0, 0.35]
 		"exhausted":
@@ -116,6 +122,8 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	_legs(k, p, hip, kneel)
 	_head(k, h, pts, p)
 	_arms(k, h, p)
+	if p.has("gnawers"):
+		_gnawers(k, h, float(p.gnawers))
 	return k
 
 
@@ -249,3 +257,15 @@ static func _pole(k: Knife, grip: Vector3, way: Vector3, p: Dictionary) -> void:
 	for c: Array in [[0.25, 1.0], [0.25, -1.0], [0.70, 1.0], [0.70, -1.0]]:
 		var at := rump.lerp(head, c[0])
 		k.dark.tube([at, at + side * float(c[1]) * 0.20 + across * 0.08 - hang * 0.10], [0.05, 0.02], INK, 4)
+
+## Your rats on him while he is down, and flung off as he rises (`gnawers`: 0
+## hanging on, 1 flung clear). Cut larger than his master's: he is drawn at 0.8.
+static func _gnawers(k: Knife, h: Knife.Hide, far: float) -> void:
+	var i := 0
+	for c: Array in RATS:
+		var out := h.out(c[0], c[1])
+		var at := h.at(c[0], c[1], 0.12) + out * far * (1.2 + 0.45 * (i % 3)) + Vector3.UP * far * (0.6 + 0.4 * (i % 2))
+		var head := (out * (0.3 + far) + Vector3.UP * (0.9 - far * 0.6)).normalized()
+		k.rat(k.dark, at, head, float(c[2]))
+		k.tail(k.pale, at - head * float(c[2]) * 0.8, -head, 0.75, 0.5 if i % 2 == 1 else -0.4, LINEN, 0.05, 0.3)
+		i += 1

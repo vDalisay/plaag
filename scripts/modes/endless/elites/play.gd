@@ -45,7 +45,7 @@ const PLAY := {
 		"after": [[0.20, ["past"], 1.0], [0.75, ["haul0", "haul1"], 3.0], [1.5, ["blown0", "blown1"], 3.0]]},
 	"Leper": {
 		"warning:embrace": [[0.3, ["lurch_gather"], 1.0], [END, ["lurch_hold0", "lurch_hold1"], 6.0]],
-		"charge:embrace": [[0.12, ["lurch_air"], 1.0], [END, ["lurch_land"], 1.0]],
+		"charge:embrace": [[0.2, ["lurch_air"], 1.0], [END, ["lurch_land"], 1.0]],
 		"after:embrace": [[0.35, ["lurch_land"], 1.0], [1.8, ["lurch_up0", "lurch_up1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.62, ["hold0", "hold1"], 6.0], [1.03, ["hold2", "hold3"], 6.0], [END, ["tense"], 1.0]],
 		"hazard": [[0.25, ["release"], 1.0], [2.1, ["cloud0", "cloud1", "cloud2", "cloud1"], 6.0], [END, ["sag0"], 1.0]],
@@ -56,7 +56,7 @@ const PLAY := {
 		"warning": [[0.20, ["gather"], 1.0], [0.51, ["hold0", "hold1"], 4.0], [0.82, ["hold2", "hold3"], 4.0], [0.94, ["plant"], 1.0], [END, ["dig0", "dig1"], 6.0]],
 		"after": [[0.17, ["raise"], 1.0], [0.5, ["raise1"], 1.0], [1.1, ["beckon"], 1.0], [1.9, ["lean0", "lean1"], 3.0]]},
 	"Midwife": {
-		"warning:cup": [[0.2, ["cup_lift"], 1.0], [END, ["cup_hold0", "cup_hold1"], 6.0]],
+		"warning:cup": [[0.2, ["cup_lift"], 1.0], [0.5, ["cup_hold0"], 1.0], [END, ["cup_hold1"], 1.0]],
 		"after:cup": [[0.2, ["cup"], 1.0], [1.2, ["cup_after"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.42, ["beckon"], 1.0], [0.57, ["hold0"], 1.0], [END, ["hold1"], 1.0]],
 		"after": [[0.20, ["ring"], 1.0], [0.9, ["call0", "call1"], 6.0], [1.5, ["lower"], 1.0]]},
@@ -80,8 +80,8 @@ const PLAY := {
 		"warning": [[0.25, ["gather"], 1.0], [0.55, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],
 		"after": [[0.25, ["loose"], 1.0], [0.8, ["point"], 1.0], [1.6, ["coil0", "coil1"], 4.0]]},
 	"Torchbearer": {
-		"warning:hurl": [[0.2, ["throw_pull"], 1.0], [0.4, ["throw_light"], 1.0], [END, ["throw_hold0", "throw_hold1"], 6.0]],
-		"hazard:hurl": [[0.17, ["throw"], 1.0], [END, ["throw_after"], 1.0]],
+		"warning:hurl": [[0.12, ["throw_pull"], 1.0], [0.24, ["throw_light"], 1.0], [0.40, ["throw_hold0", "throw_hold1"], 12.0], [0.58, ["throw"], 1.0], [END, ["throw_after"], 1.0]],
+		"hazard:hurl": [[0.8, ["throw_after"], 1.0], [END, ["stoke0", "stoke1"], 6.0]],
 		"after:hurl": [[1.0, ["throw_after"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.60, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],
 		"hazard": [[0.17, ["sweep"], 1.0], [0.8, ["run0", "run1"], 6.0], [2.25, ["stoke0", "stoke1"], 6.0], [END, ["sag0"], 1.0]],

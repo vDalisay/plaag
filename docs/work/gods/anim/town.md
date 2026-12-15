@@ -478,3 +478,41 @@ Most triangles of any drawing, from `preview.py`: Rat-catcher 4467 (73 drawings)
 - The burning eyes barely show under the crown badge (see the extras). If they should read on their own, the badge or the rat's red line would have to give way. Both belong to other lanes.
 - The Doctor's bottles are small in flight at the playground's range when he stands over the Lead Rat. The throws read, but I did not film him at range.
 - No sound (as briefed). Nothing was sent to the owner.
+
+## Step 4 leftovers (drawn by the Elites lane, Opus, 2026-12-15)
+
+### Commits (branch `gods-elites`)
+
+- `94476ba2` The Journeymen's shrug.
+- `e42104ba` The Doctor's bottle flies as large as he holds it.
+
+### The Journeymen's shrug
+
+Two drawings each in the `*_journeyman_meshes.gd`, wired as the masters' are (`shrug0` to t 0.45, `shrug1` to 0.8, then `walk1`), in place of the stand-ins (`bait`/`call0`, `spent`/`flinch`, `spent`/`skip0`):
+
+- Rat-catcher's lad: `shrug0`, on a knee, the pole held across over his head; `shrug1`, up, the pole swung high and his rat flung off its end.
+- Doctor's: `shrug0`, on his knees, arms over his mask, the cane down; `shrug1`, up, the coat flung open, arms wide, the cane swept round.
+- Piper's boy: `shrug0`, sat in the road, arms over his head, the whistle thrown down; `shrug1`, up on one foot, the whistle snatched up, the cloak flung.
+- Your rats (`gnawers`, `_gnawers()`, from a `RATS` list in each file): four on him while he is down, standing a little off his outline so that they read against it, and flung clear as he rises. They are cut a fifth larger than the masters' rats, because the lads are drawn at 0.8.
+- Most triangles: 2310, 2787 and 2357 (`JOURNEYMEN_FILM`).
+
+### The Doctor's bottles
+
+`marks.gd fly_flask` already flew the bottle at 1.6 times its token. But the token was cut at size 1.0, smaller than the flask drawn in his hand (`fsize` 1.25). So in the air it was only 1.28 times the flask he holds, and less than the 1.6 he holds it at aloft. The token is now cut at the flask's own size, so it flies at 1.6 times life: 2.0 m tall, as large as he holds it before the throw. In `doctor_bottles`, thrown at about 5 m, it reads as a black flask between him and the circle. In that film's barrage the Doctor stood on the Lead Rat, so the four bottles went up under him and are not seen.
+
+For the behaviour lane (not drawn):
+
+- The flask flies from 2.7 m over his feet (`fly_flask`), not from his raised hand (about 4.3 m up the drawing in `aloft1`). Starting it at the hand would join the drawing to the flight.
+- `doctor.gd _build()` gives his Journeyman the same token at the same size, so the lad's flask flies as large as his master's, much larger than the vial he is drawn with. If it should not, ask 0.8 of the size for a Journeyman.
+
+### Checks
+
+- `--endless-probe --seed=43 --journeymen-film`: `JOURNEYMEN_FILM ok=true`; `cut_catcher_journeyman` 22 drawings, worst 13.8 ms; `cut_doctor_journeyman` 25, worst 6.9 ms; `cut_piper_journeyman` 33, worst 5.6 ms.
+- `--endless-check --town-check --seed=43`: `TOWN_FLOW checks=28 failed=0`.
+- Headless playgrounds `catcher:journeyman`, `doctor:journeyman`, `piper:journeyman`, `walk=1,exhausted,death`: each `PLAYGROUND PASS reason=limit`.
+- The quick suite, `--endless-check`, `--boss-review` and `--first-night-check` passed after these changes (see `elites.md`).
+
+### Films (`builds/anim/pass/`, ignored by git; frames deleted)
+
+- `catcher_jm_shrug`, `doctor_jm_shrug`, `piper_jm_shrug`: 1280x720, fixed 30 a second, 8 rats, `--playground-frame`, moves `walk=1,exhausted,death`. The shrug runs from about frame 244 to 262. `builds/pv/jm_shrug_all.jpg` crops all three at frames 238 to 260: down under the rats, then up and throwing them off.
+- `doctor_bottles`: `--playground-frame=18`, moves `flask,flask,barrage,death`; sheets `builds/pv/doctor_bottles_NN_<move>.jpg`.

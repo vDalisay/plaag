@@ -42,6 +42,15 @@ const POSES := {
 	# Leaning on the spade, the box pulling him over, his breath gone into the hole.
 	"lean0": {"bend": [26, 44, 62, 64], "sink": 0.2, "step": 0.45, "right": Vector3(-0.55, 2.2, 1.35), "axis": Vector3(0.12, -0.97, 0.18), "off": -0.7, "left": Vector3(-0.42, 2.55, 1.3), "butt": 0.9, "box": 0.24, "pit": 0.8},
 	"lean1": {"bend": [22, 40, 58, 60], "sink": 0.14, "bob": 0.05, "step": 0.45, "right": Vector3(-0.55, 2.3, 1.35), "axis": Vector3(0.10, -0.97, 0.2), "off": -0.7, "left": Vector3(-0.44, 2.66, 1.28), "butt": 0.9, "box": 0.16, "pit": 0.8},
+# The coffin, for a Lead Rat that crowds him: swung off his back and up over his
+	# head end-on, brought down flat on the stones ahead, the lid jumped; heaved up again.
+	"box_shrug": {"bend": [-6, -4, 6, 40], "step": 0.3, "bob": 0.1, "right": Vector3(-0.6, 3.6, -0.5), "left": Vector3(0.6, 3.5, -0.5), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 4.0, -0.75), "boxup": Vector3(0, 0.7, -0.71), "boxface": Vector3(0, 0.71, 0.7)},
+	"box_hold0": {"bend": [-14, -12, -4, 30], "step": 0.4, "bob": 0.22, "wide": 0.15, "right": Vector3(-0.55, 4.35, -0.35), "left": Vector3(0.55, 4.3, -0.35), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 5.8, -0.6), "boxup": Vector3(0, 0.96, -0.28), "boxface": Vector3(0, 0.28, 0.96)},
+	"box_hold1": {"bend": [-18, -16, -6, 28], "step": 0.4, "bob": 0.28, "wide": 0.15, "right": Vector3(-0.55, 4.45, -0.45), "left": Vector3(0.55, 4.4, -0.45), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 5.85, -0.85), "boxup": Vector3(0, 0.92, -0.4), "boxface": Vector3(0, 0.4, 0.92)},
+	"box_slam": {"bend": [52, 74, 88, 62], "sink": 0.42, "step": 0.8, "fore": 0.3, "right": Vector3(-0.6, 0.85, 1.15), "left": Vector3(0.6, 0.85, 1.15), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 0.34, 2.75), "boxup": Vector3(0, 0, -1), "boxface": Vector3(0, 1, 0), "lid": 1.0, "slam": 1.0, "agape": true},
+	"box_lid": {"bend": [44, 66, 80, 62], "sink": 0.36, "step": 0.75, "fore": 0.25, "right": Vector3(-0.6, 0.95, 1.2), "left": Vector3(0.6, 0.95, 1.2), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 0.34, 2.75), "boxup": Vector3(0, 0, -1), "boxface": Vector3(0, 1, 0), "lid": 0.2, "slam": 0.5},
+	"box_hoist0": {"bend": [40, 60, 74, 58], "sink": 0.3, "step": 0.7, "fore": 0.2, "right": Vector3(-0.55, 1.9, 0.75), "left": Vector3(0.55, 1.9, 0.75), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 1.3, 2.05), "boxup": Vector3(0, 0.6, -0.8), "boxface": Vector3(0, 0.8, 0.6), "slam": 0.3},
+	"box_hoist1": {"bend": [14, 28, 44, 54], "step": 0.55, "bob": 0.08, "right": Vector3(-0.55, 3.1, 0.35), "left": Vector3(0.55, 3.1, 0.35), "dropped": Vector3(-1.6, 2.5, 0.5), "way": Vector3(-0.05, -0.99, 0.1), "boxat": Vector3(0, 2.15, 1.15), "boxup": Vector3(0, 0.85, -0.53), "boxface": Vector3(0, 0.53, 0.85), "slam": 0.3},
 	"flinch": {"bend": [-16, -20, -8, 20], "twist": 20, "step": -0.4, "fore": -0.2, "right": Vector3(-1.5, 2.2, 0.6), "axis": Vector3(-0.6, 0.75, -0.1), "left": Vector3(1.6, 2.8, 0.3), "open2": 0.2, "butt": 1.0, "box": -0.3},
 	"fall0": {"bend": [-26, -32, -20, 0], "twist": 14, "step": -0.4, "fore": -0.2, "right": Vector3(-1.6, 3.1, -0.2), "left": Vector3(1.7, 3.2, -0.2), "open": 0.1, "box": -0.4, "dropped": Vector3(-2.0, 2.2, 0.5), "way": Vector3(-0.5, 0.8, 0.1)},
 	"fall1": {"bend": [30, 56, 80, 70], "kneel": true, "right": Vector3(-1.3, 0.6, 1.1), "left": Vector3(1.2, 0.7, 1.2), "open": 0.3, "box": 0.35, "dropped": Vector3(-1.9, 1.0, 0.7), "way": Vector3(-0.55, 0.75, 0.2)},
@@ -79,6 +88,12 @@ static func cut(name: String) -> Knife:
 		_clods(k, float(p.clods))
 	if p.has("pit"):
 		_pit(k, float(p.pit))
+	var slam: float = p.get("slam", 0.0)
+	if slam > 0.0:
+		# Where it came down: the setts heaved out from under it, the dirt jumped.
+		Parts.heave(k, Vector3(0, 0, 2.75), 1.25 * slam, 1.9 * slam, 0.6 + 0.4 * slam)
+		if slam >= 1.0:
+			Parts.thrown(k, Vector3(0, 0, 2.75), 1.0, 0.35, [[0.5, 1.4, 0.15], [1.6, 1.1, 0.17], [2.5, 1.6, 0.13], [3.6, 1.2, 0.16], [4.6, 1.5, 0.14], [5.6, 0.9, 0.12]])
 	return k
 
 
@@ -90,12 +105,20 @@ static func _pit(k: Knife, size: float) -> void:
 	Parts.heave(k, Vector3(at.x, 0, at.z), 1.05 * size, 0.72 * size, 0.7)
 
 
-## Six boards and a cross. `box` is how far it has swung.
+## Six boards and a cross. `box` is how far it has swung on his back; off it, `boxat`
+## is its middle, `boxup` its length (head end) and `boxface` the way its lid looks.
+## `lid`: how far the lid has jumped off it.
 static func _coffin(k: Knife, body: Dictionary, p: Dictionary) -> void:
 	var h: Knife.Hide = body["h"]
 	var f := h.turn(2.6)
 	var b := f * Basis(Vector3.BACK, float(p.get("box", 0.1)) + 0.16) * Basis(Vector3.RIGHT, -0.10)
 	var mid := h.at(2.6, PI, 0.0) - f.z * 0.34 + f.y * 0.48 + Vector3.DOWN * float(p.get("drop", 0.0))
+	var off_back := p.has("boxat")
+	if off_back:
+		var up: Vector3 = (p.boxup as Vector3).normalized()
+		var face: Vector3 = (p.boxface as Vector3).normalized()
+		b = Basis(up.cross(face).normalized(), up, face)
+		mid = p.boxat
 	var xf := Transform3D(b, mid)
 	var line: Array[Vector2] = [Vector2(-0.44, -1.62), Vector2(0.40, -1.66), Vector2(0.66, -0.2), Vector2(0.86, 0.78), Vector2(0.50, 1.66), Vector2(-0.42, 1.70), Vector2(-0.84, 0.82), Vector2(-0.66, -0.2)]
 	k.plate(k.dark, line, xf, 0.62, Knife.INK_FAR)
@@ -108,8 +131,15 @@ static func _coffin(k: Knife, body: Dictionary, p: Dictionary) -> void:
 	for s: float in [-1.0, 1.0]:
 		k.sliver(xf * Vector3(s * 0.88, 0.70, -0.16), xf * Vector3(s * 0.66, -0.9, 0.04), 0.06, b.x * s)
 	k.sliver(xf * Vector3(-0.34, 1.72, 0.0), xf * Vector3(0.36, 1.69, 0.04), 0.08, b.y)
+	var lid: float = p.get("lid", 0.0)
+	if lid > 0.0:
+		# The lid jumped: one end up off the box, the dark of it showing.
+		var lb := b * Basis(Vector3.RIGHT, -0.22 * lid)
+		var lxf := Transform3D(lb, mid + b.z * (0.36 + 0.3 * lid) + b.y * 0.12 * lid)
+		k.plate(k.dark, [Vector2(-0.46, -1.6), Vector2(0.42, -1.64), Vector2(0.88, 0.8), Vector2(0.52, 1.7), Vector2(-0.44, 1.72), Vector2(-0.86, 0.84)], lxf, 0.1, INK)
+		k.sliver(lxf * Vector3(-0.6, -1.0, 0.06), lxf * Vector3(-0.3, 1.3, 0.06), 0.07, lb.z, BONE, Vector3(0.12, 0, 0))
 	# Ropes over the shoulders, the pale thing on his chest.
-	if not body["kneel"]:
+	if not body["kneel"] and not off_back:
 		for s: float in [-1.0, 1.0]:
 			k.whip(k.pale, [mid + b * Vector3(s * 0.4, 0.5, 0.3), h.at(4.05, s * 0.85, 0.09), h.at(3.2, s * 0.55, 0.09), h.at(2.4, s * 0.35 + 0.1, 0.07)], 0.085, 0.06, LINEN, 4)
 

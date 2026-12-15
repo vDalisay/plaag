@@ -20,6 +20,8 @@ const SHOWN := ["fume0", "walk0", "cast", "walk2", "fall3", "aloft", "bow1", "la
 ## feet. right and left: his hands. cane: the way it runs up from its foot in the
 ## left hand. nod: degrees the mask looks down; look: degrees to his right. vial:
 ## one in the right hand; blade: the lancet's way. dropped: where the cane lies.
+## Where your rats hang on him in the shrug: [along him, round him, size].
+const RATS := [[3.4, 0.7, 0.48], [4.6, -1.3, 0.42], [5.1, 2.5, 0.50], [2.4, -2.3, 0.44]]
 const POSES := {
 	"walk0": {"bend": [8, 18, 34, 56], "twist": -8, "hem": 0.80, "step": 0.40, "right": Vector3(-0.66, 1.62, 0.70), "left": Vector3(0.70, 1.55, 0.85), "cane": Vector3(0.10, 1.0, 0.40), "nod": 30},
 	"walk1": {"bend": [10, 20, 36, 58], "twist": -3, "hem": 0.76, "step": 0.08, "bob": 0.08, "right": Vector3(-0.66, 1.70, 0.40), "left": Vector3(0.70, 1.62, 0.70), "cane": Vector3(0.10, 1.0, 0.12), "nod": 26, "look": -16},
@@ -43,6 +45,10 @@ const POSES := {
 	"bow0": {"bend": [26, 44, 62, 80], "hem": 0.78, "step": 0.2, "right": Vector3(-1.55, 1.90, -0.80), "left": Vector3(0.80, 1.30, 1.25), "cane": Vector3(0.05, 1.0, 0.25), "nod": 60},
 	"bow1": {"bend": [52, 78, 94, 104], "hem": 0.80, "sink": 0.2, "step": 0.3, "right": Vector3(-1.85, 2.10, -0.90), "left": Vector3(0.90, 0.75, 1.60), "cane": Vector3(0.1, 1.0, -0.3), "nod": 92},
 	"bow2": {"bend": [58, 86, 102, 110], "hem": 0.80, "sink": 0.28, "step": 0.3, "right": Vector3(-1.95, 1.90, -0.80), "left": Vector3(1.00, 0.62, 1.60), "cane": Vector3(0.1, 1.0, -0.36), "nod": 98},
+	# The shrug: down on his knees, his arms over his mask against your rats, and
+	# up again, the coat flung open and the cane swept round, the rats thrown off.
+	"shrug0": {"bend": [30, 48, 70, 92], "kneel": true, "hem": 0.98, "sink": 0.02, "right": Vector3(-0.70, 2.00, 1.05), "left": Vector3(0.75, 2.05, 0.95), "open": 0.8, "nod": 70, "dropped": Vector3(1.5, 0.08, 0.4), "gnawers": 0.12},
+	"shrug1": {"bend": [-12, -18, -12, 4], "twist": 22, "hem": 1.0, "step": 0.42, "wide": 0.22, "bob": 0.1, "right": Vector3(-1.85, 2.85, 0.30), "left": Vector3(1.75, 2.95, 0.20), "cane": Vector3(0.95, 0.30, 0.10), "open": 1.0, "nod": -24, "look": 12, "gnawers": 1.0},
 	"flinch": {"bend": [-14, -24, -24, -12], "twist": 22, "hem": 0.90, "step": -0.4, "right": Vector3(-1.40, 2.70, 0.50), "left": Vector3(1.50, 2.60, 0.40), "cane": Vector3(0.6, 1.0, -0.2), "open": 0.9, "nod": -22, "look": 14},
 	# Beaten: down on his knees, then on his back, and the mask comes off him.
 	"fall0": {"bend": [-18, -30, -34, -30], "twist": 14, "hem": 0.90, "step": -0.3, "right": Vector3(-1.75, 3.30, -0.40), "left": Vector3(1.85, 3.40, -0.30), "open": 1.0, "nod": -50, "dropped": Vector3(1.6, 1.4, -0.6)},
@@ -81,7 +87,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"bow", "flask_rest", "bleed_rest", "dose_rest":
 			return ["bow0" if t < 0.12 or t > 0.88 else "bow1" if beat % 10 < 5 else "bow2", 0.0, 0.5]
 		"shrug":
-			return ["spent" if t < 0.4 else "flinch", 0.0, 0.35]
+			return ["shrug0" if t < 0.45 else "shrug1" if t < 0.8 else "walk1", 0.0, 0.35]
 		"rage":
 			return ["hunch" if t < 0.2 else "fume0" if beat % 4 < 2 else "fume1", 0.0, 0.5]
 		"taunt":
@@ -121,6 +127,8 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	_legs(k, p, hip, kneel)
 	_head(k, h, pts, p)
 	_arms(k, h, p)
+	if p.has("gnawers"):
+		_gnawers(k, h, float(p.gnawers))
 	return k
 
 
@@ -291,3 +299,15 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		else:
 			k.dark.tube([at, at + Vector3(-0.35, 0.0, 1.05)], [0.05, 0.055], INK, 6)
 			_knob(k, at + Vector3(0.0, 0.04, 0.0), Vector3(0.32, 0.04, -0.95).normalized())
+
+## Your rats on him while he is down, and flung off as he rises (`gnawers`: 0
+## hanging on, 1 flung clear). Cut larger than his master's: he is drawn at 0.8.
+static func _gnawers(k: Knife, h: Knife.Hide, far: float) -> void:
+	var i := 0
+	for c: Array in RATS:
+		var out := h.out(c[0], c[1])
+		var at := h.at(c[0], c[1], 0.12) + out * far * (1.2 + 0.45 * (i % 3)) + Vector3.UP * far * (0.6 + 0.4 * (i % 2))
+		var head := (out * (0.3 + far) + Vector3.UP * (0.9 - far * 0.6)).normalized()
+		k.rat(k.dark, at, head, float(c[2]))
+		k.tail(k.pale, at - head * float(c[2]) * 0.8, -head, 0.75, 0.5 if i % 2 == 1 else -0.4, LINEN, 0.05, 0.3)
+		i += 1

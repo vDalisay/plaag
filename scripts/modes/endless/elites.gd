@@ -147,7 +147,13 @@ func _warn(to: Vector3) -> void:
 		"hurl":
 			_hurl_hit = false
 			_circle(goal, 1.5)
-			_brand(origin + Vector3.UP * 3.0)
+			# It leaves his left hand over his head as the throw comes through
+			# (torchbearer_meshes.gd, "throw_hold1" to "throw"), on the page as
+			# elites/stage.gd stands him: turned no further than FAR, leaned back LEAN.
+			var turned := wrapf(person.yaw, -PI, PI)
+			if absf(turned) > 0.7:
+				turned = signf(turned) * remap(absf(turned), 0.7, PI, 0.7, 1.25)
+			_brand(origin + Basis(Vector3.RIGHT, -0.46) * Basis(Vector3.UP, turned) * (Vector3(0.6, 3.9, 0.5) * 1.14))
 		"dogs":
 			goal = rites.crowd.free_spot(origin + dir * 2.4)
 			_circle(goal, 2.35)
@@ -254,11 +260,12 @@ func _roll() -> void:
 	if not _prop:
 		return
 	var beat := floori(u * 6.0)
-	if beat != _prop_beat and Marks.Tokens.POSES.has("sack0"):
+	if beat != _prop_beat:
 		Marks.redraw(_prop, "sack%d" % (beat % 2))
 		_prop_beat = beat
 	var axis := Vector3.UP.cross(goal - origin).normalized()
-	_prop.global_transform = Transform3D(Basis(axis, 7.5 * u / 0.6), at + Vector3.UP * 0.6)
+	# The sack is 1.9 m end to end: it turns about its middle a metre up.
+	_prop.global_transform = Transform3D(Basis(axis, 7.5 * u / 0.6), at + Vector3.UP * 1.0)
 
 
 func tick(delta: float) -> void:
@@ -334,11 +341,7 @@ func _strike() -> void:
 				left = 0.5
 				_crossed = 0
 				if DisplayServer.get_name() != "headless":
-					# The block is 1.72 m across. Stand it in at the sack's 1.2 m.
-					if Marks.Tokens.POSES.has("sack0"):
-						_prop = Marks.token(person, "sack0", 1.0)
-					else:
-						_prop = Marks.token(person, "block", Marks.Tokens.ASKED["block"] * 1.2 / 1.72)
+					_prop = Marks.token(person, "sack0", 1.0)
 				_roll()
 			"hurl":
 				phase = "hazard"

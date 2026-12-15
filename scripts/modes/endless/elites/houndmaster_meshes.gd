@@ -73,6 +73,34 @@ const POSES := {
 		"fore": [[0.50, 0.26], [0.56, 0.82]], "hind": [[-0.98, 0.0], [-1.16, 0.0]], "hackles": 1.0,
 		"heads": [[Vector3(0.84, 1.86, 1.28), Vector3(0.50, -0.12, 0.84), 0.92, 1.0], [Vector3(0.06, 3.50, 0.46), Vector3(0.08, 1.0, 0.14), 0.9, 0.6, -0.4], [Vector3(-0.96, 2.72, 0.76), Vector3(-0.62, 0.82, 0.36), 1.0, 0.8, -0.4]],
 		"tail": [Vector3(0, 0.16, -0.30), Vector3(0.08, 0.34, -0.60), Vector3(0.16, 0.34, -0.94), Vector3(0.18, 0.20, -1.20)]},
+# The bite's hold: down and forward, every head drawn back to strike, jaws wide.
+	"snarl0": {"back": [Vector3(0, 1.02, -1.15), Vector3(0, 1.06, -0.45), Vector3(0, 1.16, 0.28)],
+		"fore": [[0.95, 0.0], [0.78, 0.0]], "hind": [[-0.95, 0.0], [-1.08, 0.0]], "hackles": 1.0,
+		"heads": [[Vector3(0.98, 1.0, 1.45), Vector3(0.5, -0.42, 0.78), 0.9, 1.0], [Vector3(0.0, 1.28, 1.6), Vector3(0.0, -0.35, 1.0), 1.0, 1.0], [Vector3(-0.98, 1.04, 1.4), Vector3(-0.52, -0.38, 0.78), 0.85, 1.0]],
+		"tail": [Vector3(0, -0.10, -0.26), Vector3(0.04, -0.38, -0.40), Vector3(0.06, -0.66, -0.36), Vector3(0.02, -0.80, -0.26)]},
+	"snarl1": {"back": [Vector3(0, 0.98, -1.18), Vector3(0, 1.02, -0.47), Vector3(0, 1.12, 0.28)],
+		"fore": [[1.0, 0.0], [0.82, 0.06]], "hind": [[-0.95, 0.0], [-1.1, 0.0]], "hackles": 1.0,
+		"heads": [[Vector3(1.02, 0.96, 1.5), Vector3(0.52, -0.45, 0.76), 1.0, 1.0], [Vector3(0.02, 1.22, 1.68), Vector3(0.04, -0.38, 1.0), 0.85, 1.0], [Vector3(-1.0, 1.0, 1.46), Vector3(-0.54, -0.40, 0.76), 1.0, 1.0]],
+		"tail": [Vector3(0, -0.10, -0.26), Vector3(0.06, -0.38, -0.40), Vector3(0.10, -0.64, -0.38), Vector3(0.08, -0.80, -0.28)]},
+	# The fire's: reared, the heads thrown up and back, smoke at every jaw.
+	"breathe0": {"back": [Vector3(0, 1.10, -1.22), Vector3(0, 1.40, -0.56), Vector3(0, 1.90, 0.06)],
+		"fore": [[0.56, 0.0], [0.64, 0.2]], "hind": [[-1.00, 0.0], [-1.14, 0.0]], "hackles": 0.9, "smoke": 1.0,
+		"heads": [[Vector3(0.84, 2.0, 1.05), Vector3(0.45, 0.75, 0.5), 0.6, 0.6], [Vector3(0.0, 3.05, 0.55), Vector3(0.0, 0.9, 0.4), 0.55, 0.5, -0.4], [Vector3(-0.86, 2.3, 0.85), Vector3(-0.5, 0.78, 0.38), 0.6, 0.6, -0.4]],
+		"tail": [Vector3(0, 0.10, -0.30), Vector3(0.04, 0.18, -0.62), Vector3(0.08, 0.10, -0.94), Vector3(0.06, -0.04, -1.16)]},
+	"breathe1": {"back": [Vector3(0, 1.12, -1.22), Vector3(0, 1.44, -0.56), Vector3(0, 1.96, 0.04)],
+		"fore": [[0.56, 0.0], [0.62, 0.28]], "hind": [[-1.00, 0.0], [-1.14, 0.0]], "hackles": 1.0, "smoke": 1.25,
+		"heads": [[Vector3(0.86, 2.06, 1.0), Vector3(0.42, 0.8, 0.45), 0.7, 0.7], [Vector3(0.04, 3.12, 0.5), Vector3(0.06, 0.92, 0.36), 0.7, 0.5, -0.4], [Vector3(-0.9, 2.38, 0.8), Vector3(-0.46, 0.82, 0.34), 0.5, 0.7, -0.4]],
+		"tail": [Vector3(0, 0.12, -0.30), Vector3(0.06, 0.22, -0.62), Vector3(0.12, 0.16, -0.94), Vector3(0.14, 0.02, -1.16)]},
+	# The spit: all three thrown forward at once, jaws at their widest.
+	"spit": {"back": [Vector3(0, 1.14, -0.80), Vector3(0, 1.24, -0.10), Vector3(0, 1.42, 0.60)],
+		"fore": [[1.2, 0.0], [1.0, 0.12]], "hind": [[-1.3, 0.0], [-1.15, 0.06]], "hackles": 1.0, "smoke": 0.7,
+		"heads": [[Vector3(1.0, 1.5, 2.0), Vector3(0.45, -0.05, 0.9), 1.0, 0.9], [Vector3(0.0, 1.9, 2.25), Vector3(0.0, -0.05, 1.0), 1.0, 0.9], [Vector3(-1.0, 1.55, 1.95), Vector3(-0.45, -0.05, 0.9), 1.0, 0.9]],
+		"tail": [Vector3(0, 0.04, -0.34), Vector3(0.02, 0.06, -0.70), Vector3(0.06, -0.06, -1.04), Vector3(0.04, -0.24, -1.28)]},
+	# The pack called: stood, the heads turned back over its shoulders to them.
+	"bayed": {"back": [Vector3(0, 1.26, -1.05), Vector3(0, 1.34, -0.38), Vector3(0, 1.62, 0.30)],
+		"fore": [[0.52, 0.0], [0.40, 0.0]], "hind": [[-1.22, 0.0], [-1.08, 0.0]], "hackles": 0.6,
+		"heads": [[Vector3(1.0, 1.75, 1.15), Vector3(0.75, 0.2, -0.62), 0.5, 0.3], [Vector3(0.06, 2.5, 1.12), Vector3(0.35, 0.35, -0.86), 0.7, 0.2], [Vector3(-0.98, 1.85, 1.08), Vector3(-0.8, 0.25, -0.55), 0.4, 0.3]],
+		"tail": [Vector3(0, 0.04, -0.32), Vector3(0.10, 0.10, -0.62), Vector3(0.16, 0.20, -0.90), Vector3(0.14, 0.34, -1.10)]},
 	# The lunge: thrown at the mark, the eldest's jaws wide, the others behind it.
 	"loose": {"back": [Vector3(0, 1.14, -0.62), Vector3(0, 1.24, 0.08), Vector3(0, 1.36, 0.84)],
 		"fore": [[1.70, 0.24], [1.42, 0.0]], "hind": [[-1.44, 0.0], [-1.22, 0.12]], "hackles": 0.9,
@@ -170,6 +198,8 @@ static func cut(name: String) -> Knife:
 	var eldest: Array = []
 	for w in 3:
 		var at: Array = _head(k, chest + ROOTS[w], heads[w], w, p)
+		if p.has("smoke"):
+			_smoke(k, (at[0] as Vector3) + (at[1] as Vector3) * 0.64 * float(HEADS[w]), at[1], float(p.smoke) * float(HEADS[w]), w)
 		if w == 1:
 			eldest = at
 	_caparison(k, h)
@@ -183,6 +213,18 @@ static func cut(name: String) -> Knife:
 	eldest[0] = (eldest[0] as Vector3) * GROW
 	k.set_meta(&"body", {"head": eldest})
 	return k
+
+
+## What the fire leaves in a throat: one curl of smoke up out of the jaws, black,
+## a bone line in it, each head's its own way.
+static func _smoke(k: Knife, from: Vector3, look: Vector3, size: float, w: int) -> void:
+	var eye := Vector3(0, 0.59, 0.81)
+	var way := (look.normalized() * 0.45 + Vector3.UP * 0.85).normalized()
+	var side: Vector3 = way.cross(eye).normalized() * float([1.0, -1.0, 0.7][w])
+	var s := 0.9 * size
+	var line: Array = [from, from + way * 0.34 * s + side * 0.12 * s, from + way * 0.74 * s + side * 0.22 * s, from + way * 1.0 * s - side * 0.04 * s, from + way * 0.84 * s - side * 0.2 * s]
+	k.dark.tube(line, [0.03, 0.15 * s, 0.24 * s, 0.17 * s, 0.05], INK, 4)
+	k.sliver((line[1] as Vector3) + eye * 0.1 * s, (line[2] as Vector3) + eye * 0.16 * s, 0.06 * s, eye, BONE, side * 0.1 * s)
 
 
 ## Deep at the brisket and drawn up under the loin; a hump of muscle at the withers.

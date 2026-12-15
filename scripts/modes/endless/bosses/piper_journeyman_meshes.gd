@@ -20,6 +20,8 @@ const SHOWN := ["walk0", "play0", "play3", "walk2", "fall3", "toot", "bow1", "mo
 ## bend and sway: loin, waist, chest, neck. rf, lf: his feet. pipe: where the
 ## whistle runs from his mouth; carry: he holds it in his right hand instead. fly:
 ## how far his cloak is thrown out behind him. thrown: the whistle is gone from him.
+## Where your rats hang on him in the shrug: [along him, round him, size].
+const RATS := [[2.2, 0.7, 0.46], [3.4, -1.3, 0.40], [4.0, 2.5, 0.48], [1.4, -2.3, 0.42]]
 const POSES := {
 	"walk0": {"hip": Vector3(0.08, 1.45, 0), "bend": [-10, -6, 18, 36], "sway": [-10, 8, 12, 4], "rf": Vector3(-0.42, 0.75, 0.70), "lf": Vector3(0.10, 0.06, -0.08), "pipe": Vector3(-0.85, -0.35, 0.42), "fly": 0.1},
 	"walk1": {"hip": Vector3(0.0, 1.58, 0.08), "bend": [-14, -12, 8, 28], "sway": [5, -5, -6, 0], "rf": Vector3(-0.24, 0.24, 0.55), "lf": Vector3(0.20, 0.05, -0.50), "pipe": Vector3(-0.75, -0.40, 0.52), "fly": 0.6},
@@ -42,6 +44,10 @@ const POSES := {
 	# A thumb to his nose, the whistle waved.
 	"mock0": {"hip": Vector3(0.0, 1.38, 0.0), "bend": [8, 18, 32, 50], "sway": [14, 18, 20, 26], "rf": Vector3(-0.42, 0.06, 0.24), "lf": Vector3(0.45, 0.42, 0.50), "pipe": Vector3(-0.3, 0.92, 0.1), "carry": "right", "right": Vector3(-1.30, 2.10, 0.30), "nose": true, "fly": 0.3},
 	"mock1": {"hip": Vector3(0.0, 1.42, 0.0), "bend": [6, 14, 28, 44], "sway": [-14, -18, -20, -24], "rf": Vector3(-0.45, 0.42, 0.50), "lf": Vector3(0.42, 0.06, 0.24), "pipe": Vector3(-0.6, 0.75, 0.1), "carry": "right", "right": Vector3(-1.40, 2.30, 0.20), "nose": true, "fly": 0.6},
+	# The shrug: sat in the road, his arms over his head against your rats, and up
+	# on one foot, the whistle snatched up and the cloak flung, the rats thrown off.
+	"shrug0": {"hip": Vector3(0.0, 0.42, -0.30), "bend": [26, 46, 70, 88], "sway": [0, -4, -8, -6], "rf": Vector3(-0.85, 0.12, 0.90), "lf": Vector3(0.75, 0.12, 1.05), "right": Vector3(-0.55, 1.55, 0.55), "left": Vector3(0.60, 1.60, 0.45), "thrown": 1.0, "fly": -0.4, "hem": Vector3(0, -0.28, 0.30), "gnawers": 0.12},
+	"shrug1": {"hip": Vector3(0.0, 1.64, 0.0), "bend": [-10, -14, 0, 14], "sway": [10, -6, -12, -6], "twist": -30, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.72, 0.92, -0.25), "pipe": Vector3(-0.6, 0.6, 0.3), "carry": "right", "right": Vector3(-1.40, 2.55, 0.20), "left": Vector3(1.45, 2.40, 0.10), "fly": 1.2, "gnawers": 1.0},
 	"flinch": {"hip": Vector3(0.0, 1.48, 0.24), "bend": [-20, -36, -40, -24], "sway": [8, 12, 16, 16], "twist": 16, "rf": Vector3(-0.56, 0.62, 0.42), "lf": Vector3(0.22, 0.06, -0.12), "pipe": Vector3(-0.8, 0.5, 0.1), "carry": "right", "right": Vector3(-1.15, 2.40, 0.30), "left": Vector3(1.20, 2.50, 0.15), "fly": 1.1},
 	# Beaten: the whistle out of his hands, down on his seat, and over on his face.
 	"fall0": {"hip": Vector3(0.04, 1.66, 0.08), "bend": [-18, -34, -40, -30], "sway": [-10, -12, -10, 0], "twist": -40, "rf": Vector3(0.0, 0.06, 0.0), "lf": Vector3(0.75, 1.00, 0.30), "right": Vector3(-1.30, 3.00, 0.0), "left": Vector3(1.35, 2.70, 0.25), "thrown": 0.5, "fly": 1.2},
@@ -78,7 +84,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["play0", 0.0, 1.0]
 			return ["play1" if t < 0.58 else "play2" if t < 0.80 else "play3", 0.0, 1.0, 0.0, 0.0, Vector3(0.96, 1.05, 0.96) if t >= 0.58 and t < 0.66 else Vector3.ONE]
 		"shrug":
-			return ["spent" if t < 0.4 else "skip0", 0.0, 0.35]
+			return ["shrug0" if t < 0.45 else "shrug1" if t < 0.8 else "walk1", 0.0, 0.35]
 		"curtsy", "chord_rest":
 			return ["bow0" if t < 0.10 or t > 0.93 else "bow1" if beat % 8 < 4 else "bow2", 0.0, 0.8]
 		"taunt":
@@ -118,6 +124,8 @@ static func cut(name: String, quarter := 0) -> Knife:
 	var face: Array = _head(k, h, pts, p)
 	_arms(k, h, p, face[0], face[1])
 	_rat(k, h, p)
+	if p.has("gnawers"):
+		_gnawers(k, h, float(p.gnawers))
 	return k
 
 
@@ -266,3 +274,15 @@ static func _rat(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 	var climb := (h.out(0.25, 2.05) * 0.4 + Vector3.UP).normalized()
 	k.rat(k.dark, hang + climb * 0.10, climb, 0.24)
 	k.tail(k.pale, hang - climb * 0.16, (-climb + h.out(0.25, 2.05) * 0.4).normalized(), 0.5, 0.35, LINEN, 0.04, 0.3)
+
+## Your rats on him while he is down, and flung off as he rises (`gnawers`: 0
+## hanging on, 1 flung clear). Cut larger than his master's: he is drawn at 0.8.
+static func _gnawers(k: Knife, h: Knife.Hide, far: float) -> void:
+	var i := 0
+	for c: Array in RATS:
+		var out := h.out(c[0], c[1])
+		var at := h.at(c[0], c[1], 0.12) + out * far * (1.2 + 0.45 * (i % 3)) + Vector3.UP * far * (0.6 + 0.4 * (i % 2))
+		var head := (out * (0.3 + far) + Vector3.UP * (0.9 - far * 0.6)).normalized()
+		k.rat(k.dark, at, head, float(c[2]))
+		k.tail(k.pale, at - head * float(c[2]) * 0.8, -head, 0.75, 0.5 if i % 2 == 1 else -0.4, LINEN, 0.05, 0.3)
+		i += 1
