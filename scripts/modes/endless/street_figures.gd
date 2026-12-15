@@ -12,6 +12,7 @@ const Mother := preload("res://scripts/modes/endless/mother_meshes.gd")
 const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Cows := preload("res://scripts/modes/endless/cow_meshes.gd")
 const Cauls := preload("res://scripts/modes/endless/caul_meshes.gd")
+const Beasts := preload("res://scripts/modes/endless/beast_figures.gd")
 const BODY := preload("res://shaders/ink/ink_titan.gdshader")
 const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
@@ -124,10 +125,12 @@ var _pending_keys: Array[String] = []
 var _inked := 0
 
 
-func _prepare_mother() -> void:
+## `foe`: a Wrath's Black Mother and her herd (Mother.FOE_KEYS, Young.FOE_KEYS), cut
+## the first time a Wrath draws her.
+func _prepare_mother(foe := false) -> void:
 	if not _pending_keys.is_empty():
 		return
-	for key: String in Mother.KEYS + Young.KEYS:
+	for key: String in (Mother.FOE_KEYS + Young.FOE_KEYS) if foe else (Mother.KEYS + Young.KEYS):
 		if not _mesh_cache.has(key):
 			_pending_keys.append(key)
 	if not _pending_keys.is_empty():
@@ -136,9 +139,16 @@ func _prepare_mother() -> void:
 		set_process(true)
 
 
+## A Wrath's Black Mother and herd, cut on the workers while the first of them is
+## drawn (_ensure_pose cuts that one itself rather than wait for them all).
+func prepare_foe_mother() -> void:
+	if not pools.has(Mother.FOE_KEYS[0]) or not pools.has(Young.FOE_KEYS[0]):
+		_prepare_mother(true)
+
+
 func _cut_one(i: int) -> void:
 	var key := _pending_keys[i]
-	_cut[i] = Mother.prepared(key) if key in Mother.KEYS else Young.prepared(key)
+	_cut[i] = Young.prepared(key) if key.begins_with("young") else Mother.prepared(key)
 
 
 func _process(_delta: float) -> void:
@@ -158,16 +168,24 @@ func _process(_delta: float) -> void:
 func _ensure_pose(key: String) -> void:
 	if pools.has(key):
 		return
-	var mother := key in Mother.KEYS
+	var foe := key in Mother.FOE_KEYS or key in Young.FOE_KEYS
+	var mother := key in Mother.KEYS or key in Mother.FOE_KEYS
 	if not _mesh_cache.has(key):
 		var i := _pending_keys.find(key)
 		if i >= 0 and _mother >= 0:
-			WorkerThreadPool.wait_for_group_task_completion(_mother)
-			_mother = -1
+			if foe and not Run.group_done(_mother):
+				# A Wrath's first drawing: cut it here, not wait for all sixteen.
+				i = -1
+			else:
+				WorkerThreadPool.wait_for_group_task_completion(_mother)
+				_mother = -1
 		if mother:
 			_mesh_cache[key] = Mother.ink(self, _cut[i] if i >= 0 else Mother.prepared(key))
 		else:
 			_mesh_cache[key] = Young.ink(self, _cut[i] if i >= 0 else Young.prepared(key))
+		if foe:
+			# Above the Colony's marks, in the Exterminators' inks, as the other turned beasts.
+			Beasts._above_marks(_mesh_cache[key])
 	pool(key, _mesh_cache[key], Mother.slots(key) if mother else Young.slots(key), false)
 
 
@@ -328,7 +346,7 @@ func place(key: String, xf: Transform3D) -> void:
 	if not pools.has(key):
 		if key in POOLS:
 			_ensure_pool(key)
-		elif key in Mother.KEYS or key in Young.KEYS:
+		elif key in Mother.KEYS or key in Young.KEYS or key in Mother.FOE_KEYS or key in Young.FOE_KEYS:
 			_ensure_pose(key)
 		elif key in RUNNING_FOE:
 			_ensure_foe_rats()
@@ -347,12 +365,13 @@ func draw_body(key: String, pos: Vector3, yaw: float, lean: float, size: float, 
 ## the ring, turned `yaw` from facing the page. It rocks off one hoof onto the other
 ## as the drawing says, thrown back like everything in the street so that its
 ## mouth looks up at the page.
-func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := false) -> void:
+## `foe`: one of a Wrath's herd.
+func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := false, foe := false) -> void:
 	var number := Young.at(drawing, ringing)
 	var lean: float = Young.POSES[number]["lean"]
 	var rock := lean * 0.5
 	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock) * Basis(Vector3.UP, yaw)
-	place(Young.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(rock) * 0.5 * size))
+	place((Young.FOE_KEYS if foe else Young.KEYS)[number], Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(rock) * 0.5 * size))
 
 ## What a burst thing leaves lying, until enough more have burst: her torn caul,
 ## or ("rag") the sheet a tipped cart's dead were sewn in.

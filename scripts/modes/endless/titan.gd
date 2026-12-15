@@ -262,18 +262,22 @@ func _danse(delta: float, strike: bool) -> void:
 ## One of her Dark Young where the herd has it, jostling about its place, turned
 ## towards the Lead Rat and lurching on its own foot; in the ring they stamp
 ## nearly together.
-func _draw_herd(i: int, pos: Vector3, a: float, size: float, drawing: int, ringing: bool) -> void:
+## `foe`: a Wrath's herd (young_meshes.gd cut(foe)).
+func _draw_herd(i: int, pos: Vector3, a: float, size: float, drawing: int, ringing: bool, foe := false) -> void:
 	var t: float = arms.clock
 	var jostle := Vector3(sin(t * 1.3 + i * 2.1) + 0.5 * sin(t * 3.1 + i), 0.0, cos(t * 1.1 + i * 1.7) + 0.5 * sin(t * 2.3 + i * 0.7)) * 0.28 * size
 	var to := lead.position - pos
 	var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.15 * sin(a * 2.0 + i)
-	arms.figures.draw_young(pos + jostle, yaw, drawing + (i % 3 if ringing else i * 5 + (i * i) % 7), size, ringing)
+	arms.figures.draw_young(pos + jostle, yaw, drawing + (i % 3 if ringing else i * 5 + (i * i) % 7), size, ringing, foe)
 
 
 ## The Black Mother lashes once in a second and a quarter, fifteen drawings.
 ## Walking she rocks from one hoof to the other. Her young drop out of her and run
-## for the swarm, and her black birth lies along the way she came.
-func _draw_mother(at: Vector3, tall: float, drawing: float, delta: float) -> void:
+## for the swarm, and her black birth lies along the way she came. `foe`: a Wrath's
+## (mother_meshes.gd cut(foe)), her young dropping as its rats.
+func _draw_mother(at: Vector3, tall: float, drawing: float, delta: float, foe := false) -> void:
+	if foe:
+		arms.figures.prepare_foe_mother()
 	_stride = _stride.lerp((at - _walked) / maxf(delta, 0.001) if at.distance_to(_walked) < 4.0 else Vector3.ZERO, 1.0 - exp(-5.0 * delta))
 	_walked = at
 	var frame := int(fmod(arms.clock * 0.8, 1.0) * Mother.SWING.size())
@@ -290,7 +294,7 @@ func _draw_mother(at: Vector3, tall: float, drawing: float, delta: float) -> voi
 	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock)
 	# Up off the hoof she rocks away from; the other stays on the stones.
 	var stood := at + Vector3.UP * (absf(rock) * 0.6 + bob) * tall
-	arms.figures.place(Mother.KEYS[number], Transform3D(stand.scaled(Vector3.ONE * tall), stood))
+	arms.figures.place((Mother.FOE_KEYS if foe else Mother.KEYS)[number], Transform3D(stand.scaled(Vector3.ONE * tall), stood))
 	if frame != _lashed:
 		_lashed = frame
 		var spouts: Array = Mother.DROPS.get(frame, [])
@@ -300,13 +304,13 @@ func _draw_mother(at: Vector3, tall: float, drawing: float, delta: float) -> voi
 			if out.length() < 0.1:
 				out = Vector3(cos(frame * 2.4), 0.0, sin(frame * 2.4))
 			_young.append({"from": from, "out": out.normalized().rotated(Vector3.UP, 0.5 * sin(frame * 7.1 + spout)), "age": 0.0})
-	_draw_young(tall, delta)
+	_draw_young(tall, delta, "rat_foe" if foe else "rat")
 	_draw_birth(at, tall)
 
 
 ## Each of her young drops head first to the stones, rolls up onto its feet and
-## runs off into the swarm, where it is one of us.
-func _draw_young(tall: float, delta: float) -> void:
+## runs off into the swarm, where it is one of us (`rat`; a Wrath's, "rat_foe").
+func _draw_young(tall: float, delta: float, rat := "rat") -> void:
 	var size := 1.2 + 0.08 * tall
 	for i in range(_young.size() - 1, -1, -1):
 		var y: Dictionary = _young[i]
@@ -322,12 +326,12 @@ func _draw_young(tall: float, delta: float) -> void:
 			var f := age / YOUNG_FALL
 			var pos := from + out * f * 0.35 * tall
 			pos.y = from.y * (1.0 - f * f)
-			arms.figures.draw_body("rat", pos, yaw, 0.6 * f, size, -1.3 + 0.9 * f)
+			arms.figures.draw_body(rat, pos, yaw, 0.6 * f, size, -1.3 + 0.9 * f)
 		else:
 			var r := age - YOUNG_FALL
 			var pos := Vector3(from.x, 0.0, from.z) + out * (0.35 * tall + r * (2.0 + 1.2 * tall))
 			pos.y = absf(sin(r * 17.0)) * 0.08 * tall
-			arms.figures.draw_body("rat", pos, yaw, 0.0, size, 0.42)
+			arms.figures.draw_body(rat, pos, yaw, 0.0, size, 0.42)
 
 
 ## Where she walked she leaves wet black pools with dead young and cauls in them,

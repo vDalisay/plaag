@@ -392,11 +392,11 @@ func show_form(delta: float) -> void:
 			# Bitten, she cringes.
 			tall *= 1.0 - 0.14 * shock
 			if tall > 0.0:
-				body._draw_mother(at, tall, drawing, delta)
+				body._draw_mother(at, tall, drawing, delta, true)
 			if action in ["warn", "rush"]:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
-					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn")
+					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn", true)
 		"rat_king":
 			var giants = arms.giants
 			giants.king_at = at
