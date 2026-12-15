@@ -632,10 +632,6 @@ func pose_now() -> Array:
 	if doing[0] == "brand_end":
 		doing[0] = "brand"
 		struck = INF
-	if doing[0] == "sentence":
-		if struck < 1.0 / 6.0:
-			return ["inq_sentence", 1.0, Meshes.HIT if struck < 1.0 / 12.0 else Meshes.ONE]
-		return ["inq_book0", 1.0, Meshes.ONE]
 	if doing[0] == "brand" and _driven:
 		# The Brand's cross was driven in at his boots, not thrown: its own drawings.
 		doing[0] = "driven"
@@ -665,6 +661,9 @@ func draw() -> void:
 		return
 	cast.place(key, xf, him.infection.flashing(Run.now_ms()))
 	var held: Variant = Meshes.cross_at(key, xf, BIG, shown[1])
+	var tome: Array = Meshes.book_at(key, xf, BIG)
+	if not tome.is_empty():
+		cast.place(tome[0], tome[1])
 	if held != null:
 		cast.place("inq_cross", held)
 	elif state in [OPEN, REEL, HAUL]:

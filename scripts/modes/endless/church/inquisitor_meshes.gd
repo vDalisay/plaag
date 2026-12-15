@@ -28,8 +28,10 @@ const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.97, 1.03)
 const HIT := Vector3(1.09, 0.89, 1.09)
 const BREATH := Vector3(1.02, 0.98, 1.02)
-## Keys asked by the new attacks (church.md) before their own are cut: drawn on these.
-const STAND_IN := {"inq_read0": "inq_book0", "inq_read1": "inq_book1", "inq_read_hold": "inq_hold", "inq_sentence": "inq_brand"}
+## Keys asked before their own are cut are drawn on these. Every key the attacks ask is cut now.
+const STAND_IN := {}
+## The page's up on the street (the camera's 62 degrees) and the cross's top above its foot.
+const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
 ## Where a cross driven into the street stands, from his feet: before his boots, its foot sunk.
 const DRIVEN := Vector3(-0.04, -0.55, 1.0)
 
@@ -100,6 +102,14 @@ const POSES := {
 	"inq_driven_past": {"right": Vector3(0.27, -0.24, 0.18), "foot": DRIVEN, "both": 0.30, "kneel": 0.74, "lean": 0.86, "bob": -0.22, "step": 0.8, "wide": 1.14, "side": 0.06, "bend": Vector3(0.06, -0.38, 0.62), "droop": 1.8, "nod": 0.0},
 	"inq_driven_rise": {"right": Vector3(0.29, -0.13, 0.44), "foot": DRIVEN, "both": 0.30, "kneel": 0.30, "lean": 0.50, "bob": -0.06, "step": 0.6, "bend": Vector3(0.0, -0.18, 0.40), "droop": 1.1, "nod": 0.1},
 	"inq_driven_lean": {"right": Vector3(0.29, -0.02, 0.49), "foot": DRIVEN, "both": 0.16, "kneel": 0.14, "lean": 0.46, "bob": -0.04, "step": 0.4, "bend": Vector3(0.10, -0.22, 0.30), "droop": 1.4, "nod": 0.1},
+	# The Sentence: the book open on his left hand, the cross held up in his right, his hood bowed
+	# to the page; a leaf turned with each cross marked; the book thrust out at the Lead Rat and the
+	# cross high, held; slammed shut, flung down at the street; held to his chest after.
+	"inq_read0": {"tome": "open", "right": Vector3(-0.42, 0.74, 0.14), "aim": Vector3(-0.10, 1.0, 0.02), "grip": 0.95, "left": Vector3(0.04, 0.02, 0.50), "lean": 0.30, "step": 0.3, "bend": Vector3(0.0, -0.12, 0.30), "droop": 1.1, "nod": 0.2},
+	"inq_read1": {"tome": "turn", "right": Vector3(-0.42, 0.78, 0.12), "aim": Vector3(-0.12, 1.0, 0.0), "grip": 0.95, "left": Vector3(0.06, 0.06, 0.48), "lean": 0.24, "step": 0.3, "bob": 0.03, "bend": Vector3(0.05, -0.10, 0.26), "droop": 1.0, "nod": 0.25},
+	"inq_read_hold": {"tome": "open", "right": Vector3(-0.30, 1.06, 0.04), "aim": Vector3(-0.06, 1.0, -0.12), "grip": 0.85, "left": Vector3(0.04, 0.20, 0.84), "lean": 0.12, "step": 0.8, "bob": 0.10, "wide": 1.10, "bend": Vector3(0.0, 0.02, -0.10), "droop": 0.5, "nod": 0.7},
+	"inq_sentence": {"tome": "shut", "right": Vector3(-0.34, 0.94, 0.22), "aim": Vector3(-0.08, 1.0, 0.30), "grip": 0.85, "left": Vector3(0.10, -0.28, 0.86), "lean": 0.78, "step": 1.0, "kneel": 0.14, "bob": -0.10, "wide": 1.12, "bend": Vector3(0.0, -0.26, 0.64), "droop": 1.5, "nod": 0.0},
+	"inq_clasp": {"tome": "chest", "right": Vector3(-0.34, 0.04, 0.40), "aim": Vector3(-0.08, 1.0, 0.10), "grip": 1.30, "left": Vector3(-0.30, 0.06, 0.32), "lean": 0.30, "bob": -0.02, "bend": Vector3(0.0, -0.14, 0.24), "droop": 1.2, "nod": 0.1},
 }
 
 
@@ -138,13 +148,17 @@ static func list() -> Dictionary:
 	var c := Set.new()
 	cross(c)
 	sets["inq_cross"] = c
+	for how: String in ["open", "turn", "shut"]:
+		var b := Set.new()
+		book(b, how)
+		sets[TOMES[how]] = b
 	return sets
 
 
 static func slots(key: String, otherwise: int) -> int:
 	if key == "inq_cross":
 		return 3
-	return 2 if key in POSES or key.begins_with("inq_go") else otherwise
+	return 2 if key in POSES or key.begins_with("inq_go") or key.begins_with("inq_tome_") else otherwise
 
 
 ## The hand `f` (1 his left, -1 his right) of a pose, from his feet (people.gd's `person`).
@@ -202,6 +216,86 @@ static func figure(pose: Dictionary) -> Set:
 	if pose.get("book", false):
 		People._prop(s, {"prop": "book"}, hands)
 	return s
+
+
+## The Sentence's book, cut apart like the cross and held up on his left hand turned to the page
+## (`book_at`), so that it reads whichever way he faces. +Z is to the page, +Y up it, +X across.
+## "open": its leaves spread, the sentence cut across them in ink; "turn": a leaf lifted off the
+## left board and over; "shut": slammed, a black block, its pages' edges a bone band, a crude
+## cross cut through its cover.
+const TOMES := {"open": "inq_tome_open", "turn": "inq_tome_turn", "shut": "inq_tome_shut", "chest": "inq_tome_shut"}
+## How each pose holds it: turned in the page (radians) and how far before his fist.
+const TILT := {"open": 0.10, "turn": 0.10, "shut": -0.55, "chest": 0.06}
+
+
+static func book(s: Set, how: String) -> void:
+	var n := Vector3.BACK
+	var a := Vector3.UP
+	var w := Vector3.RIGHT
+	if how in ["open", "turn"]:
+		for f: float in [-1.0, 1.0]:
+			var r := w * f
+			# The board, black and a little wider than its leaf, falling away at the outer edge.
+			for d: float in [-1.0, 1.0]:
+				s.dark.quad(-a * 0.33, a * 0.33, a * 0.35 + r * 0.56 - n * 0.10, -a * 0.35 + r * 0.56 - n * 0.10, INK, -n * d)
+			# The leaf, bowed up from the gutter, the sentence across it in ink.
+			var g := n * 0.04
+			var m := g + r * 0.22 + n * 0.04
+			var e := g + r * 0.48 - n * 0.06
+			if how == "turn" and f > 0.0:
+				# The right leaf lies under the turning one: only its outer half shows.
+				m = g + r * 0.24 + n * 0.02
+			s.trim.quad(g - a * 0.29, g + a * 0.29, m + a * 0.29, m - a * 0.29, BONE, -n)
+			s.trim.quad(m - a * 0.29, m + a * 0.29, e + a * 0.27, e - a * 0.27, BONE, -n)
+			if how == "turn" and f < 0.0:
+				continue
+			for k in 5:
+				var along := -0.21 + 0.105 * k
+				var long: float = [0.38, 0.30, 0.40, 0.24, 0.34][(k + (2 if f > 0.0 else 0)) % 5]
+				var lift := n * (0.09 - 0.13 * long)
+				Knife.nick(s.trim, g + r * 0.06 + a * along + n * 0.05, g + r * (0.06 + long) + a * (along + 0.012) + lift, n, 0.055, INK)
+		# The gutter, a black crease down the middle.
+		Knife.nick(s.trim, -a * 0.30 + n * 0.09, a * 0.31 + n * 0.09, n, 0.05, INK)
+		if how == "turn":
+			# The leaf in the air: up off the left board, curling over the right, its edge black.
+			var path := [n * 0.06, -w * 0.04 + n * 0.30, w * 0.16 + n * 0.40, w * 0.38 + n * 0.30]
+			var last := []
+			for i in path.size():
+				var bow := a * (0.02 * i)
+				var row: Array = [(path[i] as Vector3) - a * 0.28 + bow, (path[i] as Vector3) + a * 0.28 + bow]
+				if i:
+					s.pale.quad(last[0], last[1], row[1], row[0], BONE, -n * 2.0)
+					s.pale.quad(last[0], row[0], row[1], last[1], BONE, n * 4.0)
+				last = row
+			Knife.nick(s.trim, w * 0.30 + n * 0.37 - a * 0.20, w * 0.33 + n * 0.36 + a * 0.18, n, 0.04, INK)
+			Knife.nick(s.trim, w * 0.45 - a * 0.25 + n * 0.06, w * 0.47 + a * 0.24 + n * 0.06, n, 0.06, INK)
+		return
+	# Shut.
+	s.dark.box(Vector3.ZERO, Vector3(0.56, 0.68, 0.20), Basis.IDENTITY, INK)
+	for edge: Array in [[w, a, 0.28, 0.34], [a, w, 0.34, 0.28], [-a, w, 0.34, 0.28]]:
+		var out: Vector3 = edge[0]
+		var side: Vector3 = edge[1]
+		var mid: Vector3 = out * (float(edge[2]) + 0.006)
+		var half: float = edge[3] - 0.035
+		s.trim.quad(mid - side * half - n * 0.055, mid + side * half - n * 0.055, mid + side * half + n * 0.055, mid - side * half + n * 0.055, BONE, Vector3.ZERO)
+	# The page band seen down its face: a bone line just inside the fore-edge.
+	Knife.nick(s.trim, w * 0.24 - a * 0.27 + n * 0.105, w * 0.25 + a * 0.29 + n * 0.105, n, 0.035, BONE)
+	var cover := n * 0.105
+	Knife.nick(s.trim, cover - a * 0.24 - w * 0.03, cover + a * 0.25 - w * 0.05, n, 0.08, BONE)
+	Knife.nick(s.trim, cover + a * 0.09 - w * 0.19, cover + a * 0.06 + w * 0.14, n, 0.07, BONE)
+
+
+## The book in `key` drawn at `xf` (his `stand()`), `size` his: [key of the book, its transform],
+## or [] when he has none. It is held on his left fist, a little before it, flat to the page.
+static func book_at(key: String, xf: Transform3D, size: float) -> Array:
+	var p := pose(key)
+	if not p.has("tome"):
+		return []
+	var how: String = p["tome"]
+	var face := Vector3(0.0, 0.8829, 0.4695)
+	var turn := Basis(Vector3.RIGHT, PAGE_UP, face) * Basis(Vector3.BACK, float(TILT[how]))
+	var at := xf * hand(p, 1.0) + face * 0.30 * size + turn * Vector3(0.0, 0.18, 0.0) * size
+	return [TOMES[how], Transform3D(turn * Basis.from_scale(Vector3.ONE * size), at)]
 
 
 ## His hood: a steeple of black cloth that crooks over to one side like a snuffer, clear of the
@@ -329,6 +423,24 @@ static func drawing(action: String, since: float, length: float, clock: float, s
 			if t < 2.0 / 3.0:
 				return ["inq_driven_lean", 1.2, JOLT if t < 0.5 + 1.0 / 12.0 else ONE]
 			return ["inq_driven_lean", 1.1, BREATH if beat % 10 < 5 else ONE]
+		"read":
+			# The Sentence's tell (1.4 s): the book opened on his hand (a jolt), a leaf turned with
+			# each of the three crosses, then thrust out at the Lead Rat, the cross high, shaking.
+			var u := since / maxf(length, 0.001)
+			if u >= 0.72:
+				return ["inq_read_hold", 1.15, (JOLT if since - 0.72 * length < 1.0 / 12.0 else SHAKE if beat % 2 == 0 else ONE)]
+			var turning := (u >= 0.14 and u < 0.26) or (u >= 0.36 and u < 0.48) or (u >= 0.58 and u < 0.70)
+			return ["inq_read1" if turning else "inq_read0", 1.0, JOLT if n == 0 else ONE]
+		"sentence":
+			# Slammed shut on the tick the first cross lights, a jolt as each of the others does,
+			# held flung down while they light; then the book to his chest until he walks.
+			if struck < 1.0 / 12.0:
+				return ["inq_sentence", 1.15, HIT if since < 0.1 else JOLT]
+			if struck < 1.0 / 3.0 or more:
+				return ["inq_sentence", 1.1, ONE]
+			if length - since < 1.0 / 6.0:
+				return ["inq_bide", 1.0, ONE]
+			return ["inq_clasp", 1.0, JOLT if struck < 1.0 / 3.0 + 1.0 / 12.0 else (BREATH if beat % 10 < 5 else ONE)]
 		"brand", "great_strike":
 			# Slammed down on the tick it lights, past it, a pound for each cross still to light,
 			# up, planted, and leaning on it until he walks.
@@ -412,8 +524,6 @@ static func drawing(action: String, since: float, length: float, clock: float, s
 			if since < 1.25:
 				return ["inq_collapse", 1.0, shake]
 			return ["inq_fallen", 1.0, Vector3(1.06, 0.9, 1.06) if since < 1.25 + 1.0 / 12.0 else ONE]
-		"read":
-			return ["inq_read%d" % posmod(beat / 6, 2) if since < length * 0.7 else "inq_read_hold", 1.0, JOLT if n == 0 else ONE]
 	return ["inq_bide", 1.0, ONE]
 
 
