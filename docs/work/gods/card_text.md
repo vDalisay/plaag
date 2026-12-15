@@ -54,7 +54,7 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | The Pale Rider (manifest_rider) † | His scythe fills twice as fast, he rides twice as fast, and the Hellmouth swallows his whole line. | | Behold a pale horse. |
 | The Living Tide (manifest_tide) | The Colony rears into a wave that carries the Crowd; each kill under it births a Pup. Surge throws it. | | Here comes the flood. |
 | The Bone Wyrm (manifest_wyrm) † | Surge aims its hellfire. With wings (300 fed) it takes to the air. | | The dragon wakes. |
-| Dark Young (march) | One of her young lurches behind you: 24 Infection a Bite. | +24 Infection. | It follows you home. |
+| Dark Young (march) | Every 4 s a Young takes root in the thick of the Crowd. Each lash deals 24 Infection within 2.4 m. | +24 Infection. | Mind the cracks. |
 | Hungry Pups (maturing) | Pups Mature 2 s sooner. | Another 2 s. | They grow up so fast. |
 | Miasma (miasma) | Every 2 s, pulse 12 Infection within 3 m. | +2 Infection, +0.5 m, 0.1 s sooner. | Bad air. |
 | Needle Teeth (milk) | Each Pup Bites for 3 Infection a second within 1.5 m. | +3 Infection. | Small, but there are many. |
@@ -95,7 +95,7 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | The Star's Eyes (upgrade_crow_peck) | The blinded take 65% more from dives, and stay blind 1 s longer. | | What they cannot see. |
 | The Open Well (upgrade_deep) | The hole stays open; each one dragged under is followed by two more. | | It is never full. |
 | Millwheel (upgrade_lash) | A second flail sweeps the other side; both reach 6 m. | | Round and round. |
-| The Thousand Young (upgrade_march) | Three of her young lurch behind you, each striking alone. | | Mother's children. |
+| The Thousand Young (upgrade_march) | Three Young take root at once, each lashing a crowd of its own. | | Mother's children. |
 | Second Breath (upgrade_miasma) | Every 2 s leave a 5 m cloud: 28 Infection for 3 ticks. Its first hit heals 1. | | Breathe deep. |
 | Kingfall (upgrade_pounce) | He leaps further, and the street goes on breaking outward. | | The ground remembers. |
 | Confluent Pox (upgrade_pox) | The sores run together: one burst sets off every swollen sore its veins reach. | | One sore, then all of them. |

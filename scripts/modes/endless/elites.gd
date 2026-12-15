@@ -32,7 +32,23 @@ var helpers: RefCounted
 var corpse: Node3D
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 var shots: Array[Node3D] = []
-var muzzles: Array[Vector3] = []
+var _torch_from := Vector3.ZERO
+const FIRE_SPEED := 14.0
+const FIRE_RADIUS := 0.5
+
+class Fireball:
+	var line: Charge
+	var circle: DangerZone
+	var from: Vector3
+	var travel: float
+	var hit := false
+
+	func flame(tree: SceneTree, at: Vector3, remaining: float) -> void:
+		Vfx.play(tree, &"enemy_flame", at, from.direction_to(line.finish) * FIRE_SPEED, 2.0, minf(0.20, remaining))
+
+var _fire: Array[Fireball] = []
+var _flight := 0.0
+var _caps := PackedVector3Array()
 var move := ""
 var forced := ""  # One playground turn. "strike" asks for the original blow.
 var drawn: String
@@ -161,10 +177,7 @@ func _warn(to: Vector3) -> void:
 			for head in range(-1, 2):
 				_circle(origin + dir.rotated(Vector3.UP, head * 0.84) * 2.1, 1.93)
 		"fire":
-			var side := dir.cross(Vector3.UP)
-			for head in range(-1, 2):
-				_brand(origin + Vector3.UP * 1.6 + side * head * 0.72)
-				_circle(goal + side * head * (1.4 + to.length() * 0.18), 1.48)
+			_warn_fire(dir, to.length())
 		_:
 			_original(to, dir)
 	person.warned = left
@@ -216,32 +229,95 @@ func _face_pit() -> void:
 		person.yaw = atan2(ahead.x, ahead.z)
 
 
+func _warn_fire(dir: Vector3, distance: float) -> void:
+	const Play := preload("res://scripts/modes/endless/elites/play.gd")
+	const Hound := Play.KINDS.Houndmaster
+	# Match the held spit drawing's turn and lean (elites/stage.gd).
+	var yaw := wrapf(person.yaw, -PI, PI)
+	if absf(yaw) > 0.7:
+		yaw = signf(yaw) * remap(absf(yaw), 0.7, PI, 0.7, Play.FAR.Houndmaster)
+	var turn := Basis(Vector3.RIGHT, -0.46) * Basis(Vector3.UP, yaw)
+	var side := dir.cross(Vector3.UP)
+	_flight = 0.0
+	_caps.resize(2)
+	for i in 3:
+		var head: Array = Hound.POSES.spit.heads[i]
+		var ball := Fireball.new()
+		ball.from = origin + turn * (head[0] + head[1] * 0.45) * Hound.GROW * Play.SIZE.Houndmaster
+		if drawn != kind: # An Anointed borrowing fire has no jaws.
+			ball.from = origin + Vector3.UP * 1.6 - side * (1 - i) * 0.72
+		var order := 1 - i if drawn == kind and side.dot(turn.x) > 0 else i - 1
+		_circle(goal + side * order * (1.4 + distance * 0.18), 1.48)
+		ball.circle = marks.back()
+		ball.line = Charge.new()
+		ball.line.start = Vector3(ball.from.x, 0, ball.from.z)
+		ball.line.finish = ball.circle.danger_center
+		ball.line.direction = ball.line.start.direction_to(ball.line.finish)
+		ball.line.mark(person, FIRE_RADIUS, left)
+		ball.travel = ball.from.distance_to(ball.line.finish) / FIRE_SPEED
+		_flight = maxf(_flight, ball.travel)
+		_fire.append(ball)
+
+
+func _fly_fire(delta: float) -> void:
+	var elapsed := _flight - left
+	var lead: Node3D = rites.lead
+	var colony: Colony = rites.colony
+	for i in range(_fire.size() - 1, -1, -1):
+		var ball := _fire[i]
+		var end := ball.circle.danger_center
+		var landed := elapsed >= ball.travel
+		var at := ball.from.move_toward(end, elapsed * FIRE_SPEED)
+		var before := ball.from.move_toward(end, maxf(0.0, elapsed - delta) * FIRE_SPEED)
+		before.y = 0.0
+		var ground := Vector3(at.x, 0, at.z)
+		# Sweep the whole step, including the two round caps.
+		if colony.sim.rat_count():
+			colony.kill_followers_in_lane(before, ground, FIRE_RADIUS)
+			_caps[0] = before
+			_caps[1] = ground
+			colony.kill_followers_in_circles(_caps, FIRE_RADIUS)
+		if not ball.hit and lead.can_take_hit():
+			var near := Geometry3D.get_closest_point_to_segment(lead.position, before, ground)
+			var touches := DangerZone.circle_contains(near, FIRE_RADIUS, lead.damage_point(near))
+			if touches or (landed and ball.circle.danger_contains(lead.damage_point(end))):
+				ball.hit = true
+				lead.hit(1.0, near if touches else end, _cause(), person)
+		if landed:
+			colony.kill_followers_in_circle(end, ball.circle.danger_radius)
+			_land(end, 0.48, ball.line.direction)
+			Vfx.play(rites.get_tree(), &"enemy_rupture", end, Vector3.ZERO, ball.circle.danger_radius)
+			Vfx.play(rites.get_tree(), &"enemy_flame", end, Vector3.ZERO, 3.2)
+			Vfx.mark(rites.get_tree(), &"scorch", end, randf() * TAU, ball.circle.danger_radius, 4.0)
+			ball.line.retire()
+			ball.circle.retire()
+			marks.erase(ball.circle)
+			_fire.remove_at(i)
+		else:
+			ball.circle.danger_time_left = ball.travel - elapsed
+			ball.line._warn(ground, ball.travel - elapsed)
+			if floori(elapsed * 12.0) != floori((elapsed - delta) * 12.0):
+				ball.flame(rites.get_tree(), at, ball.travel - elapsed)
+	if _fire.is_empty():
+		_recover()
+
+
 func _brand(at: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	muzzles.append(at)
-	# The Torchbearer throws a stick of his own, lit with his basket's black fire.
-	var shot := Marks.token(person, "torch_brand" if move == "hurl" else "brand", 1.0)
+	_torch_from = at
+	var shot := Marks.token(person, "torch_brand", 1.0)
 	shot.global_position = at
-	shot.visible = move != "hurl"
+	shot.hide()
 	shots.append(shot)
 
 
 func _fly() -> void:
-	var flight := 0.6 if move == "hurl" else 0.78
-	var u := clampf(1.0 - left / flight, 0.0, 1.0)
-	if u <= 0.0:
-		return
-	# Both the hurl and Cerberus's fires fly bare. The fireball trail drops red.
-	for i in shots.size():
-		var shot := shots[i]
-		var at := marks[i].danger_center
-		shot.show()
-		shot.scale = Vector3.ONE * 1.6
-		if move == "hurl":
-			shot.global_position = Marks.toss(muzzles[i], at, u, 4.5)
-		else:
-			shot.global_position = muzzles[i].lerp(at, u) + Vector3.UP * (4.0 * u * (1.0 - u))
+	var u := clampf(1.0 - left / 0.6, 0.0, 1.0)
+	if u > 0.0:
+		shots[0].show()
+		shots[0].scale = Vector3.ONE * 1.6
+		shots[0].global_position = Marks.toss(_torch_from, marks[0].danger_center, u, 4.5)
 
 
 func _roll() -> void:
@@ -278,6 +354,8 @@ func tick(delta: float) -> void:
 			_face_pit()
 		if not shots.is_empty():
 			_fly()
+		for ball in _fire:
+			ball.line.danger_time_left = maxf(0.0, left)
 		for mark in marks:
 			mark.danger_time_left = maxf(0.0, left)
 		if left <= 0.0:
@@ -309,6 +387,9 @@ func tick(delta: float) -> void:
 		if left <= 0.0:
 			_recover()
 	elif phase == "hazard":
+		if move == "fire":
+			_fly_fire(delta)
+			return
 		if move == "bowl":
 			_roll()
 			if left <= 0.0:
@@ -331,6 +412,14 @@ func tick(delta: float) -> void:
 
 func _strike() -> void:
 	casts += 1
+	if move == "fire":
+		phase = "hazard"
+		left = _flight
+		for ball in _fire:
+			ball.circle.danger_time_left = ball.travel
+			ball.line.danger_time_left = ball.travel
+			ball.flame(rites.get_tree(), ball.from, ball.travel)
+		return
 	if move != "" and kind != "Houndmaster":
 		_hurt()
 		match move:
@@ -471,7 +560,7 @@ func _impact(zone: DangerZone) -> void:
 			_land(at, 0.28, dir)
 			if move == "bowl":
 				Vfx.play(tree, &"foe_blow", at, dir, zone.danger_radius)
-		"hurl", "fire", "bite":
+		"hurl", "bite":
 			_land(at, 0.28, dir)
 			for mark in marks:
 				var centre := mark.danger_center
@@ -543,7 +632,9 @@ func clear(_retire := false) -> void:
 	for shot in shots:
 		shot.queue_free()
 	shots.clear()
-	muzzles.clear()
+	for ball in _fire:
+		ball.line.retire()
+	_fire.clear()
 	for mark in marks:
 		mark.retire()
 	marks.clear()

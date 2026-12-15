@@ -85,7 +85,12 @@ var trail: Array[Vector3] = []
 var clock := 0.0
 var phase := 0.0
 var index_left := 0.0
+const BEAT := 0.24
 var beat_left := 0.0
+const ROOT_TIME := 4.0
+const ROOT_RANGE := 8.0
+var roots: Array[Vector3] = []
+var _sink_at := 0.0
 var mortar_left := 0.0
 var runner_left := 0.0
 var thud_left := 0.0
@@ -592,20 +597,76 @@ func _flails(strike: bool) -> void:
 func _braid_rat(pos: Vector3, yaw: float, roll: float, size: float, thin: float, pitch: float) -> void:
 	figures.place("rat", Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)) * Basis.from_scale(Vector3(thin, thin, 1.0) * size), pos))
 
+## Score the living street positions once per planting. The next Young
+## prefers people outside the reach of all the ones already planted.
+func _plant(count: int, radius: float) -> void:
+	var nearby := PackedVector3Array()
+	var others := PackedVector3Array()
+	for person: Node3D in around(lead.position, ROOT_RANGE):
+		if not is_instance_valid(person) or not person.is_in_group(&"townsfolk"):
+			continue
+		var at := person.global_position
+		at.y = 0.0
+		if at.distance_squared_to(lead.position) > ROOT_RANGE * ROOT_RANGE:
+			continue
+		var meter := infection_of(person)
+		if not meter or meter.is_dead():
+			continue
+		if person.is_in_group(&"crowd"):
+			nearby.append(at)
+		else:
+			others.append(at)
+	# Still works against Prey or a lone boss in a cleared street.
+	if nearby.is_empty():
+		nearby = others
+	var r2 := radius * radius
+	while roots.size() < count and not nearby.is_empty():
+		var best := -1
+		var centre := Vector3.ZERO
+		for at in nearby:
+			var score := 0
+			for other in nearby:
+				if at.distance_squared_to(other) <= r2:
+					score += 1
+			if score > best:
+				best = score
+				centre = at
+				if best == nearby.size():
+					break
+		roots.append(centre)
+		for j in range(nearby.size() - 1, -1, -1):
+			if nearby[j].distance_squared_to(centre) <= r2:
+				nearby.remove_at(j)
+	# A lone target can still be lashed by all three. Keep their feet apart.
+	if roots.is_empty() or roots.size() == count:
+		return
+	for gap in [1.8, 0.9]:
+		for i in 12:
+			var at := roots[0] + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 12.0) * float(gap)
+			if at.distance_squared_to(lead.position) > ROOT_RANGE * ROOT_RANGE or scene._colony.nav.is_blocked_xy(at.x, at.z):
+				continue
+			if roots.all(func(p: Vector3): return p.distance_squared_to(at) >= gap * gap * 0.75):
+				roots.append(at)
+				if roots.size() == count:
+					return
+
+
 func _procession(strike: bool) -> void:
-	var count := (3 if effects.amount("march_evolved") else 1) + more()
-	for i in count:
-		var pos := along_trail(2.6 + i * 1.7)
-		var angle := phase + (PI if i % 2 else 0.0)
+	var radius := 2.4 * reach()
+	if clock >= _sink_at:
+		roots.clear()
+	# Give a fresh street one beat to populate before picking its first cluster.
+	if strike and roots.is_empty() and clock >= BEAT:
+		_plant((3 if effects.amount("march_evolved") else 1) + more(), radius)
+		_sink_at = clock + ROOT_TIME
+	for i in roots.size():
+		var pos := roots[i]
 		if _draw_now:
-			# One of the Black Mother's young lurches after the Lead Rat, turned
-			# its way, each on its own foot and a little off the trail.
-			var to := lead.position - pos
-			var yaw := clampf(to.x / maxf(to.length(), 1.0) * 0.9, -0.6, 0.6) + 0.2 * sin(angle) + 0.3 * sin(clock * 0.6 + i * 2.4)
-			var jostle := Vector3(sin(clock * 1.3 + i * 2.1), 0.0, cos(clock * 1.1 + i * 1.7)) * 0.2
-			figures.draw_young(pos + jostle, yaw, int(clock * 12.0) + i * 5 + (i * i) % 7, 0.9 + 0.07 * (i % 3))
+			var left := _sink_at - clock
+			var depth := clampf(1.0 - minf(left, ROOT_TIME - left + 0.08) / 0.20, 0.0, 1.0)
+			figures.draw_young(pos - Vector3.UP * 1.9 * depth, 0.0, int(clock * 12.0) + i * 5, 0.9 + 0.07 * (i % 3))
 		if strike:
-			_sweep(pos, 2.4 * reach(), 24 * effects.amount("march") * scale_damage(), "dancer")
+			_sweep(pos, radius, 24 * effects.amount("march") * scale_damage(), "dancer")
 
 ## A point `back` metres behind the Lead Rat on the way it came.
 func along_trail(back: float) -> Vector3:
@@ -664,7 +725,7 @@ func _process(delta: float) -> void:
 	beat_left -= delta
 	var strike := beat_left <= 0
 	if strike:
-		beat_left = maxf(0.09, 0.24 * haste())
+		beat_left = maxf(0.09, BEAT * haste())
 	if figures:
 		var drawing := floori(clock * 12.0)
 		_draw_now = drawing != _drawing
@@ -694,6 +755,8 @@ func _process(delta: float) -> void:
 			_flails(strike)
 		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
 			_procession(strike)
+		elif not roots.is_empty():
+			roots.clear()
 	if scene.sources.sleeping != "Rat King" and returning != "rat_king":
 		giants.tick(delta, strike)
 	cows.tick(delta)

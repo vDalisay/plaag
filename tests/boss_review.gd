@@ -62,13 +62,37 @@ func town_tells() -> void:
 			var started: bool = b.playground_move(move_name)
 			var seconds: float = tells[kind][move_name]
 			f.check(started and b.zone != null and b.zone.danger_time_left + 0.00001 >= seconds, kind + " tell " + move_name)
+			if move_name == "note":
+				clear_rats()
+				var sim: ColonySim = g._colony.sim
+				var straight: Vector3 = b.position + b.heading * 3.25
+				var off := sim.add_rat(false, straight)
+				var on := sim.add_rat(false, straight + b.heading.cross(Vector3.UP) * 2.0)
+				b._physics_process(0.99)
+				f.check(b.dancers.is_empty(), "No capture before the count-in")
+				b._physics_process(0.12)
+				b._physics_process(0.12)
+				f.check(b.dancers.has(on) and not b.dancers.has(off) and not b.zone.danger_contains(b.position - b.heading * 0.1), "S takes the crest, spares the chord and cuts off at the start")
+				b.release()
+				clear_rats()
 			if move_name == "flask" and b.figure:
 				flask_size = flask_release(b, "aloft1", "throw")
 			if started and move_name in ["drop", "snare", "gape", "lance", "reel", "leap"]:
 				# At 4.1 m all six marks cover the Lead Rat. Step to contact,
 				# then through the exposed recovery on the hunter's clock.
+				var corner := -1
+				var spared := -1
+				var sim: ColonySim = g._colony.sim
+				if kind == "piper":
+					var edge: float = b.zone.danger_radius - 0.1
+					var at: Vector3 = b.zone.danger_center
+					corner = sim.add_rat(false, at + Vector3(edge, 0, edge))
+					spared = sim.add_rat(false, at if move_name == "reel" else at + Vector3.RIGHT * (edge + 0.2))
 				var before: float = lead.health
 				b._physics_process(b.duration)
+				if kind == "piper":
+					f.check(not sim.has_rat(corner) and sim.has_rat(spared), move_name + " takes the corner only")
+					clear_rats()
 				f.check(lead.health < before and b.weak and b.action == move_name + "_rest", move_name + " contact")
 				var rest: float = b.duration
 				b._physics_process(rest)
@@ -678,6 +702,32 @@ func run(flow: Node) -> void:
 	await inquisitor()
 	if not film:
 		elite_tells()
+		rooted_young()
+
+
+func rooted_young() -> void:
+	var arms: Node = g.effects.arms
+	var people: Array = f._market(home, [])
+	var thick := home + Vector3.RIGHT * 5.0
+	for i in people.size():
+		people[i].position = thick + Vector3.BACK * (0.25 * i) if i < 4 else home - Vector3.RIGHT * 4.0
+	g.grant_perk("march")
+	arms.place(people)
+	arms.clock += arms.BEAT
+	arms.tests = 0
+	arms.hits = 0
+	arms._procession(true)
+	f.check(arms.roots.size() == 1 and arms.roots[0].distance_to(thick) < 1.0, "Young rises in the larger cluster")
+	var planted: Array = arms.roots.duplicate()
+	lead.position += Vector3.LEFT * 6.0
+	arms.clock += 2.0
+	arms._procession(true)
+	f.check(arms.roots == planted, "Young stays put when the Lead Rat leaves")
+	lead.position = home
+	g.grant_perk("upgrade_march")
+	arms.clock += 2.1
+	arms._procession(true)
+	f.check(arms.roots.size() == 3 and arms.roots.has(home - Vector3.RIGHT * 4.0), "Next planting reaches the other cluster too")
 
 
 func elite_tells() -> void:
@@ -727,8 +777,27 @@ func elite_tells() -> void:
 				var before: int = flames.n
 				fight.tick(fight.left - 0.3)
 				f.check(fight.shots[0].visible and flames.n == before, label + " no fire trail")
-			lead.position = fight.marks[0].danger_center
-			fight.tick(fight.left)
+			if fight.move == "fire":
+				var sim: ColonySim = g._colony.sim
+				var ball = fight._fire[1]
+				lead.position = ball.line.start.lerp(ball.line.finish, 0.5)
+				var caught := sim.add_rat(false, lead.position)
+				var burst: Vector3 = fight.marks[0].danger_center + Vector3.RIGHT
+				var landing := sim.add_rat(false, burst)
+				fight.tick(fight.left)
+				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "No fire damage through the full tell")
+				fight.tick(ball.travel * 0.5)
+				f.check(not sim.has_rat(caught) and sim.has_rat(landing) and lead.health < lead.max_health, "Flying fire wounds and kills before the burst")
+				reset()
+				lead.position = ball.line.start.lerp(ball.line.finish, 0.5)
+				fight.tick(0.01)
+				f.check(lead.health == lead.max_health, "One wound per ball")
+				lead.position = burst
+				fight.tick(fight.left)
+				f.check(not sim.has_rat(landing), "Burst kills beyond the lane")
+			else:
+				lead.position = fight.marks[0].danger_center
+				fight.tick(fight.left)
 			if fight.move == "bowl" and fight._prop:
 				g.crowd.elite_art.draw(t.person)
 				var block: Node3D = g.crowd.elite_art._of(fight).block
