@@ -226,6 +226,8 @@ var pits: PitsFolk
 var fields: FieldFolk
 var abbey: AbbeyFolk
 var people: Array[Person] = []  # alive in the street
+var _tickets := PackedInt64Array()
+var _next_ticket := 0
 var bands: Array[Band] = []
 var rate := 0.0                 # kills per second, smoothed
 var thickness := 1.0            # Perks that call more of them
@@ -1058,7 +1060,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.infection.renew(band.gain)
 	p.fallen = false
 	p.add_to_group("townsfolk")
-	people.append(p)
+	_enter_street(p)
 	peak = maxi(peak, people.size())
 	p.perch = Vector3.ZERO
 	if band.host:
@@ -1112,9 +1114,30 @@ func _guard(boss: Node3D) -> void:
 		boss.admit_patients(self,band)
 
 
+# Insert immediately before the first Person so meters still run after the
+# Crowd's other children and before the next sibling system.
+class PlagueStep extends Node:
+	var batch := CrowdInfectionSim.new()
+
+	func _physics_process(delta: float) -> void:
+		var started := Time.get_ticks_usec() if PerfCounters.on else 0
+		var active := batch.advance(delta)
+		if PerfCounters.on:
+			PerfCounters.add(&"dot_us", Time.get_ticks_usec() - started)
+			PerfCounters.add(&"dot_calls", active * 1000)
+
+
+var _plague: PlagueStep
+
+
 func _new_person() -> Person:
+	if not _plague:
+		_plague = PlagueStep.new()
+		add_child(_plague)
 	var p := Person.new() if _reserve.is_empty() else _reserve.pop_back() as Person
 	p.order = _made
+	p.infection.batch = _plague.batch
+	p.infection.slot = _made
 	_made += 1
 	p.add_to_group("crowd")
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
@@ -1154,6 +1177,22 @@ func _repay(band: RefCounted, n: int) -> void:
 		scene.vigil.repay(price * n)
 
 
+# People are observed even mid-cascade. Locate a departure without scanning
+# 440 Variants, then slide the tail in place so every tie and turn is stable.
+func _enter_street(p: Person) -> void:
+	_next_ticket += 1
+	p.ticket = _next_ticket
+	_tickets.append(p.ticket)
+	people.append(p)
+
+
+func _remove_person(p: Person) -> void:
+	var i := _tickets.bsearch(p.ticket)
+	if i < people.size() and people[i] == p:
+		_tickets.remove_at(i)
+		people.remove_at(i)
+
+
 func _send_off(p: Person) -> void:
 	if abbey != null:
 		abbey.on_remove(p)
@@ -1173,8 +1212,8 @@ func _send_off(p: Person) -> void:
 	_repay(p.band, 1)
 	p.remove_from_group("townsfolk")
 	_flashed.erase(p)
-	p.infection.set_physics_process(false)
-	people.erase(p)
+	p.infection.suspend()
+	_remove_person(p)
 	_idle.append(p)
 
 
@@ -1183,15 +1222,15 @@ func tuck_away(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.remove_from_group("townsfolk")
 	_flashed.erase(p)
-	p.infection.set_physics_process(false)
-	people.erase(p)
+	p.infection.suspend()
+	_remove_person(p)
 
 
 func bring_back(p: Person) -> void:
 	p.add_to_group("townsfolk")
 	if p.infection.slow_rate > 0.0:
-		p.infection.set_physics_process(true)
-	people.append(p)
+		p.infection.resume()
+	_enter_street(p)
 
 
 func forget_hidden(p: Person) -> void:
@@ -1230,7 +1269,10 @@ func _physics_process(delta: float) -> void:
 	# Releasing Surge recalls even during the Hourglass. Its time doesn't run down.
 	_step_rout()
 	if not held:
+		var look_at := Time.get_ticks_usec() if PerfCounters.on else 0
 		_look(delta)
+		if PerfCounters.on:
+			PerfCounters.add(&"look_us", Time.get_ticks_usec() - look_at)
 		# The First Night (docs/adr/0013) sends its few people itself (place_band()).
 		if scene.first_night == null:
 			_direct(delta)
@@ -1247,7 +1289,10 @@ func _physics_process(delta: float) -> void:
 		_step_strikes(delta)
 		if scene.first_night == null:
 			if abbey == null:
+				var volley_at := Time.get_ticks_usec() if PerfCounters.on else 0
 				volleys.step(delta)
+				if PerfCounters.on:
+					PerfCounters.add(&"volleys_us", Time.get_ticks_usec() - volley_at)
 				siege.step(delta)
 			else:
 				abbey.step(delta)
@@ -1277,11 +1322,23 @@ func _physics_process(delta: float) -> void:
 	# Decisions may withdraw or recruit a person. Keep this tick's original order.
 	_calls.make_room = minds.make_room.bind(delta)
 	_calls.draw = _draw_person.bind(pose_clock)
-	var far := minds.walk.advance(people.duplicate(), {"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
+	var copy_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	var snapshot := people.duplicate()
+	if PerfCounters.on:
+		PerfCounters.add(&"people_copy_us", Time.get_ticks_usec() - copy_at)
+	var far := minds.walk.advance(snapshot, {"measure": PerfCounters.on,"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
 		"period": HELD_PERIOD if held else THINK, "lead": lead,
 		"heading": colony.heading, "clock": _clock, "pose_clock": pose_clock, "touch_gap": _touch_gap,
 		"invulnerable": lead._invulnerable_left, "behind": behind, "kept": kept, "view": drawn_view, "redraw": redraw,
 		"rooms": minds.any_room(), "calm": Settings.reduce_motion, "bosses": not held and not bosses.is_empty()}, _calls)
+	if PerfCounters.on:
+		var split := minds.walk.last_split()
+		PerfCounters.add(&"act_calls", split[0] * 1000)
+		PerfCounters.add(&"act_us", split[1])
+		PerfCounters.add(&"draw_calls", split[2] * 1000)
+		PerfCounters.add(&"draw_us", split[3])
+		PerfCounters.add(&"other_cb_us", split[4])
+		PerfCounters.add(&"cpp_walk_us", split[5])
 	if not held:
 		_stand_in_the_way(delta)
 	for p: Person in far:
@@ -1926,6 +1983,13 @@ func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_val
 
 # ------------------------------------------------------------------ how they fall
 func _fall(p: Person) -> void:
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	_fall_now(p)
+	if PerfCounters.on:
+		PerfCounters.add(&"fall_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"fall_calls", 1000)
+
+func _fall_now(p: Person) -> void:
 	p.fallen = true
 	var arms: Node = effects.arms
 	var toss := Vector3.ZERO

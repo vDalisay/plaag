@@ -228,73 +228,64 @@ void ColonySim::set_breed_multimeshes(const Array &meshes) {
 }
 
 void ColonySim::set_nav_grid(const Dictionary &g) {
+	// Compatibility with plain-data callers.
+	auto grid = std::make_shared<NavGridData>(g.get("bounds", Rect2(-34, -34, 68, 68)));
+	grid->cols = g.get("w_cols", 0);
+	grid->rows = g.get("w_rows", 0);
+	grid->flow_cols = g.get("f_cols", 0);
+	grid->flow_rows = g.get("f_rows", 0);
+	grid->solid = g.get("solid", PackedByteArray());
+	grid->x = g.get("push_x", PackedFloat32Array());
+	grid->z = g.get("push_z", PackedFloat32Array());
+	grid->flow = g.get("f_solid", PackedByteArray());
+	const int64_t wn = int64_t(grid->cols) * grid->rows;
+	ERR_FAIL_COND(grid->cols < 0 || grid->rows < 0 || grid->flow_cols < 0 || grid->flow_rows < 0 ||
+			grid->solid.size() < wn || grid->x.size() < wn || grid->z.size() < wn ||
+			grid->flow.size() < int64_t(grid->flow_cols) * grid->flow_rows);
+	install_grid(grid, double(g.get("wall_cell", 0.5)), double(g.get("flow_cell", 1.0)), false);
+}
+
+void ColonySim::set_nav_grid_from_native(const Ref<NavFieldOps> &ops, bool patch) {
+	ERR_FAIL_COND(ops.is_null() || !ops->snapshot());
+	install_grid(ops->snapshot(), 0.5f, 1.0f, patch);
+}
+
+void ColonySim::install_grid(std::shared_ptr<const NavGridData> grid, float wall_cell, float flow_cell, bool patch) {
 	NavGrid &n = core.nav;
-	const Rect2 bounds = g.get("bounds", Rect2(-34, -34, 68, 68));
-	n.bx = (float)bounds.position.x;
-	n.bz = (float)bounds.position.y;
-	n.bw = (float)bounds.size.x;
-	n.bh = (float)bounds.size.y;
-	n.wall_cell = (float)(double)g.get("wall_cell", 0.5);
-	n.flow_cell = (float)(double)g.get("flow_cell", 1.0);
-	n.w_cols = (int)g.get("w_cols", 0);
-	n.w_rows = (int)g.get("w_rows", 0);
-	n.f_cols = (int)g.get("f_cols", 0);
-	n.f_rows = (int)g.get("f_rows", 0);
-	const PackedByteArray solid = g.get("solid", PackedByteArray());
-	const PackedFloat32Array push_x = g.get("push_x", PackedFloat32Array());
-	const PackedFloat32Array push_z = g.get("push_z", PackedFloat32Array());
-	const PackedByteArray f_solid = g.get("f_solid", PackedByteArray());
-	const size_t wn = (size_t)n.w_cols * n.w_rows;
-	const size_t fnn = (size_t)n.f_cols * n.f_rows;
-	if ((size_t)solid.size() < wn || (size_t)push_x.size() < wn || (size_t)push_z.size() < wn || (size_t)f_solid.size() < fnn) {
-		ERR_PRINT("ColonySim.set_nav_grid: grid arrays are smaller than their cols x rows; walls ignored.");
-		n.w_cols = n.w_rows = n.f_cols = n.f_rows = 0;
+	const bool reuse = patch && field && field->bounds == grid->bounds && n.w_cols == grid->cols &&
+			n.w_rows == grid->rows && n.f_cols == grid->flow_cols && n.f_rows == grid->flow_rows;
+	field = grid;
+	n.bx = grid->bounds.position.x;
+	n.bz = grid->bounds.position.y;
+	n.bw = grid->bounds.size.x;
+	n.bh = grid->bounds.size.y;
+	n.wall_cell = wall_cell;
+	n.flow_cell = flow_cell;
+	n.w_cols = grid->cols;
+	n.w_rows = grid->rows;
+	n.f_cols = grid->flow_cols;
+	n.f_rows = grid->flow_rows;
+	n.solid = grid->solid.ptr();
+	n.push_x = grid->x.ptr();
+	n.push_z = grid->z.ptr();
+	n.f_solid = grid->flow.ptr();
+	n.last_goal_c = n.last_goal_r = -9999;
+	if (reuse) {
+		// A blocker edit still empties both spatial snapshots until the next step.
+		std::fill(core.hash.head.begin(), core.hash.head.end(), -1);
+		std::fill(core.hash.cell_count.begin(), core.hash.cell_count.end(), 0);
+		core.bite_grid.clear();
+		return;
 	}
-	n.solid.assign(solid.ptr(), solid.ptr() + (n.w_cols > 0 ? wn : 0));
-	n.push_x.assign(push_x.ptr(), push_x.ptr() + (n.w_cols > 0 ? wn : 0));
-	n.push_z.assign(push_z.ptr(), push_z.ptr() + (n.w_cols > 0 ? wn : 0));
-	const size_t fn = n.f_cols > 0 ? fnn : 0;
-	n.f_solid.assign(f_solid.ptr(), f_solid.ptr() + fn);
+	const size_t fn = size_t(n.f_cols) * n.f_rows;
 	n.flow_x.assign(fn, 0.0f);
 	n.flow_z.assign(fn, 0.0f);
 	n.dist.assign(fn, -1);
 	n.queue.assign(fn, 0);
 	n.flow_stamp.assign(fn, -1);
 	n.generation = 0;
-	n.last_goal_c = -9999;
-	n.last_goal_r = -9999;
 	core.hash.build_storage(n.bx, n.bz, n.bw, n.bh);
-	core.folk_head.assign(core.hash.head.size(), -1);
-	core.folk_touched.clear();
-}
-
-void ColonySim::patch_nav_grid(const Dictionary &grid, const PackedInt32Array &walls, const PackedInt32Array &flow) {
-	NavGrid &n = core.nav;
-	const PackedByteArray solid = grid["solid"], f_solid = grid["f_solid"];
-	const PackedFloat32Array px = grid["push_x"], pz = grid["push_z"];
-	if (solid.size() != n.solid.size() || f_solid.size() != n.f_solid.size()) {
-		set_nav_grid(grid);
-		return;
-	}
-	ERR_FAIL_COND(px.size() != solid.size() || pz.size() != solid.size());
-	for (int k = 0; k < walls.size(); ++k) {
-		const int i = walls[k];
-		ERR_FAIL_INDEX(i, solid.size());
-		n.solid[i] = solid[i];
-		n.push_x[i] = px[i];
-		n.push_z[i] = pz[i];
-	}
-	for (int k = 0; k < flow.size(); ++k) {
-		const int i = flow[k];
-		ERR_FAIL_INDEX(i, f_solid.size());
-		n.f_solid[i] = f_solid[i];
-	}
-	n.last_goal_c = n.last_goal_r = -9999;
-	// Match set_nav_grid's empty spatial snapshot until the next sim step.
-	std::fill(core.hash.head.begin(), core.hash.head.end(), -1);
-	std::fill(core.hash.cell_count.begin(), core.hash.cell_count.end(), 0);
-	std::fill(core.folk_head.begin(), core.folk_head.end(), -1);
-	core.folk_touched.clear();
+	core.bite_grid.clear();
 }
 
 // The cap counts enqueued cells but reach counts only dequeued cells. Keep
@@ -1189,7 +1180,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "params"), &ColonySim::configure);
 	ClassDB::bind_method(D_METHOD("set_multimeshes", "adults", "pups"), &ColonySim::set_multimeshes);
 	ClassDB::bind_method(D_METHOD("set_breed_multimeshes", "meshes"), &ColonySim::set_breed_multimeshes);
-	ClassDB::bind_method(D_METHOD("patch_nav_grid", "grid", "walls", "flow"), &ColonySim::patch_nav_grid);
+	ClassDB::bind_method(D_METHOD("set_nav_grid_from_native", "ops", "patch"), &ColonySim::set_nav_grid_from_native, DEFVAL(false));
 	ClassDB::bind_static_method("ColonySim", D_METHOD("pocket_sealed", "solid", "overlay", "size",
 			"origin", "cell", "lead", "min_cells", "min_reach"), &ColonySim::pocket_sealed);
 	ClassDB::bind_method(D_METHOD("set_nav_grid", "grid"), &ColonySim::set_nav_grid);

@@ -61,40 +61,29 @@ bool damage_at(SimCore &c, int i, float damage) {
 	return false;
 }
 
+// Keep the exact old hash-cell rejection (including boundary clamping).
+// Group those fine cells by their centre in the shared 4 m index.
+static int bite_cell(int fine) {
+	return TargetGrid::cell((fine + 0.5) * HASH_CELL);
+}
+
 void index_townsfolk(SimCore &c) {
-	for (int cell : c.folk_touched) {
-		c.folk_head[cell] = -1;
-	}
-	c.folk_touched.clear();
-	c.folk_entry_next.clear();
-	c.folk_entry_k.clear();
+	c.bite_grid.clear();
 	c.index_bites = c.rats.count > 128;
-	if (!c.index_bites) {
-		return;
-	}
+	if (!c.index_bites) return;
 	const SpatialHash &h = c.hash;
-	if (c.folk_head.size() != h.head.size()) {
-		c.folk_head.assign(h.head.size(), -1);
-	}
 	const float reach = c.params.bite_range;
-	// Registered last-to-first so each cell's list runs in snapshot order.
-	for (int k = (int)c.folk_x.size() - 1; k >= 0; k--) {
-		const int c0 = floori((c.folk_x[k] - reach - h.bx) / HASH_CELL);
-		const int c1 = floori((c.folk_x[k] + reach - h.bx) / HASH_CELL);
-		const int r0 = floori((c.folk_z[k] - reach - h.bz) / HASH_CELL);
-		const int r1 = floori((c.folk_z[k] + reach - h.bz) / HASH_CELL);
-		if (c1 < 0 || r1 < 0 || c0 >= h.cols || r0 >= h.rows) {
-			continue;
-		}
-		for (int rr = std::max(0, r0); rr <= std::min(h.rows - 1, r1); rr++) {
-			for (int cc = std::max(0, c0); cc <= std::min(h.cols - 1, c1); cc++) {
-				const int cell = rr * h.cols + cc;
-				if (c.folk_head[cell] < 0) {
-					c.folk_touched.push_back(cell);
-				}
-				c.folk_entry_next.push_back(c.folk_head[cell]);
-				c.folk_entry_k.push_back(k);
-				c.folk_head[cell] = (int)c.folk_entry_k.size() - 1;
+	c.bite_bounds.resize(c.folk_x.size());
+	for (int k = (int)c.folk_x.size() - 1; k >= 0; --k) {
+		const int c0 = std::max(0, floori((c.folk_x[k] - reach - h.bx) / HASH_CELL));
+		const int c1 = std::min(h.cols - 1, floori((c.folk_x[k] + reach - h.bx) / HASH_CELL));
+		const int r0 = std::max(0, floori((c.folk_z[k] - reach - h.bz) / HASH_CELL));
+		const int r1 = std::min(h.rows - 1, floori((c.folk_z[k] + reach - h.bz) / HASH_CELL));
+		if (c0 > c1 || r0 > r1) continue;
+		c.bite_bounds[k] = {c0, c1, r0, r1};
+		for (int rr = bite_cell(r0); rr <= bite_cell(r1); ++rr) {
+			for (int cc = bite_cell(c0); cc <= bite_cell(c1); ++cc) {
+				c.bite_grid.prepend(cc, rr, k);
 			}
 		}
 	}
@@ -107,8 +96,9 @@ void try_bite_street(SimCore &c, int i, float px, float pz, float r2, float cd_b
 		const SpatialHash &h = c.hash;
 		const int cc = clampi(floori((px - h.bx) / HASH_CELL), 0, h.cols - 1);
 		const int rr = clampi(floori((pz - h.bz) / HASH_CELL), 0, h.rows - 1);
-		for (int e = c.folk_head[rr * h.cols + cc]; e >= 0; e = c.folk_entry_next[e]) {
-			const int k = c.folk_entry_k[e];
+		c.bite_grid.visit(bite_cell(cc), bite_cell(rr), [&](int k) {
+			const auto &bounds = c.bite_bounds[k];
+			if (cc < bounds.left || cc > bounds.right || rr < bounds.top || rr > bounds.bottom) return true;
 			const float dx = c.folk_x[k] - px;
 			const float dz = c.folk_z[k] - pz;
 			const float d2 = dx * dx + dz * dz;
@@ -116,7 +106,8 @@ void try_bite_street(SimCore &c, int i, float px, float pz, float r2, float cd_b
 				best_d2 = d2;
 				best = k;
 			}
-		}
+			return true;
+		});
 	} else {
 		for (int k = 0; k < (int)c.folk_x.size(); k++) {
 			const float dx = c.folk_x[k] - px;

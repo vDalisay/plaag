@@ -80,11 +80,10 @@ var flights: Array[Dictionary] = []
 var stitches: Array[Dictionary] = []
 var spills: Array[Dictionary] = []
 var prey: Array[Node] = []
-var cells := {}
-var _infections: Dictionary[Node3D, InfectionComponent] = {}
-var _nearby: Array[Node] = []
-var _nearest_scratch := []
-var _spare: Array[Array] = []
+var targets: TownTargets
+var cells: Dictionary:
+	get:
+		return targets.arm_cells()
 var trail: Array[Vector3] = []
 var clock := 0.0
 var phase := 0.0
@@ -121,6 +120,7 @@ func _exit_tree() -> void:
 func setup(owner_effects: Node) -> void:
 	add_to_group("street_arms")
 	effects = owner_effects
+	targets = effects.colony._targets
 	scene = effects.round_node
 	lead = effects.lead
 	trail.assign([lead.position])
@@ -360,75 +360,35 @@ func on_death(pos: Vector3) -> void:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
 
 func _index() -> void:
-	var near := _nearby
-	near.clear()
-	var origin := lead.position
-	for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
-		if origin.distance_squared_to(person.global_position) <= REACH * REACH:
-			near.append(person)
-			if near.size() == TARGET_CAP:
-				break
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	var indoors: Array[Node] = []
 	if not forms.is_empty():
-		for person: Node3D in get_tree().get_nodes_in_group("indoors"):
-			if near.size() >= TARGET_CAP:
-				break
-			if origin.distance_squared_to(person.global_position) <= REACH * REACH:
-				near.append(person)
-	place(near)
+		indoors = get_tree().get_nodes_in_group("indoors")
+	targets.index_arms(get_tree().get_nodes_in_group("townsfolk"), indoors, lead.position, REACH, TARGET_CAP, prey)
+	if PerfCounters.on:
+		PerfCounters.add(&"arms_index_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"arms_index_calls", 1000)
 
 ## Everyone a weapon could reach, by street cell.
 func place(near: Array) -> void:
-	prey.assign(near)
-	cells.clear()
-	_infections.clear()
-	for person: Node3D in prey:
-		_infections[person] = person.get_node_or_null(^"Infection") as InfectionComponent
-		var at := person.global_position
-		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
-		if cells.has(cell):
-			cells[cell].append(person)
-		else:
-			cells[cell] = [person]
+	targets.index_arms(near, [], Vector3.ZERO, INF, near.size(), prey)
+
 
 func infection_of(person: Node3D) -> InfectionComponent:
-	var inf := _infections.get(person) as InfectionComponent
-	return inf if is_instance_valid(inf) else person.get_node_or_null(^"Infection") as InfectionComponent
-
-
-# A hit may synchronously trigger another sweep. Only borrow arrays that
-# have finished iterating. Callers retaining results still own their array.
-func borrow_nearby(pos: Vector3, radius: float) -> Array:
-	return around(pos, radius, [] if _spare.is_empty() else _spare.pop_back())
-
-
-func release_nearby(found: Array) -> void:
-	found.clear()
-	_spare.append(found)
+	if person is StreetWalker:
+		return person.meter as InfectionComponent
+	return person.get_node_or_null(^"Infection") as InfectionComponent
 
 
 func around(pos: Vector3, radius: float, out := []) -> Array:
-	out.clear()
-	for x in range(floori((pos.x - radius) / CELL), floori((pos.x + radius) / CELL) + 1):
-		for z in range(floori((pos.z - radius) / CELL), floori((pos.z + radius) / CELL) + 1):
-			var found: Variant = cells.get(Vector2i(x, z))
-			if found != null:
-				out.append_array(found)
-	return out
+	return targets.around(pos, radius, out)
+
 
 func _nearest(pos: Vector3, span: float, exclude := 0) -> Node3D:
-	var best: Node3D
-	var dist := span * span
-	for p in around(pos, span, _nearest_scratch):
-		if tests >= TEST_BUDGET:
-			break
-		tests += 1
-		if not is_instance_valid(p) or p.get_instance_id() == exclude:
-			continue
-		var gap := pos.distance_squared_to(p.global_position)
-		if gap <= dist and not infection_of(p).is_dead():
-			dist = gap
-			best = p
+	var best := targets.nearest(pos, span, exclude, TEST_BUDGET - tests)
+	tests += targets.last_tests()
 	return best
+
 
 ## Anyone in reach: where the street is thickest, the likeliest.
 func any(pos: Vector3, span: float) -> Node3D:
@@ -460,23 +420,9 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 	cause = ""
 
 func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, force := 5.0, lead_limit := INF) -> int:
-	var struck := 0
-	var flat := radius * radius
 	blast_at = pos
 	blast_force = force
-	var nearby := borrow_nearby(pos, radius)
-	for p in nearby:
-		if hits >= HIT_BUDGET or tests >= TEST_BUDGET:
-			break
-		tests += 1
-		if is_instance_valid(p):
-			var at: Vector3 = p.global_position
-			if lead_limit != INF and at.distance_squared_to(lead.position) > lead_limit * lead_limit:
-				continue
-			if (at.x - pos.x) * (at.x - pos.x) + (at.z - pos.z) * (at.z - pos.z) <= flat:
-				struck += 1
-				_hit(p, power, kind, gen)
-	release_nearby(nearby)
+	var struck := targets.sweep(pos, radius, lead.position, lead_limit, self, HIT_BUDGET, TEST_BUDGET, power, kind, gen)
 	blast_force = 0.0
 	scene.crowd.siege.struck(pos, radius, power)
 	return struck
@@ -791,6 +737,9 @@ func _process(delta: float) -> void:
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)
 	last_us = Time.get_ticks_usec() - started
+	if PerfCounters.on:
+		PerfCounters.add(&"arms_body_us", last_us)
+		PerfCounters.add(&"arms_hits", hits * 1000)
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
 	ticks += 1

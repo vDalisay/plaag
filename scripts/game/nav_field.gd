@@ -10,10 +10,8 @@ const FLOW_CELL := 1.0      # BFS flow-field resolution (u)
 
 var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
 var revision := 0
-# Native updates need both removed and newly stamped cells. Pocket probes
-# only collect candidate flow cells and never modify the live wall field.
-var changed_walls := PackedInt32Array()
-var changed_flow := PackedInt32Array()
+var ops := NavFieldOps.new()
+# Pocket probes only collect candidate flow cells.
 var _overlay := PackedInt32Array()
 var _stamped_walls := PackedInt32Array()
 var _stamped_flow := PackedInt32Array()
@@ -44,58 +42,19 @@ var _last_goal_cell := Vector2i(-9999, -9999)
 ## between its decks and planks, sends a rat back to the stone or the deck at
 ## the strip's ends rather than sideways into the next strip of water.
 func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
-	_allocate(rect)
-	# Rasterize every blocker into the 0.5u grid and precompute outward escape normals.
-	for b in blockers:
-		var xf: Transform3D = b["xf"]
-		var inv := xf.affine_inverse()
-		var half: Vector2 = b["half"]
-		var along_z: bool = b.get("push_z", false)
-		var hx := half.x + rat_margin
-		var hz := half.y + rat_margin
-		var rad := sqrt(hx * hx + hz * hz) + WALL_CELL
-		var c0 := clampi(floori((xf.origin.x - rad - bounds.position.x) / WALL_CELL), 0, w_cols - 1)
-		var c1 := clampi(ceili((xf.origin.x + rad - bounds.position.x) / WALL_CELL), 0, w_cols - 1)
-		var r0 := clampi(floori((xf.origin.z - rad - bounds.position.y) / WALL_CELL), 0, w_rows - 1)
-		var r1 := clampi(ceili((xf.origin.z + rad - bounds.position.y) / WALL_CELL), 0, w_rows - 1)
-		for r in range(r0, r1 + 1):
-			var wz := bounds.position.y + (float(r) + 0.5) * WALL_CELL
-			for c in range(c0, c1 + 1):
-				var wx := bounds.position.x + (float(c) + 0.5) * WALL_CELL
-				var l := inv * Vector3(wx, 0.0, wz)
-				if absf(l.x) <= hx and absf(l.z) <= hz:
-					var idx := r * w_cols + c
-					_solid[idx] = 1
-					# Shortest push out of this box in local space, rotated back to world.
-					var ox := hx - absf(l.x)
-					var oz := hz - absf(l.z)
-					var local_out := Vector3.ZERO
-					if ox < oz and not along_z:
-						local_out.x = (1.0 if l.x >= 0.0 else -1.0) * (ox + WALL_CELL * 0.75)
-					else:
-						local_out.z = (1.0 if l.z >= 0.0 else -1.0) * (oz + WALL_CELL * 0.75)
-					var world_out := xf.basis * local_out
-					_push_x[idx] = world_out.x
-					_push_z[idx] = world_out.z
-
-	# Build coarser 1.0u flow grid from the obstacle grid.
-	for r in f_rows:
-		var wz := bounds.position.y + (float(r) + 0.5) * FLOW_CELL
-		for c in f_cols:
-			var wx := bounds.position.x + (float(c) + 0.5) * FLOW_CELL
-			if is_blocked_xy(wx, wz):
-				_f_solid[r * f_cols + c] = 1
-	_last_goal_cell = Vector2i(-9999, -9999)
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	ops.bake(rect, blockers, rat_margin)
+	_use_grid(rect)
+	if PerfCounters.on:
+		PerfCounters.add(&"nav_bake_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"nav_bake_calls", 1000)
 
 
 ## Returns a copy of this baked obstacle grid (with fresh BFS working buffers).
 func clone() -> NavField:
 	var copy := NavField.new()
-	copy._allocate(bounds)
-	copy._solid = _solid.duplicate()
-	copy._push_x = _push_x.duplicate()
-	copy._push_z = _push_z.duplicate()
-	copy._f_solid = _f_solid.duplicate()
+	copy.ops.publish(bounds, _solid, _push_x, _push_z, _f_solid)
+	copy._use_grid(bounds)
 	return copy
 
 
@@ -105,6 +64,7 @@ func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
 	if w_cols <= 0 or f_cols <= 0 or extra.is_empty():
 		return
 	_stamp(extra, rat_margin, -1)
+	ops.publish(bounds, _solid, _push_x, _push_z, _f_solid)
 	revision += 1
 	_last_goal_cell = Vector2i(-9999, -9999)
 
@@ -112,8 +72,6 @@ func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
 # Restore the last footprint, then replay owners in order. Overlapping
 # trenches and rubble must retain the last owner's push direction.
 func replace_blockers(base: NavField, owners: Dictionary) -> void:
-	changed_walls.clear()
-	changed_flow.clear()
 	# A paths worker can still be reading the last published flow mask.
 	if not _stamped_flow.is_empty():
 		_f_solid = _f_solid.duplicate()
@@ -121,16 +79,13 @@ func replace_blockers(base: NavField, owners: Dictionary) -> void:
 		_solid[i] = base._solid[i]
 		_push_x[i] = base._push_x[i]
 		_push_z[i] = base._push_z[i]
-		changed_walls.append(i)
 	for i in _stamped_flow:
 		_f_solid[i] = base._f_solid[i]
-		changed_flow.append(i)
 	_stamped_walls.clear()
 	_stamped_flow.clear()
 	for owner in owners:
 		_stamp(owners[owner], 0.28, -1, true)
-	changed_walls.append_array(_stamped_walls)
-	changed_flow.append_array(_stamped_flow)
+	ops.publish(bounds, _solid, _push_x, _push_z, _f_solid)
 	_last_goal_cell = Vector2i(-9999, -9999)
 	revision += 1
 
@@ -379,24 +334,21 @@ func clear_line_xy(a: Vector2, b: Vector2) -> bool:
 	return true
 
 
-func _allocate(rect: Rect2) -> void:
+func _use_grid(rect: Rect2) -> void:
+	_last_goal_cell = Vector2i(-9999, -9999)
+	_stamped_walls.clear()
+	_stamped_flow.clear()
 	revision += 1
 	bounds = rect
 	w_cols = maxi(4, ceili(bounds.size.x / WALL_CELL))
 	w_rows = maxi(4, ceili(bounds.size.y / WALL_CELL))
-	var wn := w_cols * w_rows
-	_solid.resize(wn)
-	_solid.fill(0)
-	_push_x.resize(wn)
-	_push_z.resize(wn)
-	_push_x.fill(0.0)
-	_push_z.fill(0.0)
-
+	_solid = ops.solid()
+	_push_x = ops.push_x()
+	_push_z = ops.push_z()
+	_f_solid = ops.flow()
 	f_cols = maxi(4, ceili(bounds.size.x / FLOW_CELL))
 	f_rows = maxi(4, ceili(bounds.size.y / FLOW_CELL))
 	var fn := f_cols * f_rows
-	_f_solid.resize(fn)
-	_f_solid.fill(0)
 	_flow_x.resize(fn)
 	_flow_z.resize(fn)
 	_flow_x.fill(0.0)
@@ -410,25 +362,12 @@ func _allocate(rect: Rect2) -> void:
 
 ## Assemble aligned regions without rasterizing their buildings again.
 func join_regions(rect: Rect2, regions: Array[NavField]) -> void:
-	_allocate(rect)
-	_solid.fill(1)
-	_f_solid.fill(1)
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	var sources: Array[NavFieldOps] = []
 	for region in regions:
-		if not rect.encloses(region.bounds):
-			continue
-		var offset := region.bounds.position - rect.position
-		var start := Vector2i(offset / WALL_CELL)
-		for r in region.w_rows:
-			var target := (start.y + r) * w_cols + start.x
-			var source := r * region.w_cols
-			for c in region.w_cols:
-				_solid[target + c] = region._solid[source + c]
-				_push_x[target + c] = region._push_x[source + c]
-				_push_z[target + c] = region._push_z[source + c]
-		start = Vector2i(offset / FLOW_CELL)
-		for r in region.f_rows:
-			var target := (start.y + r) * f_cols + start.x
-			var source := r * region.f_cols
-			for c in region.f_cols:
-				_f_solid[target + c] = region._f_solid[source + c]
-	_last_goal_cell = Vector2i(-9999, -9999)
+		sources.append(region.ops)
+	ops.join_regions(rect, sources)
+	_use_grid(rect)
+	if PerfCounters.on:
+		PerfCounters.add(&"nav_join_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"nav_join_calls", 1000)

@@ -70,7 +70,10 @@ func tick(delta: float) -> void:
 	if nav != _walls or nav.revision != _wall_revision:
 		_walls = nav
 		_wall_revision = nav.revision
-		walk.set_walls(nav._solid, nav.bounds, Vector2i(nav.w_cols, nav.w_rows), NavField.WALL_CELL)
+		if nav.w_cols > 0:
+			walk.set_walls_from_native(nav.ops)
+		else:
+			walk.set_walls(nav._solid, nav.bounds, Vector2i.ZERO, NavField.WALL_CELL)
 	_cells_left -= delta
 	if _cells_left <= 0.0:
 		_cells_left = 0.1

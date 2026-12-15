@@ -236,7 +236,7 @@ func install_nav(field: NavField) -> void:
 	if not _dynamic_blockers.is_empty():
 		_refresh_dynamic_nav(false)
 	_ensure_sim()
-	sim.set_nav_grid(nav.grid())
+	sim.set_nav_grid_from_native(nav.ops)
 	var rect := nav.bounds
 	var area := AABB(Vector3(rect.position.x - 3, -4, rect.position.y - 3), Vector3(rect.size.x + 6, 12, rect.size.y + 6))
 	for mmi in swarm_batches():
@@ -272,7 +272,7 @@ func _refresh_dynamic_nav(send := true) -> void:
 	_dynamic_nav.replace_blockers(_base_nav, _dynamic_blockers)
 	nav = _base_nav if _dynamic_blockers.is_empty() else _dynamic_nav
 	if send and sim != null:
-		sim.patch_nav_grid(nav.grid(), _dynamic_nav.changed_walls, _dynamic_nav.changed_flow)
+		sim.set_nav_grid_from_native(nav.ops, true)
 
 
 # ---------------------------------------------------------------------- the sim
@@ -298,8 +298,8 @@ func _ensure_sim() -> void:
 		for k in 4:
 			_breed_mmis.append(_rat_multimesh("Swarm" + BREED_BATCHES[k], breeds[2 * k], breeds[2 * k + 1]))
 		sim.set_breed_multimeshes(_breed_mmis.map(func(m: MultiMeshInstance3D) -> MultiMesh: return m.multimesh))
-	if nav != null:
-		sim.set_nav_grid(nav.grid())
+	if nav != null and nav.w_cols > 0:
+		sim.set_nav_grid_from_native(nav.ops)
 
 
 const BREED_BATCHES := ["Bloaters", "PlagueBearers", "SewerBrutes", "Runners"]
@@ -382,11 +382,37 @@ var _last_stats: Array = []
 var _last_follow: Array = []
 
 
+var _stats_run: Node
+var _spawn_maturity := -1.0
+var _spawn_health := -1.0
+var _spawn_pup_health := -1.0
+
+
+# add_rat reads only these four live tuning values. Keep a mid-step Perk or
+# Rage transition effective for the very next birth without rebuilding both
+# tuning arrays on every payout.
+func _check_spawn_params() -> void:
+	if pup_maturity != _spawn_maturity or rat_health != _spawn_health or pup_health != _spawn_pup_health \
+			or bite_cooldown * rage_mult("cooldown") != synced_cooldown:
+		_sync_params()
+
+
 func _sync_params() -> void:
-	var run := get_node_or_null("/root/Run") if is_inside_tree() else null
+	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	_sync_params_now()
+	if PerfCounters.on:
+		PerfCounters.add(&"sync_us", Time.get_ticks_usec() - measured_at)
+		PerfCounters.add(&"sync_calls", 1000)
+
+func _sync_params_now() -> void:
+	if not is_instance_valid(_stats_run) and is_inside_tree():
+		_stats_run = get_node_or_null("/root/Run")
 	var bite_scale := 0.0
-	if run != null and run.has_method("stat"):
-		bite_scale = float(run.call("stat", "swarm_bite_scale"))
+	if is_instance_valid(_stats_run) and _stats_run.has_method("stat"):
+		bite_scale = float(_stats_run.call("stat", "swarm_bite_scale"))
+	_spawn_maturity = pup_maturity
+	_spawn_health = rat_health
+	_spawn_pup_health = pup_health
 	var feast := is_feasting()
 	synced_speed = speed_factor * rage_mult("speed") * _pace()
 	synced_chunk = bite_chunk * rage_mult("bite")
@@ -844,7 +870,7 @@ func on_corpse_consumed(pos: Vector3) -> void:
 
 ## Adds an Adult near `pos` with a pop; returns its rat id (-1 at MAX_RATS).
 func spawn_adult_at(pos: Vector3) -> int:
-	_sync_params()
+	_check_spawn_params()
 	var id := sim.add_rat(false, pos + _jitter(0.5))
 	if id >= 0:
 		Vfx.play(get_tree(), &"pup_mature", pos)
@@ -882,7 +908,7 @@ func _update_run_dust(delta: float) -> void:
 
 ## Adds an Adult near `pos`; returns its rat id (-1 at MAX_RATS).
 func spawn_adult(pos: Vector3) -> int:
-	_sync_params()
+	_check_spawn_params()
 	var id := sim.add_rat(false, pos + _jitter(0.45))
 	if id >= 0:
 		_emit_counts_changed()
@@ -891,7 +917,7 @@ func spawn_adult(pos: Vector3) -> int:
 
 ## A Pup is born near `pos`; returns its rat id (-1 at MAX_RATS).
 func spawn_pup(pos: Vector3) -> int:
-	_sync_params()
+	_check_spawn_params()
 	var p := pos + _jitter(0.45)
 	var id := sim.add_rat(true, p)
 	if id >= 0:

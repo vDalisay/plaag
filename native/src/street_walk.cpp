@@ -20,12 +20,14 @@ void StreetWalker::_bind_methods() {
 
 void StreetWalk::_bind_methods() {
 	ClassDB::bind_static_method("StreetWalk", D_METHOD("street_distances", "solid", "origin", "size", "corner", "reach"), &StreetWalk::street_distances);
+	ClassDB::bind_method(D_METHOD("set_walls_from_native", "ops"), &StreetWalk::set_walls_from_native);
 	ClassDB::bind_method(D_METHOD("set_walls", "solid", "bounds", "dimensions", "cell"), &StreetWalk::set_walls);
 	ClassDB::bind_method(D_METHOD("ground_state", "at"), &StreetWalk::ground_state);
 	ClassDB::bind_method(D_METHOD("wall_ahead", "at", "direction", "gap"), &StreetWalk::wall_ahead);
 	ClassDB::bind_method(D_METHOD("steer", "person", "goal", "speed"), &StreetWalk::steer);
 	ClassDB::bind_method(D_METHOD("refresh_cells", "people"), &StreetWalk::refresh_cells);
 	ClassDB::bind_method(D_METHOD("elbow", "person", "radius"), &StreetWalk::elbow);
+	ClassDB::bind_method(D_METHOD("last_split"), &StreetWalk::last_split);
 	ClassDB::bind_method(D_METHOD("advance", "snapshot", "tick", "calls"), &StreetWalk::advance);
 	ClassDB::bind_method(D_METHOD("set_batches", "buffers"), &StreetWalk::set_batches);
 }
@@ -77,6 +79,13 @@ PackedInt32Array StreetWalk::street_distances(const PackedByteArray &solid, Vect
 		if (i < side * (side - 1)) visit(i + side);
 	}
 	return result;
+}
+
+void StreetWalk::set_walls_from_native(const Ref<NavFieldOps> &ops) {
+	ERR_FAIL_COND(ops.is_null() || !ops->snapshot());
+	const auto &grid = *ops->snapshot();
+	// PackedByteArray retains the same storage, without pinning the unused normals.
+	set_walls(grid.solid, grid.bounds, Vector2i(grid.cols, grid.rows), 0.5);
 }
 
 void StreetWalk::set_walls(const PackedByteArray &solid, Rect2 bounds, Vector2i dimensions, double cell) {
@@ -200,11 +209,11 @@ void StreetWalk::decide(StreetWalker *p, const Beat &beat, const Calls &calls) {
 	if (p->state != STEP) {
 		const int ground = ground_state(p->get_position());
 		if (ground < 0) {
-			calls.leave.call(p);
+			calls.invoke(calls.leave, p);
 			return;
 		}
 		if (ground > 0) {
-			calls.unwall.call(p);
+			calls.invoke(calls.unwall, p);
 		}
 	}
 	p->cooldown -= delta;
@@ -228,25 +237,25 @@ void StreetWalk::decide(StreetWalker *p, const Beat &beat, const Calls &calls) {
 					p->velocity = Vector3();
 				}
 			} else {
-				calls.act.call(p, delta, to_lead, gap);
+				calls.invoke(calls.act, p, delta, to_lead, gap);
 			}
 			break;
 		case PANIC:
 			if (p->wait <= 0.0) {
-				calls.act.call(p, delta, to_lead, gap);
+				calls.invoke(calls.act, p, delta, to_lead, gap);
 			} else if (p->velocity.length_squared() > 0.1) {
 				const double slow = 1.0 - 0.3 * p->sick() * 0.01;
 				p->velocity = p->velocity.normalized() * 3.5 * slow;
 			}
 			break;
 		default:
-			calls.act.call(p, delta, to_lead, gap);
+			calls.invoke(calls.act, p, delta, to_lead, gap);
 	}
 	if (p->state == POST && p->perch.y > 0.0) {
 		return;
 	}
 	if (beat.rooms) {
-		calls.give_way.call(p);
+		calls.invoke(calls.give_way, p);
 	}
 	// Room between people.
 	if (p->state != STEP && p->state != SHELTER && p->state != REEL) {
@@ -270,7 +279,7 @@ void StreetWalk::decide(StreetWalker *p, const Beat &beat, const Calls &calls) {
 	} else {
 		p->still += delta;
 		if (!(p->still < 1.0)) {
-			calls.stuck.call(p, gap);
+			calls.invoke(calls.stuck, p, gap);
 		}
 	}
 }
@@ -296,7 +305,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 	const double sick = p->sick();
 	if (!body || p->role == archer || p->kind == elite || p->kind == crew ||
 			(sick > 0.0 && p->bitten_at < 0.0)) {
-		calls.draw.call(p);
+		calls.invoke(calls.draw, p);
 		return;
 	}
 	const int64_t clock = beat.pose_clock;
@@ -377,7 +386,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 		}
 	}
 	if (p->meter && p->meter->has_meta(plated)) {
-		calls.plate.call(int64_t(sick >= 25.0), xf);
+		calls.invoke(calls.plate, int64_t(sick >= 25.0), xf);
 	}
 	if (!p->prop.is_empty()) {
 		if (StreetPoseBuffer *prop = batch(p->prop)) {
@@ -411,7 +420,13 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 	beat.rooms = tick["rooms"];
 	beat.calm = tick["calm"];
 	const bool bosses = tick["bosses"];
-	const Calls call = { calls["act"], calls["leave"], calls["unwall"], calls["resolve"], calls["stuck"],
+	const bool measure = tick.get("measure", false);
+	std::chrono::steady_clock::time_point start;
+	if (measure) {
+		split = {};
+		start = std::chrono::steady_clock::now();
+	}
+	const Calls call = { measure ? &split : nullptr, calls["act"], calls["leave"], calls["unwall"], calls["resolve"], calls["stuck"],
 		calls["give_way"], calls["make_room"], calls["draw"], calls["draw_held"], calls["plate"] };
 	for (int i = 0; i < snapshot.size(); ++i) {
 		auto *person = Object::cast_to<StreetWalker>(snapshot[i]);
@@ -420,7 +435,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 		}
 		if (person->held) {
 			if (beat.redraw) {
-				call.draw_held.call(person);
+				call.invoke(call.draw_held, person);
 			}
 			continue;
 		}
@@ -448,7 +463,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 					break;
 			}
 			if (due) {
-				call.resolve.call(person);
+				call.invoke(call.resolve, person);
 			}
 			const Vector3 at = person->get_position();
 			const Vector2 flat(at.x, at.z);
@@ -463,7 +478,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 			person->set_position(person->get_position() + person->velocity * delta);
 		}
 		if (bosses) {
-			call.make_room.call(person);
+			call.invoke(call.make_room, person);
 		}
 		if (beat.redraw) {
 			const Vector3 at = person->get_position();
@@ -472,5 +487,19 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 			}
 		}
 	}
+	if (measure) {
+		split.total_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
+	}
 	return far;
+}
+
+PackedInt64Array StreetWalk::last_split() const {
+	PackedInt64Array result;
+	result.push_back(split.act_count);
+	result.push_back(split.act_ns / 1000);
+	result.push_back(split.draw_count);
+	result.push_back(split.draw_ns / 1000);
+	result.push_back(split.other_ns / 1000);
+	result.push_back((split.total_ns - split.act_ns - split.draw_ns - split.other_ns) / 1000);
+	return result;
 }

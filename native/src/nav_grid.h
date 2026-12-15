@@ -1,7 +1,5 @@
-// The sim's copy of the District's NavField: the wall grid (0.5u cells, with a
-// push out of every blocked cell) baked in GDScript, and the BFS flow field
-// toward the Lead Rat, which lives here so the followers can stream round
-// houses without calling back into GDScript.
+// Immutable wall and obstacle masks shared with the street. Only the Colony
+// writes the follower flow field and its BFS scratch buffers.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +16,12 @@ struct NavGrid {
 	float flow_cell = 1.0f;
 	int w_cols = 0;
 	int w_rows = 0;
-	std::vector<uint8_t> solid;
-	std::vector<float> push_x, push_z;
+	const uint8_t *solid = nullptr;
+	const float *push_x = nullptr, *push_z = nullptr;
 
 	int f_cols = 0;
 	int f_rows = 0;
-	std::vector<uint8_t> f_solid;
+	const uint8_t *f_solid = nullptr;
 	std::vector<float> flow_x, flow_z;
 	std::vector<int32_t> dist;
 	std::vector<int32_t> queue;

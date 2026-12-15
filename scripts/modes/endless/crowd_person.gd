@@ -26,6 +26,7 @@ enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, S
 ## What someone hostile is after.
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
+var ticket := 0  # order of the current admission, including returns from indoors
 var may_fight := false # assigned on every recruitment, including reuse
 var infection := CrowdInfection.new()
 var band: RefCounted:

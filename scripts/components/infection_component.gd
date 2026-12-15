@@ -71,6 +71,8 @@ const CALM_GAP_MS := 1000
 ## The overlay that prints Damage numbers, found once rather than on every
 ## physics tick of every person whose plague is climbing.
 static var _feedback: WeakRef = weakref(null)
+# The Round has one StreetArms. A later Round may reuse this script.
+static var _arms: Node
 
 func _report_gain(amount: float) -> void:
 	if not is_inside_tree():
@@ -289,5 +291,8 @@ func _set_value(v: float, source := &"colony") -> void:
 		if is_inside_tree() and source != &"town":
 			var victim := get_parent()
 			if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
-				get_tree().call_group("street_arms", "colony_kill", victim, killed_by)
+				if not is_instance_valid(_arms) or not _arms.is_inside_tree() or _arms.get_tree() != get_tree():
+					_arms = get_tree().get_first_node_in_group(&"street_arms")
+				if _arms:
+					_arms.colony_kill(victim, killed_by)
 		died.emit()
