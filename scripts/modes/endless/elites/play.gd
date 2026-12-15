@@ -45,7 +45,7 @@ const PLAY := {
 		"after": [[0.20, ["past"], 1.0], [0.75, ["haul0", "haul1"], 3.0], [1.5, ["blown0", "blown1"], 3.0]]},
 	"Leper": {
 		"warning:embrace": [[0.3, ["lurch_gather"], 1.0], [END, ["lurch_hold0", "lurch_hold1"], 6.0]],
-		"charge:embrace": [[0.12, ["lurch_air"], 1.0], [END, ["lurch_land"], 1.0]],
+		"charge:embrace": [[0.2, ["lurch_air"], 1.0], [END, ["lurch_land"], 1.0]],
 		"after:embrace": [[0.35, ["lurch_land"], 1.0], [1.8, ["lurch_up0", "lurch_up1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.62, ["hold0", "hold1"], 6.0], [1.03, ["hold2", "hold3"], 6.0], [END, ["tense"], 1.0]],
 		"hazard": [[0.25, ["release"], 1.0], [2.1, ["cloud0", "cloud1", "cloud2", "cloud1"], 6.0], [END, ["sag0"], 1.0]],

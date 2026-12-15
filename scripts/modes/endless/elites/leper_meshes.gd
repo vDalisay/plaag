@@ -41,6 +41,15 @@ const POSES := {
 	# Spent: bent double over the crutch he has snatched back, coughing up the last of it.
 	"sag0": {"bend": [34, 62, 86, 74], "sway": [-8, -10, -2, 0], "sink": 0.32, "right": Vector3(-0.95, 0.85, 1.45), "left": Vector3(1.25, 1.75, 1.0), "crutch": Vector3(1.75, 0, 1.2), "bell": 0.9, "fly": 0.3, "open": 0.4, "shout": 0.5, "breath": 0.22},
 	"sag1": {"bend": [28, 54, 78, 72], "sway": [-12, -12, -4, 0], "sink": 0.24, "right": Vector3(-1.0, 1.0, 1.35), "left": Vector3(1.3, 1.9, 0.9), "crutch": Vector3(1.7, 0, 1.1), "bell": 0.4, "fly": 0.18, "open": 0.5, "shout": 0.3},
+# The embrace, for a Lead Rat that comes near: the crutch let go, the arms flung
+	# wide; thrown across at it; face down with the arms shut; up on the crutch again.
+	"lurch_gather": {"bend": [30, 50, 64, 54], "twist": -14, "sink": 0.42, "right": Vector3(-1.4, 1.7, 0.7), "left": Vector3(1.45, 1.8, 0.6), "crutch": Vector3(1.9, 0, -0.7), "let": true, "tipped": 1.42, "fly": -0.3, "open": 0.6, "shout": 0.3},
+	"lurch_hold0": {"bend": [12, 18, 26, 34], "sway": [-8, -6, -2, 0], "sink": 0.22, "fore": 0.15, "right": Vector3(-2.3, 2.7, 1.0), "left": Vector3(2.25, 2.95, 0.85), "crutch": Vector3(1.9, 0, -0.7), "let": true, "tipped": 1.42, "fly": 0.6, "open": 0.0, "shout": 0.85, "wide": 1.1},
+	"lurch_hold1": {"bend": [16, 22, 30, 36], "sway": [8, 6, 2, 0], "sink": 0.28, "fore": 0.2, "right": Vector3(-2.4, 2.9, 0.9), "left": Vector3(2.35, 2.75, 1.0), "crutch": Vector3(1.9, 0, -0.7), "let": true, "tipped": 1.42, "fly": 0.78, "open": 0.0, "shout": 1.05, "wide": 1.15},
+	"lurch_air": {"bend": [62, 78, 84, 62], "air": 0.7, "fore": 0.9, "right": Vector3(-2.0, 2.3, 2.6), "left": Vector3(1.95, 2.4, 2.5), "crutch": Vector3(1.6, 0, -2.2), "let": true, "tipped": 1.5, "fly": 1.25, "open": 0.0, "shout": 1.3, "wide": 1.18},
+	"lurch_land": {"bend": [84, 96, 98, 94], "sink": 1.1, "fore": 0.5, "right": Vector3(-0.75, 0.3, 2.3), "left": Vector3(0.7, 0.3, 2.35), "crutch": Vector3(1.2, 0, -2.6), "let": true, "tipped": 1.5, "fly": 0.55, "open": 0.0, "shout": 0.4, "flat": true},
+	"lurch_up0": {"bend": [52, 78, 92, 82], "sink": 0.78, "fore": 0.3, "right": Vector3(-1.1, 0.4, 1.7), "left": Vector3(1.35, 1.2, 1.3), "crutch": Vector3(1.65, 0, 1.45), "fly": 0.32, "open": 0.3, "shout": 0.3},
+	"lurch_up1": {"bend": [42, 68, 90, 78], "sway": [-6, -8, -2, 0], "sink": 0.5, "fore": 0.2, "right": Vector3(-1.0, 0.7, 1.55), "left": Vector3(1.3, 1.55, 1.15), "crutch": Vector3(1.7, 0, 1.25), "fly": 0.24, "open": 0.4, "shout": 0.5, "breath": 0.15},
 	"flinch": {"bend": [-14, -18, -6, 22], "sway": [12, 10, 0, 0], "right": Vector3(-1.5, 2.7, 0.6), "left": Vector3(1.6, 2.6, 0.2), "crutch": Vector3(1.9, 0, 0.5), "bell": 0.9, "fly": 0.5},
 	"fall0": {"bend": [-22, -30, -20, 0], "sway": [14, 10, 4, 0], "right": Vector3(-1.5, 3.1, -0.2), "left": Vector3(1.5, 3.0, -0.2), "crutch": Vector3(2.2, 0, 0.6), "let": true, "tipped": 1.42, "fly": 0.6, "open": 0.2, "shout": 0.9},
 	"fall1": {"bend": [16, 40, 70, 84], "sink": 0.55, "sway": [-10, -10, 0, 0], "right": Vector3(-1.2, 0.8, 1.1), "left": Vector3(1.2, 0.8, 1.0), "let": true, "crutch": Vector3(1.9, 0, 0.6), "tipped": 0.7, "fly": 0.3, "open": 0.3},
