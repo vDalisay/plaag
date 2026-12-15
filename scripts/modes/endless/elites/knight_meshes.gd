@@ -34,11 +34,14 @@ const POSES := {
 	"walk3": {"bend": [4, 6, 8, 8], "step": -0.1, "bob": 0.13, "right": Vector3(-1.4, 1.85, 0.6), "axis": Vector3(-0.35, 0.9, -0.2), "edge": Vector3(-1, 0, 0), "left": Vector3(0.85, 1.8, 1.0), "shield": Vector3(1.0, 1.84, 1.25), "face": Vector3(0.20, 0.12, 1), "roll": 0.10},
 	# Brace: the shield across in front of him, the sword back over the helm.
 	"gather": {"bend": [16, 24, 30, 10], "twist": 20, "sink": 0.28, "step": 0.4, "right": Vector3(-1.2, 1.6, 0.9), "axis": Vector3(-0.7, 0.3, 0.6), "edge": Vector3(-0.6, 0.6, 0.4), "left": Vector3(0.45, 1.5, 1.35), "shield": Vector3(0.4, 1.4, 1.6), "face": Vector3(0, 0.12, 1), "roll": -0.10},
-	"hold0": {"bend": [-6, -6, 0, 10], "twist": -34, "sink": 0.14, "step": 0.75, "fore": -0.1, "right": Vector3(-1.55, 3.35, -0.45), "axis": Vector3(-0.85, 0.42, -0.45), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.75, 1.6, 1.4), "shield": Vector3(0.75, 1.55, 1.65), "face": Vector3(0.05, 0.20, 1), "roll": 0.06},
-	"hold1": {"bend": [-10, -10, -4, 8], "twist": -40, "sink": 0.18, "step": 0.75, "fore": -0.15, "right": Vector3(-1.55, 3.5, -0.6), "axis": Vector3(-0.88, 0.50, -0.35), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.75, 1.6, 1.4), "shield": Vector3(0.75, 1.52, 1.68), "face": Vector3(0.05, 0.22, 1), "roll": 0.09},
+	"hold0": {"bend": [-6, -6, 0, 10], "twist": -34, "sink": 0.14, "step": 0.75, "fore": -0.1, "right": Vector3(-1.55, 3.35, -0.45), "axis": Vector3(-0.85, 0.42, -0.45), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.75, 1.6, 1.4), "shield": Vector3(0.75, 1.55, 1.65), "face": Vector3(0.05, 0.20, 1), "roll": 0.06, "blade": 1.04},
+	"hold1": {"bend": [-10, -10, -4, 8], "twist": -40, "sink": 0.18, "step": 0.75, "fore": -0.15, "right": Vector3(-1.55, 3.5, -0.6), "axis": Vector3(-0.88, 0.50, -0.35), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.75, 1.6, 1.4), "shield": Vector3(0.75, 1.52, 1.68), "face": Vector3(0.05, 0.22, 1), "roll": 0.09, "blade": 1.08},
+	# Further back each time, the blade longer, the shield lower: the arc is his.
+	"hold2": {"bend": [-14, -14, -8, 6], "twist": -50, "sink": 0.24, "step": 0.85, "fore": -0.2, "right": Vector3(-1.45, 3.65, -0.85), "axis": Vector3(-0.86, 0.46, -0.25), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.8, 1.5, 1.45), "shield": Vector3(0.8, 1.42, 1.72), "face": Vector3(0.08, 0.20, 1), "roll": 0.12, "blade": 1.25},
+	"hold3": {"bend": [-17, -17, -10, 5], "twist": -55, "sink": 0.27, "step": 0.85, "fore": -0.24, "right": Vector3(-1.4, 3.75, -0.98), "axis": Vector3(-0.84, 0.52, -0.2), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(0.8, 1.46, 1.48), "shield": Vector3(0.8, 1.38, 1.74), "face": Vector3(0.08, 0.20, 1), "roll": 0.14, "blade": 1.32},
 	# Once, flat, from one end of the arc to the other.
-	"strike": {"bend": [26, 34, 40, 6], "twist": 46, "sink": 0.36, "step": 1.0, "fore": 0.3, "right": Vector3(0.85, 1.95, 2.35), "axis": Vector3(0.90, -0.12, 0.45), "edge": Vector3(0.6, -0.5, -0.5), "left": Vector3(1.35, 1.6, 0.3), "shield": Vector3(1.75, 1.5, 0.3), "face": Vector3(0.9, 0.15, 0.5), "roll": 0.30},
-	"past": {"bend": [18, 26, 34, 8], "twist": 62, "sink": 0.28, "step": 0.9, "fore": 0.15, "right": Vector3(1.6, 1.85, 1.3), "axis": Vector3(0.92, 0.05, -0.4), "edge": Vector3(0.3, -0.4, -0.9), "left": Vector3(1.2, 1.6, 0.1), "shield": Vector3(1.6, 1.5, 0.0), "face": Vector3(0.9, 0.15, 0.4), "roll": 0.24},
+	"strike": {"bend": [26, 34, 40, 6], "twist": 46, "sink": 0.36, "step": 1.0, "fore": 0.3, "right": Vector3(0.85, 1.95, 2.35), "axis": Vector3(0.90, -0.12, 0.45), "edge": Vector3(0.6, -0.5, -0.5), "left": Vector3(1.35, 1.6, 0.3), "shield": Vector3(1.75, 1.5, 0.3), "face": Vector3(0.9, 0.15, 0.5), "roll": 0.30, "blade": 1.55, "swept": [-1.03, 0.85]},
+	"past": {"bend": [18, 26, 34, 8], "twist": 62, "sink": 0.28, "step": 0.9, "fore": 0.15, "right": Vector3(1.6, 1.85, 1.3), "axis": Vector3(0.92, 0.05, -0.4), "edge": Vector3(0.3, -0.4, -0.9), "left": Vector3(1.2, 1.6, 0.1), "shield": Vector3(1.6, 1.5, 0.0), "face": Vector3(0.9, 0.15, 0.4), "roll": 0.24, "blade": 1.3, "swept": [-1.03, 1.03]},
 	# The wall: the point into the street, his shoulder to it.
 	"plant": {"bend": [24, 34, 40, 4], "sink": 0.48, "step": 0.6, "wide": 0.15, "right": Vector3(-0.75, 1.75, 1.35), "axis": Vector3(-0.25, 0.95, -0.1), "edge": Vector3(-1, 0, 0), "left": Vector3(0.45, 1.5, 1.45), "shield": Vector3(0, 1.24, 1.85), "face": Vector3(0, 0.22, 1), "thud": 1.0},
 	"wall0": {"bend": [28, 38, 44, 2], "sink": 0.52, "step": 0.7, "wide": 0.15, "right": Vector3(-0.75, 1.75, 1.35), "axis": Vector3(-0.22, 0.96, -0.1), "edge": Vector3(-1, 0, 0), "left": Vector3(0.45, 1.5, 1.45), "shield": Vector3(0, 1.26, 1.85), "face": Vector3(0, 0.24, 1)},
@@ -64,9 +67,23 @@ static func cut(name: String) -> Knife:
 	if p.has("dropped"):
 		sword(k, p.dropped, p.way, Vector3(0, 0.3, 1))
 	else:
-		sword(k, p.right, p.axis, p.edge)
+		sword(k, p.right, p.axis, p.edge, float(p.get("blade", 1.0)))
 	_shield(k, p)
+	if p.has("swept"):
+		_swept(k, p.swept)
 	return k
+
+
+## The arc the blade went round, cut into the street out at its reach: nothing
+## where it began, broad where it went fastest, a kink here and there.
+static func _swept(k: Knife, span: Array) -> void:
+	var path := []
+	for i in 9:
+		var u := i / 8.0
+		var a := lerpf(float(span[0]), float(span[1]), u)
+		var r := 3.9 + 0.3 * sin(u * 2.6) + float([0.0, 0.08, -0.05, 0.1, -0.02, 0.06, -0.08, 0.04, 0.0][i])
+		path.append(Vector3(sin(a) * r, 0, cos(a) * r - 0.4))
+	Parts.smear(k, path, 0.55)
 
 
 ## The surcoat: a hem in strips, a few long folds, the light along the shoulders,
@@ -185,13 +202,17 @@ static func _pot(b: Knife.Block, mid: Vector3, up: Vector3, face: Vector3, left:
 
 ## A long sword: a wheel of a pommel, a straight guard, a blade with both its
 ## edges in the enemy's ink and a fuller down the middle.
-static func sword(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3) -> void:
+static func sword(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, size := 1.0) -> void:
 	axis = axis.normalized()
 	edge = Parts.flat_to_page(axis, edge) if absf(axis.y) > 0.05 else axis.cross(Vector3.UP).normalized()
 	var at := Knife.set_to(grip, axis, edge)
+	var hilt := at
+	at.basis = Basis(at.basis.x * minf(size, 1.15), at.basis.y * size, at.basis.z)
 	k.dark.tube([grip - axis * 0.40, grip + axis * 0.30], [0.085, 0.085], INK, 6)
 	k.dark.tube([grip - axis * 0.53, grip - axis * 0.40], [0.15, 0.15], INK, 8)
 	k.dark.tube([grip + axis * 0.32 - edge * 0.50, grip + axis * 0.30, grip + axis * 0.32 + edge * 0.47], [0.09, 0.07, 0.085], INK, 6)
+	# The blade grows from the guard, not from the hand.
+	at.origin = hilt * Vector3(0, 0.30 * (1.0 - size), 0)
 	k.plate(k.dark, BLADE, at, 0.08, INK)
 	for side: float in [1.0, -1.0]:
 		var z := 0.05 * side
