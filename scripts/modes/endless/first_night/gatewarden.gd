@@ -157,6 +157,9 @@ func _physics_process(delta: float) -> void:
 	if figure:
 		var t := 1.0 - remaining / maxf(duration, 0.01)
 		figure.visible = action != "away" and not (action == "drop" and t < Drawn.DROP_SEEN)
+		# Printed white only by the bites that go in, on his openings: a glancing bite
+		# shows its deflection, and his blows are never lost under a flash.
+		figure.infection = infection if weak else null
 		figure.pose(global_position, heading, age, action, t, clampf(velocity.length() / 3.0, 0.0, 1.0))
 	_glow(delta)
 

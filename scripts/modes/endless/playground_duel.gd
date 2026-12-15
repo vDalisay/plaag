@@ -44,6 +44,8 @@ func spawn(playground: Node, entry: String, at: Vector3, first: bool) -> void:
 		boss._called_once = true
 		if first and not ground._moves.is_empty():
 			boss.playground_turn = _gate_turn
+		if "--playground-cuts" in OS.get_cmdline_user_args() or "--playground-cuts" in OS.get_cmdline_args():
+			_gate_cuts()
 	else:
 		boss = game.Wrath.instantiate()
 		boss.kind = entry.trim_prefix("wrath:")
@@ -118,6 +120,41 @@ func _wrath_phase() -> void:
 		ground.took_move()
 	if ground._moves.is_empty():
 		boss.playground_turn = Callable()
+
+
+## His drawings against their budget (docs/work/gods/anim/gatewarden.md): every one,
+## and every quarter of an aimed one, cut, prepared and made into its mesh on this
+## thread, the best of three. Opt-in (--playground-cuts); the film does not need it.
+func _gate_cuts() -> void:
+	const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+	var art: GDScript = Foundry.KINDS["gatewarden"]
+	var keys := []
+	for pose: String in art.POSES:
+		keys.append(pose)
+		if bool(art.AIMED.get(pose, false)):
+			for q: int in [1, 2, 3]:
+				keys.append("%s@%d" % [pose, q])
+	var worst := [0.0, ""]
+	var most := [0, ""]
+	for key: String in keys:
+		var best := INF
+		var tris := 0
+		for go in 3:
+			var from := Time.get_ticks_usec()
+			var k: RefCounted = art.cut(key.get_slice("@", 0), int(key.get_slice("@", 1)) if "@" in key else 0)
+			k.prepare()
+			var mesh: ArrayMesh = k.commit(Foundry.ink("gatewarden"))
+			best = minf(best, (Time.get_ticks_usec() - from) / 1000.0)
+			tris = 0
+			for s in mesh.get_surface_count():
+				tris += mesh.surface_get_array_len(s) / 3
+		print("PLAYGROUND cut gatewarden key=%s ms=%.2f tris=%d" % [key, best, tris])
+		if best > worst[0]:
+			worst = [best, key]
+		if tris > most[0]:
+			most = [tris, key]
+	print("PLAYGROUND cuts gatewarden drawings=%d worst_ms=%.2f (%s) most_tris=%d (%s) %s" % [keys.size(), worst[0], worst[1], most[0], most[1],
+		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
 
 
 func _gate_turn(lead: Node3D) -> void:
