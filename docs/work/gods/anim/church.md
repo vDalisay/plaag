@@ -865,3 +865,180 @@ is why the review now takes the best of three.
 - The bitten flash (shared) shows each boss as a pale outline for a drawing; not changed here.
 - The Forsworn's red iris is as it was, deliberately.
 - The Cherub's name: the thrown sword reads well; its sweep turns the whole figure with the blade.
+
+## Handover (Church lane II, step 4: the sealed three's new attacks drawn, and the Archangel's wings, 2026-12-15)
+
+The Opus drawing lane, on branch `gods-church24` from `gods` 97a9e8e8. Astra built the six
+new attacks' behaviour on stand-in drawings (`docs/work/gods/church2_handover.md`). This lane
+drew those attacks, regrouped the Archangel's wings, gave its `call` a summoning pose and cut
+its death light. Astra's warnings, marks, damage and reach are untouched; no timer was changed.
+No `FALLBACK` is left: `cherub_meshes.gd` and `forsworn_meshes.gd` both have `FALLBACK := {}`.
+
+### Commits
+
+| Commit | What |
+|---|---|
+| `840e4d88` | The Cherub's Ran and Returned: `dart0`, `dart1`, `dash`, `skid`; the legs take their feet and hooves from the drawing |
+| `b911c6ae` | The Cherub's Four Ways: `ways0`, `ways1`, `ways_hit`; every face cut with an open "roar" mouth for the breath; the body drawn square to the page |
+| `d00628ca` | The Forsworn's Champion's Round: `round0`, `round1`, `round_hit` |
+| `9a8cab98` | The Forsworn's Hooks: `hooks0`, `hooks1`, `hooks_hit`; fistfuls of hooks, his ring torn to stubs |
+| `313f7c9d` | The Archangel's wings regrouped: twelve large black shapes, three cuts |
+| `3b9938bc` | The Archangel's death light cut as the street foes' is, no flood |
+| `5c6b9e3c` | The Archangel's call: arms thrown up, the wings going up with them |
+| `07885157` | The Forsworn's Hooks held toward the page, not aimed (after the film) |
+| this one | this handover |
+
+`tests/boss_review.gd` moves with the attacks: `sealed_blows()` expects `dart0`, `dash`, `ways0`,
+`ways_hit`, `round0`, `round_hit`, `hooks0`, `hooks_hit`. `sealed_turns()` expects the strike
+drawings `dash`, `ways_hit`, `round_hit` and `hooks_hit`, and expects the round still on
+`round_hit` when its seal opens. Before, the round was on `wrench` at that point; at 0.31 s into
+the turn the drawing is now the full-length turn, and `cut2` and then `wrench` follow it.
+
+### How each reads at contact (final films)
+
+**The Cherub** (`bosses/cherub_meshes.gd`, `church/cherub_sealed.gd`, `church/cherub_cast.gd`).
+- *Ran and Returned.* `dart0`: set low on its hooves along its lane like a runner, wings shut
+  flat down its back, left hand on the stones, sword trailed low behind with its point at the
+  street. It holds on `dart1`, lower and wound further, and shakes. `dash`: the whole figure is
+  stretched the length of the lane, hooves flung out behind, sword thrust out ahead like a lance
+  and every wing streaming back. It is drawn out along the lane on its first two drawings
+  (squash 0.86/0.92/1.24, then 0.94/0.97/1.1). `skid`: at the far end it brakes back on its heels
+  with hooves dug in, sword point driven into the stones and wings flung forward, squashed on
+  its first drawing. The return runs on `dash` again and lowers to `land0`/`land1`, then `bow`.
+  Film frames 1130-1176 show the set, 1182 the dash, 1190-1210 the skid and 1220 the return.
+- *Four Ways.* `ways0`: it rears with the sword raised over the four faces in both hands, point
+  to the sky, and its upper wings standing. It holds on `ways1`, higher on the tips of its hooves,
+  swelling up to 5 % as the breath comes, and shakes. `ways_hit`: the sword is driven down into
+  the stones before it and the four wings are flung flat to the quarters in an X. Each face
+  breathes down its own way, mouth open on the enemy's ink: the man, ox and eagle now have a
+  "roar" face like the lion's. The body is drawn turned to the lane nearest the page
+  (`cherub_sealed.gd _ways_drawn_yaw`), so the X is never seen edge on (the first take showed it
+  side on). The faces still look down their own ways. Frames 1806-1851 are the hold, 1854-1888
+  the first breath and 1930 the second.
+
+**The Forsworn** (`bosses/forsworn_meshes.gd`, `church/forsworn_sealed.gd`).
+- *Champion's Round.* `round0`: with its back to the Lead Rat, it coils down on its right side
+  with both fists on the grip low behind the hip and the blade laid back along the street. It
+  holds on `round1`, lower and wound further, and shakes. `round_hit`: it turns with the sword at
+  full length and both arms out after the blade, leaning back against it. That drawing is held
+  for the turn's four drawings. The blade then bites (`cut2`) and is wrenched out (`wrench`). The
+  sword socket is kept, and `round_hit` is drawn aimed. Frames 290-330 are the coil, 340-346 the
+  turn, 348 the bite, then the kneel.
+- *Hooks.* `hooks0`: both fists up behind the helm on its ring, gripping the hooks. `hooks1`:
+  the hooks are torn out, three fanned in each fist, with the enemy's ink on points and barbs
+  and the chain ends hanging. They are held up wide over the shoulders while the ring is left in
+  bright stubs, shaking. `hooks_hit`: a lunge with both fists flung wide; the chains run from the
+  fists to the hooks the kit throws, held straining until the haul. The fist sockets are where
+  the chains are drawn from. `hooks0` and `hooks1` now face the page within its shoulder, so both
+  fans read; `hooks_hit` is aimed. Frames 960-996 are the hold and 998-1020 the lunge with the
+  chains out.
+
+**The Archangel** (`church/wings.gd`, `church/seraph.gd`, `church/archangel.gd`).
+- *Wings, regrouped (no lace).* All six wings are twelve large black shapes. Each great wing is
+  one shape for its black arm with the mass over the blade roots, plus three broad dagged blades,
+  none as long as the next. Each small upper and lower wing is a single broad blade. There are
+  three bone cuts in all: the right arm's forearm, the left arm's hand, and one long sliver down
+  the right wing's longest blade (`feather9`). The other bones are black (`pinion_dark`). Each
+  great wing has one eye, the right's larger, where there were two. The wing keys, including
+  `high`, `low` and `lift`, are as they were, and the arm blows still lift the wings out of the
+  way. The stage film's wings come from the same `Wings.mass()`.
+- *Call.* `call` throws both arms up over the head, claws open either side of the sword hanging
+  there, leaning back. While the call is held (rain, eyes, judgement), the great wings go up with
+  the arms (`lift`) and the small upper wings open out of their way (`archangel.gd CALL_KEYS`).
+  From far off it is now a great V reaching up, not the level hover it was. On the strike,
+  `call_hit` flings the arms out wide and down, bowed, and the wings come down again. The gather
+  `call_g` is unchanged. The Wings Close keeps its wings high, then low. Frames 650 (rain), 940
+  (eyes) and 1050-1100 (judgement) show the V.
+- *Death.* The page no longer floods. At 3.3 s into the fall, a round light cut as the street
+  three's (`Patch.cut()`: bone strokes with the street between them, ink round the edge) breaks
+  out from under it. It widens by drawings from 3 m to 12 m until the burst at 4.1 s, as before.
+  The hitstop and timings are unchanged; the blank page (`blank`, `plane.set_blank`) is gone.
+  Frames 2398-2416 show the light and 2422 the burst.
+
+### Films (seed 43, `--rats=8`, `--playground-frame`, `--playground-no-intro`, 1280x720, 30 fps)
+
+The films are `builds/anim/pass/cherub_new.mp4`, `forsworn_new.mp4` and `archangel_new.mp4`,
+each with its `.txt` and `.log`. Per-move contact sheets are `builds/pv/<boss>_new_NN_<move>.jpg`.
+Frames have been deleted. The moves are Astra's full lists, old and new.
+
+- **Cherub** (2820 frames): plough 73, roar 429, rise 766, stoop 889, dart 1094, sweep 1411,
+  name 1514, ways 1806, walk 2261, bite 2322, death 2340.
+- **Forsworn** (1950 frames): drag 85, cut 225, round 284, plant 384, split 796, gaze 838,
+  hooks 950, reach 1057, walk 1345, bite 1405, death 1423.
+- **Archangel** (3240 frames): sweep 133, fan 235, cross 338, rain 603, wheel 688, eyes 925,
+  judge 1019, eyeline 1170, close 1281, field 1374, fan2 1489, star 1586, sweep2 1682,
+  wheel_eyes 1785, tempest 1998, cleave 2125, walk 2215, bite 2276, death 2294.
+
+No film printed a script error.
+
+### Checks (final code, hidden desktop, headless)
+
+All ran on the final code, one at a time through `tests/run_tests.ps1 -LockWaitSeconds 600`.
+Logs are in `builds/test-runs/<run>/<check>/godot.log`. No run printed a script error.
+
+| Check | Run | Result line |
+|---|---|---|
+| `-Check run_checks` | `20261215-201238-34568-9adf78fa` | `CHECKS_QUICK checks=138 failures=0` (`PASS run_checks 42,77s`) |
+| `--endless-check --seed=43` | `20261215-201322-49496-d18b493a` | `ENDLESS_FLOW checks=357 failed=0` (`PASS endless 61,73s`) |
+| `--endless-check --boss-review` | `20261215-201425-33760-818f1d86` | `BOSS_REVIEW checks=512 failed=0`; `CHURCH_SEALED short []`; `CHURCH CUTS PASS over=0`; blows on `dart0`/`dash`, `ways0`/`ways_hit`, `round0`/`round_hit`, `hooks0`/`hooks_hit`; wounds 3.0, 2.3, 3.5, 3.0, 1.0, 1.0 as Astra's |
+| `--endless-check --church-check` | `20261215-201502-22976-ae63ff51` | `ENDLESS_CHURCH checks=6 failed=0` |
+| `--endless-check --area=abbey --church-check` | `20261215-201532-34192-43e5e3bd` | `ENDLESS_CHURCH checks=6 failed=0` |
+| Cherub playground, every move, `--limit=94` | `20261215-201559-32300-9678d51b` | `PLAYGROUND PASS reason=limit age=94.02` |
+| Forsworn playground, every move, `--limit=65` | `20261215-201628-15404-07a43595` | `PLAYGROUND PASS reason=limit age=65.02` |
+| Archangel playground, every move, `--limit=108` | `20261215-201657-28424-0931de98` | `PLAYGROUND PASS reason=limit age=108.02` |
+
+The playgrounds used `--endless-probe --god --seed=43 --rats=0 --playground-no-intro` with
+Astra's move lists. The headless runs do not cut meshes. The three rendered films above cut and
+show every drawing, old and new, without a script error.
+
+### Budgets (boss review, each drawing cut alone, best of three)
+
+| Boss | Drawings | Most triangles | Worst cut |
+|---|---|---|---|
+| Cherub | 42 (7 new) | 4054 (`bow`, as before; the new ones 4022) | 15.9 ms (`dart1`) |
+| Forsworn | 44 (6 new) | 5716 (`hooks1`) | 16.3 ms (`fall1`, an old drawing) |
+| Archangel | 25 bodies, plus 3 new wing pieces | 1747 (as before) | 4.2 ms (`exhausted`) |
+
+Lane II's worst cuts were 9.4, 13.6 and 4.0 ms. The same review on this branch, taken while
+films ran, read 29.9 and 29.8 ms for old drawings (`walk0`, `fall2`), so these times follow the
+machine's load more than the drawings. Every one is under 20 ms in the final run.
+
+### Against review.md
+
+- The new drawings were held at full size beside the loved Executioner sheet
+  (`look/films/step1/bosses/look_executioner_boss.jpg`) and lane II's films. They are in the
+  same hand: black masses, bone slivers, and the enemy's ink only on the striking edges (the
+  hooks' points, the faces' open mouths).
+- Shares were measured in the same previewer as lane II's accepted drawings. The new ones are
+  black 38-49 % and enemy ink 0-2 %; the accepted ones are black 36-48 % and ink 0-2 %. The
+  previewer's thick rim inflates bone in both. In the films, a mask round the Cherub's `ways1`
+  and `ways_hit` read black 43-52 % and ink 4-14 %; the larger ink figure is the lanes under it.
+  The mask joins the cobbles, so these are not clean numbers. The Archangel could not be
+  measured cleanly in the film because its wings join the dark ground round the lit page.
+- Line of action, wind-up to hit: dart set to dash about 60 degrees; ways rear to the driven
+  sword 180 degrees (sword up, then down); round coil to turn 180 degrees and more; hooks up to
+  flung about 90 degrees; call arms up to flung down about 110 degrees, and the wings follow.
+- Not done here: the four-distance gallery with townsfolk (13/34/55/70 m). The sealed bosses are
+  not in `--boss-gallery`, so they were judged in the playground films only. No reduced-motion
+  take was filmed; `drawing()` drops every jolt, squash and swell when `UiKit.reduce_motion()`.
+
+### For Astra
+
+- No timing change is needed for any pose.
+- The lull (`archangel.gd`, about line 1671) alternates `call` with `hover1` every half second
+  while it hangs high over the ring. Now that `call` throws the arms up, this may read as
+  flapping in a real fight. A steadier lull drawing would be a behaviour-side choice and was not
+  changed here. The Last Light's `call`/`raise` alternation suits the new call, since it calls
+  the dead back.
+
+### For the owner's eye
+
+- The Archangel's wings are heavier black now: fewer, broader blades, one eye a wing, three cuts.
+- A call lifts its wings the way a sword blow does. The two are told apart by the sword, which
+  hangs over its head for a call and is in its hand for a blow.
+- Its death is a cut light and the burst, never a page of bone. Lane II's note that it still
+  floods no longer holds.
+- The Cherub's man, ox and eagle open their mouths on the enemy's ink in the Four Ways, as the
+  lion does in its roar. Colour stays in the mouths and the lanes.
+- The Forsworn's ring is drawn in stubs while he holds the hooks torn from it, and whole again
+  after.

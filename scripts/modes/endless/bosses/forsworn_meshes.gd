@@ -41,10 +41,10 @@ const TABARD := [[-0.55, 0.22, 2.2, 1.0], [-0.02, 0.27, 2.85, -0.7], [0.5, 0.21,
 const HOOKS := [[0.62, 1.25], [1.4, 1.65], [2.12, 0.95], [2.9, 1.45], [3.68, 0.5], [4.4, 1.55], [5.22, 1.05]]
 
 ## The drawings the cast cuts (the rest of POSES is the contact sheet).
-const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "round0", "round1", "round_hit", "hooks0", "hooks1", "hooks_hit", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
-const FALLBACK := {"round0": "heave", "round1": "heave2", "round_hit": "cut", "hooks0": "clench0", "hooks1": "clench1", "hooks_hit": "reach"}
+const FALLBACK := {}
 
 ## hip: its height; fore: its way ahead; bend: loin, chest, shoulders and neck,
 ## degrees ahead; sway: the same to his left; step: a stride; kneel: 1 on one knee,
@@ -102,6 +102,19 @@ const POSES := {
 	"clench1": {"hip": 2.95, "open": 1.0, "limbs": 3, "bend": [20, 30, 38, 36], "step": 0.3, "right": Vector3(1.0, 4.2, 1.2), "left": Vector3(-1.0, 4.3, 1.3), "look": 0.8},
 	"reach": {"hip": 3.3, "open": 1.0, "limbs": 3, "bend": [-10, -16, -20, -6], "step": 0.5, "right": Vector3(-2.85, 4.0, -0.4), "left": Vector3(2.8, 4.2, -0.3), "look": 0.5},
 	"haul": {"hip": 3.2, "open": 1.0, "limbs": 3, "bend": [-14, -20, -22, -8], "step": -0.6, "right": Vector3(-1.0, 4.6, 0.9), "left": Vector3(1.0, 4.7, 1.0), "look": 0.5},
+	# The Round: turned from the Lead Rat, coiled down on his right, both fists on the
+	# grip low behind his hip and the blade laid out back along the street; held lower,
+	# wound further. Then round at its whole length, both arms out after it, leaning
+	# back against it as he turns.
+	"round0": {"hip": 2.72, "fore": -0.2, "bend": [26, 34, 36, 20], "sway": [-8, -12, -9, 0], "step": 1.05, "right": Vector3(-2.35, 2.5, -0.85), "left": Vector3(-1.25, 2.9, -0.35), "look": 0.6, "seals": true, "blade": Vector3(-0.62, -0.1, -0.78)},
+	"round1": {"hip": 2.45, "fore": -0.3, "bend": [34, 44, 46, 24], "sway": [-12, -16, -12, 0], "step": 1.2, "right": Vector3(-2.45, 2.2, -1.2), "left": Vector3(-1.45, 2.65, -0.65), "look": 0.7, "seals": true, "blade": Vector3(-0.52, -0.08, -0.85)},
+	"round_hit": {"hip": 2.95, "fore": 0.1, "bend": [-6, -10, -13, 0], "sway": [5, 7, 5, 0], "step": 1.35, "right": Vector3(-0.32, 3.2, 3.55), "left": Vector3(0.32, 3.3, 3.3), "look": 0.75, "seals": true, "blade": Vector3(0.0, -0.06, 1.0)},
+	# The Hooks: both fists up behind his helm on the ring, gripping its hooks; then torn
+	# out of it, a fistful in each, drawn back behind his shoulders, the ring left in stubs;
+	# then flung out wide before him after them, lunging, the chains run out from his fists.
+	"hooks0": {"hip": 3.15, "open": 1.0, "limbs": 2, "bend": [12, 20, 24, 30], "step": 0.4, "right": Vector3(-1.25, 8.0, -0.85), "left": Vector3(1.2, 8.1, -0.8), "look": 0.75},
+	"hooks1": {"hip": 3.3, "open": 1.0, "limbs": 2, "bend": [-6, -12, -16, -2], "step": -0.5, "right": Vector3(-3.0, 7.0, -0.95), "left": Vector3(2.95, 7.1, -0.85), "look": 0.45, "torn": true, "fistful": true},
+	"hooks_hit": {"hip": 2.95, "fore": 0.35, "open": 1.0, "limbs": 2, "bend": [18, 28, 32, 26], "step": 1.25, "right": Vector3(-3.25, 4.3, 2.75), "left": Vector3(3.2, 4.45, 2.55), "look": 0.85, "torn": true},
 	# The eye set down before him to be bitten, on its stalk out of his helm.
 	"bow": {"hip": 1.6, "kneel": 2, "open": 1.0, "limbs": 4, "bend": [40, 62, 74, 56], "right": Vector3(-1.75, 0.28, 2.2), "left": Vector3(1.7, 0.28, 2.45), "look": 0.25},
 	# Spent: on his knees, the sword let fall beside him.
@@ -187,15 +200,22 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
 		"fall":
 			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
-		# The new attacks (church.md), on their fallbacks until they are cut.
 		"round_warn":
 			return _shown("round0") if f < 3 else _shown("round1", shiver)
 		"round":
-			return _shown("round_hit", jolt) if f < 1 else _shown("cut2" if f < 3 else "wrench")
+			# Round at full length the whole turn; past it, the blade bitten into the
+			# stones and his helm down at it; then wrenched out.
+			if f < 4:
+				return _shown("round_hit", jolt if f == 0 else Vector3.ONE)
+			return _shown("cut2" if f < 7 else "wrench")
 		"hooks_warn":
-			return _shown("hooks0") if f < 3 else _shown("hooks1", shiver)
+			# At the ring; then torn out of it and drawn back, shaking.
+			return _shown("hooks0") if f < 4 else _shown("hooks1", shiver)
 		"hooks":
-			return _shown("hooks_hit", jolt if f == 0 else Vector3.ONE)
+			# Flung; then held, the chains run out, straining at them.
+			if f < 2:
+				return _shown("hooks_hit", jolt if f == 0 else Vector3(1.04, 0.96, 1.04))
+			return _shown("hooks_hit", shiver if f > 5 else Vector3.ONE)
 	return _shown("stand%d" % posmod(floori(clock * 2.0), 2))
 
 
@@ -348,7 +368,10 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		# Laid back half way to a crown, so it opens to the page however he turns.
 		var b := hx.basis
 		var tilt := Basis(b.x, -0.75) * Basis(b.z, 0.22)
-		_halo(k, hx.origin - b.z * 0.5 + b.y * 0.62, tilt * b.x, tilt * b.y, tilt * b.z, top, true)
+		_halo(k, hx.origin - b.z * 0.5 + b.y * 0.62, tilt * b.x, tilt * b.y, tilt * b.z, top, true, p.get("torn", false))
+	if p.get("fistful", false):
+		_fistful(k, p.get("right", Vector3.ZERO), -1.0, tf)
+		_fistful(k, p.get("left", Vector3.ZERO), 1.0, tf)
 	if int(p.get("limbs", 0)) > 0:
 		_inside(k, p, h, tf, hx)
 	if float(p.get("hang", 0.0)) > 0.5:
@@ -721,7 +744,7 @@ static func _eye(k: Knife, c: Vector3, out: Vector3, up: Vector3, r: float, dead
 
 ## The ring of hooks: an iron ring, broken, the hooks of three sizes on it all
 ## curling the one way; `cx`, `cy` its plane, `face` toward the page.
-static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3, neck: Vector3, worn: bool) -> void:
+static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3, neck: Vector3, worn: bool, torn := false) -> void:
 	var rr := 1.42
 	var ring := []
 	var widths := []
@@ -746,6 +769,11 @@ static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3
 		var t := cy * cos(a) - cx * sin(a)
 		var at := rc + o * rr
 		k.dark.gem(at, face, 0.2, INK)
+		if torn:
+			# Torn out of it: a bent stub where each stood, the iron bright at the tear.
+			k.dark.tube([at, at + o * 0.34 + t * 0.12], [0.19, 0.13], INK, 6)
+			k.marks.gem(at + o * 0.34 + t * 0.12 + face * 0.08, face, 0.1, BONE)
+			continue
 		if long < 0.7:
 			# One snapped at the shank, its break pale.
 			k.dark.tube([at, at + o * long + t * 0.05], [0.19, 0.12], INK, 6)
@@ -763,6 +791,24 @@ static func _halo(k: Knife, rc: Vector3, cx: Vector3, cy: Vector3, face: Vector3
 	if worn:
 		# It stands on a post from his back.
 		k.dark.tube([rc - cy * rr * 0.92, neck - face * 0.55], [0.15, 0.2], INK, 6)
+
+
+## The hooks torn from his ring, a fistful: three shanks fanned out of the fist at `at`
+## (s: his left 1, right -1), their crooks curled out, points and barbs the enemy's, the
+## ends of their chains hanging from it.
+static func _fistful(k: Knife, at: Vector3, s: float, tf: Basis) -> void:
+	for j in 3:
+		var fan := (float(j) - 1.0) * 0.5
+		var up := (tf.y * cos(fan) + tf.x * s * sin(fan) * 1.2 + tf.x * s * 0.45).normalized()
+		var out := (tf.x * s - up * up.dot(tf.x * s)).normalized()
+		var xf := Transform3D(Basis(up.cross(out), up, out) * Basis.from_scale(Vector3.ONE * (0.92 + 0.12 * float(j % 2))), at + up * 0.25)
+		# The kit's hook (hook()) without the ring its chain runs through, which the fist hides.
+		k.dark.tube([xf * Vector3(0.0, -0.3, 0.0), xf * Vector3(0.03, 0.9, 0.0), xf * Vector3(0.0, 2.0, 0.0)], [0.13, 0.12, 0.11], INK, 5)
+		k.pale.tube([xf * Vector3(0.0, 1.98, 0.0), xf * Vector3(0.0, 2.42, 0.18), xf * Vector3(0.0, 2.34, 0.58), xf * Vector3(0.0, 1.98, 0.72), xf * Vector3(0.0, 1.62, 0.55)], [0.11, 0.1, 0.09, 0.065, 0.02], TRIM, 5)
+		k.sliver(xf * Vector3(-0.1, 0.15, 0.08), xf * Vector3(-0.08, 1.85, 0.07), 0.07, (xf.basis * Vector3(-0.5, 0.2, 1.0)).normalized())
+	# The chains' ends, swinging down out of the fist.
+	var hang := at - tf.y * 0.2
+	k.pale.tube([hang, hang + Vector3(0.12 * s, -0.7, -0.1), hang + Vector3(0.05 * s, -1.35, 0.05)], [0.085, 0.07, 0.05], TRIM, 5)
 
 
 ## What is inside him, come out through the split: black limbs of several joints,
