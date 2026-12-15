@@ -15,7 +15,7 @@ const RIM := 0.10
 ## Strokes that go where their mark is; all are cut again for each quarter, his hood turned
 ## over his shoulder to the page that sees him (the owner's eye, 2026-12-15: seen from
 ## behind, the page saw only the black dome of his hump and never his grate).
-const AIMED := {"lift": true, "cock": true, "cock1": true, "hurl": true, "follow": true}
+const AIMED := {"lift": true, "cock": true, "cock1": true, "hurl": true, "follow": true, "club0": true, "club1": true, "club2": true, "club_hit": true, "club_past": true, "club_back": true}
 const SHOWN := ["walk0", "cock", "hurl", "walk2", "spent0", "ward1", "rake", "follow"]
 ## Timed from their own start (figure.gd), so the bone leaves his hand on the drawing it
 ## is thrown; the new moves (pits.md) too.
@@ -35,8 +35,10 @@ const EYE := Vector3(0, 0.583, 0.812)
 ## bend: loin, chest, shoulders, neck, degrees forward; twist: the shoulders turned to his
 ## left. rf, lf: his ankles. right, left: his hands; open: how open the left. bone: the
 ## burning bone in his right fist, its way up from the fist; size: its length; fire: its
-## flame (none: out). lie: [where, way, fire] a bone lying loose. chin: the grate bowed so
-## many degrees; look: turned (more than nought is to his left).
+## flame (none: out); snap: its far end broken off. lie: [where, way, fire] a bone lying
+## loose. chin: the grate bowed so many degrees; look: turned (more than nought is to his
+## left). The new moves' own (both, strike, smash, broken) are told where they are
+## first drawn.
 const POSES := {
 	# A heavy shuffle, bowed under his hump, the bone carried burning at his side.
 	"walk0": {"bend": [14, 26, 36, 40], "twist": -8, "rf": Vector3(-0.34, 0.20, 0.50), "lf": Vector3(0.34, 0.30, -0.40), "right": Vector3(-1.05, 2.05, 1.00), "bone": Vector3(-0.15, 0.95, 0.20), "size": 1.0, "fire": 0.8, "left": Vector3(1.00, 1.70, -0.20), "open": 0.6, "chin": 0},
@@ -61,6 +63,25 @@ const POSES := {
 	"hurl": {"bend": [24, 36, 44, 36], "twist": 30, "sink": 0.10, "rf": Vector3(-0.50, 0.30, -0.45), "lf": Vector3(0.50, 0.20, 0.75), "right": Vector3(-0.55, 2.45, 3.05), "left": Vector3(1.30, 2.40, -0.85), "open": 0.7, "spread": 1.0, "chin": 6, "sparks": Vector3(0.0, 0.3, 1.0)},
 	"follow": {"bend": [38, 50, 54, 44], "twist": 44, "sink": 0.24, "rf": Vector3(-0.50, 0.35, -0.55), "lf": Vector3(0.50, 0.20, 0.80), "right": Vector3(0.55, 1.35, 2.00), "left": Vector3(1.30, 2.20, -1.00), "open": 0.6, "spread": 0.8, "chin": 18},
 	"back": {"bend": [18, 30, 38, 40], "twist": 10, "rf": Vector3(-0.42, 0.20, 0.10), "lf": Vector3(0.42, 0.20, 0.20), "right": Vector3(-0.85, 1.80, 1.00), "left": Vector3(1.00, 1.75, 0.10), "open": 0.5, "spread": 0.5, "chin": 8},
+	# "The Thighbone": stooped, a giant femur dragged burning out of his pyre in both fists
+	# (both: the left fist so far up it); swung up beside his hood, the bone and its fire
+	# growing (1.5, 2.0, 2.4); further back, up on his toes and arched, the free hand
+	# marking where it goes, held shaking...
+	"club0": {"bend": [36, 52, 60, 54], "twist": -14, "sink": 0.32, "rf": Vector3(-0.55, 0.20, 0.55), "lf": Vector3(0.46, 0.20, -0.45), "right": Vector3(-0.6, 0.95, 1.65), "bone": Vector3(0.45, 0.25, 0.86), "both": 0.45, "size": 1.5, "fire": 0.8, "chin": 22},
+	"club1": {"bend": [-4, 2, 8, 12], "twist": -10, "bob": 0.04, "rf": Vector3(-0.5, 0.20, 0.3), "lf": Vector3(0.5, 0.20, -0.2), "right": Vector3(-1.2, 4.3, 0.8), "bone": Vector3(-0.2, 0.9, -0.25), "size": 2.0, "fire": 1.2, "left": Vector3(1.3, 2.9, 1.2), "open": 0.95, "chin": -16},
+	"club2": {"bend": [-14, -12, -4, 4], "twist": -18, "bob": 0.14, "rf": Vector3(-0.5, 0.36, 0.25), "lf": Vector3(0.5, 0.36, -0.15), "right": Vector3(-1.0, 4.45, 0.0), "bone": Vector3(-0.15, 0.62, -0.77), "size": 2.4, "fire": 1.4, "left": Vector3(1.1, 3.3, 1.5), "open": 1.0, "spread": 1.0, "chin": -24, "look": 10},
+	# ...brought down on the street at full reach, bent double over it, the bone cracking,
+	# splinters and coals thrown and his fire thrown up off it (strike: where its far end
+	# breaks on the street, set down for the quarter the page sees him from; the bone's way
+	# there; the fists where that leaves them; smash: the burst there, so big); past it,
+	# lower, the stump in his fists and the far half broken off lying burning (broken:
+	# where, which way, its fire, its length); up with the stump; then the stump on his
+	# shoulder, smoking, his other hand shaken out.
+	"club_hit": {"bend": [46, 60, 64, 54], "twist": -10, "sink": 0.40, "rf": Vector3(-0.55, 0.20, 0.85), "lf": Vector3(0.5, 0.20, -0.55), "right": Vector3(-0.25, 0.8, 1.45), "strike": Vector3(-0.15, 0.15, 3.0), "bone": Vector3(0.04, -0.45, 0.89), "both": 0.55, "size": 2.4, "fire": 1.3, "smash": [Vector3(-0.15, 0.0, 3.0), 1.0], "chin": 16},
+	"club_past": {"bend": [54, 66, 70, 62], "twist": -10, "sink": 0.5, "rf": Vector3(-0.58, 0.20, 0.9), "lf": Vector3(0.52, 0.20, -0.6), "right": Vector3(-0.25, 0.7, 1.5), "strike": Vector3(-0.15, 0.2, 2.1), "bone": Vector3(0.06, -0.62, 0.78), "both": 0.5, "size": 1.25, "snap": true, "fire": 0.6, "smash": [Vector3(-0.15, 0.0, 3.0), 1.5], "broken": [Vector3(0.35, 0.16, 3.25), Vector3(0.85, 0.0, 0.5), 1.0, 1.2], "chin": 22},
+	"club_back": {"bend": [24, 36, 44, 42], "twist": 8, "sink": 0.12, "rf": Vector3(-0.45, 0.20, 0.3), "lf": Vector3(0.45, 0.20, -0.2), "right": Vector3(-0.95, 2.1, 1.25), "bone": Vector3(-0.05, 0.92, 0.38), "size": 1.25, "snap": true, "fire": 0.5, "left": Vector3(1.15, 1.75, 0.9), "open": 1.0, "spread": 1.0, "broken": [Vector3(0.35, 0.16, 3.25), Vector3(0.85, 0.0, 0.5), 0.7, 1.2], "chin": 10},
+	"club_rest0": {"bend": [16, 28, 38, 40], "rf": Vector3(-0.42, 0.20, 0.2), "lf": Vector3(0.42, 0.20, -0.1), "right": Vector3(-1.0, 3.25, 0.7), "bone": Vector3(-0.6, 0.62, -0.5), "size": 1.25, "snap": true, "fire": 0.5, "left": Vector3(1.25, 2.05, 0.95), "open": 1.0, "spread": 1.0, "chin": 6, "look": 10},
+	"club_rest1": {"bend": [17, 29, 39, 42], "bob": 0.03, "rf": Vector3(-0.42, 0.20, 0.2), "lf": Vector3(0.42, 0.20, -0.1), "right": Vector3(-1.0, 3.2, 0.7), "bone": Vector3(-0.62, 0.6, -0.5), "size": 1.25, "snap": true, "fire": 0.6, "left": Vector3(1.05, 1.6, 0.6), "open": 0.7, "spread": 0.6, "chin": 10, "look": 4},
 	# The cost: bent over with his hands hung down, heaving.
 	"stoop0": {"bend": [34, 48, 56, 56], "sink": 0.22, "rf": Vector3(-0.44, 0.20, 0.30), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-0.80, 0.95, 1.30), "left": Vector3(0.80, 1.05, 1.20), "open": 0.4, "spread": 0.5, "chin": 24},
 	"stoop1": {"bend": [38, 52, 60, 62], "sink": 0.28, "rf": Vector3(-0.44, 0.20, 0.30), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-0.78, 0.80, 1.35), "left": Vector3(0.78, 0.92, 1.25), "open": 0.3, "spread": 0.5, "chin": 30},
@@ -107,8 +128,10 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.25:
 				return ["cock", 0.0, 0.8, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
 			return ["cock1", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
-		"draw_bone", "club":
+		"draw_bone":
 			return _draw(t, since)
+		"club":
+			return _club(t, since)
 		"skull":
 			return _throw(t, since, 0.55)
 		"ward_hurl":
@@ -117,7 +140,20 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if since + _left(t, since) > 1.5 and n > 0:
 				return _sky(t, since, beat)
 			return _hurled(t, since)
-		"recover", "club_rest", "skull_rest":
+		"club_rest":
+			# The bone still down as the rest begins; past it, the far half broken off; up
+			# with the stump (a jolt); then the stump on his shoulder, smoking, his other hand
+			# shaken out, by turns; up for the walk.
+			if n < 1:
+				return ["club_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["club_past", 0.0, 1.0]
+			if n < 6:
+				return ["club_back", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 else Vector3.ONE]
+			if _left(t, since) < 0.17:
+				return ["back", 0.0, 0.6]
+			return ["club_rest%d" % posmod((n - 6) / 3, 2), 0.0, 0.6]
+		"recover", "skull_rest":
 			# The cost, open: past the throw, then bent over heaving; up again at the last.
 			if n < 1:
 				return ["follow", 0.0, 0.8, 0.0, 0.0, Vector3(1.05, 0.92, 1.05)]
@@ -150,8 +186,7 @@ static func _left(t: float, since: float) -> float:
 
 ## Drawing the bone (bone_burner.gd: `draw_bone`, 0.78 s; the bone is hurled as
 ## `hurl_bone` begins): down into the pyre, up out of it, wound back in two steps that
-## each land with a jolt, the last held shaking. "The Thighbone" is drawn on it until its
-## own drawings are cut, its blow on its last drawing.
+## each land with a jolt, the last held shaking.
 static func _draw(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
@@ -192,6 +227,28 @@ static func _throw(t: float, since: float, at: float) -> Array:
 	if past < 0.3:
 		return ["follow", 0.0, 1.0]
 	return ["back", 0.0, 0.8]
+
+
+## "The Thighbone" (bone_burner.gd: `club`, 1.4 s, the circle biting as it ends): a giant
+## femur dragged burning out of his pyre in both fists, raised over his grate and then
+## further, the bone and its fire growing at each step (each landing with a jolt), the last
+## held shaking; brought down on the street on the drawing the circle bites.
+static func _club(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		# `_left` cannot be read on the first drawing (its phase is next to nothing).
+		return ["club0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var length := since + _left(t, since)
+	var left := length - since
+	if left < 0.125:
+		return ["club_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var steps := [["club0", 0.0], ["club1", length - 0.85], ["club2", length - 0.45]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	var first := floori(float(steps[step][1]) * 12.0)
+	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
 ## The bone hurled (bone_burner.gd: `hurl_bone`, 0.65 s, the bones away as it begins):
@@ -254,6 +311,19 @@ static func cut(name: String, quarter := 0) -> Knife:
 		bone(k, lie[0], way.normalized(), 1.0)
 		if float(lie[2]) > 0.0:
 			flame(k, lie[0] + way.normalized() * 0.9, float(lie[2]), Vector3.ZERO, 0.0)
+	if p.has("smash"):
+		var smash: Array = p.smash
+		_smash(k, smash[0], float(smash[1]), quarter)
+	if p.has("broken"):
+		# "The Thighbone": its far half, broken off, lying burning on the street where the
+		# page sees the street from this quarter (_ground), the break toward him.
+		var gone: Array = p.broken
+		var lies := _ground(gone[1], quarter).normalized()
+		var long := float(gone[3])
+		var at := _ground(gone[0], quarter)
+		bone(k, at, -lies, long, false)
+		if float(gone[2]) > 0.0:
+			flame(k, at + lies * 0.4 * long, 0.6 * float(gone[2]), Vector3.ZERO, long, _eye(quarter))
 	return k
 
 
@@ -359,13 +429,26 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary, quarter :=
 	k.marks.gem(front - face * 0.02 - up * 0.36, face, 0.13, TRIM)
 
 
-## Long arms in ragged black sleeves and bare bone hands; the bone in the right fist.
+## Long arms in ragged black sleeves and bare bone hands; the bone in the right fist (both:
+## the left fist on it too, so far up it). strike: the bone brought down with its far end
+## on the street there, set down for the quarter the page sees him from (_ground), its way
+## `bone` on the street; the fists go where that leaves them.
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 	var f := h.turn(4.6)
 	var eye := _eye(quarter)
+	var size: float = p.get("size", 1.0)
+	var fist: Vector3 = p.right
+	var axis := Vector3.UP
+	if p.has("bone"):
+		axis = (p.bone as Vector3).normalized()
+	if p.has("strike"):
+		axis = _ground(axis, quarter).normalized()
+		fist = _ground(p.strike, quarter) - axis * (0.1 + 0.95 * size)
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
-		var to: Vector3 = p.right if s == 0 else p.left
+		var to: Vector3 = fist
+		if s == 1:
+			to = fist + axis * float(p.both) if p.has("both") else p.left
 		var from := h.at(5.0, side * PI * 0.5, -0.16)
 		var bend := (f.x * side + Vector3.DOWN * 0.8 - f.z * 0.4).normalized()
 		if to.y > from.y + 0.3:
@@ -380,23 +463,30 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 		k.dark.tube([cuff - way * 0.05, cuff + way * 0.08], [0.25, 0.27], INK, 6)
 		var holding := s == 0 and p.has("bone")
 		if holding:
-			var axis := (p.bone as Vector3).normalized()
 			k.hand(k.pale, to + way * 0.06, way, lit, 0.9, 0.9, BONE, 0.1, side)
-			var size: float = p.get("size", 1.0)
-			bone(k, to + axis * (0.1 + 0.45 * size), axis, size)
+			bone(k, to + axis * (0.1 + 0.45 * size), axis, size, not p.has("snap"))
 			if float(p.get("fire", 0.0)) > 0.0:
 				flame(k, to + axis * (0.1 + 0.95 * size), float(p.fire), axis * 0.25, size, eye)
+		elif s == 1 and p.has("both"):
+			k.hand(k.pale, to + way * 0.06, way, lit, 0.9, 0.9, BONE, 0.1, side)
 		else:
 			k.hand(k.pale, to + way * 0.06, way, lit, 1.0, 1.0 - float(p.get("open", 0.6)), BONE, float(p.get("spread", 0.35)), side)
 
 
-## A thighbone: a shaft and a knuckle at either end, its length `size`, up `dir`.
-static func bone(k: Knife, at: Vector3, dir: Vector3, size: float) -> void:
+## A thighbone: a shaft and a knuckle at either end, its length `size`, up `dir`. Not
+## `whole`, it is snapped at its upper end: splintered, cracked down from the break.
+static func bone(k: Knife, at: Vector3, dir: Vector3, size: float, whole := true) -> void:
 	var along := dir * size
 	var side := dir.cross(Vector3.BACK if absf(dir.z) < 0.9 else Vector3.UP).normalized()
-	k.pale.tube([at - along * 0.48, at - along * 0.1, at + along * 0.22, at + along * 0.48], [0.11 * size, 0.08 * size, 0.08 * size, 0.12 * size], BONE, 6)
+	k.pale.tube([at - along * 0.48, at - along * 0.1, at + along * 0.22, at + along * 0.48], [0.11 * size, 0.08 * size, 0.08 * size, 0.12 * size if whole else 0.09 * size], BONE, 6)
 	for s: float in [-1.0, 1.0]:
 		var end := at + along * (0.5 * s)
+		if s > 0.0 and not whole:
+			for c: Array in [[-0.07, 0.10], [0.0, 0.2], [0.06, 0.07]]:
+				var root := at + along * 0.46 + side * float(c[0]) * size
+				k.pale.tube([root, root + along * float(c[1]) + side * float(c[0]) * 0.6 * size], [0.05 * size, 0.004], BONE, 4)
+			k.sliver(at + along * 0.44 + side * 0.03 * size, at + along * 0.18, 0.035 * size, side.cross(dir), INK)
+			continue
 		k.pale.tube([end - side * 0.12 * size, end + along * 0.04 * s, end + side * 0.12 * size], [0.1 * size, 0.12 * size, 0.1 * size], BONE, 6)
 
 
@@ -422,3 +512,37 @@ static func flame(k: Knife, at: Vector3, size: float, wind: Vector3, flick: floa
 ## Where the page sees him from, for a drawing cut for the quarter `q` (AIMED).
 static func _eye(q: int) -> Vector3:
 	return EYE.rotated(Vector3.UP, -PI * 0.5 * q)
+
+
+## A point (or a way) on or over the street before him, as the page sees it from the
+## quarter `q`: he is drawn leaned back to the page (figure.gd LEAN), so what lies on the
+## street ahead is set lower for a page before him and higher for one behind him.
+static func _ground(g: Vector3, q: int) -> Vector3:
+	var turn := PI * 0.5 * q
+	return (Basis(Vector3.RIGHT, 0.46) * g.rotated(Vector3.UP, turn)).rotated(Vector3.UP, -turn)
+
+
+## "The Thighbone": where it broke on the street (`at`, on the street before him, `big` so
+## much): the street starred round it, splinters of the bone flung up and out, coals in
+## black and in the enemy's ink scattered, and his black fire thrown up off it. Set down
+## for the quarter the page sees him from (_ground).
+static func _smash(k: Knife, at: Vector3, big: float, q: int) -> void:
+	var foot := Vector3(at.x, 0.04, at.z)
+	var eye := _eye(q)
+	for c: Array in [[0.3, 1.5, 0.17], [1.15, 0.95, 0.12], [2.0, 1.7, 0.19], [2.85, 0.9, 0.12], [3.7, 1.4, 0.16], [4.6, 1.05, 0.13], [5.45, 1.6, 0.18]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var across := Vector3(-dir.z, 0.0, dir.x) * float(c[2]) * big
+		var root := foot + dir * 0.3 * big
+		k.dark.tri(_ground(root - across, q), _ground(root + across, q), _ground(foot + dir * float(c[1]) * big, q), INK, _ground(foot + Vector3.DOWN, q))
+	for c: Array in [[0.6, 0.9, 1.2, 0.075], [1.9, 1.2, 0.8, 0.06], [2.6, 0.6, 1.5, 0.085], [3.9, 1.1, 1.0, 0.065], [5.1, 0.8, 1.3, 0.07]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var from := foot + dir * 0.3 * big + Vector3.UP * 0.2
+		var to := from + (dir * float(c[1]) + Vector3.UP * float(c[2])) * 0.75 * big
+		k.pale.tube([_ground(from, q), _ground(from.lerp(to, 0.5), q), _ground(to, q)], [float(c[3]) * big, float(c[3]) * 0.8 * big, 0.004], BONE, 4)
+	for c: Array in [[0.95, 1.35, 0.11], [2.3, 1.65, 0.09], [3.3, 1.15, 0.12], [4.35, 1.8, 0.08], [5.8, 1.25, 0.1]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		k.dark.gem(_ground(foot + dir * float(c[1]) * big + Vector3.UP * 0.1, q), eye, float(c[2]) * big, INK)
+	for c: Array in [[0.4, 0.8, 0.08], [1.6, 1.9, 0.07], [3.0, 0.75, 0.09], [4.9, 1.5, 0.07]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		k.marks.gem(_ground(foot + dir * float(c[1]) * big + Vector3.UP * 0.12, q), eye, float(c[2]) * big, TRIM)
+	flame(k, _ground(foot, q), 0.75 * big, Vector3.ZERO, big, eye)
