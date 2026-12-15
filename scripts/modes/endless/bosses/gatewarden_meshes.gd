@@ -4,6 +4,10 @@ extends RefCounted
 ## and two slots cut in it to see by, the gate's keys at his hip and a lantern in
 ## his other hand; the halberd taller than he is. The lantern lights him from
 ## below on his left, so the light is cut up his folds from the hem.
+## Every blow is as long as its mark (docs/work/gods/anim/gatewarden.md): the
+## halberd grows through the hold and its head lies at the mark's end on the
+## drawing it lands. His fire is his own, never red: black tongues, the enemy's
+## ink up their middles, a bone heart.
 ## Right is -X. Vectors are metres from his feet, +Z ahead.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
@@ -17,19 +21,36 @@ const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.135
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"lift": false, "hold": false, "chop": true, "gather": false, "swept": true, "draw": false, "lunge": true, "smash": true,
-	"smite": true, "tug": true, "sweeping": true, "lunge2": true, "plunged": true}
-const SHOWN := ["walk0", "cock", "smite", "chop", "spent2", "crouch", "drop", "plunged"]
+const AIMED := {"cock": false, "lift": false, "hold": false, "hold1": false, "hold2": false, "feint": true, "over0": false, "over1": false, "smite": true, "bury": true, "chop": true, "tug": true, "tug2": true, "wind": true, "gather": true, "gather2": true, "gather3": true, "swept": true, "swept2": true, "draw": false, "coil": false, "coil2": false, "coil3": false, "lunge": true, "lunge2": true, "recoil": false, "hoist2": false, "hoist3": false, "spring": true, "fly": true, "fly2": true, "smash": true, "smash2": true, "plunged": true, "plunged2": true, "plunged3": true}
+## His actions drawn from their own start (figure.gd), so that every blow opens on
+## its gather and lands on the tick it lands.
+const BLOWS := ["entrance", "chop", "delayed", "stuck", "sweep", "swept", "thrust", "lunged", "lantern", "dash", "smashed", "roar", "spent", "crouch", "leap", "drop", "landed", "death", "hook", "hooked", "knock", "knock_rest"]
+## Bitten in the stones he still heaves at it: no flinch.
+const BRACED := ["stuck"]
+const SHOWN := ["walk0", "hold2", "smite", "swept", "lunge", "fly", "smash", "plunged"]
 ## How far up the haft from his right hand the halberd's head sits.
 const HEAD := 2.35
-## His drop: how high he is first seen, and from how far through it.
-const DROP_HIGH := 10.0
-const DROP_SEEN := 0.68
+## His drop: how high he is first seen, and from how far through it (seen as the
+## ring stops following the Lead Rat, gatewarden.gd DROP_TRACK).
+const DROP_HIGH := 14.0
+const DROP_SEEN := 0.5
+## The Knock's three blows (gatewarden.md, a new attack), seconds into it; until it is
+## built and cut, drawn on his roar and his plant.
+const KNOCKS := [0.95, 1.55, 2.15]
+## A landing's jolt through him: the squash of the drawing a blow lands on.
+const JOLT := Vector3(1.1, 0.9, 1.1)
+## His fire's tongues: across, how tall, how wide, how they bow (field_burner_meshes.gd `flame`).
+const TONGUES := [[0.0, 1.45, 0.24, 0.3], [-0.34, 1.0, 0.17, -0.6], [0.32, 1.15, 0.19, 0.9], [-0.12, 0.6, 0.14, 2.0], [0.42, 0.7, 0.12, 1.4]]
+## A held drawing's shake, every other drawing.
+const SHAKE := Vector3(1.025, 0.975, 1.025)
 
 ## bend: loin, chest, shoulders, neck, in degrees ahead. grip: his right hand on
 ## the haft; axis: up the haft; edge: where the blade looks; off: how far up the
 ## haft the left hand holds (none: `left` is where that hand is). lamp: "hand"
-## (the left hand carries it) or "belt".
+## (the left hand carries it), "belt" or "ground" (dropped at `lamp_at`, lying over
+## by `lie`). blow: the halberd's iron grown by; long: its haft drawn out by.
+## fire: the lantern's flame (1 fills the cage); spill: its oil burning on the stones.
+## streak: the print the blow leaves ("chop", "sweep").
 const POSES := {
 	"walk0": {"bend": [12, 22, 34, 52], "twist": -8, "step": 0.55, "grip": Vector3(-1.55, 2.35, 0.55), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.1, "lamp": "hand", "left": Vector3(1.55, 1.30, 0.95), "open": 0.1},
 	"walk1": {"bend": [10, 20, 32, 50], "twist": -3, "step": 0.1, "bob": 0.14, "grip": Vector3(-1.55, 2.5, 0.5), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.60, 1.40, 0.45), "open": 0.1},
@@ -39,117 +60,294 @@ const POSES := {
 	"guard": {"bend": [8, 18, 30, 50], "twist": -22, "step": 0.5, "wide": 0.25, "sink": 0.12, "grip": Vector3(-1.30, 1.95, 0.0), "axis": Vector3(0.22, 0.40, 0.89), "edge": Vector3(0, 1, 0), "off": 0.95, "butt": 0.9},
 	# He breathes in his guard: the shoulders up, the point dips and comes back.
 	"guard2": {"bend": [10, 21, 34, 54], "twist": -20, "step": 0.5, "wide": 0.25, "sink": 0.19, "grip": Vector3(-1.30, 1.86, 0.05), "axis": Vector3(0.22, 0.30, 0.93), "edge": Vector3(0, 1, 0), "off": 0.95, "butt": 0.9},
-	# The chop: up over his back, then down through whatever is under the mark.
-	# He dips before he lifts: the knees go and the haft comes back over his shoulder.
+	# The chop: down on his knees first, then up over his back, held there while the
+	# iron grows to the length of its mark.
 	"cock": {"bend": [4, 12, 26, 48], "twist": -18, "step": -0.15, "wide": 0.28, "sink": 0.34, "grip": Vector3(-1.05, 2.75, -0.10), "axis": Vector3(0.16, 0.72, -0.68), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7},
-	"lift": {"bend": [-10, -4, 10, 34], "twist": -14, "step": -0.45, "wide": 0.2, "grip": Vector3(-0.80, 4.05, -0.45), "axis": Vector3(0.12, 0.42, -0.90), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7},
-	"hold": {"bend": [-18, -12, 4, 26], "twist": -20, "step": -0.6, "wide": 0.2, "grip": Vector3(-0.70, 4.35, -0.65), "axis": Vector3(0.10, 0.62, -0.78), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7},
-	# The blow, on one drawing: the haft level ahead of him and still coming.
-	"smite": {"bend": [16, 30, 46, 64], "twist": 4, "step": 0.75, "sink": 0.36, "fore": 0.05, "wide": 0.5, "grip": Vector3(-0.62, 2.30, 1.35), "axis": Vector3(0.04, 0.10, 1.0), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8},
-	"chop": {"bend": [22, 38, 54, 72], "twist": 8, "step": 0.85, "sink": 0.5, "fore": 0.1, "wide": 0.6, "grip": Vector3(-0.55, 1.55, 1.55), "axis": Vector3(0.04, -0.36, 0.93), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true},
-	# He pulls it out of the ground, leaning back on it, and comes up into his guard.
-	"tug": {"bend": [6, 16, 32, 56], "twist": 2, "step": 0.7, "sink": 0.32, "wide": 0.5, "grip": Vector3(-0.72, 1.90, 1.05), "axis": Vector3(0.04, -0.22, 0.97), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true},
-	"free": {"bend": [8, 18, 30, 50], "twist": -12, "step": 0.5, "sink": 0.18, "wide": 0.3, "grip": Vector3(-1.15, 2.15, 0.45), "axis": Vector3(0.16, 0.45, 0.88), "edge": Vector3(0, 1, 0), "off": 0.95, "butt": 0.9},
-	# The sweep: round to his right, low, then through to his left.
-	"wind": {"bend": [8, 20, 32, 50], "twist": -34, "step": -0.15, "sink": 0.2, "wide": 0.3, "grip": Vector3(-1.70, 2.05, -0.15), "axis": Vector3(-0.80, 0.42, 0.42), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8},
-	"gather": {"bend": [10, 22, 34, 50], "twist": -50, "step": -0.5, "sink": 0.25, "wide": 0.35, "grip": Vector3(-1.90, 1.90, -0.50), "axis": Vector3(-0.62, 0.10, -0.78), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8},
-	"sweeping": {"bend": [14, 26, 38, 52], "twist": 10, "step": 0.7, "sink": 0.38, "wide": 0.45, "grip": Vector3(-0.30, 1.65, 1.30), "axis": Vector3(0.10, -0.06, 1.0), "edge": Vector3(0.9, 0, 0.1), "off": -0.8, "butt": 0.8},
-	"swept": {"bend": [14, 26, 38, 52], "twist": 55, "step": 0.8, "sink": 0.35, "wide": 0.45, "grip": Vector3(1.25, 1.75, 1.35), "axis": Vector3(0.88, -0.12, 0.45), "edge": Vector3(0.4, 0, -0.9), "off": -0.8, "butt": 0.8},
-	"unwind": {"bend": [10, 20, 32, 50], "twist": 26, "step": 0.55, "sink": 0.22, "wide": 0.35, "grip": Vector3(0.35, 2.00, 0.90), "axis": Vector3(0.62, 0.30, 0.72), "edge": Vector3(0.4, 0, -0.9), "off": -0.8, "butt": 0.8},
+	"lift": {"bend": [-10, -4, 10, 34], "twist": -14, "step": -0.45, "wide": 0.2, "grip": Vector3(-0.80, 4.05, -0.45), "axis": Vector3(0.12, 0.42, -0.90), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.1, "long": 1.08},
+	"hold": {"bend": [-18, -12, 4, 26], "twist": -20, "step": -0.6, "wide": 0.2, "grip": Vector3(-0.70, 4.35, -0.65), "axis": Vector3(0.10, 0.62, -0.78), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.25, "long": 1.18},
+	"hold1": {"bend": [-24, -17, 0, 22], "twist": -24, "step": -0.65, "wide": 0.22, "sink": 0.04, "grip": Vector3(-0.64, 4.45, -0.82), "axis": Vector3(0.08, 0.52, -0.85), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.4, "long": 1.3},
+	"hold2": {"bend": [-27, -20, -3, 19], "twist": -27, "step": -0.68, "wide": 0.24, "sink": 0.08, "grip": Vector3(-0.60, 4.38, -0.95), "axis": Vector3(0.07, 0.46, -0.88), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.55, "long": 1.4},
+	# The delayed chop's feint: thrown forward as if it fell, and it does not.
+	"feint": {"bend": [12, 24, 38, 58], "twist": -8, "step": 0.55, "sink": 0.34, "fore": 0.12, "wide": 0.4, "grip": Vector3(-0.72, 3.80, 0.45), "axis": Vector3(0.08, 0.88, 0.47), "edge": Vector3(0, 0, 1), "off": -0.75, "butt": 0.7, "blow": 1.35, "long": 1.28},
+	# Then back past where any chop goes, the iron laid out behind his hat like a
+	# maul, his whole back bent after it, shaking.
+	"over0": {"bend": [-30, -26, -8, 16], "twist": -30, "step": -0.78, "wide": 0.3, "sink": 0.12, "fore": -0.15, "grip": Vector3(-0.56, 4.30, -1.20), "axis": Vector3(0.06, 0.16, -0.98), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.62, "long": 1.48},
+	"over1": {"bend": [-33, -28, -10, 13], "twist": -33, "step": -0.8, "wide": 0.32, "sink": 0.16, "fore": -0.18, "grip": Vector3(-0.52, 4.18, -1.32), "axis": Vector3(0.05, 0.08, -0.99), "edge": Vector3(0, 1, 0), "off": -0.75, "butt": 0.7, "blow": 1.78, "long": 1.56},
+	# The blow, on one drawing: already in the stones at the end of its mark, his
+	# whole weight over it, the print of its fall over his head.
+	"smite": {"bend": [28, 46, 62, 82], "twist": 10, "step": 0.95, "sink": 0.6, "fore": 0.2, "wide": 0.62, "grip": Vector3(-0.50, 1.50, 1.78), "axis": Vector3(0.03, -0.13, 0.99), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true, "blow": 1.7, "long": 1.75, "streak": "chop"},
+	"bury": {"bend": [34, 54, 70, 90], "twist": 12, "step": 1.0, "sink": 0.72, "fore": 0.3, "wide": 0.66, "grip": Vector3(-0.48, 1.36, 1.88), "axis": Vector3(0.03, -0.11, 0.99), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true, "blow": 1.62, "long": 1.72},
+	"chop": {"bend": [22, 38, 54, 72], "twist": 8, "step": 0.85, "sink": 0.5, "fore": 0.1, "wide": 0.6, "grip": Vector3(-0.55, 1.62, 1.55), "axis": Vector3(0.03, -0.16, 0.99), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true, "blow": 1.5, "long": 1.85},
+	# He hauls it out of the stones leaning back on it; the iron stays where it bit.
+	"tug": {"bend": [-8, 2, 22, 50], "twist": 2, "step": 0.75, "sink": 0.36, "fore": -0.35, "wide": 0.55, "grip": Vector3(-0.70, 1.85, 1.25), "axis": Vector3(0.03, -0.20, 0.98), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true, "blow": 1.4, "long": 2.0},
+	"tug2": {"bend": [-18, -8, 12, 44], "twist": -2, "step": 0.8, "sink": 0.44, "fore": -0.5, "wide": 0.62, "grip": Vector3(-0.70, 1.92, 1.02), "axis": Vector3(0.03, -0.21, 0.98), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true, "blow": 1.36, "long": 2.1},
+	"free": {"bend": [8, 18, 30, 50], "twist": -12, "step": 0.5, "sink": 0.18, "wide": 0.3, "grip": Vector3(-1.15, 2.15, 0.45), "axis": Vector3(0.16, 0.45, 0.88), "edge": Vector3(0, 1, 0), "off": 0.95, "butt": 0.9, "blow": 1.12, "long": 1.1},
+	# The sweep: round to his right, low and far out, then through to his left.
+	"wind": {"bend": [8, 20, 32, 50], "twist": -34, "step": -0.15, "sink": 0.2, "wide": 0.3, "grip": Vector3(-1.70, 2.05, -0.15), "axis": Vector3(-0.80, 0.42, 0.42), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8, "blow": 1.1, "long": 1.05},
+	"gather": {"bend": [10, 22, 34, 50], "twist": -50, "step": -0.5, "sink": 0.25, "wide": 0.35, "grip": Vector3(-1.90, 1.90, -0.50), "axis": Vector3(-0.62, 0.10, -0.78), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8, "blow": 1.25, "long": 1.2},
+	"gather2": {"bend": [14, 26, 38, 54], "twist": -62, "step": -0.62, "sink": 0.38, "wide": 0.45, "grip": Vector3(-2.0, 1.55, -0.72), "axis": Vector3(-0.56, -0.04, -0.83), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8, "blow": 1.42, "long": 1.35},
+	"gather3": {"bend": [16, 28, 40, 56], "twist": -66, "step": -0.64, "sink": 0.42, "wide": 0.47, "grip": Vector3(-2.02, 1.50, -0.80), "axis": Vector3(-0.52, -0.05, -0.85), "edge": Vector3(-0.6, 0, 0.8), "off": -0.8, "butt": 0.8, "blow": 1.48, "long": 1.38},
+	# The blow, on one drawing: past the arc's far end, the groove it cut behind it.
+	"swept": {"bend": [16, 30, 42, 56], "twist": 62, "step": 0.85, "sink": 0.42, "fore": 0.1, "wide": 0.5, "grip": Vector3(1.35, 1.62, 0.95), "axis": Vector3(0.99, -0.12, 0.04), "edge": Vector3(0.4, 0, -0.9), "off": -0.8, "butt": 0.8, "blow": 1.55, "long": 1.35, "streak": "sweep"},
+	"swept2": {"bend": [18, 32, 44, 58], "twist": 72, "step": 0.9, "sink": 0.45, "fore": 0.05, "wide": 0.52, "grip": Vector3(1.3, 1.62, 0.55), "axis": Vector3(0.95, -0.12, -0.28), "edge": Vector3(0.2, 0, -1.0), "off": -0.8, "butt": 0.8, "blow": 1.42, "long": 1.3},
+	"unwind": {"bend": [10, 20, 32, 50], "twist": 26, "step": 0.55, "sink": 0.22, "wide": 0.35, "grip": Vector3(0.35, 2.00, 0.90), "axis": Vector3(0.62, 0.30, 0.72), "edge": Vector3(0.4, 0, -0.9), "off": -0.8, "butt": 0.8, "blow": 1.15, "long": 1.1},
 	# Spent: he leans on it, both hands up the haft and his hat over them.
 	"spent0": {"bend": [18, 34, 52, 88], "twist": -6, "step": 0.35, "sink": 0.2, "wide": 0.3, "grip": Vector3(-0.35, 2.75, 1.45), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.32, "butt": 2.75},
 	"spent1": {"bend": [22, 40, 58, 98], "twist": -8, "step": 0.35, "sink": 0.27, "wide": 0.3, "grip": Vector3(-0.35, 2.60, 1.45), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.32, "butt": 2.6},
 	# The breath in: shoulders and hat heave up off his hands.
 	"spent2": {"bend": [14, 28, 44, 76], "twist": -4, "step": 0.35, "sink": 0.12, "wide": 0.3, "grip": Vector3(-0.35, 2.85, 1.40), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.34, "butt": 2.85},
-	# The thrust: drawn back level at the hip, then the spike as far as he can lean.
-	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.20, 2.0, -1.20), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8},
-	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.25, 1.95, -1.55), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8},
-	"lunge": {"bend": [18, 30, 40, 54], "twist": 12, "step": 1.15, "sink": 0.55, "fore": 0.4, "wide": 0.5, "grip": Vector3(-0.55, 1.95, 1.6), "axis": Vector3(0.04, -0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8},
+	# The thrust: drawn back level at the hip, further and further, then the spike
+	# out to the end of its mark, nine metres, as far as he can lean and further.
+	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.20, 2.0, -1.20), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.1, "long": 1.1},
+	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.25, 1.95, -1.55), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.22, "long": 1.2},
+	"coil2": {"bend": [2, 10, 22, 40], "twist": -52, "step": -0.82, "sink": 0.44, "wide": 0.46, "grip": Vector3(-1.28, 1.92, -1.85), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.36, "long": 1.32},
+	"coil3": {"bend": [1, 8, 20, 38], "twist": -55, "step": -0.84, "sink": 0.47, "wide": 0.48, "grip": Vector3(-1.30, 1.88, -1.95), "axis": Vector3(0.08, 0.03, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.4, "long": 1.36},
+	"lunge": {"bend": [20, 32, 42, 56], "twist": 14, "step": 1.2, "sink": 0.6, "fore": 0.45, "wide": 0.52, "grip": Vector3(-0.55, 1.95, 1.65), "axis": Vector3(0.04, -0.05, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.5, "long": 2.0},
 	# Past where it struck, all his weight on his front foot; then he draws it back.
-	"lunge2": {"bend": [24, 36, 46, 58], "twist": 16, "step": 1.25, "sink": 0.66, "fore": 0.55, "wide": 0.55, "grip": Vector3(-0.50, 1.85, 1.90), "axis": Vector3(0.04, -0.06, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8},
-	"recoil": {"bend": [10, 20, 30, 48], "twist": -12, "step": 0.6, "sink": 0.3, "wide": 0.4, "grip": Vector3(-0.95, 2.0, 0.45), "axis": Vector3(0.10, 0.12, 1), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.8},
-	# The lantern: held up to look, run with, broken on the ground.
-	"hoist": {"bend": [-6, 0, 12, 30], "twist": 10, "step": 0.2, "grip": Vector3(-1.55, 2.5, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.35, 4.45, 1.0), "open": 0.1},
-	# He draws it back to run: the lantern swung behind him.
-	"hoist2": {"bend": [4, 10, 20, 40], "twist": -16, "step": -0.4, "sink": 0.25, "grip": Vector3(-1.55, 2.4, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.15, "lamp": "hand", "left": Vector3(1.75, 3.55, -0.95), "open": 0.1},
-	"dash": {"bend": [22, 34, 44, 58], "twist": 24, "step": 1.0, "sink": 0.25, "fore": 0.3, "grip": Vector3(-1.60, 2.05, -0.30), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.60, 2.95, -1.15), "open": 0.1},
-	"smash": {"bend": [30, 48, 62, 84], "twist": -10, "step": 0.9, "sink": 0.7, "wide": 0.6, "grip": Vector3(-1.70, 2.05, 0.20), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.95, "lamp": "hand", "left": Vector3(0.70, 0.95, 2.40), "open": 0.1},
-	"rise1": {"bend": [16, 30, 44, 64], "twist": -6, "step": 0.6, "sink": 0.38, "wide": 0.45, "grip": Vector3(-1.65, 2.15, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.25, 1.55, 1.30), "open": 0.1},
-	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(1.50, 4.30, 0.70), "open": 0.1},
-	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(1.55, 4.55, 0.55), "open": 0.1},
+	"lunge2": {"bend": [26, 38, 48, 60], "twist": 18, "step": 1.3, "sink": 0.7, "fore": 0.6, "wide": 0.56, "grip": Vector3(-0.50, 1.85, 1.95), "axis": Vector3(0.04, -0.07, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.45, "long": 2.05},
+	"recoil": {"bend": [10, 20, 30, 48], "twist": -12, "step": 0.6, "sink": 0.3, "wide": 0.4, "grip": Vector3(-0.95, 2.0, 0.45), "axis": Vector3(0.10, 0.12, 1), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.8, "blow": 1.2, "long": 1.4},
+	"recoil2": {"bend": [8, 18, 30, 50], "twist": -14, "step": 0.55, "sink": 0.22, "wide": 0.35, "grip": Vector3(-1.10, 2.0, 0.25), "axis": Vector3(0.16, 0.30, 0.94), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.85, "blow": 1.05, "long": 1.1},
+	# The lantern: held up to see you by, the fire climbing out of its cage; swung
+	# back; leapt with over his hat; broken on the stones where you stood.
+	"hoist": {"bend": [-6, 0, 12, 30], "twist": 10, "step": 0.2, "grip": Vector3(-1.55, 2.5, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.95, 5.75, 1.05), "open": 0.1, "fire": 1.4},
+	"hoist1": {"bend": [-10, -5, 8, 26], "twist": 14, "step": 0.25, "grip": Vector3(-1.55, 2.55, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.3, "lamp": "hand", "left": Vector3(1.85, 6.25, 1.25), "open": 0.1, "fire": 1.9},
+	"hoist2": {"bend": [4, 10, 20, 40], "twist": -16, "step": -0.4, "sink": 0.25, "grip": Vector3(-1.55, 2.4, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.15, "lamp": "hand", "left": Vector3(2.35, 4.6, -0.75), "open": 0.1, "fire": 2.3},
+	"hoist3": {"bend": [8, 14, 24, 42], "twist": -22, "step": -0.55, "sink": 0.38, "wide": 0.3, "grip": Vector3(-1.55, 2.25, 0.6), "axis": Vector3(-0.08, 1, 0.18), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(2.45, 4.35, -1.15), "open": 0.1, "fire": 2.6},
+	# The dash is a leap: off his front foot, up with the lantern over his hat, down on it.
+	"spring": {"bend": [26, 38, 48, 62], "twist": -12, "step": 0.95, "sink": 0.5, "fore": 0.35, "wide": 0.35, "grip": Vector3(-1.6, 1.85, -0.4), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.75, 2.3, -1.7), "open": 0.1, "fire": 2.0},
+	"fly": {"bend": [-8, -2, 12, 34], "twist": 8, "step": 0.7, "air": 1.0, "wide": 0.35, "grip": Vector3(-1.55, 2.6, -0.5), "axis": Vector3(-0.12, 0.40, -0.9), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(0.85, 6.9, 0.35), "open": 0.1, "fire": 2.6},
+	"fly2": {"bend": [16, 30, 44, 62], "twist": -6, "step": 0.8, "air": 1.0, "wide": 0.4, "grip": Vector3(-1.6, 2.4, -0.3), "axis": Vector3(-0.15, 0.35, -0.92), "edge": Vector3(0, 1, 0), "butt": 0.7, "lamp": "hand", "left": Vector3(1.2, 5.0, 2.3), "open": 0.1, "fire": 2.7},
+	"smash": {"bend": [30, 48, 62, 84], "twist": -10, "step": 0.9, "sink": 0.7, "wide": 0.6, "grip": Vector3(-1.70, 2.05, 0.20), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.95, "lamp": "hand", "left": Vector3(0.70, 1.45, 2.40), "open": 0.1, "fire": 1.9, "spill": 2.6},
+	"smash2": {"bend": [36, 54, 68, 90], "twist": -12, "step": 0.95, "sink": 0.82, "wide": 0.65, "grip": Vector3(-1.72, 1.95, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.85, "lamp": "hand", "left": Vector3(0.65, 1.42, 2.55), "open": 0.1, "fire": 1.5, "spill": 2.2},
+	"rise1": {"bend": [16, 30, 44, 64], "twist": -6, "step": 0.6, "sink": 0.38, "wide": 0.45, "grip": Vector3(-1.65, 2.15, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.25, 1.55, 1.30), "open": 0.1, "fire": 1.2},
+	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.1, 6.0, 0.8), "open": 0.1, "fire": 2.0},
+	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.2, 6.4, 0.6), "open": 0.1, "fire": 2.4},
+	# Who goes there: the butt of it rammed down on the stones, the lantern still up.
+	"plant": {"bend": [-4, 4, 18, 40], "twist": -4, "step": 0.3, "wide": 0.35, "sink": 0.18, "grip": Vector3(-1.6, 3.05, 0.6), "axis": Vector3(-0.05, 1, 0.08), "edge": Vector3(-1, 0, 0), "butt": 2.85, "lamp": "hand", "left": Vector3(1.85, 5.3, 1.2), "open": 0.1, "fire": 1.5},
 	"flinch": {"bend": [-14, -18, -6, 16], "twist": 22, "step": -0.55, "fore": -0.2, "grip": Vector3(-1.70, 2.2, 0.3), "axis": Vector3(-0.4, 0.6, -0.7), "edge": Vector3(0, 1, 0), "butt": 0.8, "left": Vector3(1.90, 2.8, -0.2), "open": 0.3},
-	# He goes up off the yard and over the wall: down on his heels, then gone.
+	# He goes up off the yard and over the wall: down on his heels, deeper, then gone.
 	"crouch": {"bend": [22, 38, 54, 72], "twist": -10, "step": 0.25, "sink": 0.74, "wide": 0.62, "grip": Vector3(-1.65, 1.55, 0.35), "axis": Vector3(-0.12, 1, 0.2), "edge": Vector3(-1, 0, 0), "butt": 1.25, "lamp": "hand", "left": Vector3(1.65, 0.95, -0.65), "open": 0.1},
+	"crouch2": {"bend": [28, 46, 62, 82], "twist": -12, "step": 0.25, "sink": 0.95, "wide": 0.72, "grip": Vector3(-1.7, 1.30, 0.4), "axis": Vector3(-0.14, 1, 0.22), "edge": Vector3(-1, 0, 0), "butt": 1.0, "lamp": "hand", "left": Vector3(1.7, 0.75, -0.7), "open": 0.1},
 	"leap": {"bend": [-14, -10, 2, 28], "twist": -6, "step": 0.6, "air": 1.0, "wide": 0.4, "grip": Vector3(-1.55, 3.05, 0.2), "axis": Vector3(-0.10, 1, 0.1), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.55, 1.75, -0.45), "open": 0.1},
-	# And comes down on you out of the dark, the spike first.
+	"leap2": {"bend": [6, 14, 26, 46], "twist": -4, "step": 0.5, "air": 1.0, "wide": 0.45, "grip": Vector3(-1.45, 3.6, 0.3), "axis": Vector3(-0.05, 1, 0.05), "edge": Vector3(-1, 0, 0), "butt": 2.2, "lamp": "hand", "left": Vector3(1.5, 2.6, 0.3), "open": 0.1},
+	# And comes down on you out of the dark: hung at the top of it, then the spike first.
+	"drop_hang": {"bend": [-6, 2, 16, 40], "twist": 0, "step": 0.4, "air": 1.0, "wide": 0.45, "grip": Vector3(-0.45, 4.9, -0.1), "axis": Vector3(0.02, -1, 0.10), "edge": Vector3(0, 0, 1), "off": -0.9, "butt": 0.7},
 	"drop": {"bend": [12, 24, 40, 66], "twist": 0, "step": 0.3, "air": 1.0, "wide": 0.3, "grip": Vector3(-0.50, 2.55, 0.75), "axis": Vector3(0.02, -1, 0.18), "edge": Vector3(0, 0, 1), "off": -0.9, "butt": 0.7},
 	"plunged": {"kneel": true, "bend": [26, 42, 58, 80], "twist": 6, "step": 0.4, "wide": 0.4, "grip": Vector3(-0.55, 1.45, 1.25), "axis": Vector3(0.03, -0.55, 0.84), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true},
+	"plunged2": {"kneel": true, "bend": [34, 52, 68, 92], "twist": 8, "step": 0.4, "sink": 0.1, "wide": 0.45, "grip": Vector3(-0.52, 1.30, 1.35), "axis": Vector3(0.03, -0.55, 0.84), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true},
+	# Knelt over it, breathing: the hat heaves off his hands.
+	"plunged3": {"kneel": true, "bend": [20, 36, 50, 72], "twist": 4, "step": 0.4, "wide": 0.4, "grip": Vector3(-0.57, 1.55, 1.2), "axis": Vector3(0.03, -0.58, 0.82), "edge": Vector3(0, -1, 0), "off": -0.85, "butt": 0.8, "lodged": true},
 	"rise0": {"bend": [20, 34, 48, 66], "twist": -8, "step": 0.45, "sink": 0.55, "wide": 0.55, "grip": Vector3(-1.25, 1.75, 0.6), "axis": Vector3(-0.05, 1, 0.25), "edge": Vector3(-1, 0, 0), "butt": 1.4},
-	# He goes down; the halberd stands a moment longer.
-	"fall0": {"bend": [-24, -28, -14, 6], "twist": 16, "step": -0.4, "fore": -0.2, "right": Vector3(-2.0, 3.3, -0.4), "left": Vector3(2.0, 3.4, -0.3), "open": 0.2, "stood": true},
-	"fall1": {"blind": true, "bend": [-6, -8, 22, 60], "kneel": true, "twist": 8, "right": Vector3(-1.9, 1.3, 0.2), "left": Vector3(1.9, 1.1, 0.3), "open": 0.3, "stood": true},
-	"fall2": {"blind": true, "bend": [60, 80, 88, 96], "kneel": true, "twist": -8, "sink": 0.3, "right": Vector3(-1.9, 0.35, 2.3), "left": Vector3(1.6, 0.35, 2.5), "open": 0.1, "stood": true, "tip": 0.32},
-	"fall3": {"blind": true, "bend": [80, 90, 94, 96], "kneel": true, "twist": -12, "sink": 0.55, "right": Vector3(-1.9, 0.22, 2.6), "left": Vector3(1.6, 0.22, 2.7), "open": 0.0, "stood": true, "tip": 1.46},
+	# He goes down; the halberd stands a moment longer, and his lantern goes out last.
+	"fall0": {"bend": [-24, -28, -14, 6], "twist": 16, "step": -0.4, "fore": -0.2, "right": Vector3(-2.0, 3.3, -0.4), "left": Vector3(2.0, 3.4, -0.3), "open": 0.2, "stood": true, "lamp": "ground", "lamp_at": Vector3(2.3, 0.0, -0.1), "fire": 1.1},
+	"fall1": {"blind": true, "bend": [-6, -8, 22, 60], "kneel": true, "twist": 8, "right": Vector3(-1.9, 1.3, 0.2), "left": Vector3(1.9, 1.1, 0.3), "open": 0.3, "stood": true, "lamp": "ground", "lamp_at": Vector3(2.3, 0.0, -0.1), "fire": 0.9},
+	"fall2": {"blind": true, "bend": [60, 80, 88, 96], "kneel": true, "twist": -8, "sink": 0.3, "right": Vector3(-1.9, 0.35, 2.3), "left": Vector3(1.6, 0.35, 2.5), "open": 0.1, "stood": true, "tip": 0.32, "lamp": "ground", "lamp_at": Vector3(2.4, 0.0, -0.2), "lie": 0.8, "fire": 0.5},
+	"fall3": {"blind": true, "bend": [80, 90, 94, 96], "kneel": true, "twist": -12, "sink": 0.55, "right": Vector3(-1.9, 0.22, 2.6), "left": Vector3(1.6, 0.22, 2.7), "open": 0.0, "stood": true, "tip": 1.46, "lamp": "ground", "lamp_at": Vector3(2.5, 0.0, -0.3), "lie": 1.45, "fire": 0.0},
 }
 
 
-## Which drawing, how far off the ground, how much of his heading he keeps.
+## Which drawing, how far off the ground, how much of his heading he keeps, and
+## (as figure.gd reads them) a lean, a turn and a squash. His blows are counted
+## from their own start (BLOWS): `f` is the drawing of the action.
 static func drawing(action: String, t: float, since: float, clock: float, stride: float) -> Array:
 	var beat := floori(clock * 12.0)
+	var f := maxi(0, floori(since * 12.0))
+	var shake := SHAKE if f % 2 else Vector3.ONE
 	match action:
 		"walk", "walk_in":
 			if stride > 0.12:
-				return ["walk%d" % posmod(beat / 3, 4), 0.0, 1.0]
+				var n := posmod(beat / 3, 4)
+				# His heel comes down on walk0 and walk2, and the butt of the halberd with it.
+				return ["walk%d" % n, 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.97, 1.03) if n % 2 == 0 and posmod(beat, 3) == 0 else Vector3.ONE]
 			return ["guard2" if posmod(beat, 14) >= 9 else "guard", 0.0, 1.0]
 		"entrance":
-			return ["hoist" if t < 0.55 else "guard", 0.0, 0.6 if t < 0.55 else 1.0]
+			# Who goes there: the lantern held up and swung to see you by, then the
+			# butt rammed down on the stones, and his guard.
+			if f < 2:
+				return ["walk1", 0.0, 1.0]
+			if f < 14:
+				return ["hoist" if (f / 3) % 2 == 0 else "hoist1", 0.0, 0.6]
+			if f < 18:
+				return ["plant", 0.0, 0.8, 0.0, 0.0, JOLT if f == 14 else Vector3.ONE]
+			return ["guard2" if posmod(beat, 14) >= 9 else "guard", 0.0, 1.0]
 		"chop":
-			# Gather, dip, up, and held at the top until it falls.
-			return ["guard" if since < 0.09 else "cock" if since < 0.25 else "lift" if t < 0.62 else "hold", 0.0, 1.0]
+			# Down on his knees (the gather), up over his back, and held there growing.
+			if f < 2:
+				return ["cock", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			if f < 4:
+				return ["lift", 0.0, 1.0]
+			if f < 7:
+				return ["hold", 0.0, 1.0]
+			if f < 10:
+				return ["hold1", 0.0, 1.0]
+			return ["hold2", 0.0, 1.0, 0.0, 0.0, shake]
 		"delayed":
-			# Held up there, shaking, longer than you can wait.
-			if since < 0.25:
-				return ["guard" if since < 0.09 else "cock", 0.0, 1.0]
-			return ["lift" if t < 0.3 else ("hold" if beat % 3 else "lift"), 0.0, 1.0]
+			# The chop's silhouette until the chop would fall; there he throws himself
+			# forward as if it fell (the feint), and it does not: back past any chop,
+			# the iron laid out behind his hat, held shaking until it falls.
+			if f < 2:
+				return ["cock", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			if f < 4:
+				return ["lift", 0.0, 1.0]
+			if f < 7:
+				return ["hold", 0.0, 1.0]
+			if f < 10:
+				return ["hold1", 0.0, 1.0]
+			if f < 12:
+				return ["hold2", 0.0, 1.0, 0.0, 0.0, shake]
+			if f < 14:
+				return ["feint", 0.0, 1.0, -0.1, 0.0, Vector3(1.05, 0.94, 1.05) if f == 12 else Vector3.ONE]
+			if f < 16:
+				return ["hold1", 0.0, 1.0]
+			if f < 18:
+				return ["over0", 0.0, 1.0]
+			return ["over1", 0.0, 1.0, 0.0, 0.0, shake]
 		"stuck":
-			# The blow on one drawing, past it into the ground, then out again.
-			return ["smite" if since < 0.09 else "chop" if t < 0.58 else "tug" if t < 0.8 else "free", 0.0, 1.0]
+			# The blow on one drawing, in the stones at the end of its mark; over it;
+			# back; then the heave out, the iron where it bit.
+			if f < 1:
+				return ["smite", 0.0, 1.0, -0.22, 0.0, JOLT]
+			if f < 2:
+				return ["bury", 0.0, 1.0, -0.16]
+			if f < 3:
+				return ["chop", 0.0, 1.0, -0.08]
+			if f < 4:
+				return ["tug2", 0.0, 1.0]
+			if f < 5:
+				return ["tug", 0.0, 1.0]
+			return ["free", 0.0, 1.0]
 		"sweep":
-			return ["guard" if since < 0.09 else "wind" if since < 0.26 else "gather", 0.0, 1.0]
+			# Wound round to his right, then lower and further, the iron grown, shaking.
+			if f < 2:
+				return ["wind", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			if f < 5:
+				return ["gather", 0.0, 1.0]
+			if f < 8:
+				return ["gather2", 0.0, 1.0]
+			return ["gather3", 0.0, 1.0, 0.0, 0.0, shake]
 		"swept":
-			return ["sweeping" if since < 0.09 else "swept" if t < 0.62 else "unwind", 0.0, 1.0]
+			if f < 1:
+				return ["swept", 0.0, 1.0, -0.2, 0.0, JOLT]
+			if f < 2:
+				return ["swept2", 0.0, 1.0, -0.1]
+			if f < 3:
+				return ["swept", 0.0, 1.0]
+			return ["unwind", 0.0, 1.0]
 		"thrust":
-			if since < 0.09:
-				return ["guard", 0.0, 1.0]
-			return ["draw" if t < 0.66 else ("coil" if beat % 3 else "draw"), 0.0, 1.0]
+			# Drawn back level at his hip, further at each beat, held shaking.
+			if f < 2:
+				return ["draw", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			if f < 5:
+				return ["coil", 0.0, 1.0]
+			if f < 7:
+				return ["coil2", 0.0, 1.0]
+			return ["coil3", 0.0, 1.0, 0.0, 0.0, shake]
 		"lunged":
-			return ["lunge" if since < 0.09 else "lunge2" if since < 0.26 else "lunge" if t < 0.62 else "recoil", 0.0, 1.0]
+			if f < 1:
+				return ["lunge", 0.0, 1.0, -0.18, 0.0, JOLT]
+			if f < 3:
+				return ["lunge2", 0.0, 1.0, -0.12]
+			if f < 4:
+				return ["lunge", 0.0, 1.0]
+			if f < 5:
+				return ["recoil", 0.0, 1.0]
+			return ["recoil2", 0.0, 1.0]
 		"lantern":
-			return ["hoist" if t < 0.6 else "hoist2", 0.0, 0.8]
+			# Held up to see you by, the fire climbing out of the cage, then swung back
+			# behind him to run, held, the fire bigger at every beat.
+			if f < 4:
+				return ["hoist", 0.0, 0.8, 0.0, 0.0, Vector3(1.03, 0.97, 1.03) if f == 0 else Vector3.ONE]
+			if f < 7:
+				return ["hoist1", 0.0, 0.8]
+			if f < 10:
+				return ["hoist2", 0.0, 1.0]
+			return ["hoist3", 0.0, 1.0, 0.0, 0.0, shake]
 		"dash":
-			return ["dash", 0.0, 1.0]
+			# Not a slide: a leap off his front foot over the 0.42 s, the lantern swung up
+			# over his hat and coming down as his feet do (gatewarden.gd moves him).
+			const ARC := [0.35, 1.1, 1.55, 1.3, 0.55]
+			var n := mini(f, 4)
+			if n == 0:
+				return ["spring", ARC[0], 1.0, 0.06, 0.0, Vector3(0.94, 1.1, 0.94)]
+			return ["fly" if n < 3 else "fly2", ARC[n], 1.0]
 		"smashed":
-			return ["smash" if t < 0.62 else "rise1", 0.0, 1.0]
+			# Broken on the stones: the oil bursts out round it, over, back, up.
+			if f < 1:
+				return ["smash", 0.0, 1.0, -0.2, 0.0, Vector3(1.14, 0.86, 1.14)]
+			if f < 3:
+				return ["smash2", 0.0, 1.0, -0.12]
+			if f < 4:
+				return ["smash", 0.0, 1.0]
+			if f < 7:
+				return ["rise1", 0.0, 1.0]
+			return ["guard", 0.0, 1.0]
 		"roar":
-			if since < 0.17:
-				return ["crouch", 0.0, 0.7]
-			return ["roar2" if beat % 4 < 2 else "roar", 0.0, 0.7]
+			# Down under the rats on him, thrown up out of them, and the lantern taken up.
+			if f < 2:
+				return ["crouch", 0.0, 0.7, 0.0, 0.0, Vector3(1.05, 0.94, 1.05) if f == 0 else Vector3.ONE]
+			if f < 3:
+				return ["roar", 0.0, 0.7, 0.0, 0.0, Vector3(0.94, 1.08, 0.94)]
+			return ["roar2" if (f / 2) % 2 == 0 else "roar", 0.0, 0.7]
 		"spent":
-			# Breathing: out on his hands, then the heave.
-			return ["spent%d" % [1, 1, 0, 2, 2, 0][posmod(beat / 4, 6)], 0.0, 0.35]
+			# He comes down on the haft (a jolt), then breathes: out on his hands, the heave.
+			if f < 2:
+				return ["spent1", 0.0, 0.35, 0.0, 0.0, Vector3(1.06, 0.92, 1.06) if f == 0 else Vector3.ONE]
+			return ["spent%d" % [1, 1, 0, 2, 2, 0][posmod((f - 2) / 4, 6)], 0.0, 0.35]
 		"crouch":
-			return ["crouch" if since > 0.09 else "guard", 0.0, 1.0]
+			if f < 3:
+				return ["crouch", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			return ["crouch2", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f % 2 else Vector3(1.07, 0.92, 1.07)]
 		"leap":
 			# Up off the stones, faster as he goes, and out of the picture.
-			return ["leap", 18.0 * t * t, 1.0]
+			if f < 1:
+				return ["leap", 18.0 * t * t, 1.0, 0.0, 0.0, Vector3(0.9, 1.14, 0.9)]
+			return ["leap" if f < 3 else "leap2", 18.0 * t * t, 1.0]
 		"drop":
-			# Out of the dark onto his mark, the spike first.
+			# Seen as the ring stops following: hung at the top, then the spike first.
 			var u := clampf((t - DROP_SEEN) / (1.0 - DROP_SEEN), 0.0, 1.0)
-			return ["drop", DROP_HIGH * (1.0 - u * u), 1.0]
+			return ["drop_hang" if u < 0.3 else "drop", DROP_HIGH * (1.0 - u * u), 1.0]
 		"landed":
-			return ["plunged" if t < 0.72 else "rise0", 0.0, 1.0]
+			# Down on his knee with the spike in the stones (a jolt), over it, knelt
+			# breathing for the opening, then up.
+			if f < 1:
+				return ["plunged", 0.0, 1.0, -0.2, 0.0, Vector3(1.15, 0.84, 1.15)]
+			if f < 3:
+				return ["plunged2", 0.0, 1.0, -0.12]
+			if t < 0.72:
+				return ["plunged3" if (f / 5) % 2 else "plunged", 0.0, 1.0]
+			if t < 0.88:
+				return ["rise0", 0.0, 1.0]
+			return ["guard", 0.0, 1.0]
 		"death":
-			return ["fall0" if t < 0.22 else "fall1" if t < 0.44 else "fall2" if t < 0.74 else "fall3", 0.0, 0.45]
+			# Each fall lands: knees, face, and the halberd and the lantern last.
+			if f < 4:
+				return ["fall0", 0.0, 0.45]
+			if f < 8:
+				return ["fall1", 0.0, 0.45, 0.0, 0.0, JOLT if f == 4 else Vector3.ONE]
+			if f < 14:
+				return ["fall2", 0.0, 0.45, 0.0, 0.0, JOLT if f == 8 else Vector3.ONE]
+			return ["fall3", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.92, 1.08) if f == 14 else Vector3.ONE]
+		# The new attacks (gatewarden.md), pre-wired on drawings that exist until their
+		# own are cut: the Hook on the thrust's, the Knock on the roar's and the plant.
+		"hook":
+			if f < 2:
+				return ["draw", 0.0, 1.0]
+			if f < 5:
+				return ["coil", 0.0, 1.0]
+			return ["coil3" if f < 7 else "coil2", 0.0, 1.0, 0.0, 0.0, shake]
+		"hooked":
+			if f < 1:
+				return ["recoil", 0.0, 1.0, -0.15, 0.0, JOLT]
+			if f < 4:
+				return ["recoil2", 0.0, 1.0]
+			return ["guard", 0.0, 1.0]
+		"knock":
+			for at: float in KNOCKS:
+				if since >= at and since < at + 0.17:
+					return ["plant", 0.0, 1.0, -0.1, 0.0, JOLT if since < at + 0.084 else Vector3.ONE]
+			return ["roar2" if f % 4 < 2 else "roar", 0.0, 1.0]
+		"knock_rest":
+			return drawing("spent", t, since, clock, stride)
 	return ["guard", 0.0, 1.0]
 
 
@@ -195,8 +393,20 @@ static func cut(name: String, quarter := 0) -> Knife:
 	_badge(k, h)
 	_hat(k, h, pts, p, eye)
 	_arms(k, h, p, eye)
-	if p.get("lamp", "belt") == "belt" and not p.get("stood", false):
-		lantern(k, h.at(1.30, 1.45, 0.10), eye)
+	var lamp: String = p.get("lamp", "belt")
+	var fire: float = p.get("fire", 1.0)
+	if lamp == "belt" and not p.get("stood", false):
+		lantern(k, h.at(1.30, 1.45, 0.10), eye, fire)
+	elif lamp == "ground":
+		# Dropped where he fell, over on its side, guttering.
+		var lie: float = p.get("lie", 0.0)
+		var up := Vector3(sin(lie), cos(lie), 0.0)
+		var at: Vector3 = p.lamp_at
+		lantern(k, at + Vector3.UP * (0.46 * cos(lie) + 0.4 * sin(lie)) + up * 0.80, eye, fire, up)
+	if p.has("spill"):
+		_spill(k, Vector3((p.left as Vector3).x, 0.0, (p.left as Vector3).z + 0.2), float(p.spill), eye)
+	if p.has("streak"):
+		_streak(k, p, eye)
 	return k
 
 
@@ -352,9 +562,9 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 		else:
 			k.hand(k.dark, to, way, up, 0.98, float(p.get("open", 0.75)), INK, 0.55, side)
 			if s == 1 and lamp:
-				lantern(k, to + Vector3.DOWN * 0.14, eye)
+				lantern(k, to + Vector3.DOWN * 0.14, eye, float(p.get("fire", 1.0)))
 	if has_pole:
-		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false))
+		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false), float(p.get("blow", 1.0)), float(p.get("long", 1.0)), eye)
 	elif stood:
 		# Where he let go of it: on its butt in the mud, until it too goes over.
 		var tip: float = p.get("tip", 0.0)
@@ -363,17 +573,24 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 
 ## The halberd: an ash haft longer than he is tall, an axe on one side of its
 ## head and a hook on the other and a spike on its end. Its edge is the enemy's.
-static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool) -> void:
+## On a blow the iron grows (`blow`) and the haft is drawn out (`long`) to the
+## length of the blow's mark; his grip stays put.
+static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, blow := 1.0, long := 1.0, eye := Vector3(0, 0.59, 0.81)) -> void:
 	axis = axis.normalized()
-	var head := grip + axis * HEAD
+	var head := grip + axis * HEAD * long
 	var at := Knife.set_to(head, axis, edge)
-	k.dark.tube([grip - axis * butt, grip - axis * (butt - 0.10), grip, grip + axis * 1.3, head + axis * 0.55], [0.13, 0.10, 0.10, 0.10, 0.11], INK, 7)
-	# The iron straps down the haft from the head.
-	k.dark.tube([head - axis * 0.80, head - axis * 0.10, head + axis * 0.10], [0.12, 0.13, 0.15], INK, 6)
-	k.dark.tube([head + axis * 0.50, head + axis * 0.95, head + axis * 1.45], [0.13, 0.08, 0.0], INK, 6)
+	at.basis = Basis(at.basis.x * blow, at.basis.y * blow, at.basis.z)
+	var g := sqrt(blow)
+	k.dark.tube([grip - axis * butt, grip - axis * (butt - 0.10), grip, grip + axis * 1.3 * long, head + axis * 0.55 * blow], [0.13, 0.10, 0.10, 0.10 * g, 0.11 * g], INK, 7)
+	# The iron straps down the haft from the head, and the spike.
+	k.dark.tube([head - axis * 0.80 * blow, head - axis * 0.10 * blow, head + axis * 0.10 * blow], [0.12 * g, 0.13 * g, 0.15 * g], INK, 6)
+	k.dark.tube([head + axis * 0.50 * blow, head + axis * 0.95 * blow, head + axis * 1.45 * blow], [0.13 * g, 0.08 * g, 0.0], INK, 6)
+	# The spike's point is the enemy's too, along its lit side.
+	var lit := (eye - axis * eye.dot(axis)).normalized()
+	k.sliver(head + axis * 0.62 * blow + lit * 0.07 * g, head + axis * 1.38 * blow + lit * 0.01, 0.035 * g, lit, TRIM)
 	# A rag tied under the head, as a watchman ties one.
-	k.dark.tube([head - axis * 0.62, head - axis * 0.48], [0.17, 0.17], FUR, 6)
-	k.dark.tri(head - axis * 0.55, head - axis * 0.52 + at.basis.x * -0.10, head - axis * 1.15 + at.basis.x * -0.30, FUR, head + at.basis.z)
+	k.dark.tube([head - axis * 0.62 * blow, head - axis * 0.48 * blow], [0.17 * g, 0.17 * g], FUR, 6)
+	k.dark.tri(head - axis * 0.55 * blow, head - axis * 0.52 * blow + at.basis.x * -0.10, head - axis * 1.15 * blow + at.basis.x * -0.30, FUR, head + at.basis.z)
 	var line: Array[Vector2] = [Vector2(0.06, 0.46), Vector2(0.40, 0.56), Vector2(0.78, 0.76), Vector2(0.98, 0.62), Vector2(1.04, 0.22), Vector2(1.02, -0.22),
 		Vector2(0.96, -0.62), Vector2(0.80, -1.00), Vector2(0.66, -0.74), Vector2(0.44, -0.38), Vector2(0.20, -0.24), Vector2(0.06, -0.18)]
 	k.plate(k.dark, line, at, 0.12, INK)
@@ -391,34 +608,112 @@ static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt:
 				var inb := b - Vector2(1.0, b.y * 0.10).normalized() * (0.05 if i + 1 == run[1] else float(run[2]))
 				k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(inb.x, inb.y, z), at * Vector3(ina.x, ina.y, z), TRIM, at.origin - face * 9.0)
 		for c: Array in [[0.24, 0.30, 0.78, 0.58, 0.07], [0.20, 0.02, 0.86, 0.06, 0.05], [0.26, -0.20, 0.70, -0.70, 0.075], [-0.16, 0.14, -0.62, 0.40, 0.05]]:
-			k.sliver(at * Vector3(c[0], c[1], z), at * Vector3(c[2], c[3], z), c[4], face)
+			k.sliver(at * Vector3(c[0], c[1], z), at * Vector3(c[2], c[3], z), c[4] * g, face)
 	if lodged:
+		# The stones it went into, thrown up round it.
 		var foot := at * Vector3(0.9, 0.0, 0.0)
 		foot.y = 0.0
 		for c: Array in [[0.4, 0.95, 0.15], [1.7, 0.60, 0.12], [2.9, 1.15, 0.17], [4.1, 0.55, 0.11], [5.3, 0.85, 0.14]]:
 			var dir := Vector3(cos(c[0]), 0, sin(c[0]))
-			var across := Vector3(-dir.z, 0, dir.x) * float(c[2])
-			k.marks.tri(foot + dir * 0.25 - across + Vector3.UP * 0.05, foot + dir * 0.25 + across + Vector3.UP * 0.05, foot + dir * (0.5 + float(c[1])) + Vector3.UP * 0.05, INK, foot + Vector3.DOWN)
+			var across := Vector3(-dir.z, 0, dir.x) * float(c[2]) * g
+			k.marks.tri(foot + dir * 0.25 - across + Vector3.UP * 0.05, foot + dir * 0.25 + across + Vector3.UP * 0.05, foot + dir * (0.5 + float(c[1])) * g + Vector3.UP * 0.05, INK, foot + Vector3.DOWN)
 
 
-## A watchman's lantern hung from `hang`: an iron cage, a roof, and a flame in
-## it that is red with a heart of bone.
-static func lantern(k: Knife, hang: Vector3, eye: Vector3) -> void:
-	var c := hang + Vector3.DOWN * 0.80
-	var side := eye.cross(Vector3.UP).normalized()
-	var out := Vector3(eye.x, 0.0, eye.z).normalized()
-	k.dark.tube([hang + side * 0.12, hang + Vector3.UP * 0.08, hang - side * 0.12, c + Vector3.UP * 0.62], [0.045, 0.045, 0.045, 0.05], INK, 4)
-	k.dark.tube([c + Vector3.UP * 0.64, c + Vector3.UP * 0.46, c + Vector3.UP * 0.32], [0.06, 0.34, 0.44], INK, 6)
-	k.dark.tube([c + Vector3.DOWN * 0.34, c + Vector3.DOWN * 0.46], [0.42, 0.32], INK, 6)
+## A watchman's lantern hung from `hang`: an iron cage, a roof, and in it his fire,
+## cut as the enemy's fire is (`_fire`). `fire` 1 fills the cage; more climbs out
+## of its roof. `up` stands it (a dropped one lies over).
+static func lantern(k: Knife, hang: Vector3, eye: Vector3, fire := 1.0, up := Vector3.UP) -> void:
+	var c := hang - up * 0.80
+	var side := eye.cross(up).normalized()
+	var fore := side.cross(up).normalized()
+	var out := (eye - up * eye.dot(up)).normalized()
+	k.dark.tube([hang + side * 0.12, hang + up * 0.08, hang - side * 0.12, c + up * 0.62], [0.045, 0.045, 0.045, 0.05], INK, 4)
+	k.dark.tube([c + up * 0.64, c + up * 0.46, c + up * 0.32], [0.06, 0.34, 0.44], INK, 6)
+	k.dark.tube([c - up * 0.34, c - up * 0.46], [0.42, 0.32], INK, 6)
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * i
-		var o := Vector3(cos(a), 0.0, sin(a)) * 0.36
-		k.dark.tube([c + o + Vector3.DOWN * 0.34, c + o * 0.92 + Vector3.UP * 0.32], [0.06, 0.05], INK, 4)
+		var o := (side * cos(a) + fore * sin(a)) * 0.36
+		k.dark.tube([c + o - up * 0.34, c + o * 0.92 + up * 0.32], [0.06, 0.05], INK, 4)
+	if fire <= 0.0:
+		return
 	# Through the bars toward the page, so it is never shut in its own cage.
-	var heart := c + out * 0.38
-	k.marks.tri(heart + side * 0.24 + Vector3.DOWN * 0.30, heart - side * 0.22 + Vector3.DOWN * 0.30, heart + Vector3.UP * 0.34 + side * 0.04, RED, heart - out)
-	k.marks.tri(heart + side * 0.14 + Vector3.DOWN * 0.14, heart - side * 0.03 + Vector3.DOWN * 0.24, heart + Vector3.UP * 0.18 - side * 0.17, RED, heart - out)
-	k.marks.tri(heart + out * 0.02 + side * 0.09 + Vector3.DOWN * 0.22, heart + out * 0.02 - side * 0.10 + Vector3.DOWN * 0.22, heart + out * 0.02 + Vector3.UP * 0.06 + side * 0.01, BONE, heart - out)
+	_fire(k, c - up * 0.28 + out * 0.30, 0.42 * fire, up, eye, 1.4, 1.35)
 	# The bars before it, black over the flame.
+	var heart := c + out * 0.38
 	for x: float in [-0.13, 0.11]:
-		k.marks.quad(heart + out * 0.03 + side * x + Vector3.DOWN * 0.34, heart + out * 0.03 + side * (x + 0.05) + Vector3.DOWN * 0.34, heart + out * 0.03 + side * (x + 0.05) + Vector3.UP * 0.32, heart + out * 0.03 + side * x + Vector3.UP * 0.32, INK, heart - out)
+		k.marks.quad(heart + out * 0.05 + side * x - up * 0.34, heart + out * 0.05 + side * (x + 0.05) - up * 0.34, heart + out * 0.05 + side * (x + 0.05) + up * 0.32, heart + out * 0.05 + side * x + up * 0.32, INK, heart - out)
+
+
+## His fire, as the enemy's fire is cut (field_burner_meshes.gd `flame`): black
+## tongues with the enemy's ink up their middles and a heart of bone; never red.
+## A lantern's fans out of its cage (`fan`) and shows more of its ink (`ink`); the
+## burning oil has fewer tongues (`count`), to cut light.
+static func _fire(k: Knife, at: Vector3, size: float, up: Vector3, eye: Vector3, fan := 0.6, ink := 1.0, count := 5) -> void:
+	var side := up.cross(eye).normalized()
+	if side.length_squared() < 0.1:
+		side = Vector3.RIGHT
+	for i in count:
+		var c: Array = TONGUES[i]
+		var toe := at + side * float(c[0]) * 0.5 * size
+		var tip := toe + (up * float(c[1]) + side * float(c[0]) * fan) * size
+		var bow := side * sin(float(c[3])) * 0.18 * size
+		var w := float(c[2]) * size
+		k.dark.tube([toe, toe.lerp(tip, 0.3) + bow, toe.lerp(tip, 0.65) - bow * 0.6, tip + bow * 0.8], [w * 0.75, w, w * 0.6, 0.01], INK, 6)
+		var lift := eye * w * 0.85
+		k.marks.tube([toe + lift, toe.lerp(tip, 0.3) + bow + lift, toe.lerp(tip, 0.62) - bow * 0.6 + lift * 0.7, toe.lerp(tip, 0.86) + bow * 0.5 + lift * 0.4], [w * 0.16 * ink, w * 0.3 * ink, w * 0.16 * ink, 0.01], TRIM, 5)
+	k.marks.gem(at + up * 0.12 * size + eye * 0.24 * size, eye, 0.12 * size + 0.05, BONE)
+
+
+## The lantern broken on the stones where he came down: its oil thrown out round
+## it in black splashes, burning.
+static func _spill(k: Knife, at: Vector3, size: float, eye: Vector3) -> void:
+	for i in 4:
+		var a := 0.5 + TAU * i / 4.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var reach := size * (0.95 if i % 2 else 0.7)
+		var across := Vector3(-dir.z, 0.0, dir.x)
+		k.marks.tri(at + across * 0.32 + Vector3.UP * 0.04, at - across * 0.32 + Vector3.UP * 0.04, at + dir * reach + Vector3.UP * 0.04, INK, at + Vector3.DOWN)
+		_fire(k, at + dir * reach * 0.55, size * (0.4 if i % 2 else 0.52), (Vector3.UP + dir * 0.45).normalized(), eye, 0.6, 1.0, 3)
+
+
+## The print a blow leaves behind it, as the Executioner's does: a black stroke
+## from where the blow began to its iron, two bone channels cut along it.
+static func _streak(k: Knife, p: Dictionary, eye: Vector3) -> void:
+	var axis := (p.axis as Vector3).normalized()
+	var head: Vector3 = (p.grip as Vector3) + axis * HEAD * float(p.get("long", 1.0))
+	var pts := []
+	var face := eye
+	var most := 0.92
+	if p.streak == "chop":
+		# Down from behind his back, over his hat, into the stones at the end of its
+		# mark: kept to his right and narrow, so that seen from ahead it is not over him.
+		pts = [Vector3(-1.3, 5.2, -2.9), Vector3(-1.25, 7.0, -0.2), Vector3(-1.05, 6.2, 3.0), Vector3(-0.75, 3.8, 5.1), head + Vector3(0, 0.7, -0.25)]
+		most = 0.58
+	else:
+		# Round from behind his right side, low, to past his left.
+		var c := Vector3(0.0, head.y + 0.1, 0.3)
+		var r := Vector2(head.x - c.x, head.z - c.z).length()
+		for a: float in [-120.0, -85.0, -50.0, -15.0, 20.0, 52.0]:
+			var d := deg_to_rad(a)
+			pts.append(c + Vector3(sin(d), 0.0, cos(d)) * r + Vector3.UP * (0.25 * (a + 120.0) / 172.0 - 0.3))
+		pts.append(head + Vector3(-0.45, 0.15, 0.35))
+		face = Vector3.UP
+	var path := Knife.curve(pts, 2)
+	var widths := []
+	for i in path.size():
+		widths.append(0.01 + most * pow(i / float(path.size() - 1), 1.3))
+	widths[-1] = most * 0.55
+	k.strap(k.dark, path, widths, 0.09, face, INK)
+	for cut: Array in [[1, -0.41, 0.129, 1], [3, 0.48, 0.078, 0]]:
+		var last := []
+		var end := path.size() - int(cut[3])
+		for i in range(cut[0], end):
+			var along: Vector3 = (path[mini(i + 1, path.size() - 1)] - path[i - 1]).normalized()
+			var across := along.cross(face).normalized()
+			var top := across.cross(along).normalized()
+			var u := float(i - int(cut[0])) / (end - 1 - int(cut[0]))
+			var w := across * float(cut[2]) * sin(PI * pow(u, 1.45))
+			var at: Vector3 = path[i] + top * 0.077 + across * float(widths[i]) * float(cut[1])
+			if i > cut[0]:
+				k.marks.quad(last[0], last[1], at + w, at - w, BONE, at - top)
+			last = [at - w, at + w]
