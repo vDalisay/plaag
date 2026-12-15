@@ -607,14 +607,14 @@ func show_form(delta: float) -> void:
 				var went := flat_dist(position, _rolled_from) if _rolled_from.is_finite() else 0.0
 				_roll += went / WHEEL_TURN * TAU if went < 3.0 else 0.0
 				_rolled_from = position
-			# wheel_squash / wheel_up still use the ordinary wheel.
 			var sink := -_wheel_height()
 			var wind := _spin(u, n)
+			var shape := _wheel_pose(n)
 			if dying:
 				# It rocks, then goes down into the street, the street cutting it off.
 				wind = [0.0, -0.22, 0.1, -0.05, 0.0][mini(n, 4)]
 				sink = 0.0 if n < 5 else [0.15, 0.4, 0.8, 1.3, 1.9, 2.6][mini(n - 5, 5)]
-			arms.figures.draw_foe_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
+			arms.figures.draw_foe_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock, shape)
 		"great_crow":
 			var crow := body.god
 			if arms.murder.ensure_pools() and crow._ensure_drawings():
@@ -719,7 +719,23 @@ func show_form(delta: float) -> void:
 func _wheel_height() -> float:
 	if action == "leap":
 		return 1.2 * sin(PI * remaining / LEAP)
-	return -0.25 if action == "bound" else 0.0
+	return 0.0
+
+
+## The Wheel's drawing in the Bound, about the foot it stands on: a quarter second
+## as it was, then squashed down on its tell and shivering there; stretched tall in
+## every leap; squashed flat on each landing, the last held two drawings and thrown
+## up tall once before it rolls on.
+func _wheel_pose(n: int) -> String:
+	match action:
+		"bound":
+			return "wheel_squash" if n >= 3 else ""
+		"leap":
+			return "wheel_squash" if n == 0 and landings.size() < 3 else "wheel_up"
+		"rest":
+			if special:
+				return "wheel_squash" if n < 2 else "wheel_up" if n == 2 else ""
+	return ""
 
 
 func _bubo_beat(n: int, shock: float) -> void:
