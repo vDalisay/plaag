@@ -251,3 +251,73 @@ Drawn in step 4, after the behaviour above is in, in the files named.
 | Cerberus | `houndmaster_meshes.gd` | `snarl0`, `snarl1`, `breathe0`, `breathe1`, `spit`, `bayed` | low and forward with the heads drawn back; heads up and back with smoke at the jaws; all three heads thrown forward, jaws wide; stood with the heads turned back to the pack |
 | Tokens | `bosses/token_meshes.gd` (owner permitting) | `sack0`, `sack1` | the Miller's sack rolling, two turns of it, 1.2 m |
 | Anointed | `anoint.gd` | `+R` | the glory flared further for the second half of a warning |
+
+## Handover (steps 1 to 3 done; step 4 waits for the behaviour)
+
+### Commits (branch `gods-elites`, from `gods` at 4c17e08d)
+
+- `0ca370d8` Playground: the eight Elites and the Anointed, with moves by name (`elites/playground_elites.gd`, the `_elites` hooks in `playground.gd`, `docs/testing.md`).
+- `12b611c2` Playground: films say where the first Elite stands (`PLAYGROUND seen` lines while recording).
+- `7a4be95f` Butcher, with `Parts.heave` and `Parts.smear` in `parts.gd`.
+- `c79adbd4` Leper. `b0767216` Sexton. `b4e63dce` Midwife. `a90c6b0c` Miller. `8f42519f` Knight. `6374c9f3` Torchbearer. `4cd4e322` Cerberus.
+- `fe300dce` and the commit after it: these notes.
+
+### What changed, by Elite and action
+
+Seen at once in the game (old keys redrawn):
+
+- **Butcher.** Hold: `hold0`/`hold1` a boil pair, the cleaver 1.25 and 1.3 times, the left foot pawing a scrape beside it. Blow: `charge0` flat out off the ground behind a cleaver twice life; `charge1`, `charge2` the run with stones flung from his heels. Overshoot: `through` bites the stones past him and heaves the setts. Returns: `past`, then `haul0`/`haul1` dragging the blade back over its own scrape.
+- **Leper.** Blow: `release` and `cloud0`-`cloud2` breathe five smoke rolls out of his face, up and down onto the street 5.6 m ahead, a wet print where they land, each drawing thrown a different way. Recovery: `sag0`/`sag1` bent double over the crutch; the crutch no longer jumps from the street to his hand.
+- **Sexton.** Blow: `raise`, `raise1` throw torn clods (they were six-sided nuts); the pit he dug, a torn hole with heaved setts, stays through `beckon`.
+- **Midwife.** Hold: the bell grows 1.25 and 1.45. Blow: `ring` with the bell 1.8 times and a longer voice; the peal laid on the street in three broken rings out to where the help comes, fading on `call0`, `call1`. The bell's lip is an open band: the enemy-ink disc down its mouth is gone.
+- **Miller.** Blow: `slam` with the sack flattened 1.3 times and the setts heaved round it; `slam1` with the flour higher.
+- **Knight.** Blow: `strike` with the blade 1.55 times (from the guard) out to its arc, and the arc cut in the street at its reach; `past` the same, blade 1.3.
+- **Torchbearer.** Blow: `sweep` swung wider, the fire twice life; the basket's road burnt along the stones on `sweep`, `run0`, `run1`.
+
+Drawn and cut, waiting for the timetable rows of spec 2 and 3: `hold2`/`hold3` for all but the Midwife; Butcher `blown0`/`blown1`; Sexton `lean0`/`lean1`; Miller `thump`, `thump1`, `hoist`.
+
+### Telegraphs before and after
+
+No warning, mark, reach or damage was changed by this lane: every row of "Telegraphs as they are" stands as measured. Only `*_meshes.gd` and `parts.gd` changed in the game; `elites.gd`, `play.gd` and `stage.gd` are untouched. The spec keeps every warning at or above that table.
+
+### Triangles (gallery, `GALLERY_TRIS ... most=`)
+
+Butcher 2430 (2302 before), Leper 2930, Sexton 2585, Midwife 2867, Miller 3707 (3699), Knight 2071, Cerberus 3256 (3256), Torchbearer 2828. All under 3000 but the Miller and Cerberus, which were over before. `GALLERY cut 194 drawings in ms 1594 mean_tris=2508`: the Foundry's worker cut every drawing, the new ones included, in 1.6 s; nothing on the first frame.
+
+### Checks (all through the runner, one at a time, `-LockWaitSeconds 600`)
+
+- Quick suite: `PASS run_checks`, `CHECKS_QUICK checks=138 failures=0`.
+- `--endless-check --seed=43`: `PASS endless`, `ENDLESS_FLOW checks=357 failed=0`.
+- `--endless-check --boss-review --seed=43`: `PASS endless`, `BOSS_REVIEW checks=63 failed=0`.
+- Playground, headless, `walk=2,strike,strike,bite,death`, for each of the seven; `walk=2,dogs,jaws,fire,bite,death` for Cerberus; `miller:knight` for an Anointed: nine runs, each `PASS endless` and `PLAYGROUND PASS reason=limit age=40.02`, every move printed.
+- Gallery, rendered, `--elite-gallery=sheets`: `PASS endless`, the `GALLERY_TRIS` lines above, `GALLERY_DONE`. Its sheets are in `builds/test-runs/20261215-080428-11204-4168b49b/endless/`.
+- No check of mine was added: the tells check and the rest check (spec 8) belong with the behaviour.
+
+### Films (`builds/anim/pass/`, ignored by git)
+
+Rendered at 1280x720, fixed 30 a second, 8 rats, the same moves before and after; the move frames are in the `.txt` beside each film; contact sheets of 36 frames from each move are `builds/pv/<tag>_NN_<move>.jpg`. Frames were deleted once the sheets were made.
+
+| Film | Moves (frame) |
+|---|---|
+| `butcher_before/after` | walk 15, strike 105, strike 225, bite 342, death 357 |
+| `leper_before/after` | 15, 105, 330, 555, 570 |
+| `sexton_before/after` | 15, 105, 276, 444, 459 |
+| `midwife_before/after` | 15, 105, 186, 267, 282 |
+| `miller_before/after` | 15, 105, 249, 391, 406 |
+| `knight_before/after` | 15, 105, 231, 354, 369 |
+| `houndmaster_before/after` | walk 15, dogs 105, jaws 255, fire 372, bite 485, death 500 |
+| `torchbearer_before/after` | 15, 105, 327, 548, 563 |
+| `anointed_before/after` (`miller:knight`) | walk 15, Miller's blow 75, Knight's blow 198, death 342 |
+
+### Not done, and why
+
+- The timing: the new holds, the Miller's first blow, the recoveries and Cerberus's moves need `play.gd` and `elites.gd`, which are behaviour. They are spec 2 to 4, with the rows written out.
+- The seven new attacks and their drawings (step 4): poses are named above; they are drawn once the moves exist, so their timing can be set by eye in the playground.
+- The Torchbearer's sweep, filmed from behind: the wider swing and the larger fire help in the gallery, but in `torchbearer_after_01_strike.jpg` the camera, on the Lead Rat, still has the basket at the crop's edge. Judge it in the film; if it still hides, the fix is in the drawing (the basket further round to his right), step 4.
+- The Knight's wall (`wall0`/`wall1`) still stands a second all but still: a boil pair of the same drawing. Left for step 4 with the thrust.
+- The Sexton digs at his feet when his mark is at a corpse 8 m away: the pit is drawn ahead of him. Owner's eye: is it the corpse he digs or the street?
+
+### For the owner's eye
+
+- The street prints (scrapes, heave, peal, the arc, the burnt road) are flat black with bone slivers, under the figure; on the leaned page a print behind a figure stands up over its head, so every print is ahead of or beside the figure. The Butcher's run print behind him was dropped for that reason.
+- The Leper's breath is the biggest change: smoke rolls in black with a bone line, out of his face to the cloud. It is the one drawing that reaches his mark.
