@@ -5,8 +5,11 @@ const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Impact := preload("res://scripts/game/impact.gd")
+## The Executioner's slash lands this long after his run stops: the axe he
+## dragged comes round from behind in the same motion (the user's ask of
+## 2026-12-15: one attack, not a run and then a slash).
+const SLASH_LAG := 0.08
 # Range to begin, casting pose, recovery pose.
-const SLASH_WARN := 0.85
 const TURNS := {
 	"catcher": [10.0, "rage", "taunt"],
 	"doctor": [14.0, "flask", "bow"],
@@ -81,8 +84,9 @@ func prepare(boss, lead: Node3D) -> bool:
 				lane = null
 				return false
 			# On forward out of the run, the dragged axe brought round from behind
-			# (the user's ask of 2026-12-14). The slash has its own tell and hit.
-			var slash := _wave(Charge.DRAW + Charge.RUN, SLASH_WARN, [lane.finish], 5.3, "", &"cleave")
+			# (the user's asks of 2026-12-14 and 15). Marked with the lane, once
+			# he is down from the hop, as one mark: a lane ending in a fan.
+			var slash := _wave(Charge.HOP_TO, Charge.DRAW - Charge.HOP_TO + Charge.RUN + SLASH_LAG, [lane.finish], 5.3, "", &"cleave")
 			slash.dir = lane.direction
 			slash.half = 1.48
 		"doctor":
@@ -208,10 +212,11 @@ func step(boss, lead: Node3D, delta: float) -> void:
 	elapsed += delta
 	if lane:
 		lane.step(boss, lead, elapsed, last)
-		if elapsed < Charge.DRAW + Charge.RUN:
-			return
-		lane.retire()
-		lane = null
+		# One attack, one blow: if the run caught the Lead Rat, the slash does not.
+		hit = hit or lane.hit
+		if elapsed >= Charge.DRAW + Charge.RUN:
+			lane.retire()
+			lane = null
 	for wave in waves:
 		if elapsed < wave.delay:
 			continue

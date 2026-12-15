@@ -116,33 +116,39 @@ func run(flow: Node) -> void:
 	b.turns_to_barrage = 0
 	if b._try_barrage(lead):
 		var rush = b.barrage
-		var ran := 0.0
+		# One attack (the user's ask of 2026-12-15): the slash's wide fan is
+		# marked with the lane, and lands where and as the run stops.
+		var ran: float = rush.length - 0.6
+		if film:
+			# Filmed through the hunt's own step, so his clock, and with it his
+			# drawing, moves with the barrage. Sample times only go forward.
+			b._physics_process(0.0)
+			for k in 8:
+				b._physics_process(ran / 8.0)
+		else:
+			rush.step(b, lead, ran)
+		var stop: Vector3 = rush.lane.finish if rush.lane else b.position
+		f.check(rush.lane != null and rush.waves[0].zones[0].arc_half > 1.4, "Dash and its slash are marked as one")
 		if film:
 			# Mid-dash, coming on at speed: what he leaves in the street behind him.
 			var mid: float = rush.lane.DRAW + rush.lane.RUN * 0.8
-			for k in 8:
-				rush.step(b, lead, mid / 8.0)
-				b._physics_process(0.0)
+			for k in 4:
+				b._physics_process((mid - ran) / 4.0)
 			ran = mid
 			cam.least_view = 22
 			cam.snap()
 			await frames(2)
 			await shot("executioner_dash")
-			cam.least_view = 13
-		rush.step(b, lead, rush.length - 0.6 - ran)
-		var stop := b.position
-		f.check(not rush.lane and rush.waves[0].zones[0].arc_half > 1.4, "Dash ends in a separate wide tell")
-		if film:
+			# Coming round as he stops, just before the slash lands.
 			lead.position = stop + b.heading * 3.0 + Vector3.BACK * 1.7
-			b.remaining = 0.6
-			b._physics_process(0.0)
-			cam.least_view = 22
+			b._physics_process(rush.length - 0.08 - ran)
+			ran = rush.length - 0.08
 			cam.snap()
 			await frames(3)
 			await shot("executioner_slash")
 			cam.least_view = 13
-		rush.step(b, lead, 0.6)
-		f.check(b.position == stop and rush.waves.is_empty(), "Slash resolves without sliding")
+		rush.step(b, lead, rush.length - ran)
+		f.check(rush.lane == null and b.position.distance_to(stop) < 0.01 and rush.waves.is_empty(), "Slash lands as the run stops")
 		if film:
 			# The axe's cleave across the arc, and the cobbles it throws.
 			cam.least_view = 22

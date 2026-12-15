@@ -81,7 +81,7 @@ func setup(id: String, journeyman := false) -> void:
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
 	# The headsman's contact starts a fresh exposure, even halfway through
 	# the street's beat. Otherwise a single drawing can be lost altogether.
-	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "skid", "stuck", "dash_rest", "block", "land"]
+	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "stuck", "dash_rest", "block", "land"]
 	if action != _action:
 		_action = action
 		_since = clock

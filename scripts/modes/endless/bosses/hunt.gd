@@ -150,12 +150,8 @@ func _physics_process(delta: float) -> void:
 		if barrage:
 			pose = Barrage.TURNS[kind][1]
 			if kind == "executioner":
-				if barrage.lane:
-					phase = barrage.elapsed / (duration - Barrage.SLASH_WARN)
-				else:
-					# He slashes on forward, out of the drag (executioner_meshes.gd "skid").
-					pose = "skid" if figure.drawn == "executioner" else "arc"
-					phase = 1.0 - remaining / Barrage.SLASH_WARN
+				# One drawing from the hop to the slash (executioner_meshes.gd "dash").
+				phase = barrage.elapsed / maxf(duration, 0.01)
 		elif action == "barrage_rest":
 			pose = Barrage.TURNS[kind][2]
 			if figure.drawn == "executioner":

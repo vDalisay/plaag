@@ -48,6 +48,7 @@ class Trail:
 	var groove_side := 0.0
 	var groove_back := 0.0
 	var groove_set := false
+	var groove_done := false
 
 	## `axe`: the Executioner's run, his axe dragged: sparks and a groove
 	## (the user's ask of 2026-12-14). `iron` is where his drawing puts the
@@ -95,16 +96,21 @@ class Trail:
 			var off := Vector3(iron.x - at.x, 0.0, iron.z - at.z)
 			groove_side = off.dot(across)
 			groove_back = -off.dot(ahead)
-		if groove_set:
-			# Sparks every tick, a groove laid a metre at a time that lies four seconds.
+		if groove_set and not groove_done:
+			# Sparks every tick, a groove laid a metre at a time that lies four
+			# seconds, until he swings the axe up out of the stone for his slash.
 			var bite := Vector3(at.x, 0.0, at.z) - ahead * groove_back + across * groove_side
-			vfx.burst(&"sparks", bite + Vector3.UP * 0.05, ahead, 1.0)
+			var lifted := iron == Vector3.INF
+			if not lifted:
+				vfx.burst(&"sparks", bite + Vector3.UP * 0.05, ahead, 1.0)
 			if groove_from == Vector3.INF:
 				groove_from = bite
 			var cut := bite - groove_from
-			if cut.length() >= 0.9 or at.is_equal_approx(last):
-				vfx.burst(&"groove", groove_from + cut * 0.5, ahead, cut.length() + 0.35, 0.3)
+			if cut.length() >= 0.9 or lifted or at.is_equal_approx(last):
+				if cut.length() > 0.05:
+					vfx.burst(&"groove", groove_from + cut * 0.5, ahead, cut.length() + 0.35, 0.3)
 				groove_from = bite
+			groove_done = lifted
 		while footfall < 14 and footfall * stride < along:
 			var foot := first + ahead * footfall * stride
 			# Every footfall felt, the more the nearer it comes (the shake keeps the

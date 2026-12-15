@@ -209,7 +209,8 @@ func _whirl(after: float) -> int:
 			else:
 				sectors[swing].burn()
 		if DisplayServer.get_name() != "headless":
-			Vfx.play(game.get_tree(), &"ward_swing", origin, ahead, 9.0, THIRD * 0.5)
+			# The cut it prints runs out as far as the giant axe reaches (executioner_meshes.gd "wsweep").
+			Vfx.play(game.get_tree(), &"ward_swing", origin, ahead, 17.0, THIRD * 0.5)
 		Impact.shake(game._rat, origin + ahead * 4.0, 0.42 + 0.12 * swing)
 		if is_instance_valid(caster) and caster.has_method("_jolt"):
 			caster.call("_jolt", origin + ahead * 4.0, 0.8 + 0.25 * swing, ahead.rotated(Vector3.UP, PI * 0.5), 0.3)
@@ -218,12 +219,13 @@ func _whirl(after: float) -> int:
 	for k in range(0, swung + 1):
 		if sectors[k] and after - k * Headsman.WHIRL_SWING - Headsman.WHIRL_CUT > 0.24:
 			sectors[k].close()
-	# The last swing bites into the stone at his feet.
+	# The last swing bites into the stone, where the giant axe's head comes
+	# down ("whit" sits about 3.6 times as far out as his own "hit").
 	if swing == 2 and cut >= 0.17 and not bit:
 		bit = true
 		if DisplayServer.get_name() != "headless":
-			Vfx.play(game.get_tree(), &"axe_scar", origin, ahead, 1.0)
-		Impact.land(game._rat, origin + ahead * 3.0, 0.5, ahead)
+			Vfx.play(game.get_tree(), &"axe_scar", origin, ahead, 3.6)
+		Impact.land(game._rat, origin + ahead * 10.8, 0.5, ahead)
 	if cut < 0.0:
 		return swing * 6 - 1
 	return swing * 6 + mini(5, floori(clampf(cut / 0.16, 0.0, 1.0) * 6.0 - 0.001))

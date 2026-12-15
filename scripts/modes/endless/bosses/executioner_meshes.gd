@@ -17,7 +17,7 @@ const RIM := 0.135
 const WHIRL_SWING := 0.8
 const WHIRL_CUT := 0.3
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "rush": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "drag2": true, "drag3": true, "run0": true, "run1": true, "skid": true, "wind0": true, "wind1": true, "dunwind": true, "dsweep": true, "dhit": true, "ready0": true, "ready1": true, "ready2": true}
+const AIMED := {"gather": true, "raise": true, "hold": true, "unwind": true, "sweep": true, "hit": true, "past": true, "stuck0": true, "stuck1": true, "drag0": true, "drag1": true, "hop": true, "hop2": true, "touch": true, "heave": true, "heave2": true, "yank": true, "wrench2": true, "brake": true, "drop": true, "split": true, "bury": true, "chop": true, "wrench": true, "lift": true, "wgather": true, "whold": true, "wunwind": true, "wsweep": true, "wpast": true, "whit": true, "wstuck": true, "drag2": true, "drag3": true, "run0": true, "run1": true, "skid": true, "wind0": true, "wind1": true, "dunwind": true, "dsweep": true, "dhit": true, "ready0": true, "ready1": true, "ready2": true}
 const SHOWN := ["sweep", "hit", "heave", "hop", "touch", "split", "drop", "yank"]
 
 ## bend: loin, chest, hump, neck, in degrees ahead. grip: his right hand on the
@@ -60,12 +60,11 @@ const POSES := {
 	"run0": {"bend": [38, 52, 72, 106], "twist": -22, "step": 1.05, "sink": 0.38, "fore": 0.6, "wide": 0.3, "grip": Vector3(-1.2, 1.0, -1.0), "axis": Vector3(-0.10, -0.30, -0.95), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.35, 2.4, 2.2), "open": 0.6, "blow": 2.1, "drags": true},
 	"run1": {"bend": [42, 56, 74, 108], "twist": -12, "step": -1.05, "sink": 0.3, "bob": 0.24, "fore": 0.7, "wide": 0.3, "grip": Vector3(-1.15, 1.15, -0.85), "axis": Vector3(-0.08, -0.28, -0.96), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(1.45, 2.2, 2.35), "open": 0.6, "blow": 2.15, "drags": true},
 	# The toe of the axe drags a furrow. His fist and his hood lead the last stride.
-	"rush": {"bend": [49, 63, 81, 115], "twist": -24, "step": 1.3, "sink": 0.28, "fore": 0.91, "wide": 0.36, "grip": Vector3(-1.64, 1.37, -0.45), "axis": Vector3(-0.25, -0.18, -1), "edge": Vector3(-0.85, -0.55, 0.2), "left": Vector3(1.17, 1.53, 3.27), "open": 0.85, "blow": 2.2},
 	# The end of the run (barrage.gd, his slash): he digs his heel in with the
 	# axe still dragging; his body goes the other way, round to his right, and
 	# takes the iron out wide behind him; held there, sinking; then it comes
 	# round low and forward past him, the whole circle of it in front, and bites.
-	"skid": {"bend": [16, 26, 48, 94], "twist": -34, "step": 1.25, "sink": 0.7, "fore": -0.35, "wide": 0.55, "grip": Vector3(-1.5, 1.0, -1.45), "axis": Vector3(-0.22, -0.26, -0.94), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.35, 2.35, 1.65), "open": 0.7, "blow": 2.2},
+	"skid": {"bend": [16, 26, 48, 94], "twist": -34, "step": 1.25, "sink": 0.7, "fore": -0.35, "wide": 0.55, "grip": Vector3(-1.5, 1.0, -1.45), "axis": Vector3(-0.22, -0.26, -0.94), "edge": Vector3(-0.32, -0.78, 0), "left": Vector3(2.35, 2.35, 1.65), "open": 0.7, "blow": 2.2, "drags": true},
 	"wind0": {"bend": [10, 22, 44, 90], "twist": -82, "step": 0.95, "sink": 0.66, "wide": 0.7, "grip": Vector3(-2.45, 1.25, -1.0), "axis": Vector3(-0.86, -0.06, -0.5), "edge": Vector3(-0.4, 0.2, 0.9), "off": 0.85, "blow": 2.3},
 	"wind1": {"bend": [18, 32, 54, 100], "twist": -100, "step": 1.05, "sink": 0.82, "wide": 0.78, "fore": -0.15, "grip": Vector3(-2.3, 1.45, -1.7), "axis": Vector3(-0.72, 0.12, -0.68), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 2.4},
 	"dunwind": {"bend": [8, 2, 20, 72], "twist": -29, "step": 0.75, "sink": 0.35, "wide": 0.5, "grip": Vector3(-2.2, 2.2, 0.8), "axis": Vector3(-1, 0.1, 0.12), "edge": Vector3(0, -0.5, 1), "off": -0.78, "blow": 2.35},
@@ -96,9 +95,19 @@ const POSES := {
 	# one way out, he takes the axe up over his shoulder, plants wide, and winds it
 	# far round behind him, low, the whole of him a spring; then three great swings.
 	"lift": {"bend": [4, 14, 36, 84], "twist": -20, "step": 0.4, "grip": Vector3(-1.5, 2.6, 0.2), "axis": Vector3(-0.45, 0.8, -0.75), "edge": Vector3(-0.7, 0.2, 0.7), "left": Vector3(1.6, 1.5, 0.8)},
-	"ready0": {"bend": [4, 14, 36, 86], "twist": -26, "step": -0.3, "sink": 0.22, "wide": 0.55, "grip": Vector3(-1.45, 2.45, 0.35), "axis": Vector3(-0.42, 0.82, -0.40), "edge": Vector3(-0.8, 0.1, 0.5), "off": 0.85, "blow": 1.3},
-	"ready1": {"bend": [16, 30, 52, 98], "twist": -72, "step": -0.75, "sink": 0.58, "wide": 0.72, "grip": Vector3(-2.3, 1.95, -1.2), "axis": Vector3(-0.78, 0.26, -0.58), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 1.55},
-	"ready2": {"bend": [22, 36, 58, 102], "twist": -84, "step": -0.85, "sink": 0.74, "wide": 0.8, "grip": Vector3(-2.45, 1.7, -1.5), "axis": Vector3(-0.72, 0.16, -0.68), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 1.7},
+	"ready0": {"bend": [4, 14, 36, 86], "twist": -26, "step": -0.3, "sink": 0.22, "wide": 0.55, "grip": Vector3(-1.45, 2.45, 0.35), "axis": Vector3(-0.42, 0.82, -0.40), "edge": Vector3(-0.8, 0.1, 0.5), "off": 0.85, "blow": 1.9, "long": 1.2},
+	"ready1": {"bend": [16, 30, 52, 98], "twist": -72, "step": -0.75, "sink": 0.58, "wide": 0.72, "grip": Vector3(-2.3, 1.95, -1.2), "axis": Vector3(-0.78, 0.26, -0.58), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 2.9, "long": 1.55},
+	"ready2": {"bend": [22, 36, 58, 102], "twist": -84, "step": -0.85, "sink": 0.74, "wide": 0.8, "grip": Vector3(-2.45, 1.7, -1.5), "axis": Vector3(-0.72, 0.16, -0.68), "edge": Vector3(-0.4, 0.3, 0.85), "off": 0.85, "blow": 3.9, "long": 2.0},
+	# The Ward's swings: the arc's drawings with the axe comically huge, so it
+	# looks able to reach the edge of the marks (ward_cast.gd REACH; the
+	# user's ask of 2026-12-15). [drawing, blow, haft drawn out by].
+	"wgather": {"giant": ["gather", 4.2, 2.2]},
+	"whold": {"giant": ["hold", 4.4, 2.3]},
+	"wunwind": {"giant": ["unwind", 4.6, 2.6]},
+	"wsweep": {"giant": ["sweep", 4.8, 2.8]},
+	"wpast": {"giant": ["past", 4.6, 2.6]},
+	"whit": {"giant": ["hit", 4.4, 2.5]},
+	"wstuck": {"giant": ["stuck1", 2.4, 1.4]},
 	# Wards: the axe is away round the square, and he turns with it, hands open.
 	"cast": {"bend": [12, 26, 46, 92], "twist": 34, "step": 0.9, "sink": 0.35, "wide": 0.35, "right": Vector3(-0.35, 1.25, 3.15), "left": Vector3(2.75, 3.1, -0.6), "open": 0.0, "axe": false},
 	"ward0": {"bend": [-4, 0, 16, 70], "twist": -24, "step": 0.2, "wide": 0.5, "sink": 0.15, "right": Vector3(-2.75, 2.75, 0.6), "left": Vector3(2.65, 3.15, 0.4), "open": 0.0, "axe": false},
@@ -131,8 +140,6 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["stuck1", 0.0, 1.0]
 			"dash":
 				return ["drag0" if f < 25 else "run0", 0.0, 1.0]
-			"skid":
-				return ["wind1", 0.0, 1.0]
 			"dash_rest":
 				return ["stuck1", 0.0, 1.0]
 			"block":
@@ -156,10 +163,13 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["unwind", 0.0, 1.0]
 			return ["gather" if f < 3 else "raise" if f < 5 else "hold", 0.0, 1.0]
 		"dash":
-			# charge_lane.gd: he hops back to the lane's end between 0.25 and
-			# 0.83 s, lands, and only then is the lane marked. He sets himself
-			# until 2.05 s, the axe further back and bigger every three
-			# drawings, then runs 0.68 s with it dragged through the stone.
+			# One attack from the hop to the slash (charge_lane.gd, barrage.gd):
+			# he hops back to the lane's end between 0.25 and 0.83 s, lands, and
+			# only then are the lane and its slash marked. He sets himself until
+			# 2.05 s, the axe further back and bigger every three drawings, runs
+			# 0.68 s with it dragged through the stone, and as he runs out of the
+			# lane digs his heel in, his body twisting the other way, and flings
+			# the axe out wide behind him: it comes round (dash_rest) as he stops.
 			if f < 3:
 				return ["coil", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06)]
 			if f < 10:
@@ -173,18 +183,15 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				var jolt := (f - 12) % 3 == 0 and n > 0
 				var shake := n == 3 and f > 21 and f % 2 == 0
 				return ["drag%d" % n, 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.93, 1.06) if jolt else (Vector3(1.03, 0.98, 1.03) if shake else Vector3.ONE)]
-			if f < 31:
+			if f < 30:
 				return ["run%d" % (f % 2), 0.0, 1.0, -0.12]
-			return ["rush", 0.0, 1.0, -0.29]
-		"skid":
-			# barrage.gd's slash tell, `t` through it (0.85 s): see "skid" above.
-			if f < 2:
-				return ["skid", 0.0, 1.0, 0.14, 0.0, Vector3(1.1, 0.9, 1.1) if f == 0 else Vector3.ONE]
-			if f < 4:
+			if f < 31:
+				return ["skid", 0.0, 1.0, 0.14, 0.0, Vector3(1.1, 0.9, 1.1)]
+			if f < 32:
 				return ["wind0", 0.0, 1.0, 0.06]
-			if t < 0.86:
-				var k := mini(f - 4, 6)
-				return ["wind1", 0.0, 1.0, 0.08, 0.0, Vector3(1.0 + 0.006 * k, 1.0 - 0.008 * k, 1.0 + 0.006 * k)]
+			if f < 33:
+				return ["wind1", 0.0, 1.0, 0.08]
+			# Coming round as he stops: the sweep is "dash_rest"'s first drawing.
 			return ["dunwind", 0.0, 1.0, -0.12]
 		"dash_rest":
 			# The slash lands (barrage.gd): the smear, everything past its end and
@@ -253,15 +260,15 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			var u := since - k * WHIRL_SWING
 			if u < WHIRL_CUT - 0.09:
 				if k == 0:
-					return ["ready2" if u < WHIRL_CUT - 0.18 else "hold", 0.0, 1.0]
-				return ["gather" if u < WHIRL_CUT - 0.2 else "hold", 0.0, 1.0]
+					return ["ready2" if u < WHIRL_CUT - 0.18 else "whold", 0.0, 1.0]
+				return ["wgather" if u < WHIRL_CUT - 0.2 else "whold", 0.0, 1.0]
 			if u < WHIRL_CUT:
-				return ["unwind", 0.0, 1.0, -0.12]
+				return ["wunwind", 0.0, 1.0, -0.12]
 			if u < WHIRL_CUT + 0.1:
-				return ["sweep", 0.0, 1.0, -0.26, 0.0, Vector3(1.1, 0.9, 1.1)]
+				return ["wsweep", 0.0, 1.0, -0.26, 0.0, Vector3(1.1, 0.9, 1.1)]
 			if k == 2:
-				return ["hit" if u < WHIRL_CUT + 0.5 else "stuck1", 0.0, 1.0, -0.18]
-			return ["past", 0.0, 1.0, -0.1]
+				return ["whit" if u < WHIRL_CUT + 0.5 else "wstuck", 0.0, 1.0, -0.18]
+			return ["wpast", 0.0, 1.0, -0.1]
 		"exhausted":
 			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
 		"death":
@@ -270,6 +277,10 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 
 
 static func cut(name: String, quarter := 0) -> Knife:
+	# A giant (the Ward's): another drawing with the axe grown and the haft drawn out.
+	var giant: Array = (POSES[name] as Dictionary).get("giant", [])
+	if not giant.is_empty():
+		name = giant[0]
 	var p: Dictionary = POSES[name]
 	# From behind, a forward shaft points straight into the hump. Carry
 	# the blade farther round the same arc before printing that quarter.
@@ -284,8 +295,10 @@ static func cut(name: String, quarter := 0) -> Knife:
 		p = p.merged({"axis": Vector3(-0.11, 0.74, 0.71)}, true)
 	elif quarter == 1 and name == "unwind":
 		p = p.merged({"axis": Vector3(-0.74, -0.18, 0.65)}, true)
+	if not giant.is_empty():
+		p = p.merged({"blow": giant[1], "long": giant[2]}, true)
 	var eye := Vector3(0, 0.59, 0.81)
-	if name in ["sweep", "hit", "rush", "split", "bury"]:
+	if name in ["sweep", "hit", "split", "bury"]:
 		eye = Vector3(0, 0.78, 0.63)
 	eye = eye.rotated(Vector3.UP, -PI * 0.5 * quarter)
 	var k := Knife.new()
@@ -455,19 +468,34 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 			k.hand(k.dark, to, way, up, 1.02, float(p.get("open", 0.75)), INK, 0.55, side)
 	if has_axe:
 		var blow: float = p.get("blow", 1.0)
-		axe(k, right, axis, edge, float(p.get("butt", 0.75)), p.get("lodged", false), 1.42, blow)
+		var long: float = p.get("long", 1.0)
+		axe(k, right, axis, edge, float(p.get("butt", 0.75)), p.get("lodged", false), 1.42, blow, long)
 		if p.get("drags", false):
 			# The middle of the edge, where it bites the stone on the run
 			# (charge_lane.gd strikes sparks and cuts the groove there).
-			var at := Knife.set_to(right + axis * sqrt(blow) * 2.55, axis, edge)
+			var at := Knife.set_to(right + axis * sqrt(blow) * long * 2.55, axis, edge)
 			at.basis = Basis(at.basis.x * 1.42 * blow, at.basis.y * 1.42 * blow, at.basis.z)
 			k.set_meta("iron", at * Vector3(1.37, -0.2, 0.0))
-		var head := right + axis * 2.55 * sqrt(blow)
+		var head := right + axis * 2.55 * sqrt(blow) * long
 		if p.has("sweep"):
 			# One hooked shaving from behind his right shoulder, narrowing
-			# to a hair at the heel. The iron is clean on the next beat.
-			_streak(k, [Vector3(-4.3, 2.94, -1.6), Vector3(-5.09, 2.43, -0.17), Vector3(-5.38, 1.93, 1.17), Vector3(-5.12, 1.46, 2.45), Vector3(-4.28, 1.14, 3.64), Vector3(-3.12, 1.02, 4.47), Vector3(-1.6, 0.91, 4.95), Vector3(-0.15, 0.84, 5.22), head], [0.01, 0.14, 0.32, 0.48, 0.46, 0.72, 0.87, 0.94, 0.54], Vector3.UP)
-			k.dark.tube([Vector3(-5.96, 1.32, 1.15), Vector3(-5.71, 1.13, 2.69), Vector3(-4.83, 1.02, 4.12), Vector3(-3.64, 0.94, 4.96), Vector3(-1.85, 0.89, 5.46)], [0.01, 0.074, 0.16, 0.2, 0.025], INK, 5)
+			# to a hair at the heel. The iron is clean on the next beat. For
+			# the Ward's giant axe the same shaving is carried out to its head.
+			var out := maxf(1.0, Vector2(head.x, head.z).length() / 5.35)
+			var path := [Vector3(-4.3, 2.94, -1.6), Vector3(-5.09, 2.43, -0.17), Vector3(-5.38, 1.93, 1.17), Vector3(-5.12, 1.46, 2.45), Vector3(-4.28, 1.14, 3.64), Vector3(-3.12, 1.02, 4.47), Vector3(-1.6, 0.91, 4.95), Vector3(-0.15, 0.84, 5.22)]
+			var wide: Array = [0.01, 0.14, 0.32, 0.48, 0.46, 0.72, 0.87, 0.94, 0.54]
+			var fell := [Vector3(-5.96, 1.32, 1.15), Vector3(-5.71, 1.13, 2.69), Vector3(-4.83, 1.02, 4.12), Vector3(-3.64, 0.94, 4.96), Vector3(-1.85, 0.89, 5.46)]
+			var thin: Array = [0.01, 0.074, 0.16, 0.2, 0.025]
+			if out > 1.0:
+				for i in path.size():
+					path[i] = path[i] * Vector3(out, 1.0, out)
+				for i in fell.size():
+					fell[i] = fell[i] * Vector3(out, 1.0, out)
+				var grow := sqrt(out)
+				wide = wide.map(func(w: float) -> float: return w * grow)
+				thin = thin.map(func(w: float) -> float: return w * grow)
+			_streak(k, path + [head], wide, Vector3.UP)
+			k.dark.tube(fell, thin, INK, 5)
 		elif p.has("split"):
 			_streak(k, [Vector3(-2.11, 6.66, -1.14), Vector3(-3.6, 6.51, 0.39), Vector3(-4.19, 5.92, 1.66), Vector3(-4.64, 4.92, 2.78), Vector3(-4.81, 3.83, 3.62), Vector3(-4.74, 2.31, 4.26), Vector3(-4.23, 1.03, 4.56), head], [0.01, 0.15, 0.23, 0.42, 0.64, 0.61, 0.79, 0.24], Vector3(-0.68, 0.26, 0.7))
 			k.dark.tube([Vector3(-4.82, 6.42, 0.76), Vector3(-5.37, 5.34, 2.61), Vector3(-5.61, 3.77, 3.56), Vector3(-5.05, 1.64, 4.27)], [0.01, 0.11, 0.17, 0.01], INK, 5)
@@ -498,9 +526,9 @@ static func _streak(k: Knife, path: Array, widths: Array, face: Vector3) -> void
 
 ## The axe: a haft and one crescent as tall as a man, notched by use.
 ## On the blow the blade grows faster than the shaft. His grip stays put.
-static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, size := 1.0, blow := 1.0) -> void:
+static func axe(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, size := 1.0, blow := 1.0, long := 1.0) -> void:
 	axis = axis.normalized()
-	var wood := axis * sqrt(blow)
+	var wood := axis * sqrt(blow) * long
 	var at := Knife.set_to(grip + wood * 2.55, axis, edge)
 	at.basis = Basis(at.basis.x * size * blow, at.basis.y * size * blow, at.basis.z)
 	k.dark.tube([grip - axis * butt, grip - axis * (butt - 0.12), grip, grip + wood * 1.5, grip + wood * 3.05], [0.17, 0.12, 0.115, 0.115 * blow, 0.125 * blow], INK, 7)
