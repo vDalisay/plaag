@@ -99,7 +99,11 @@ _Avoid_: Mini-boss, apprentice, lesser boss, champion
 
 **Infection**:
 A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
-_Avoid_: Health, HP, Resistance, damage
+_Avoid_: Health, HP, Resistance, damage (except in **Damage number**)
+
+**Damage number**:
+The figure that rises over a person, or over an **Exterminator**, when the plague hits them: the **Infection** the hit added, summed over a moment. The one place "damage" is the word, because players know it.
+_Avoid_: Hit number, Infection number
 
 **Cleanse**:
 Lowering a person's Infection. Only Exterminators (the Plague Doctor among them) can Cleanse; ordinary townsfolk never recover.
