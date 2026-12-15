@@ -49,7 +49,8 @@ const POSES := {
 	"bowl": {"bend": [60, 80, 90, 42], "sink": 0.3, "wide": 0.25, "step": 1.05, "fore": 0.6, "sack": Vector3(0, 0.6, 2.4), "gone": true, "rope": Vector3(0.1, 0.12, 6.2), "right": Vector3(-0.5, 1.25, 2.25), "left": Vector3(0.5, 1.3, 2.15), "open": 0.0, "flour": 0.6},
 	"bowl_haul0": {"bend": [-10, -6, 4, 30], "wide": 0.3, "step": 0.95, "fore": -0.2, "sack": Vector3(0, 0.75, 4.4), "lie": [1.57, 0.3], "rope": Vector3(0, 0.9, 3.6), "right": Vector3(-0.3, 1.95, 1.3), "left": Vector3(0.35, 1.75, 1.85), "open": 0.3},
 	"bowl_haul1": {"bend": [10, 18, 28, 32], "wide": 0.28, "step": 0.8, "sack": Vector3(0, 0.75, 3.1), "lie": [1.2, 0.6], "rope": Vector3(0, 0.9, 2.35), "right": Vector3(-0.35, 1.6, 1.95), "left": Vector3(0.3, 2.05, 1.2), "open": 0.4},
-	# It gets him in the end.	"fall0": {"bend": [-18, -24, -16, 0], "step": -0.3, "fore": -0.2, "sack": Vector3(-0.15, 4.5, -0.9), "lie": [1.9, -0.5], "right": Vector3(-1.7, 3.6, -0.3), "left": Vector3(1.8, 3.7, -0.3), "open": 0.0},
+	# It gets him in the end.
+	"fall0": {"bend": [-18, -24, -16, 0], "step": -0.3, "fore": -0.2, "sack": Vector3(-0.15, 4.5, -0.9), "lie": [1.9, -0.5], "right": Vector3(-1.7, 3.6, -0.3), "left": Vector3(1.8, 3.7, -0.3), "open": 0.0},
 	"fall1": {"bend": [36, 60, 80, 70], "kneel": true, "sack": Vector3(0, 2.25, 0.35), "lie": [1.4, 0.5], "right": Vector3(-1.6, 0.7, 1.2), "left": Vector3(1.6, 0.7, 1.2), "open": 0.1},
 	"fall2": {"bend": [76, 94, 100, 92], "kneel": true, "sink": 0.32, "sack": Vector3(0.1, 1.25, 0.65), "lie": [1.5, 0.2], "flat": 0.35, "right": Vector3(-1.7, 0.22, 1.9), "left": Vector3(1.7, 0.22, 2.0), "open": 0.0, "flour": 0.8},
 	"fall3": {"bend": [84, 98, 102, 96], "kneel": true, "sink": 0.46, "sack": Vector3(0.15, 1.0, 0.7), "lie": [1.57, 0.2], "flat": 0.5, "right": Vector3(-1.75, 0.16, 2.0), "left": Vector3(1.75, 0.16, 2.1), "open": 0.0, "spilt": true},
