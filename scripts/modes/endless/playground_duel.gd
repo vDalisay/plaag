@@ -81,7 +81,8 @@ func step(_delta: float) -> void:
 				if ground._moves.is_empty():
 					boss.playground_turn = Callable()
 	previous = boss.action
-	var large: bool = not gate and boss.kind in ["great_crow", "rat_king", "wyrm"]
+	# The Gatewarden's halberd crosses the bar as the Lead Rat backs away.
+	var large: bool = gate or boss.kind in ["great_crow", "rat_king", "wyrm"]
 	ground.see(boss.position, boss.action, 3.0 if large else 2.0, 24.0 if large else 17.0)
 
 

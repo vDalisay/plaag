@@ -117,3 +117,61 @@ For the first row use `-Check run_checks`. The other rows use `-Check endless -T
 | `--rites-check --beasts-town` | `20261215-135119-42960-7a3f429b` | `RITES_FLOW checks=2 failed=0` |
 | `--church-check` | `20261215-135205-49776-76189035` | `ENDLESS_CHURCH checks=6 failed=0` |
 | `--rites-check --colony-check` | `20261215-135229-26116-c9e7873f` | `RITES_FLOW checks=13 failed=0` |
+
+## Before films
+
+15 December 2026 · `gods-film` at `a2dd9188` · original drawings
+
+All 17 **Full takes** ran on the runner's hidden desktop at 1280×720 with fixed timing, seed 43, `--rats=0` and `--playground-frame`. The table lists the final takes. Each 30 fps H.264 film starts at frame 0 and includes the tail after death. Every move and death cue matched its command in order. All 17 original frame budgets were sufficient.
+
+- For the cut, use the zero-based frame numbers below. The adjacent `.txt` with the same stem contains the original `PLAYGROUND move=` lines. Each run ID points to `builds/test-runs/<run>/endless/godot.log`.
+- The 123 contact sheets are in `builds/pv/<film stem>_NN_<move>.jpg`. `NN` starts at `00`, and `walk=2` becomes `walk2` in the filename. Each sheet samples 12 drawings per second from the cue to the next distinct cue or the end. Two names on one frame have separate sheets showing the same interval. The Archangel sheets and the Danse and Drowned attack sheets use the full width to retain the wingtips, crossing figure and limb.
+- I verified 14,730 video frames with ffprobe, matched all sidecars to their run logs and checked the sheets before removing the source JPEGs. The temporary certificate override was removed.
+
+### Gatewarden and Church
+
+| Film | Frames | Move starts (frame) | Run |
+|---|---:|---|---|
+| `builds/anim/pass/gatewarden_before.mp4` | 1020 | `chop` 129, `delayed` 190, `sweep` 275, `thrust` 328, `lantern` 383, `dash` 418, `roar` 464, `leap` 542, `spent` 668, `walk=2` 753, `bite` 814, `death` 832 | `20261215-141536-48532-db190c3e` |
+| `builds/anim/pass/inquisitor_before.mp4` | 1050 | `raise` 1, `strike` 35, `cast` 121, `haul` 157, `pull` 163, `stagger` 172, `great` 509, `walk=2` 690, `bite` 751, `death` 769 | `20261215-142306-8396-3ea3d986` |
+| `builds/anim/pass/bell_before.mp4` | 1110 | `ring` 1, `toll` 155, `great` 489, `walk=2` 722, `bite` 783, `death` 801 | `20261215-135732-24476-7f27d0d0` |
+| `builds/anim/pass/reliquary_before.mp4` | 870 | `bearers` 1, `blaze` 62, `great` 267, `walk=2` 481, `bite` 542, `death` 560 | `20261215-135934-48520-5f4dcc47` |
+| `builds/anim/pass/cherub_before.mp4` | 1920 | `plough` 73, `roar` 429, `rise` 766, `stoop` 889, `sweep` 1094, `name` 1197, `walk=2` 1489, `bite` 1549, `death` 1567 | `20261215-141646-51068-73649847` |
+| `builds/anim/pass/forsworn_before.mp4` | 1620 | `drag` 85, `cut` 225, `plant` 284, `split` 697, `gaze` 739, `reach` 850, `walk=2` 1138, `bite` 1198, `death` 1216 | `20261215-142434-15380-aa0f15de` |
+| `builds/anim/pass/archangel_before.mp4` | 2640 | `sweep` 133, `fan` 235, `cross` 338, `rain` 603, `wheel` 688, `eyes` 925, `judge` 1018, `eyeline` 1168, `field` 1279, `fan2` 1394, `star` 1491, `sweep2` 1587, `wheel_eyes` 1690, `tempest` 1903, `walk=2` 2030, `bite` 2090, `death` 2108 | `20261215-142723-44664-268836cb` |
+
+### Wrath
+
+| Film | Frames | Move starts (frame) | Run |
+|---|---:|---|---|
+| `builds/anim/pass/wrath_great_crow_before.mp4` | 450 | `warn` 72, `rush` 113, `walk=2` 201, `bite` 262, `death` 277 | `20261215-140646-31992-4e78a966` |
+| `builds/anim/pass/wrath_tide_before.mp4` | 450 | `warn` 72, `rush` 113, `walk=2` 198, `bite` 259, `death` 274 | `20261215-140729-27320-6352d621` |
+| `builds/anim/pass/wrath_great_bubo_before.mp4` | 450 | `burst` 116, `walk=2` 220, `bite` 281, `death` 296 | `20261215-140853-48164-06ad031d` |
+| `builds/anim/pass/wrath_danse_before.mp4` | 450 | `warn` 72, `rush` 113, `walk=2` 198, `bite` 259, `death` 274 | `20261215-140942-41692-4c2262f4` |
+| `builds/anim/pass/wrath_maw_before.mp4` | 450 | `pounce` 72, `walk=2` 172, `bite` 232, `death` 248 | `20261215-141029-12384-f9333737` |
+| `builds/anim/pass/wrath_drowned_before.mp4` | 450 | `warn` 72, `slam` 72, `walk=2` 163, `bite` 224, `death` 239 | `20261215-141117-32104-908f579c` |
+| `builds/anim/pass/wrath_rat_wheel_before.mp4` | 450 | `warn` 72, `rush` 113, `spin` 113, `walk=2` 206, `bite` 266, `death` 282 | `20261215-141204-39780-62a8ed1e` |
+| `builds/anim/pass/wrath_rat_king_before.mp4` | 450 | `warn` 72, `rush` 113, `walk=2` 237, `bite` 297, `death` 313 | `20261215-141251-30652-1faacbf4` |
+| `builds/anim/pass/wrath_wyrm_before.mp4` | 450 | `warn` 72, `gather` 72, `rush` 113, `gape` 113, `roar` 135, `walk=2` 199, `bite` 259, `death` 275 | `20261215-141339-13660-106730ee` |
+| `builds/anim/pass/wrath_rider_before.mp4` | 450 | `warn` 72, `rear` 72, `rush` 113, `ride` 113, `walk=2` 198, `bite` 258, `death` 274 | `20261215-141426-34328-89d60067` |
+
+### Playground framing fixes
+
+The first films exposed clipping beyond the rehearsal cuts. I reshot five kinds and kept only their final films and sheets. For the after films, keep the same framing changes.
+
+- `scripts/modes/endless/playground_duel.gd` uses the wider shot for the Gatewarden so his helmet and halberd clear the bar as the Lead Rat backs away.
+- `scripts/modes/endless/church/playground_church.gd` raises the Inquisitor's view for the cross during `great`, follows the Cherub's lift, allows the Archangel's full wingspan during `cross` and `eyes`, and leaves room above the Forsworn's horn and below his sword as he falls.
+
+These edits affect the playground camera and its position logs only. The drawings, attacks and game camera outside the playground are unchanged.
+
+### What to look for
+
+- **Gatewarden** — `chop` and `delayed` share the raised silhouette. Watch the hold. `dash` follows the lantern warning, and the flare hides much of the impact. He disappears for part of the leap in play. Keep the landing ring in the cut.
+- **Inquisitor** — The chain catches very briefly. Keep the six frames of `haul` and the pull before the stagger. The cross and the chain are easiest to distinguish before the floor fills with the great strike.
+- **Bell of Saint Roch** — `ring` and `toll` each play a full ringing cycle. The small ringer and bite are easy to miss against the bright wave. The bell rolls out of the picture after it breaks loose.
+- **Reliquary** — The bearers read most clearly before the blaze. The fans of light obscure them and the bite chiefly shows on their shared Infection bar.
+- **Cherub** — The stoop is quick against the long lowered intervals. The walk cue shows recovery and movement between attacks. There is no separate walking cycle.
+- **Forsworn** — At the turn by the seal, the cut is almost end-on. The lanes persist into the next action.
+- **Archangel** — The spread wings and floor marks compete with the arms. The judgement flash briefly washes out the figure. Use the final log for the cut. Several cues from `eyeline` onward fell one frame earlier than in the first take.
+- **Wrath** — All ten forms take a real bite on the Infection bar without a dedicated flinch. Death removes the form. There is no separate fall. Great Crow and Rider are small against the warning lane. Rider is particularly dark when rearing near the edge. Tide's crest overlaps its warning. Great Bubo and Maw are clearest at the centre of their burst and pounce.
+- **Wrath timing** — Danse sends a second figure across the lane around frames 123–134. The Drowned God's `slam` starts with its warning at 72 and the limb lies across the lane around 100–118. The Rat Wheel already spins before its rush. The Rat King's whole ring crosses the Lead Rat. The Wyrm's red strike dominates the gape, and the roar at 135 is subtle as the mouth closes. Rider's rear and ride share the warning and rush cues respectively.
