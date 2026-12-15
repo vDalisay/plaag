@@ -38,6 +38,28 @@ func runs_during_ward() -> bool:
 	return true
 
 
+## Which drawings he is in (gravedigger_captain_meshes.gd): each of his Ward's trenches is
+## dug on the dig's own drawings (`ward_dig`), timed by its mark, so that the spade goes
+## in as it opens, and he heaves on it for half a second after (`ward_dug`).
+func pose_action() -> String:
+	if action == "ward":
+		if _ward_digging():
+			return "ward_dig"
+		if not trenches.is_empty() and bool(trenches[-1]["ward"]) and trenches[-1]["state"] == "open" and float(trenches[-1]["state_t"]) < 0.5:
+			return "ward_dug"
+	return super()
+
+
+func pose_phase() -> float:
+	if action == "ward" and _ward_digging():
+		return clampf(float(pending_dig["t"]) / maxf(0.05, float(pending_dig["dur"])), 0.0, 1.0)
+	return super()
+
+
+func _ward_digging() -> bool:
+	return not pending_dig.is_empty() and bool(pending_dig.get("ward", false))
+
+
 func ward_goal(phase_num: int) -> int:
 	return 3 if phase_num >= 2 else 2
 

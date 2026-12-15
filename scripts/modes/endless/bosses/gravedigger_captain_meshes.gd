@@ -1,96 +1,422 @@
 extends RefCounted
-## The Captain salutes with his spade, then puts his whole weight on it.
+## The Gravedigger Captain, cut as his intro page's portrait: a big barrel-chested man in a
+## captain's greatcoat to the knee, a broad belt, a linen baldric across him and two rows
+## of bone buttons, bone fringe on his shoulders; a ribbed helmet whose brim curls up at
+## the sides; under it a black beard streaked with bone and a great hooked bone moustache.
+## He carries a spade taller than he is at the slope on his right shoulder, its T-grip in
+## his fist: its haft is pale wood, its blade black, edged in the enemy's ink, and the
+## T-grip is his badge. He digs with his boot on the blade. Right is -X. Vectors are metres
+## from his feet.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
-const Work := preload("res://scripts/modes/endless/bosses/work_clothes.gd")
-const INK := Knife.INK
 const BONE := Knife.BONE
+const LINEN := Knife.LINEN
+const INK := Knife.INK
 const TRIM := Knife.TRIM
-const RIM := 0.10
-const AIMED := {"draw": false, "shoulder": false, "dig": false}
-const SHOWN := ["walk0", "shoulder", "dig", "walk2", "spent0", "ward1", "haul", "flinch"]
+const INK_FAR := Knife.INK_FAR
+const RIM := 0.12
+## Strokes that go where their mark is; none is cut again for a quarter.
+const AIMED := {"raise0": false, "raise1": false, "raise2": false, "drive": false, "drive_past": false, "lever": false, "lever1": false, "back": false}
+const SHOWN := ["walk0", "raise2", "drive", "walk2", "spent0", "ward1", "lever", "flinch"]
+## Timed from their own start (figure.gd), so the blade goes in on the drawing the trench
+## opens and each of the Barrage's circles bites on a heave; the new moves (pits.md) too.
+const BLOWS := ["mark_dig", "recover", "ward_dig", "tamp", "tamp_rest", "spadeful", "spadeful_rest", "cave"]
+## Each step of a held wind-up lands with a jolt, and the last is held shaking (as the
+## Executioner's dash: executioner_meshes.gd).
+const JOLT := Vector3(1.06, 0.93, 1.06)
+const SHAKE := Vector3(1.03, 0.98, 1.03)
+const HIP := 1.95
+## The spade's haft from the T-grip to the blade's socket, and the blade below it.
+const SHAFT := 2.6
+const BLADE := 1.02
+## The Barrage (barrage.gd): its first circle bites at 1.2 s, the rest 0.24 s apart.
+const BARRAGE_FIRST := 1.2
+const BARRAGE_EVERY := 0.24
 
-## Hip height, bow, step. The blade stays over the shoulder until the dig.
+## bend: loin, chest, shoulders, neck, degrees forward; twist: the shoulders turned to his
+## left. rf, lf: his ankles (a raised one is a knee up or a boot on the blade). grip: the
+## T-grip in his right fist; axis: down the haft from it to the blade; off: how far down
+## the haft his left hand holds (none: `left` is where it is, `open` how open). blade: the
+## blade's size, grown on a blow; flat: which way its face looks (none: to the page);
+## earth: a load of earth on it; dug: it is in the earth, which is thrown up round it.
+## spade: [grip, axis] when it is out of his hands; right: then his right hand. chin:
+## degrees bowed; look: degrees turned (more than nought is to his left); hat: the helmet
+## jumped off his head by so much; helmet_at: lying on the street.
 const POSES := {
-	"walk0": Vector3(1.86, 7, 0.56), "walk1": Vector3(1.98, 3, 0.12),
-	"walk2": Vector3(1.84, 11, -0.61), "walk3": Vector3(1.97, 6, -0.11),
-	"draw": Vector3(1.62, 34, 0.48), "shoulder": Vector3(1.99, -25, 0.61),
-	"dig": Vector3(1.24, 68, 0.81), "haul": Vector3(1.52, 48, 0.61),
-	"ward0": Vector3(1.96, -8, 0.36), "ward1": Vector3(1.85, 10, 0.36),
-	"spent0": Vector3(0.92, 48, 0.65), "spent1": Vector3(0.88, 55, 0.65),
-	"flinch": Vector3(1.91, -39, -0.45), "kneel": Vector3(0.81, 14, -0.32),
-	"collapse": Vector3(0.62, 68, -0.12), "fallen": Vector3(0.31, 88, 0.05),
+	# The march: the spade carried upright like a staff of office, the fist down its haft
+	# under the T-grip, planted ahead on one stride and swung on past him, the free arm
+	# swinging; the heel down at every other drawing and the passing foot lifted high.
+	"walk0": {"bend": [6, 10, 14, 12], "twist": -8, "rf": Vector3(-0.36, 0.22, 0.58), "lf": Vector3(0.36, 0.34, -0.46), "grip": Vector3(-0.92, 3.52, 0.30), "axis": Vector3(-0.04, -0.95, 0.31), "hold": 0.45, "left": Vector3(1.05, 2.30, -0.55), "open": 0.6, "chin": 0, "look": -6},
+	"walk1": {"bend": [9, 13, 17, 14], "twist": -2, "bob": 0.12, "rf": Vector3(-0.36, 0.22, 0.06), "lf": Vector3(0.36, 0.64, 0.08), "grip": Vector3(-0.92, 3.72, 0.55), "axis": Vector3(-0.03, -1.0, 0.02), "hold": 0.45, "left": Vector3(1.08, 2.36, 0.10), "open": 0.6, "chin": 6, "look": -2},
+	"walk2": {"bend": [5, 9, 13, 12], "twist": 8, "rf": Vector3(-0.36, 0.34, -0.46), "lf": Vector3(0.36, 0.22, 0.58), "grip": Vector3(-0.92, 3.50, 0.80), "axis": Vector3(-0.03, -0.96, -0.27), "hold": 0.45, "left": Vector3(1.00, 2.45, 0.70), "open": 0.6, "chin": 0, "look": 4},
+	"walk3": {"bend": [9, 13, 17, 14], "twist": 2, "bob": 0.12, "rf": Vector3(-0.36, 0.64, 0.08), "lf": Vector3(0.36, 0.22, 0.06), "grip": Vector3(-0.92, 3.95, 0.40), "axis": Vector3(-0.03, -0.97, 0.22), "hold": 0.45, "left": Vector3(1.08, 2.36, 0.10), "open": 0.6, "chin": 6, "look": 0},
+	# He comes in: halts, stamps the spade down upright beside him, and salutes the street.
+	"stand": {"bend": [2, 4, 6, 8], "rf": Vector3(-0.42, 0.22, 0.10), "lf": Vector3(0.42, 0.22, -0.05), "grip": Vector3(-1.0, 3.62, 0.55), "axis": Vector3(-0.03, -1.0, 0.04), "hold": 0.45, "left": Vector3(1.05, 2.20, 0.20), "open": 0.3, "chin": 0},
+	"present": {"bend": [-6, -10, -6, 0], "rf": Vector3(-0.46, 0.22, 0.12), "lf": Vector3(0.46, 0.22, -0.05), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(0.95, 2.30, 0.40), "open": 0.0, "chin": -12},
+	"salute0": {"bend": [-8, -12, -8, -2], "rf": Vector3(-0.46, 0.22, 0.12), "lf": Vector3(0.46, 0.22, -0.05), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(0.42, 4.42, 0.62), "open": 0.95, "chin": -16},
+	"salute1": {"bend": [-9, -13, -9, -2], "bob": 0.04, "rf": Vector3(-0.46, 0.22, 0.12), "lf": Vector3(0.46, 0.22, -0.05), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(0.46, 4.48, 0.58), "open": 0.95, "chin": -20},
+	# The taunt: the spade levelled at the swarm like a sword, the other fist on his hip.
+	"order0": {"bend": [-4, -8, -4, 2], "twist": -10, "rf": Vector3(-0.44, 0.22, 0.42), "lf": Vector3(0.44, 0.22, -0.30), "grip": Vector3(-0.62, 3.55, 0.95), "axis": Vector3(0.0, -0.12, 1.0), "left": Vector3(0.92, 2.42, -0.12), "open": 0.0, "chin": -10, "look": -4},
+	"order1": {"bend": [-6, -10, -6, 0], "twist": -14, "bob": 0.05, "rf": Vector3(-0.44, 0.22, 0.42), "lf": Vector3(0.44, 0.22, -0.30), "grip": Vector3(-0.60, 3.68, 0.98), "axis": Vector3(0.05, 0.04, 1.0), "blade": 1.15, "left": Vector3(0.92, 2.42, -0.12), "open": 0.0, "chin": -16, "look": -6},
+	# The dig: the spade taken in both fists, blade low before him; swung up to his right
+	# shoulder, his back turned into it; then right up over his head, the blade high
+	# behind him and growing, up on his toes and arched back, held shaking...
+	"raise0": {"bend": [14, 18, 16, 10], "sink": 0.12, "twist": -10, "rf": Vector3(-0.50, 0.22, 0.40), "lf": Vector3(0.50, 0.22, -0.30), "grip": Vector3(0.35, 2.85, 0.70), "axis": Vector3(-0.50, -0.50, 0.71), "off": 0.85, "blade": 1.1, "chin": 10},
+	"raise1": {"bend": [-6, -10, -8, -4], "twist": -34, "bob": 0.04, "rf": Vector3(-0.52, 0.22, 0.20), "lf": Vector3(0.52, 0.30, -0.10), "grip": Vector3(-0.05, 3.35, 0.95), "axis": Vector3(-0.42, 0.55, -0.72), "off": 0.80, "blade": 1.3, "chin": -6, "look": -10},
+	"raise2": {"bend": [-18, -26, -20, -12], "twist": -10, "bob": 0.16, "rf": Vector3(-0.54, 0.36, 0.30), "lf": Vector3(0.54, 0.40, -0.25), "grip": Vector3(-0.10, 4.50, 0.75), "axis": Vector3(-0.12, 0.85, -0.51), "off": 0.70, "blade": 1.6, "chin": -22, "hat": Vector3(0.0, 0.06, -0.08)},
+	# ...and over and down into the street at his reach, the blade buried to its shoulders,
+	# all his weight bent over the haft, the earth thrown up round it; past it, deeper.
+	"drive": {"bend": [30, 40, 34, 22], "sink": 0.30, "rf": Vector3(-0.48, 0.22, 0.95), "lf": Vector3(0.48, 0.30, -0.60), "grip": Vector3(-0.10, 2.35, 1.35), "axis": Vector3(0.0, -0.60, 0.80), "off": 0.85, "blade": 1.6, "dug": 1.0, "chin": 6, "hat": Vector3(0.0, 0.12, 0.06)},
+	"drive_past": {"bend": [38, 48, 42, 30], "sink": 0.42, "rf": Vector3(-0.48, 0.22, 1.05), "lf": Vector3(0.48, 0.30, -0.66), "grip": Vector3(-0.10, 1.98, 1.55), "axis": Vector3(0.0, -0.68, 0.73), "off": 0.85, "blade": 1.5, "dug": 1.1, "chin": 14, "hat": Vector3(0.0, -0.02, 0.10)},
+	# The earth levered up on the blade, heaving back on the grip; further, shaking.
+	"lever": {"bend": [-6, -10, -6, 0], "sink": 0.12, "rf": Vector3(-0.50, 0.22, 0.62), "lf": Vector3(0.46, 0.22, -0.56), "grip": Vector3(-0.20, 2.75, 0.45), "axis": Vector3(0.0, -0.42, 0.91), "off": 1.0, "blade": 1.4, "earth": 1.0, "dug": 0.6, "chin": -6},
+	"lever1": {"bend": [-16, -22, -14, -4], "sink": 0.16, "rf": Vector3(-0.52, 0.22, 0.66), "lf": Vector3(0.48, 0.22, -0.62), "grip": Vector3(-0.22, 2.25, 0.05), "axis": Vector3(0.0, 0.06, 1.0), "off": 1.1, "blade": 1.4, "earth": 1.3, "dug": 0.4, "chin": -14},
+	# Out of it and back: the spade carried across him, then winded on it, both fists on
+	# the grip and the blade in the earth.
+	"back": {"bend": [8, 10, 10, 8], "rf": Vector3(-0.46, 0.22, 0.36), "lf": Vector3(0.46, 0.22, -0.30), "grip": Vector3(-0.55, 3.00, 0.62), "axis": Vector3(0.38, -0.62, 0.68), "off": 0.95, "blade": 1.1, "chin": 2},
+	"lean0": {"bend": [24, 30, 26, 20], "sink": 0.10, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.10, 2.95, 1.30), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(0.14, 3.02, 1.27), "open": 0.85, "chin": 14},
+	"lean1": {"bend": [27, 34, 30, 24], "sink": 0.14, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.10, 2.91, 1.30), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(0.14, 2.98, 1.27), "open": 0.85, "chin": 20},
+	# His Ward: the spade planted, the other fist thrown out at where they are to dig.
+	"ward0": {"bend": [-6, -10, -6, 0], "twist": 10, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.30, 4.15, 1.00), "open": 0.2, "chin": -14, "look": 10},
+	"ward1": {"bend": [-8, -12, -8, -2], "twist": 18, "bob": 0.04, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.55, 3.85, 1.25), "open": 0.1, "chin": -18, "look": 16},
+	# Spent: down on a knee, a hand on the spade where it lies, the head hung.
+	"spent0": {"kneel": true, "bend": [22, 36, 48, 54], "rf": Vector3(-0.36, 0.12, -0.90), "lf": Vector3(0.42, 0.22, 0.55), "spade": [Vector3(-1.55, 0.16, 1.05), Vector3(1.0, 0.02, 0.32)], "right": Vector3(-1.20, 0.30, 1.18), "left": Vector3(0.55, 1.20, 0.80), "open": 0.4, "chin": 40},
+	"spent1": {"kneel": true, "bend": [26, 42, 54, 60], "rf": Vector3(-0.36, 0.12, -0.90), "lf": Vector3(0.42, 0.22, 0.55), "spade": [Vector3(-1.55, 0.16, 1.05), Vector3(1.0, 0.02, 0.32)], "right": Vector3(-1.18, 0.28, 1.20), "left": Vector3(0.55, 1.14, 0.84), "open": 0.4, "chin": 48},
+	"flinch": {"bend": [-16, -22, -18, -10], "twist": 18, "rf": Vector3(-0.42, 0.22, 0.36), "lf": Vector3(0.42, 0.32, -0.32), "grip": Vector3(-0.75, 3.15, 0.45), "axis": Vector3(-0.25, 0.60, -0.76), "left": Vector3(1.50, 3.40, 0.30), "open": 0.7, "chin": -20, "hat": Vector3(0.0, 0.14, -0.08)},
+	# He is struck back and the spade goes; to his knees; over on his face, the helmet off.
+	"fall0": {"bend": [-20, -26, -24, -16], "twist": 14, "rf": Vector3(-0.42, 0.22, 0.50), "lf": Vector3(0.42, 0.42, 0.25), "spade": [Vector3(-1.75, 2.90, -0.40), Vector3(-0.40, -0.80, -0.45)], "right": Vector3(-1.45, 3.40, 0.10), "left": Vector3(1.55, 3.60, 0.00), "open": 0.8, "chin": -26, "hat": Vector3(0.0, 0.30, -0.25)},
+	"fall1": {"kneel": true, "bend": [10, 16, 24, 30], "rf": Vector3(-0.36, 0.12, -0.90), "lf": Vector3(0.42, 0.12, -0.80), "spade": [Vector3(-2.20, 0.16, 0.40), Vector3(0.75, 0.02, 0.66)], "right": Vector3(-1.10, 1.30, 0.50), "left": Vector3(1.10, 1.30, 0.50), "open": 0.6, "chin": 24},
+	"fall2": {"kneel": true, "bend": [56, 70, 76, 80], "sink": 0.30, "rf": Vector3(-0.36, 0.12, -0.90), "lf": Vector3(0.42, 0.12, -0.80), "spade": [Vector3(-2.20, 0.16, 0.40), Vector3(0.75, 0.02, 0.66)], "right": Vector3(-1.20, 0.30, 1.90), "left": Vector3(1.10, 0.30, 2.00), "open": 0.5, "chin": 30, "hat": Vector3(0.0, 0.20, 0.50)},
+	"fallen": {"kneel": true, "bend": [82, 90, 92, 94], "sink": 0.62, "rf": Vector3(-0.36, 0.12, -0.95), "lf": Vector3(0.42, 0.12, -0.85), "spade": [Vector3(-2.20, 0.16, 0.40), Vector3(0.75, 0.02, 0.66)], "right": Vector3(-1.30, 0.22, 2.10), "left": Vector3(1.20, 0.22, 2.30), "open": 0.2, "chin": 10, "helmet_at": Vector3(1.55, 0.42, 2.70)},
 }
 
 
-static func drawing(action: String, t: float, _since: float, clock: float, stride: float) -> Array:
+static func drawing(action: String, t: float, since: float, clock: float, stride: float) -> Array:
+	var beat := floori(clock * 12.0)
+	var n := floori(since * 12.0)
 	match action:
-		"mark_dig":
-			return ["draw" if t < 0.23 else "shoulder", 0.0, 1.0]
-		"recover":
-			return ["dig" if t < 0.19 else "haul" if t < 0.82 else "draw", 0.0, 1.0]
-	return Work.rest(action, t, clock, stride)
+		"walk", "walk_in":
+			# A march: three drawings a stride's half, the heel down with a bump; standing,
+			# the passing drawing.
+			var i := posmod(beat / 3, 4) if stride > 0.12 else 1
+			return ["walk%d" % i, 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.96, 1.03) if beat % 3 == 0 and i % 2 == 0 and stride > 0.12 else Vector3.ONE]
+		"entrance":
+			if t < 0.10:
+				return ["stand", 0.0, 0.6]
+			if t < 0.22:
+				return ["present", 0.0, 0.5, 0.0, 0.0, JOLT if t < 0.15 else Vector3.ONE]
+			if t < 0.85:
+				return ["salute0" if beat % 8 < 4 else "salute1", 0.0, 0.4]
+			return ["stand", 0.0, 0.5]
+		"taunt":
+			return ["order0" if beat % 6 < 3 else "order1", 0.0, 0.8, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
+		"rage":
+			if t < 0.25:
+				return ["raise1", 0.0, 0.8, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
+			return ["raise2", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
+		"mark_dig", "ward_dig", "tamp", "spadeful", "cave":
+			return _dig(t, since)
+		"recover", "tamp_rest", "spadeful_rest":
+			# Past the blow, the earth levered up (twice, each with a jolt), out of it,
+			# then winded on the spade, open; up again for the last drawings.
+			if n < 1:
+				return ["drive", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["drive_past", 0.0, 1.0]
+			if n < 7:
+				return ["lever" if n < 5 else "lever1", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 or n == 5 else Vector3.ONE]
+			var left := _left(t, since)
+			if n < 9 or left < 0.17:
+				return ["back", 0.0, 0.8]
+			return ["lean%d" % posmod((n - 9) / 5, 2), 0.0, 0.6]
+		"ward_dug":
+			# Past one of his Ward's trenches (each dug on `ward_dig`, gravedigger_captain.gd
+			# pose_action), and the earth heaved up out of it.
+			if since < 0.25:
+				return ["drive_past", 0.0, 0.6]
+			return ["lever", 0.0, 0.6, 0.0, 0.0, JOLT if since < 1.0 / 3.0 else Vector3.ONE]
+		"ward":
+			# Between them, commanding the next.
+			return ["ward%d" % posmod(beat / 5, 2), 0.0, 0.5]
+		"exhausted":
+			if since < 1.0 / 12.0:
+				return ["spent1", 0.0, 0.35, 0.0, 0.0, Vector3(1.07, 0.88, 1.07)]
+			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
+		"death":
+			if t < 0.2:
+				return ["fall0", 0.0, 0.45]
+			if t < 0.42:
+				return ["fall1", 0.0, 0.45, 0.0, 0.0, Vector3(1.06, 0.88, 1.06) if t < 0.26 else Vector3.ONE]
+			if t < 0.6:
+				return ["fall2", 0.0, 0.45]
+			return ["fallen", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.84, 1.08) if t < 0.66 else Vector3.ONE]
+	return ["walk%d" % posmod(beat / 3, 4), 0.0, 1.0]
+
+
+## What is left of a blow (BLOWS: `t` is the exact phase where the drawing starts, and
+## `since` the drawing's middle, from the blow's start), read back from the two.
+static func _left(t: float, since: float) -> float:
+	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
+
+
+## The dig (gravedigger_captain.gd: `mark_dig`, 1.05 s, the trench opening as it ends): off
+## his shoulder, lifted in three steps that each land with a jolt (the blade bigger at
+## each), the last held shaking; driven in on the drawing the trench opens. The Barrage
+## (`mark_dig` over 2.4 s) is driven in as its first circle bites and heaved on as each of
+## the others does. "Tamp It Down", "The Spadeful" and the cave-in's order are drawn on it
+## until their own drawings are cut.
+static func _dig(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		# `_left` cannot be read on the first drawing (its phase is next to nothing).
+		return ["raise0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var length := since + _left(t, since)
+	var hit := length
+	if length > 1.8:
+		hit = BARRAGE_FIRST
+	var left := hit - since
+	if left < -0.045:
+		# The Barrage's line running out from the blade: a heave as each circle bites.
+		var k := floori((since - hit) / BARRAGE_EVERY + 0.5)
+		var heave := posmod(k, 2) == 1
+		var at := hit + k * BARRAGE_EVERY
+		return ["lever1" if heave else "lever", 0.0, 1.0, 0.0, 0.0, JOLT if absf(since - at) < 1.0 / 24.0 else Vector3.ONE]
+	if left < 0.125:
+		return ["drive", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var steps := [["raise0", 0.0], ["raise1", hit - 0.75], ["raise2", hit - 0.42]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	var first := floori(float(steps[step][1]) * 12.0)
+	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
 static func cut(name: String, _quarter := 0) -> Knife:
+	var p: Dictionary = POSES[name]
 	var k := Knife.new()
-	var p: Vector3 = POSES[name]
-	var h := Work.coat(k, p, Vector3(0.93, 1.78, 0.62), 0.94, -0.14 * p.z)
-	Work.boots(k, h, p.z, 0.25 if name == "walk1" else -0.25 if name == "walk3" else 0.0, 0.54)
-	# Baldric diagonally over the double row of buttons. A high turned collar.
-	var strap := []
-	for i in 12:
-		var u := i / 11.0
-		strap.append(h.at(1.63 + 2.67 * u, -1.30 + 2.32 * u, 0.07))
-	k.strap(k.pale, strap, Knife.taper(0.13, 0.19, 12), 0.07, Vector3.BACK, Knife.LINEN)
-	for a: float in [-0.38, 0.42]:
-		for u: float in [1.32, 2.54, 3.28]:
-			k.marks.gem(h.at(u, a, 0.04), h.out(u, a), 0.095, BONE)
-	var collar := h.middle(4.0)
-	k.dark.tube([collar, collar + Vector3.UP * 0.29, collar + Vector3.UP * 0.60], [0.69, 0.75, 0.88], INK, 10)
-	var at := h.middle(4.64) + Vector3(0.08, 0.41, 0.53)
-	_helmet(k, at, Basis(Vector3.RIGHT, -0.52 + p.y * 0.006) * Basis(Vector3.BACK, 0.16))
-	_spade(k, h, name, p)
+	var kneel: bool = p.get("kneel", false)
+	var hip := Vector3(0, (1.05 if kneel else HIP) - float(p.get("sink", 0.0)) + float(p.get("bob", 0.0)), 0.0)
+	var pts: Array = Knife.spine(hip, [0.62, 0.66, 0.44, 0.24], p.bend)
+	_legs(k, p, hip, kneel)
+	var foot := Vector3(0, 0.16 if kneel else maxf(0.55, hip.y - 1.15), -0.06)
+	var h := Knife.Hide.new([foot, foot.lerp(hip, 0.5)] + pts,
+		[Vector2(1.00, 0.90), Vector2(0.86, 0.72), Vector2(0.78, 0.62), Vector2(0.80, 0.64), Vector2(1.00, 0.74), Vector2(1.06, 0.62), Vector2(0.40, 0.36)],
+		deg_to_rad(float(p.get("twist", 0.0))), 3,
+		func(u: float, a: float) -> float: return 1.0 + clampf(1.0 - u / 2.0, 0.0, 1.0) * (0.08 * cos(a * 5.0 + 0.9) + 0.05 * cos(a * 3.0 + u)) + 0.10 * smoothstep(3.0, 4.0, u) * (1.0 - smoothstep(4.4, 5.2, u)) * maxf(0.0, cos(a)))
+	k.skin(k.dark, h, 20, INK)
+	# The coat's tails, split behind and short before his knees.
+	if not kneel:
+		k.rags(k.dark, h, 0.05, [[0.3, 0.28, 0.10], [-0.4, 0.26, 0.12], [1.2, 0.30, 0.26], [-1.25, 0.30, 0.22], [2.05, 0.30, 0.36], [2.85, 0.24, 0.30], [3.45, 0.24, 0.42], [4.3, 0.30, 0.28], [5.1, 0.30, 0.34]], INK, 0.3)
+	# The light: down his lit side, over the chest and the near shoulder, behind; the split
+	# up the front of the skirts. Few, fat, no two alike.
+	for c: Array in [[3.7, 1.0, 1.2, 0.72, 0.11], [4.9, 0.55, 4.2, 1.45, 0.09], [3.3, -1.05, 1.5, -0.86, 0.07], [4.4, PI + 0.2, 2.4, PI + 0.06, 0.08], [1.9, 0.1, 0.1, 0.18, 0.075], [1.6, 1.9, 0.2, 2.15, 0.06]]:
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
+	_belt(k, h)
+	_baldric(k, h)
+	_head(k, h, pts, p)
+	_arms(k, h, p)
 	return k
 
 
-static func _helmet(k: Knife, at: Vector3, b: Basis) -> void:
-	Work.face(k, at, b, 1.23)
-	var rim := at + b.y * 0.17
-	k.dark.tube([rim - b.y * 0.09, rim, rim + b.y * 0.04, rim + b.y * 0.39, rim + b * Vector3(-0.12, 0.65, -0.07)], [0.87, 0.92, 0.62, 0.56, 0.26], INK, 12)
-	k.sliver(rim + b * Vector3(-0.86, 0, 0.25), rim + b * Vector3(0.34, 0, 0.86), 0.087, b.y, BONE, b.z * 0.21)
-	k.sliver(rim + b * Vector3(-0.56, 0.08, 0.22), rim + b * Vector3(-0.17, 0.68, 0.15), 0.084, b.z, BONE, b * Vector3(-0.06, 0.04, 0.18))
-	# Beard between the two hooked halves of his moustache.
-	var lip := at + b * Vector3(0, -0.20, 0.54)
-	k.dark.tube([lip - b.z * 0.17, lip - b.y * 0.33, lip - b.y * 0.71], [0.33, 0.26, 0.03], INK, 8)
-	for s: float in [-1, 1]:
-		var side := b.x * s
-		k.pale.tube([lip, lip + side * 0.19 + b.z * 0.14, lip + side * 0.43 - b.y * 0.14, lip + side * 0.69 - b.y * 0.12, lip + side * 0.74 + b.y * (0.16 + 0.09 * s)], [0.06, 0.17, 0.14, 0.085, 0.01], BONE, 7)
+## Knee boots, the knees bent as drawn, a linen cuff turned down, a knife of light down
+## each shin; a kneeling one has its shin flat on the street behind him.
+static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool) -> void:
+	for s: int in 2:
+		var side := -1.0 if s == 0 else 1.0
+		var ankle: Vector3 = p.get("rf" if s == 0 else "lf", Vector3(side * 0.36, 0.22, 0.0))
+		var hj := hip + Vector3(side * 0.32, -0.08, 0.0)
+		var bend := Vector3(0, ((0.6 if ankle.z > 0.2 else -0.3) if kneel else -0.12), 1.0)
+		var knee := k.limb(k.dark, hj, ankle, Vector2(1.0, 0.98), bend, [0.32, 0.29, 0.25, 0.22, 0.21], INK, 7)
+		var dn := (ankle - knee).normalized()
+		var fwd := Vector3(side * 0.12, 0.0, 1.0).normalized()
+		var top := knee.lerp(ankle, 0.12)
+		var face := (fwd - dn * fwd.dot(dn)).normalized()
+		var across := dn.cross(face).normalized()
+		k.pale.tube([top - dn * 0.02, top + dn * 0.10], [0.30, 0.29], LINEN, 8)
+		k.sliver(top.lerp(ankle, 0.25) + face * 0.24 + across * 0.06, ankle + face * 0.19 + across * 0.02, 0.06, face, BONE)
+		var toe: Vector3
+		if kneel and ankle.z < 0.0:
+			toe = ankle + Vector3(0, -0.08, -0.38)
+		elif ankle.y > 0.3:
+			toe = ankle + fwd * 0.34 + Vector3.DOWN * minf(0.28, ankle.y - 0.06)
+		else:
+			toe = Vector3(ankle.x, 0.08, ankle.z) + fwd * 0.50
+		var heel := ankle - fwd * 0.15 + Vector3.DOWN * 0.1
+		k.dark.tube([heel, ankle + Vector3.DOWN * 0.06 + fwd * 0.08, toe], [0.17, 0.19, 0.13], INK, 7)
 
 
-static func _spade(k: Knife, h: Knife.Hide, name: String, p: Vector3) -> void:
-	var grip := h.middle(3.0) + Vector3(-0.91, -0.13, 0.93)
-	var shaft := Vector3(-0.32, 0.75, -0.67 + p.z * 0.16)
-	var other := h.at(1.94, 1.22, 0.38)
-	if name == "shoulder" or name == "ward0":
-		grip = Vector3(-0.88, 3.72, 0.76)
-		shaft = Vector3(-0.75, 0.58, -0.52)
-		other = grip - shaft.normalized() * 1.10
-	elif name in ["dig", "haul", "spent0", "spent1", "collapse", "fallen"]:
-		grip = h.middle(3.68) + Vector3(-0.58, 0.33, 0.68)
-		shaft = Vector3(-0.20, -minf(0.91, (grip.y - 0.17) / 2.36), 0.0)
-		shaft.z = sqrt(maxf(0.01, 1.0 - shaft.length_squared()))
-		other = grip + shaft * 0.78 + Vector3.RIGHT * 0.08
-	elif name == "draw" or name == "ward1":
-		shaft = Vector3(-0.91, 0.18, 0.55)
-		other = grip - shaft.normalized() * 1.02
-	Work.arm(k, h, -1.0, grip, 0.31)
-	Work.arm(k, h, 1.0, other, 0.29)
-	var way := shaft.normalized()
-	var blade := grip + way * 1.21
-	k.pale.tube([grip - way * 1.46, grip, blade], [0.13, 0.10, 0.12], Knife.LINEN, 8)
-	var left := way.cross(Vector3(0.48, 0.81, 0.62)).normalized()
-	var xf := Transform3D(Basis(left, way, left.cross(way)), blade)
-	k.plate(k.dark, [Vector2(-0.13, -0.13), Vector2(-0.62, 0.15), Vector2(-0.57, 0.78), Vector2(-0.09, 1.22), Vector2(0.53, 0.91), Vector2(0.61, 0.15), Vector2(0.19, -0.04)], xf, 0.14, Knife.INK_FAR)
-	k.plate(k.marks, [Vector2(-0.57, 0.69), Vector2(-0.07, 0.98), Vector2(0.56, 0.72), Vector2(0.53, 0.91), Vector2(-0.09, 1.23), Vector2(-0.58, 0.79)], xf, 0.18, TRIM, TRIM)
-	k.sliver(blade + xf.basis.z * 0.09, blade + way * 0.80 + xf.basis.z * 0.09, 0.12, xf.basis.z)
+## The broad belt and its square buckle, cut by hand.
+static func _belt(k: Knife, h: Knife.Hide) -> void:
+	k.gouge(h, Vector2(2.18, 1.55), Vector2(2.2, -1.5), 0.055, BONE, 0.0, 0.07)
+	k.gouge(h, Vector2(1.9, 1.35), Vector2(1.92, -0.7), 0.04, BONE, 0.0, 0.07)
+	var at := h.at(2.05, 0.1, 0.08)
+	var out := h.out(2.05, 0.1)
+	var x := h.turn(2.0).y.cross(out).normalized()
+	var xf := Transform3D(Basis(x, out.cross(x), out), at)
+	k.plate(k.pale, [Vector2(-0.19, -0.15), Vector2(0.18, -0.17), Vector2(0.20, 0.14), Vector2(-0.17, 0.16)], xf, 0.04, BONE)
+	k.plate(k.marks, [Vector2(-0.10, -0.07), Vector2(0.10, -0.09), Vector2(0.11, 0.06), Vector2(-0.09, 0.08)], Transform3D(xf.basis, at + out * 0.03), 0.03, INK)
+
+
+## The baldric from his right shoulder to his left hip, two rows of bone buttons, the bone
+## fringe on his shoulders, and the high collar.
+static func _baldric(k: Knife, h: Knife.Hide) -> void:
+	var strap := []
+	for i in 9:
+		var u := i / 8.0
+		strap.append(h.at(5.05 - 2.75 * u, -1.15 + 2.35 * u, 0.06))
+	k.strap(k.pale, strap, Knife.taper(0.13, 0.17, 9), 0.06, Vector3.BACK, LINEN)
+	for a: float in [-0.36, 0.40]:
+		for u: float in [2.55, 3.2, 3.85, 4.45]:
+			k.marks.gem(h.at(u, a, 0.05), h.out(u, a), 0.085, BONE)
+	for s: float in [-1.0, 1.0]:
+		for c: Array in [[1.35, 0.30], [1.55, 0.38], [1.75, 0.26], [1.95, 0.34]]:
+			var a: float = s * float(c[0])
+			var from := h.at(5.1, a, 0.04)
+			k.sliver(from, from + Vector3.DOWN * float(c[1]) + h.out(5.1, a) * 0.08, 0.05, h.out(5.1, a), BONE)
+	var neck := h.middle(5.7)
+	var up := h.turn(5.7).y
+	k.dark.tube([neck - up * 0.12, neck + up * 0.12, neck + up * 0.34], [0.50, 0.56, 0.60], INK, 10)
+	k.sliver(neck + up * 0.30 + h.turn(5.7).z * 0.52 + h.turn(5.7).x * 0.2, neck + up * 0.22 + h.turn(5.7).x * 0.56, 0.06, h.turn(5.7).z, BONE)
+
+
+## The head: a black face thrown up to the page under the helmet's brim, the beard down
+## his chest, the moustache hooked out on either side of it.
+static func _head(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
+	var f := h.turn(5.8)
+	var neck: Vector3 = pts[-1]
+	var flat := Vector3(f.z.x, 0.0, f.z.z)
+	if flat.length_squared() < 0.05:
+		flat = Vector3(f.y.x, 0.0, f.y.z) * signf(f.y.z + 0.01)
+	flat = flat.normalized().rotated(Vector3.UP, deg_to_rad(float(p.get("look", 0.0))))
+	var left := Vector3.UP.cross(flat)
+	var tip := deg_to_rad(float(p.get("chin", 0.0)))
+	var face := flat * cos(tip) - Vector3.UP * sin(tip)
+	var up := face.cross(left)
+	var mid := neck + Vector3.UP * 0.28 + flat * 0.12
+	k.dark.tube([mid - up * 0.30, mid - up * 0.06 + face * 0.04, mid + up * 0.18, mid + up * 0.34], [0.22, 0.38, 0.40, 0.30], INK, 10)
+	# The nose, the eyes in the shadow of the brim, the beard and the moustache.
+	k.dark.tube([mid + face * 0.30 + up * 0.02, mid + face * 0.50 - up * 0.08, mid + face * 0.46 - up * 0.18], [0.10, 0.11, 0.05], INK, 6)
+	k.slits(mid + face * 0.36 + up * 0.10, (face + up * 0.2).normalized(), left, 0.10, 0.20)
+	var chin := mid + face * 0.30 - up * 0.30
+	k.dark.tube([chin - face * 0.12, chin + face * 0.02 - up * 0.34, chin - face * 0.04 - up * 0.66 + left * 0.04], [0.30, 0.24, 0.04], INK, 7)
+	for c: Array in [[-0.12, 0.06], [0.06, 0.07], [0.16, 0.05]]:
+		var at := chin + left * float(c[0]) + face * 0.14
+		k.sliver(at - up * 0.06, at - up * 0.46 + left * float(c[0]) * 0.5, float(c[1]), face, BONE)
+	var lip := mid + face * 0.46 - up * 0.16
+	for s: float in [-1.0, 1.0]:
+		var side := left * s
+		k.pale.tube([lip, lip + side * 0.20 + face * 0.06, lip + side * 0.44 - up * 0.10, lip + side * 0.66 - up * 0.04, lip + side * 0.72 + up * (0.18 + 0.06 * s)], [0.07, 0.15, 0.12, 0.07, 0.01], BONE, 6)
+	var hat: Vector3 = p.get("hat", Vector3.ZERO)
+	if p.has("helmet_at"):
+		var lie := Vector3(0.3, 0.2, 1.0).normalized()
+		_helmet(k, p.helmet_at, lie.cross(Vector3.RIGHT).normalized() * -1.0, lie, Vector3.RIGHT)
+		return
+	_helmet(k, mid + up * 0.22 + face * 0.02 + hat, up, face, left)
+
+
+## The helmet: a tall ribbed dome, its brim curling up at the sides; the light along
+## the brim's top and down two of the ribs.
+static func _helmet(k: Knife, at: Vector3, up: Vector3, face: Vector3, left: Vector3) -> void:
+	var dome := Knife.Hide.new([at - up * 0.04, at + up * 0.24, at + up * 0.56, at + up * 0.78, at + up * 0.90, at + up * 0.95],
+		[Vector2(0.50, 0.48), Vector2(0.50, 0.47), Vector2(0.48, 0.45), Vector2(0.38, 0.36), Vector2(0.20, 0.19), Vector2(0.03, 0.03)], 0.0, 2, Callable(), face)
+	k.skin(k.dark, dome, 12, INK)
+	for c: Array in [[0.55, 0.11, 0.08], [1.05, 0.08, 0.055], [-0.15, 0.06, 0.05]]:
+		k.gouge(dome, Vector2(0.4, float(c[0])), Vector2(4.4, float(c[0]) * 0.4), float(c[1]), BONE, 0.0, 0.02)
+	var brim := []
+	var widths := []
+	for i in 13:
+		var a := lerpf(-PI, PI, i / 12.0)
+		var curl := pow(absf(sin(a)), 2.0) * 0.30
+		brim.append(at + left * sin(a) * (0.70 + 0.06 * absf(sin(a))) + face * cos(a) * 0.62 + up * curl)
+		widths.append(0.13 + 0.05 * absf(sin(a)))
+	k.strap(k.dark, brim, widths, 0.05, up, INK)
+	var lit := []
+	for i in 6:
+		var a := lerpf(0.25, 1.75, i / 5.0)
+		lit.append(at + left * sin(a) * 0.80 + face * cos(a) * 0.70 + up * (pow(absf(sin(a)), 2.0) * 0.30 + 0.04))
+	k.strap(k.marks, lit, [0.01, 0.045, 0.06, 0.055, 0.035, 0.005], 0.02, up, BONE)
+
+
+## Arms in greatcoat sleeves with linen cuffs, thick gloves. The right fist has the T-grip
+## whenever he has the spade; the left holds down the haft (`off`) or is free.
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+	var f := h.turn(4.0)
+	var held: bool = p.has("grip")
+	var grip: Vector3 = p.get("grip", Vector3.ZERO)
+	var axis: Vector3 = (p.get("axis", Vector3.DOWN) as Vector3).normalized()
+	var spade: Array = p.get("spade", [])
+	for s: int in 2:
+		var side := -1.0 if s == 0 else 1.0
+		var to: Vector3
+		if s == 0:
+			to = grip + axis * float(p.get("hold", 0.0)) if held else p.right
+		else:
+			to = grip + axis * float(p.off) if p.has("off") and held else p.left
+		var from := h.at(5.0, side * PI * 0.5, -0.14)
+		var bend := (f.x * side + Vector3.DOWN * 0.8 - f.z * 0.4).normalized()
+		if to.y > from.y + 0.3:
+			bend = (f.x * side * 1.2 + f.z * 0.2).normalized()
+		var elbow := k.limb(k.dark, from, to, Vector2(0.88, 0.86), bend, [0.30, 0.27, 0.25, 0.27, 0.30], INK, 8)
+		var way := (to - elbow).normalized()
+		var lit := Vector3.UP - way * way.y
+		lit = lit.normalized() if lit.length_squared() > 0.02 else Vector3.BACK
+		k.sliver(from.lerp(elbow, 0.15) + lit * 0.24, elbow + lit * 0.22, 0.065, lit)
+		k.pale.tube([elbow.lerp(to, 0.70), elbow.lerp(to, 0.80)], [0.31, 0.30], LINEN, 8)
+		var on := held and (s == 0 or p.has("off"))
+		if on:
+			var fingers := axis.cross(way).normalized()
+			if fingers.length_squared() < 0.1:
+				fingers = f.x
+			k.hand(k.dark, to - fingers * 0.14 + way * 0.04, fingers, way, 0.86, 1.0, INK, 0.05, side)
+		else:
+			k.hand(k.dark, to, way, lit, 0.88, float(p.get("open", 0.6)), INK, 0.4, side)
+	if held:
+		spade_cut(k, grip, axis, float(p.get("blade", 1.0)), p.get("flat", Vector3.ZERO), float(p.get("earth", 0.0)), float(p.get("dug", 0.0)))
+	elif spade.size() == 2:
+		spade_cut(k, spade[0], spade[1], 1.0, Vector3.UP, 0.0, 0.0)
+
+
+## The spade: a T-grip (his badge, in the enemy's ink), a pale haft, a black blade with a
+## lit face, its cutting edge in the enemy's ink. `blade` grows it on a blow; `flat` is
+## where its face looks (none: to the page); `earth` heaps a load on it; `dug` throws the
+## earth up round where it went in.
+static func spade_cut(k: Knife, grip: Vector3, axis: Vector3, blade: float, flat: Vector3, earth: float, dug: float) -> void:
+	axis = axis.normalized()
+	var socket := grip + axis * SHAFT
+	var eye := Vector3(0, 0.59, 0.81)
+	var across := axis.cross(eye if flat == Vector3.ZERO else flat).normalized()
+	if across.length_squared() < 0.1:
+		across = Vector3.RIGHT
+	var normal := across.cross(axis).normalized()
+	# The T-grip.
+	k.marks.tube([grip - across * 0.30, grip - across * 0.1, grip + across * 0.1, grip + across * 0.30], [0.075, 0.08, 0.08, 0.075], TRIM, 6)
+	k.pale.tube([grip - axis * 0.02, grip + axis * 0.4, socket - axis * 0.2, socket], [0.09, 0.085, 0.08, 0.10], LINEN, 7)
+	k.dark.tube([socket - axis * 0.28, socket, socket + axis * 0.10], [0.11, 0.13, 0.15], INK, 7)
+	var xf := Transform3D(Basis(across * blade, axis * blade, normal), socket)
+	var shape := [Vector2(-0.34, 0.0), Vector2(0.30, -0.02), Vector2(0.38, 0.56), Vector2(0.30, 0.86), Vector2(0.02, BLADE), Vector2(-0.29, 0.88), Vector2(-0.37, 0.54)]
+	k.plate(k.dark, shape, xf, 0.12, INK_FAR)
+	# The worn edge in the enemy's ink, and the light down the blade's face.
+	k.plate(k.marks, [Vector2(-0.37, 0.62), Vector2(-0.05, 0.86), Vector2(0.35, 0.66), Vector2(0.31, 0.86), Vector2(0.02, BLADE + 0.01), Vector2(-0.30, 0.88)], xf, 0.15, TRIM, TRIM)
+	k.sliver(socket + (axis * 0.12 - across * 0.12) * blade + normal * 0.08, socket + (axis * 0.62 - across * 0.18) * blade + normal * 0.08, 0.09 * blade, normal, BONE)
+	k.sliver(socket + (axis * 0.2 + across * 0.2) * blade + normal * 0.08, socket + (axis * 0.42 + across * 0.24) * blade + normal * 0.08, 0.04 * blade, normal, BONE)
+	if earth > 0.0:
+		# A heap of grave-earth on the blade, lit along its top, clods falling off it.
+		var heap := socket + axis * 0.5 * blade + normal * 0.30 * earth
+		var lift := normal * 0.42 * earth
+		k.dark.tube([heap - axis * 0.42 * blade, heap + lift * 0.6, heap + axis * 0.42 * blade], [0.30 * earth, 0.48 * earth, 0.26 * earth], INK, 9)
+		k.sliver(heap - axis * 0.36 * blade + lift * 0.5, heap + axis * 0.30 * blade + lift * 1.05, 0.07 * earth, normal, BONE, lift * 0.3)
+		for c: Array in [[0.5, -0.5, 0.12], [-0.4, -0.9, 0.09], [0.1, -1.3, 0.07]]:
+			k.dark.gem(heap + across * float(c[0]) * blade + Vector3.UP * float(c[1]) * earth, Vector3.UP, float(c[2]) * (1.0 + earth), INK)
+	if dug > 0.0:
+		# The earth heaved up where the blade went in: clods thrown out, lit on top.
+		var foot := socket + axis * (BLADE * blade * 0.5)
+		if axis.y < -0.1:
+			foot = socket + axis * clampf(socket.y / -axis.y, 0.0, BLADE * blade)
+		foot.y = 0.0
+		for c: Array in [[0.3, 0.9, 0.16], [1.5, 0.6, 0.12], [2.6, 1.15, 0.18], [3.7, 0.55, 0.11], [4.9, 0.95, 0.15]]:
+			var dir := Vector3(cos(c[0]), 0, sin(c[0]))
+			var side := Vector3(-dir.z, 0, dir.x) * float(c[2]) * (0.6 + 0.6 * dug)
+			var reach := 0.25 + float(c[1]) * dug
+			k.dark.tri(foot + dir * 0.2 - side + Vector3.UP * 0.05, foot + dir * 0.2 + side + Vector3.UP * 0.05, foot + dir * reach + Vector3.UP * (0.05 + 0.3 * dug * float(c[2])), INK, foot + Vector3.DOWN)
+			k.sliver(foot + dir * 0.25 + Vector3.UP * 0.1, foot + dir * (reach - 0.1) + Vector3.UP * (0.1 + 0.3 * dug * float(c[2])), 0.04 * (0.5 + dug), Vector3.UP, BONE)
