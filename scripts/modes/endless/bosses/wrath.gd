@@ -266,7 +266,7 @@ func show_form(delta: float) -> void:
 	match kind:
 		"wyrm":
 			var pose := "crawl%d" % (drawing % 4)
-			var sink := 0.0
+			var size := 1.0
 			if action == "warn":
 				# It reels back and draws its breath, deeper at every beat, the jaw cracking.
 				pose = "gather" if n < 5 or (n / 3) % 2 == 1 else "gather1"
@@ -281,11 +281,13 @@ func show_form(delta: float) -> void:
 				# The cost: it hangs its head, smoking, and heaves twice before it crawls.
 				pose = "gather" if (n - Wyrm.ROAR) % 3 != 2 else "gather1"
 			elif dying:
+				# Seen from above a sinking figure only slides: it goes into the street by shrinking.
 				pose = "roar" if n < 3 else "gather"
-				sink = 0.0 if n < 5 else [0.12, 0.3, 0.55, 0.85, 1.2, 1.6][mini(n - 5, 5)]
+				size = 1.0 if n < 5 else [0.9, 0.76, 0.6, 0.42, 0.24, 0.0][mini(n - 5, 5)]
 			elif shock > 0.0:
 				pose = "gather"
-			Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at + Vector3.DOWN * sink, heading, 1.0, age * 3.0, true)
+			if size > 0.0:
+				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, heading, size, age * 3.0, true)
 		"rider":
 			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
 			var fall := 0.0
@@ -314,6 +316,7 @@ func show_form(delta: float) -> void:
 			var sink := 0.0
 			var wind := _spin(u, n)
 			if dying:
+				# It rocks, then goes down into the street, the street cutting it off.
 				wind = [0.0, -0.22, 0.1, -0.05, 0.0][mini(n, 4)]
 				sink = 0.0 if n < 5 else [0.15, 0.4, 0.8, 1.3, 1.9, 2.6][mini(n - 5, 5)]
 			arms.figures.draw_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
@@ -377,14 +380,19 @@ func show_form(delta: float) -> void:
 				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0)
 				arms.deep.ring(at, 1.2 * size / 2.5, age, 0)
 		"danse":
-			var sink: float = 0.0 if not dying else [0.0, 0.0, 0.2, 0.5, 0.9, 1.4, 2.0, 2.7, 3.4][mini(n / 2, 8)]
 			# She rears up over her young in steps as they gather, and settles as they go.
 			var tall := 1.9
 			if action == "warn":
 				tall *= [1.0, 1.04, 1.08, 1.12][mini(n / 4, 3)]
 			elif action == "rush" or (action == "rest" and n < 4):
 				tall *= 1.12 if action == "rush" else [1.16, 1.08, 1.1, 1.04][n]
-			body._draw_mother(at + Vector3.DOWN * sink, tall, drawing, delta)
+			elif dying:
+				# She folds down into her own black birth in steps.
+				tall *= [1.0, 1.0, 0.92, 0.82, 0.68, 0.52, 0.36, 0.2, 0.0][mini(n / 2, 8)]
+			# Bitten, she cringes.
+			tall *= 1.0 - 0.14 * shock
+			if tall > 0.0:
+				body._draw_mother(at, tall, drawing, delta)
 			if action in ["warn", "rush"]:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
@@ -400,11 +408,13 @@ func show_form(delta: float) -> void:
 				spin += u * TAU    # one whole turn, so the rest begins where the rush ends
 			giants.king_turn = _roll + _over + spin - 0.3 * shock
 			var size: float = giants.king_size()
+			var drawn_in := 1.0
 			if dying:
-				# The knot comes apart: its pull stops, it heaves once and shrinks away.
-				size *= [1.0, 1.08, 1.0, 0.86, 0.66, 0.42, 0.18, 0.0][mini(n / 2, 7)]
+				# Its pull stops: it heaves once, then draws in on itself, tighter at every step.
+				drawn_in = [1.0, 1.08, 1.0, 0.82, 0.62, 0.42, 0.24, 0.0][mini(n / 2, 7)]
+				size *= [1.0, 1.08, 1.0, 0.9, 0.78, 0.62, 0.42, 0.0][mini(n / 2, 7)]
 			if size > 0.0:
-				giants._draw_king(size)
+				giants._draw_king(size, drawn_in)
 
 
 ## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
