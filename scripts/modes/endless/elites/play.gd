@@ -74,7 +74,8 @@ const PLAY := {
 		"after": [[0.5, ["lift"], 1.0]]},
 	"Houndmaster": {
 		"warning:bite": [[0.17, ["gather"], 1.0], [END, ["snarl0", "snarl1"], 6.0]],
-		"warning:fire": [[0.20, ["gather"], 1.0], [0.32, ["breathe0"], 1.0], [0.50, ["spit"], 1.0], [END, ["breathe0", "breathe1"], 6.0]],
+		"warning:fire": [[0.20, ["gather"], 1.0], [1.0, ["breathe0", "breathe1"], 6.0], [END, ["spit"], 1.0]],
+		"hazard:fire": [[0.2, ["spit"], 1.0], [END, ["point"], 1.0]],
 		"after:fire": [[0.8, ["point"], 1.0], [1.6, ["coil0", "coil1"], 4.0]],
 		"after:dogs": [[0.4, ["bayed"], 1.0], [1.6, ["coil0", "coil1"], 4.0]],
 		"warning": [[0.25, ["gather"], 1.0], [0.55, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],

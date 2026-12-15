@@ -324,16 +324,11 @@ func _draw_music(cam: Camera3D) -> void:
 	for lane in get_tree().get_nodes_in_group(&"piper_lanes"):
 		if not lane.is_active():
 			continue
-		var forward: Vector3 = lane.from.direction_to(lane.end)
-		var side := forward.cross(Vector3.UP)
-		var path := PackedVector2Array()
-		for i in 2:
-			var end: Vector3 = lane.end if i == 0 else lane.from
-			for j in 9:
-				var a := PI * (i + j / 8.0)
-				var edge: Vector3 = end + (side * cos(a) + forward * sin(a)) * lane.half
-				path.append(cam.unproject_position(edge))
-		path.append(path[0])
+		for i in lane.outline.size():
+			var edge: Vector2 = lane.outline[i]
+			lane.projected[i] = cam.unproject_position(Vector3(edge.x, 0, edge.y))
+		lane.projected[-1] = lane.projected[0]
+		var path: PackedVector2Array = lane.projected
 		var u := clampf(size.y / 720.0, 0.9, 2.0)
 		draw_polyline(path, UiKit.INK, 4.8 * u, true)
 		draw_polyline(path, EnemyInk.bright(), 2.5 * u, true)

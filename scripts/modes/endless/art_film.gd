@@ -2,7 +2,7 @@ extends Node
 ## Dev: --art-film=<scene>[,<view>[,<count>]]+... prints consecutive drawings of the Black Mother
 ## or of the birds in the real street, side by side, and one whole page of each.
 ## Scenes: reap (standing), walk, page (the Black Mother), ring (her herd closing round the
-## Lead Rat, from the moment it starts), march (the Dark Young of the Perk behind the Lead Rat,
+## Lead Rat, from the moment it starts), march (the Perk's Dark Young taking root,
 ## with --grant=march), graze, flush, land, hens, crows, sky,
 ## cats (a pair let loose on the Lead Rat: stalk, crouch, spring, struck, killed)
 ## and catposes (every drawing of the cat in rows, a page for each of four turns).
@@ -78,13 +78,17 @@ func _next() -> void:
 ## shell: a caul hurled by the Plague Ship, from its launch; split: one landing;
 ## grave: an Open Grave from its opening; cart: a Dead Cart; midnight: the
 ## Ossuary Clock's dial once its hours have begun to strike.
-const BROOD := ["shell", "split", "grave", "cart", "midnight"]
+const BROOD := ["shell", "split", "grave", "cart", "midnight", "march"]
 var _subject := Vector3.INF
 
 
 func _find() -> bool:
 	var arms: Node = game.effects.arms
 	match _scene:
+		"march":
+			if not arms.roots.is_empty() and arms._sink_at - arms.clock > arms.ROOT_TIME - 0.1:
+				_subject = arms.roots[0]
+				return true
 		"shell", "split":
 			for f: Dictionary in arms.flights:
 				if f.kind == "shell" and (float(f.t) < 0.12 if _scene == "shell" else float(f.t) > 0.9):
@@ -194,7 +198,7 @@ func _steer(to: Vector3) -> void:
 func _begin() -> void:
 	if _scene == "ring":
 		game.effects.arms.forms.danse.ring_left = 0.7
-	if _n == 1 and (_scene in ["reap", "walk", "page", "ring", "march"] or _scene in BROOD):
+	if _n == 1 and (_scene in ["reap", "walk", "page", "ring"] or _scene in BROOD):
 		# What each drawing of the Black Mother, her young, her cauls and the cart's dead costs.
 		var pools: Dictionary = game.effects.arms.figures.pools
 		for key: String in pools:
@@ -282,11 +286,6 @@ func _middle() -> Vector3:
 		return _subject + Vector3.UP if _subject.is_finite() else game._rat.position
 	if _scene == "ring":
 		return game._rat.position
-	if _scene == "march":
-		# The middle of the Perk's line behind the Lead Rat.
-		var arms: Node = game.effects.arms
-		var count: int = (3 if game.effects.amount("march_evolved") else 1) + arms.more()
-		return arms.along_trail(2.6 + (count - 1) * 0.85) + Vector3.UP * 1.4
 	if _scene in ["reap", "walk", "page"]:
 		var at: Vector3 = game.effects.arms.forms.danse._mother
 		return at + Vector3.UP * 2.1 * 1.9 * pow(game.effects.arms.forms.danse._girth, 0.7) if at.is_finite() else game._rat.position

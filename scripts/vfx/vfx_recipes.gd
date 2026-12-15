@@ -252,7 +252,8 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"stomp": _stomp(pos, scale)
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
-		&"flame", &"enemy_flame": _flame(pos, scale, kind == &"enemy_flame")
+		&"flame": _flame(pos, scale)
+		&"enemy_flame": _flame(pos, scale, true, dir, extra)
 		&"furrow":
 			# The furrow the Executioner's axe tears behind his dash (charge_lane.gd),
 			# `scale` one stride's length and `extra` its half width: it lies two and a
@@ -809,13 +810,17 @@ func _broom(origin: Vector3, fwd: Vector3, radius: float, arc_deg: float) -> voi
 
 
 ## Keep the hostile torch's vertex colours. White here is the identity multiplier.
-func _flame(pos: Vector3, scale: float, enemy := false) -> void:
+func _flame(pos: Vector3, scale: float, enemy := false, velocity := Vector3.ZERO, flight := 0.0) -> void:
 	var s := randf_range(0.7, 1.1) * scale
 	var at := Vector3(pos.x, maxf(pos.y, 0.08) if enemy else 0.08, pos.z)
 	var vel := Vector3.UP * randf_range(0.5, 0.9) + _rand_flat() * 0.15
 	var life := randf_range(0.35, 0.5)
 	if enemy:
-		enemy_flames.emit(at, vel, Vector3.ONE * 0.55 * s, life, C.FLAME, _lifted(Color.WHITE), 0.0, 1.5)
+		# A travelling flame keeps pace with its hit until the next sample.
+		if flight > 0.0:
+			vel = velocity
+			life = flight
+		enemy_flames.emit(at, vel, Vector3.ONE * 0.55 * s, life, C.FLAME, _lifted(Color.WHITE), 0.0, 0.0 if flight > 0.0 else 1.5)
 	else:
 		_fe(at, vel, Vector3(0.26, 0.55, 0.26) * s, life, C.FLAME, AMBER, 0.0, 1.5)
 

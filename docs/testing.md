@@ -86,7 +86,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Rat-Knotter | `snatch` (the grab marked in the swarm's nearest edge; it catches only with `--rats=`), `swing` (the knot swung at the Lead Rat, its reach and width by the rats in it) | `flail` (radius 2.4 m at 85% of his reach), `whirl` (ring from 1.4 m to his reach). Use `snatch` with followers first to put rats in the knot. |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
-| Piper | `note`, `curtsy` | `reel`, `leap` |
+| Piper | `note` (one S, square ends, first capture after 0.99 s), `curtsy` | `reel` (square frame, half-sides 2.2 and 4.2 m), `leap` (4.4 m square) |
 | Every Elite (in place of the hunters' list) | `walk=<seconds>` (no blow for that long), `strike` (its blow at its next turn), `bite` (one flinch, 3 Infection), `death` | |
 | Butcher | `chop` | |
 | Leper | `embrace` | |
@@ -95,7 +95,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Miller | `bowl` | |
 | Knight | `thrust` | |
 | Torchbearer | `hurl` | |
-| Houndmaster | `dogs`, `jaws`, `fire` (that blow; the Lead Rat walks within 3.4 m for the jaws and beyond 5.6 m for the fire first) | |
+| Houndmaster | `dogs`, `jaws`, `fire` (the Lead Rat walks within 3.4 m for the jaws and beyond 5.6 m for the fire first). After 1.1 s the three fireballs travel along their lines to the circles. Use `jaws` for the triple bite and `bite` for the flinch. | |
 
 The Church, the Gatewarden and Wrath use the open Town square by default. Omit `--area`. The Cherub, Archangel and Forsworn bring their own seals. The Forsworn uses the centre of his ring in place of the tree. Use the street encounters for the Inquisitor, Bell and Reliquary. These bosses bypass the roster. Give each kind at most once and choose one Wrath form per launch.
 

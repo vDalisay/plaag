@@ -9,13 +9,72 @@ var _leap_from: Vector3
 var _after_note := false
 
 class Melody extends DangerZone:
-	var from := Vector3.ZERO
-	var end := Vector3.ZERO
-	var half := 1.0
+	const STEPS := 64
+	var from: Vector3
+	var span: Vector3
+	var bend: Vector3
+	var outline := PackedVector2Array()
+	var projected := PackedVector2Array()
+	var ribbon := PackedVector3Array()
+
+	func point(u: float) -> Vector3:
+		return from + span * u + bend * sin(TAU * u)
+
+	func set_tune(start: Vector3, dir: Vector3, length: float, half: float, seconds: float) -> void:
+		from = start
+		span = dir * length
+		bend = dir.cross(Vector3.UP) * (half + 1.0)
+		set_circle(start + span * 0.5, length * 0.5 + half, seconds)
+		# Offset perpendicular to the tangent, including the two square cuts.
+		# Both the warning and the pull use this one fixed outline.
+		outline.resize(2 * (STEPS + 1))
+		projected.resize(outline.size() + 1)
+		ribbon.resize(25)
+		for i in STEPS + 1:
+			var u := float(i) / STEPS
+			var offset := (span + bend * TAU * cos(TAU * u)).cross(Vector3.UP).normalized() * half
+			var p := point(u)
+			outline[i] = Vector2(p.x + offset.x, p.z + offset.z)
+			outline[outline.size() - 1 - i] = Vector2(p.x - offset.x, p.z - offset.z)
 
 	func danger_contains(p: Vector3) -> bool:
-		var ground := Vector3(p.x, 0.0, p.z)
-		return Geometry3D.get_closest_point_to_segment(ground, from, end).distance_squared_to(ground) <= half * half
+		return Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), outline)
+
+	func capture(sim: ColonySim, held: PackedInt32Array, room: int) -> void:
+		# Ask the sim to take only the Adult at this exact position. It owns
+		# eligibility (already dancing, indoors, etc.) and the global lure cap.
+		for p in sim.rat_positions(false):
+			if circle_contains(danger_center, danger_radius, p) and danger_contains(p):
+				var taken := sim.lure_adults(p, p, 0.0, room)
+				held.append_array(taken)
+				room -= taken.size()
+				if room == 0:
+					return
+
+
+class Square extends DangerZone:
+	const Strip := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
+	var strips: Array[Strip] = []
+
+	# The telegraph quad clips a strip wider than it is long.
+	func add_strip(boss: Node3D, centre: Vector3, axis: Vector3, length: float, half: float) -> void:
+		var strip := Strip.new()
+		strip.direction = axis
+		strip.start = centre - axis * length * 0.5
+		strip.finish = centre + axis * length * 0.5
+		strip.mark(boss, half, danger_time_left)
+		strips.append(strip)
+
+	func danger_contains(p: Vector3) -> bool:
+		for strip in strips:
+			if strip.danger_contains(p):
+				return true
+		return false
+
+	func retire() -> void:
+		for strip in strips:
+			strip.retire()
+		super()
 
 
 var dancers := PackedInt32Array()
@@ -23,7 +82,6 @@ var notes: Array[Node3D] = []
 var stave: MeshInstance3D
 var trail := PackedVector3Array()
 var music_from := Vector3.ZERO
-var music_to := Vector3.ZERO
 var tune_dir := Vector3.RIGHT
 var tune_length := 13.0
 var width := 1.0
@@ -106,12 +164,28 @@ func _leap(lead: Node3D) -> void:
 	focus = _leap_from + heading * 5.0
 	if not _clear(_leap_from, focus):
 		focus = _leap_from
-	circle(focus, LEAP_RADIUS)
+	_square(focus, LEAP_RADIUS)
 
 
 func _reel() -> void:
 	enter("reel", 1.40)
-	circle(global_position, REEL_RADIUS)
+	_square(global_position, REEL_RADIUS, LEAP_RADIUS)
+
+
+func _square(at: Vector3, outer: float, inner := 0.0) -> void:
+	var square := Square.new()
+	add_child(square)
+	square.set_circle(at, outer, remaining)
+	# Only the strips register for steering and printing. They also own the hit test.
+	zone = square
+	if inner == 0.0:
+		square.add_strip(self, square.danger_center, Vector3.RIGHT, outer * 2.0, outer)
+		return
+	var edge := (outer + inner) * 0.5
+	var half := (outer - inner) * 0.5
+	for sign_ in [-1, 1]:
+		square.add_strip(self, square.danger_center + Vector3.BACK * sign_ * edge, Vector3.RIGHT, outer * 2.0, half)
+		square.add_strip(self, square.danger_center + Vector3.RIGHT * sign_ * edge, Vector3.BACK, inner * 2.0, half)
 
 
 func _note(target_at: Vector3) -> void:
@@ -123,11 +197,8 @@ func _note(target_at: Vector3) -> void:
 	strongest = maxi(strongest, dancers.size())
 	enter("note", 1.65)
 	var lane := Melody.new()
-	lane.from = music_from
-	lane.end = music_from + tune_dir * tune_length
-	lane.half = width
+	lane.set_tune(music_from, tune_dir, tune_length, width, time_until_impact())
 	lane.set_meta(&"own_mark", true)
-	lane.set_circle((lane.from + lane.end) * 0.5, tune_length * 0.5 + width, time_until_impact())
 	add_child(lane)
 	lane.activate()
 	lane.add_to_group(&"piper_lanes")
@@ -188,16 +259,12 @@ func advance(lead: Node3D) -> void:
 			enter("walk", 1.7)
 		"reel":
 			if colony:
-				Impact.boom(colony, global_position, REEL_RADIUS, 5.2, 6.0, 1.0, -1, true, "impact", self)
-			if figure:
-				Vfx.play(get_tree(), &"ward_swing", global_position, heading, REEL_RADIUS, 0.0, PI)
+				Impact.boom(colony, global_position, REEL_RADIUS, 5.2, 6.0, 1.0, -1, true, "impact", self, zone)
 			enter("reel_rest", 1.3, true)
 		"leap":
 			global_position = focus
 			if colony:
-				Impact.boom(colony, focus, LEAP_RADIUS, 4.0, 7.0, 1.0, -1, true, "impact", self)
-			if figure:
-				Vfx.play(get_tree(), &"great_crater", focus, Vector3.ZERO, LEAP_RADIUS * 0.5)
+				Impact.boom(colony, focus, LEAP_RADIUS, 4.0, 7.0, 1.0, -1, true, "impact", self, zone)
 			enter("leap_rest", 1.2, true)
 		"reel_rest", "leap_rest":
 			enter("walk", 2.3 - duration)
@@ -206,6 +273,9 @@ func advance(lead: Node3D) -> void:
 func during(delta: float, lead: Node3D) -> void:
 	if action == "leap":
 		global_position = _leap_from.lerp(focus, _flight(delta))
+	if zone is Square:
+		for strip in zone.strips:
+			strip.danger_time_left = remaining
 	count_in -= delta
 	if count_in > 0.0:
 		return
@@ -218,34 +288,25 @@ func during(delta: float, lead: Node3D) -> void:
 	if action == "note":
 		var t := 1.0 - remaining / duration
 		# The warning, the music and the pull share the original aim.
-		music_to = music_from + tune_dir * tune_length
-		var end := music_from.lerp(music_to, minf(1.0, t * 1.9))
+		var lane := zone as Melody
+		var extent := minf(1.0, t * 1.9)
 		# Let the fixed aim pose and the full lane read before the first capture.
 		if t >= CAPTURE and not note_sounded:
 			note_sounded = true
 			Impact.land(lead, music_from, 0.22, tune_dir)
 		if t >= CAPTURE and colony and dancers.size() < MOST:
-			dancers.append_array(colony.sim.lure_adults(music_from, end, width, mini(2, MOST - dancers.size())))
+			lane.capture(colony.sim, dancers, mini(2, MOST - dancers.size()))
 			peak_held = maxi(dancers.size(), peak_held)
 		if stave:
-			var points := PackedVector3Array()
 			var lift := Marks.over_crowd(self)
+			for i in lane.ribbon.size():
+				var u := float(i) / (lane.ribbon.size() - 1)
+				lane.ribbon[i] = lane.point(u * extent) + Vector3.UP * 0.48
 			for i in notes.size():
-				var u := float(i) / (notes.size() - 1)
-				var wave := sin(u * TAU * 1.5 - t * 6.0)
-				var p := music_from.lerp(end, u) + tune_dir.cross(Vector3.UP) * wave * width * 0.42
-				p.y = 0.48 + 0.38 * wave
-				points.append(p)
-				var flow := fmod(u + t * 0.65, 1.0)
-				var crest := sin(flow * TAU * 1.5 - t * 6.0)
-				notes[i].global_position = (
-					music_from.lerp(end, flow)
-					+ tune_dir.cross(Vector3.UP) * crest * width * 0.42
-					+ Vector3.UP * (0.86 + 0.38 * crest)
-					+ lift
-				)
+				var flow := fmod(float(i) / notes.size() + t * 0.65, 1.0)
+				notes[i].global_position = lane.point(flow * extent) + Vector3.UP * 0.86 + lift
 				notes[i].visible = true
-			Marks.stroke(stave, points, 0.12 * width, Pigment.KEY, lift)
+			Marks.stroke(stave, lane.ribbon, 0.12 * width, Pigment.KEY, lift)
 			stave.show()
 	if not colony:
 		return
