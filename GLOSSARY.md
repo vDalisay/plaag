@@ -42,7 +42,7 @@ An **Adult**'s automatic attack: it bites the nearest person in range, on a cool
 _Avoid_: Attack, hit
 
 **Swipe**:
-The **Lead Rat**'s own attack: on a steady beat, whether or not anyone is in reach, its teeth cut an arc the way it is heading, and everyone inside the arc takes **Infection**.
+The **Lead Rat**'s own attack: on a steady beat, whether or not anyone is in reach, its claws lash out in one long, thin stroke to the side it faces, and everyone the lash crosses takes **Infection**. A **Glutton** lashes the other side too.
 _Avoid_: Fang, Bite, claw, whip
 
 **Follow**:
@@ -102,7 +102,7 @@ A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it sho
 _Avoid_: Health, HP, Resistance, damage (except in **Damage number**)
 
 **Damage number**:
-The figure that rises over a person, or over an **Exterminator**, when the plague hits them: the **Infection** the hits added, summed over a moment. The one place "damage" is the word, because players know it.
+The figure that pops up over a person, or over an **Exterminator**, each time the plague hits them: the **Infection** that one hit added. It floats up a little and is gone. Nothing in the street wears a health bar; these numbers take its place. The one place "damage" is the word, because players know it.
 _Avoid_: Hit number, Infection number
 
 **Cleanse**:
@@ -110,7 +110,7 @@ Lowering a person's Infection. Only Exterminators (the Plague Doctor among them)
 _Avoid_: Cure, heal
 
 **Corpse**:
-The body a person leaves in the street when their Infection reaches 100%. It holds one meal for the Colony (see **Feed**) and is gone once it has been eaten or left to rot.
+The body a person leaves in the street when their Infection reaches 100%. It holds one meal for the Colony (see **Feed**) and is gone once it has been eaten or left to rot. A slain **Exterminator** leaves one too: a feast of eight meals, which the **Lead Rat** eats before any other body in reach.
 _Avoid_: Body, dead townsperson
 
 **Shroud**:
@@ -261,7 +261,7 @@ The **Abomination** of birth: a hill of black rope on goat legs, all mouths and 
 _Avoid_: Danse Macabre, Death, goat god, Shub-Niggurath
 
 **Dark Young**:
-One of the **Black Mother**'s young: a heap of black rope the height of a man on two goat legs, split by a red mouth full of teeth, its ropes lashing. By the **Perk** of the same name her young lurch behind the **Lead Rat** and strike whoever they pass; under the Black Mother they follow in a herd. Twelve stand at the hours of the Ossuary Clock and strike them, they claw up out of the Open Grave's graves, and one leads each Dead Cart. They are never drawn hooded or sewn in a sheet.
+One of the **Black Mother**'s young: a heap of black rope the height of a man on two goat legs, split by a red mouth full of teeth, its ropes lashing. By the **Perk** of the same name a young bursts up out of the street where the **Crowd** is thickest near the **Lead Rat**, stands rooted there a while lashing everyone round it, then sinks back; under the Black Mother they follow in a herd. Twelve stand at the hours of the Ossuary Clock and strike them, they claw up out of the Open Grave's graves, and one leads each Dead Cart. They are never drawn hooded or sewn in a sheet.
 _Avoid_: Shroud, dancer, spawn, tentacle monster
 
 **Caul**:
@@ -512,7 +512,7 @@ The stretch of a fight in **Endless** in which an **Exterminator** or a boss of 
 _Avoid_: Invincibility phase, shield phase, immunity
 
 **Square**:
-The open ground a town in **Endless** makes ahead of the **Lead Rat** for an **Exterminator** to come to.
+The open ground a town in **Endless** makes ahead of the **Lead Rat** for an **Exterminator** to come to. Only houses out of sight are cleared for it; the houses in view stand until the Exterminator's blows, or the Exterminator walking into them, smash them to rubble the Colony can cross.
 _Avoid_: Arena, boss room
 
 **Gallows**:
