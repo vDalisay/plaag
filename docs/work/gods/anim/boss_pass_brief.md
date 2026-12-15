@@ -1,8 +1,23 @@
-# Brief: the boss animation pass (Opus lanes, one area at a time)
+# Brief: the boss animation pass (one area at a time: Opus designs and draws, Astra builds)
 
 The owner's words (2026-12-15), after the Executioner's redraw: take what it taught, cross it with how impactful game and cartoon animation is done, and improve every animation of every other boss. That cross is written: **"A boss's attack" in `docs/guidance/woodcut-animation.md`**. It is this pass's rule.
 
-You are one lane of the pass. You draw (you are Opus). The area you redraw is named in the prompt that started you. Its section is at the end of this brief.
+Each area has two lanes, and the prompt that started you says which one you are and which area. The area's section is at the end of this brief.
+
+- **The Opus lane designs and draws.**
+  - It writes the area's pass sheet, which says what each action lacks.
+  - It designs the new attacks.
+  - It writes the **behaviour spec** the Astra lane builds from.
+  - It cuts every pose and drawing (`*_meshes.gd` and the drawing choice in `drawing()`).
+- **The Astra lane builds the code** to the spec (AGENTS.md: only Opus draws):
+  - the playground support;
+  - timing;
+  - marks and effects, from existing art;
+  - the new attacks' behaviour;
+  - checks.
+
+  Where a drawing is missing it uses existing poses and lists what is to be drawn.
+- **Opus (the orchestrator) reviews and merges** each lane. When the Astra lane's behaviour is in, the Opus lane draws the new attacks' poses on top.
 
 ## Agreed with the owner
 
@@ -11,7 +26,14 @@ You are one lane of the pass. You draw (you are Opus). The area you redraw is na
 - **What may change:**
   - the drawings, their timing, the effects and prints;
   - how and when marks appear (for example, marked in strike order, or two moves joined into one).
-- **What may not change:** damage and reach. **No warning may get shorter.** Measure every telegraph's length before and after, and list both in your handover.
+- **What may not change in an old attack:** damage and reach. **No warning may get shorter.** Measure every telegraph's length before and after, and list both in your handover.
+- **New attacks are welcome, as many as the boss's character wants.** They come from his trade, as the Executioner's did from his: the giant axe, the block, the dragged blade. No approval is needed.
+  - Damage stays within his own attacks' range.
+  - A new attack's warning is at least as long as his shortest warning for that damage.
+  - New attacks are the master's only; Journeymen keep their own set, redrawn.
+- **Exaggerate to the reach.** What strikes is drawn as big as its marks reach, comically overblown where need be, as the Ward axe was. Thrown things (bottles, nets, posts) fly oversized.
+- **Impact.** Every heavy blow jolts and shakes the view, by distance, hit or miss. The short freeze (hitstop) comes only when a blow hits the Lead Rat.
+- **No sound in this pass.**
 - **Five thin Exterminators get full drawings of their own:** the Gravedigger Captain, Bone Burner, Field Burner, Mother of Cats and Rat Knotter (today a shared `work_clothes.gd` figure of three numbers a pose). Each gets its own posed body, its own wind-ups, hits and recoveries, and its own entrance, rage, taunt and death, cut as the Executioner is.
 - **All of a boss's animations, not only attacks:**
   - the walk (bob, a lean that changes, feet that land);
@@ -37,7 +59,20 @@ You are one lane of the pass. You draw (you are Opus). The area you redraw is na
    Commits `73362474`, `eb7a635d`, `5ff11a51` and `6a5d51b2` show what each round changed and why. Stills of his before and after are in `builds/anim/` (`executioner_before_after.mp4`); pull frames with ffmpeg to look at them.
 7. GLOSSARY.md for every word you use in names and comments.
 
-## The steps, per boss
+## The Opus lane's steps
+
+1. Read what is listed below, then look at each boss of the area in the playground as he is (rendered `--frames` films and contact sheets, as in step 2 below).
+2. Write the area's lane notes, `docs/work/gods/anim/<area>.md`:
+   - **The pass sheet:** for every action of every boss, what "A pass on one attack" asks, and what it lacks today.
+   - **New attacks:** each with its idea in one sentence (with a verb, as `figures.md` asks); its tell, strike and recovery; its marks; its damage and warning, within the rules above; and the poses it needs.
+   - **The behaviour spec for the Astra lane:** exactly what code to build, file by file where you can. This covers the playground moves, timing changes, mark changes, the new attacks and the checks. Name the pose keys the code should ask `drawing()` for, even where you have not cut them yet.
+3. Draw everything that needs no new behaviour: the existing actions redrawn to the lessons, and new returns, overshoots, boils, walks and deaths. Commit per boss.
+4. When the orchestrator tells you the Astra lane's behaviour is merged, cut the new attacks' poses and finish the timing by eye.
+5. Film the after (step 5 below), look at it as the owner would (step 6), check (step 7) and hand over (step 9).
+
+The before film can be made at the end from the old code with the playground commits replayed. Film it yourself only if the playground already reaches the move.
+
+## The steps, per boss (for both lanes; each does its share)
 
 1. **Make him filmable.** Extend the dev playground (`scripts/modes/endless/playground.gd` and the hunter's script) so `--playground=<kind>` spawns him and `--playground-moves=` can force each of his moves by name.
    - Some kinds need more: Elites, the Anointed, Church bosses, the Gatewarden and Wrath are not in `roster.gd`. Add a dev-only path for them in the playground that uses the real game code.
@@ -86,7 +121,7 @@ You are one lane of the pass. You draw (you are Opus). The area you redraw is na
   - No alpha fades, blur or glow.
   - Lines are near black or near cream.
   - No clean geometry, no cut-gem facets and no comb-like banks; vary stroke length 1:3 and spacing 1:2.
-- Do not change the Executioner, the Lead Rat, the bars or damage numbers over heads (`world_overlay.gd`, another lane), or the Lead Rat's Swipe (another lane).
+- Do not change the Executioner, the Lead Rat, the bars or Damage numbers over heads (`world_overlay.gd`, another lane), or the Lead Rat's Swipe (another lane). A performance lane may also be working; keep to your area's files.
 - Stop only processes you started.
 
 ## Areas, in meeting order
