@@ -172,3 +172,76 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
 Death and spent need no new drawings: their landings are squashes on drawings that exist (`fall1`, `fall2`, `spent1`, the Master's `fall1` and `spent1`).
 
 Old timetable rows that change: the Master's `mark_pen` (thump moved to its last drawing), `mark_boat` (hold, overshoot, returns), `recover` (overshoot and return first), `ward` (the gavel that closes his ward pens), `exhausted` (the drop), `death` (the topple); the Net-Caster's `cast_mark` (the third swing back), `cast_throw` (snap in three drawings; the Barrage's whirl), `death` (the landing).
+
+## Handover
+
+### Commits on `gods-harbour`
+
+- `64d74fbf` Playground: the Harbour's ground and its two bosses' moves.
+- `526ee966` Playground frame: a view height, and the hunter's middle rather than his feet.
+- `407a24ee` The Quarantine Master redrawn (and these notes).
+- `2b97a6c1` The Net-Caster redrawn.
+- `8565d7c1` The blow's length read exactly (from the drawing's start, which falls on a physics frame), and the Harbour blows check in `boss_review.gd`.
+
+### What changed, per boss and action
+
+The timetables are above ("After"). In short:
+- The Master. Pen and Barrage: the hold grows in three boiling steps, comes down through `slam`, and `thump` is on the page as the chain closes (before, 0.38 s early); `recover` opens past the blow and back. Boat: the fire grows as he winds back, `hurl` as the brand leaves, past, back, and he points it home; after a boat he watches his fire (`boat_rest`) instead of stooping as after a pen. Ward: the blow as his ward pens close. Exhausted: dropped onto the stone. Death: a topple between the reel and the fall, and a thud.
+- The Net-Caster. Cast: a third swing back, the throw as the net leaves, the payout boils, the yank on the drawing the net lands in; the 0.35 s after it is three drawings (yank, back on his heels, stand) where one still drawing stood. Barrage: a whirl low then high, `slam` on each pair of landings, back on his heels between; before, one still drawing for 1.85 s. Recovery, exhaustion and death land with a squash.
+- No telegraph, mark, damage or recovery length changed (the table above holds before and after alike). The only script changes are the two `pose_action()` key reads.
+
+### New attacks (for the Astra lane; my poses in step 4)
+
+| Boss | Attack | Warning | Floor | Damage | Recovery |
+|---|---|---|---|---|---|
+| Master | "Order!" (staff on the stone, ring r 3.4 round him) | 1.45 s | 1.35 s | 1.0 | 1.3 s open |
+| Master | "The Cordon" (chain laid across, lane 9 × 0.9 m) | 1.5 s | 1.35 s | 1.0 | 1.4 s open |
+| Net-Caster | "The Bolas" (lead whirled out, ring 3.4-5.0 m) | 1.3 s | 1.15 s | 1.0 | 1.2 s open |
+| Net-Caster | "The Trawl" (net dragged home, lane 8 × 2.2 m) | 1.3 s | 1.15 s | 1.0 | 1.4 s open |
+
+Their actions are drawn already on the pen's and the Barrage's drawings (see the spec and the art table), so Astra's behaviour can be filmed before step 4.
+
+### Spec in short
+
+- Master: bigger brand token (1.25 to 2.0); "Order!" and "The Cordon" as above, playground moves `gavel` and `cordon`.
+- Net-Caster: bigger net token in flight (0.45-1.0 to 0.7-1.4); "The Bolas" and "The Trawl", playground moves `bolas` and `trawl`.
+- Both: hit at the end of the new actions, which are in `BLOWS`; keep the boat's recovery under 1.5 s; the Net-Caster's Barrage waves 0.55 s apart (or change `drawing()` with them).
+- `figure.gd` (shared): no flinch in `recover`/`haul` today; a choice for its owner.
+
+### Checks
+
+All headless through `tests/run_tests.ps1`, on `8565d7c1`:
+
+| Check | Result line |
+|---|---|
+| quick suite | `PASS run_checks 34,34s`, `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `PASS endless 59,82s`, `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --seed=43 --boss-review` | `PASS endless 20,68s`, `HARBOUR blows ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam"]`, `BOSS_REVIEW checks=64 failed=0` |
+| `--endless-check --area=harbour --harbour-hunt-check --seed=43` | `PASS endless 13,94s`, `ENDLESS_HARBOUR_HUNT checks=35 failed=0` |
+| `--endless-probe --seed=43 --journeymen-film` | `PASS endless 66,26s`, `cut_quarantine_master:drawings=39,ms=486.0,worst_ms=13.1,most_tris=5470`, `cut_net_caster:drawings=37,ms=421.4,worst_ms=13.5,most_tris=5319` |
+| playground `quarantine_master`, harbour, 20 rats, `walk=2,pen,boat,barrage,ward=3,bite,death` | `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `net_caster`, harbour, 30 rats, `walk=2,net,net,barrage,ward=3,bite,death` | `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=30 crowd=0 finds=0` |
+| playground `quarantine_master:journeyman`, `walk=2,pen,boat,barrage,ward=2,bite,death` | `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `net_caster:journeyman`, `walk=2,net,barrage,ward=2,bite,death` | `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=30 crowd=0 finds=0` |
+
+The new check, "Harbour blows on their drawings" (`tests/boss_review.gd`), steps figure.gd's clock for a blow through the meshes and reads the drawing on the page as each mark ends or its brand or net leaves his hand. It failed on the first cut of the timing (`drive` at the pen's end: the drawing's middle was read for its start), which `8565d7c1` fixed. The only other checks naming these bosses are the pen and net blows in the same file; both pass.
+
+Triangles (preview): the Master's 39 drawings at most 5470, the Net-Caster's 37 at most 5319, against 6000. Each drawing cuts in at most 13.5 ms, under the 20 ms first frame; the two kinds now cut 39 and 37 drawings (26 and 28 before) in the background, 486 and 421 ms in all; the before cutting time was not measured.
+
+### Films and sheets
+
+All 1280×720, 30 fps, `-FixedFps`, same arguments before and after (the `.txt` beside each film holds its `PLAYGROUND` lines and arguments); the after films are on `8565d7c1`.
+
+- `builds/anim/pass/quarantine_master_before.mp4`, `quarantine_master_after.mp4`: walk=4 at frame 86, pen 206, boat 341, barrage 472, ward=3 595, walk=3 853, bite 943, death 959 (both films).
+- `builds/anim/pass/net_caster_before.mp4`, `net_caster_after.mp4`: walk=4 at 85, net 205, barrage 399, ward=3 529, walk=3 787, bite 877, death 893 (both films).
+- Sheets, 12 drawings a second, two rows before over two rows after: `builds/anim/pass/sheets/quarantine_master_{pen,boat,barrage,ward,bite_death}.jpg`, `net_caster_{net,barrage,ward,bite_death}.jpg`. Full-size crops: `net_caster_net_full.jpg` (frames 213-254), `net_caster_barrage_full.jpg` (418-457).
+- What the sheets show: the Master's `thump` lands on the drawing the chain closes in (frame 246-248; before, 0.38 s early), the posts on the second `thump` (frame 520), the ward pens on `thump` (frame 626); the brand leaves on `hurl` (frame 355); the net leaves on `throw0` (frame 217) and lands on `snap0` (frame 239-242), the Barrage's nets on `slam` (frames 438, 455).
+
+### Not done, and for the owner's eye
+
+- Step 4 (the new attacks' own drawings) waits for the Astra lane's behaviour, as briefed.
+- The Harbour's Journeymen never appear in the game (`JOURNEYMAN_KINDS` is the Town's four). They wear their master's drawings at 0.8 and passed the headless playground; no Journeyman film was made.
+- In both films the boss is often printed pale: that is the hit flash from the swarm's bites (god mode, a crowd round him), in the before films too. It hides some drawings in the sheets; the full-size crops were taken between flashes.
+- A pursued Master Ward re-marks its pens without a new action, so only the first set gets his blow.
+- The boss bar crowds the top of the Master's highest hold (`raise4/5`) in the playground's framing; in the street's framing he stands lower.
+- Ink shares were measured on the preview sheets (rim inside the mask), not in the films: the new drawings measure as the accepted ones (Master black 50-56 % against 51-54 %, Net-Caster 56-60 % against 54-57 %; red 4 % on `aloft1`, grey under 10 %). The wind-up to hit turns: pen 40 degrees of bend, boat 30 of bend and 68 of twist, cast 76 of twist, Barrage about 40 of bend with the arm from overhead to the stone.
