@@ -1726,7 +1726,7 @@ func _view_height(_pitch: float) -> float:
 const SHOWN_AIMED := {"plant": true, "kneel": true, "cut": true, "heave": true, "gaze": true, "reach": true, "bow": true,
 	"lift": true, "heave2": true, "chop": true, "cut2": true, "wrench": true, "raise0": true, "raise1": true,
 	"glare0": true, "glare1": true, "clench0": true, "clench1": true, "haul": true,
-	"round_hit": true}
+	"round_hit": true, "hooks0": true, "hooks1": true, "hooks_hit": true}
 const SHOWN_FAR := 1.0
 ## Hoisted, he is drawn up the way he leans (encounter.gd stand), as the tree is
 ## (hanged_tree.gd), so his feet hang clear of the street under the bough.
