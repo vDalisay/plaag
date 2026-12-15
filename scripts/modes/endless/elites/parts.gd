@@ -152,6 +152,51 @@ static func hole(k: Knife, at: Vector3, face: Vector3, up: Vector3, wide: float,
 		last = now
 
 
+## The setts heaved up round the foot of what came down on them (`rx` across,
+## `rz` along), and cracks running out from it, each with a kink. `size` scales
+## the setts.
+static func heave(k: Knife, at: Vector3, rx: float, rz: float, size := 1.0) -> void:
+	for c: Array in [[0.2, 1.0, 0.46, 0.34], [0.9, 1.12, 0.36, 0.22], [1.6, 0.94, 0.52, 0.40], [2.4, 1.06, 0.32, 0.28], [3.1, 0.98, 0.44, 0.20], [3.8, 1.10, 0.38, 0.36], [4.6, 0.96, 0.50, 0.24], [5.4, 1.04, 0.40, 0.30]]:
+		var o := Vector3(sin(c[0]), 0.0, cos(c[0]))
+		var sett := at + Vector3(o.x * rx, 0.0, o.z * rz) * float(c[1]) * 1.08
+		var w := o.cross(Vector3.UP) * float(c[2]) * 0.8 * size
+		k.dark.tri(sett - w, sett + w + Vector3.UP * float(c[3]) * 1.4 * size, sett + o * float(c[2]) * 1.8 * size + Vector3.UP * float(c[3]) * 0.8 * size, INK, sett - o)
+	for c: Array in [[0.6, 1.3, 0.22], [1.9, 0.9, -0.18], [2.8, 1.5, 0.16], [4.1, 1.0, -0.24], [5.0, 1.2, 0.2], [5.8, 0.8, -0.14]]:
+		var o := Vector3(sin(c[0]), 0.0, cos(c[0]))
+		var edge := at + Vector3(o.x * rx, 0.04, o.z * rz)
+		var m := edge + o * float(c[1]) * 0.8 * size + o.cross(Vector3.UP) * float(c[2])
+		k.sliver(edge + o * 0.2, m, 0.06, Vector3.UP)
+		k.sliver(m, m + (o * 0.9 - o.cross(Vector3.UP) * float(c[2]) * 1.6).normalized() * float(c[1]) * 0.6 * size, 0.04, Vector3.UP)
+
+
+## A print cut into the street along `path` (points on it): a black stroke that
+## is nothing at its start and fattens to `wide` where the thing went fastest,
+## torn along both edges by a few bone slivers. `kinks` jitter it so no two lie
+## the same. A narrow one is printed flat, with no rim: the bone rim would be all
+## there was of it.
+static func smear(k: Knife, path: Array, wide: float, kinks := 1.0) -> void:
+	var n := path.size()
+	var widths := []
+	var jog := [0.0, 0.08, -0.05, 0.1, -0.02, 0.06, -0.08, 0.04, 0.0, 0.05, -0.06]
+	var at := []
+	for i in n:
+		var u := i / float(n - 1)
+		var p: Vector3 = path[i]
+		var side := Vector3.ZERO
+		if i > 0 and i < n - 1:
+			side = ((path[i + 1] as Vector3) - (path[i - 1] as Vector3)).normalized().cross(Vector3.UP) * float(jog[i % jog.size()]) * kinks
+		at.append(Vector3(p.x, 0.08 + 0.02 * u, p.z) + side)
+		widths.append(0.02 + wide * pow(sin(minf(u * 1.25, 1.0) * PI * 0.5), 1.4) * (1.0 - 0.18 * float(i % 2)))
+	k.strap(k.dark if wide >= 0.4 else k.marks, at, widths, 0.06, Vector3.UP, INK)
+	for c: Array in [[0.22, 0.34, 0.05], [0.5, -0.4, 0.08], [0.74, 0.22, 0.05]]:
+		var i := clampi(int(float(c[0]) * (n - 1)), 1, n - 3)
+		var along: Vector3 = ((at[i + 1] as Vector3) - (at[i - 1] as Vector3)).normalized()
+		var across := along.cross(Vector3.UP).normalized()
+		var from: Vector3 = at[i] + Vector3.UP * 0.07 + across * float(widths[i]) * float(c[1])
+		var to: Vector3 = at[i + 2] + Vector3.UP * 0.07 + across * float(widths[i + 2]) * float(c[1])
+		k.sliver(from - along * 0.2, to, float(c[2]), Vector3.UP)
+
+
 ## Stone and dirt thrown up where something struck, at `at` on the street.
 static func thrown(k: Knife, at: Vector3, size: float, rise: float, list: Array) -> void:
 	for c: Array in list:
