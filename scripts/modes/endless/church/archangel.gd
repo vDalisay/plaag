@@ -142,10 +142,9 @@ var eyes := 0.0                 # how many of them are open, 0..1
 var shed := 0.0
 var sword_out := true
 var halo_broken := -1.0
-var blank := false
 var plane: Node                 # its own cast, flat to the page
 var blaze: Light.Patch          # the light it comes down in
-var patch: Light.Patch          # the page burning white as it dies
+var patch: Light.Patch          # the light breaking out of it as it dies
 var blows: Array[Blow] = []
 var square := Vector3.ZERO      # where it was sent
 ## The seal.
@@ -2125,15 +2124,15 @@ func _die(delta: float) -> void:
 		if fmod(t, 0.3) < delta:
 			shake(0.25 + 0.2 * t)
 	elif t < 4.1:
-		if patch == null and not blank and not UiKit.reduce_motion() and Settings.effects_level > 0:
-			# The page forgets the town for a breath.
-			blank = true
-			patch = light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 0)
-			patch.gaps(0, [])
+		if patch == null and not UiKit.reduce_motion() and Settings.effects_level > 0:
+			# The light breaks out from under it, cut as the street foes' is (light.gd
+			# `Patch.cut()`: strokes of bone with the street between them); never a flood.
+			patch = light.open(Light.ROUND, position, Vector3.RIGHT, Vector2(3.0, 0), 1).cut()
 			patch.burn()
 			GameFeel.hitstop(get_tree(), 0.3, 0.05, 2)
 		if patch:
-			patch.cover(crowd.view)
+			# Widening by drawings, out to where the burst's spears will fall.
+			patch.put(position, Vector3.RIGHT, Vector2(3.0 + 9.0 * floorf((t - 3.3) * 12.0) / 9.6, 0))
 	elif not _stood:
 		_stood = true
 		if patch:
@@ -2393,7 +2392,6 @@ func _pose_body(flat: Transform3D) -> void:
 		key = "struck0" if frame(clock, 6.0, 2) else "struck1"
 		if left < SHIFT_TIME * 0.4:
 			key = "call"
-	plane.set_blank(blank)
 	plane.place("angel_" + key, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)))
 	_draw_mask(key)
 	var head := Seraph.head_at(key) + Vector3(0, 0.1, -2.0)
