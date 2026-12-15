@@ -1201,7 +1201,7 @@ func sealed_blows() -> bool:
 	return seen == ["land0", "yoke1", "plough0", "inhale0", "inhale1", "roar", "tuck0", "tuck1", "land0",
 		"wind0", "wind1", "swing0", "aim0", "aim1", "throw0", "dart0", "dash", "ways0", "ways_hit",
 		"set0", "set1", "drag", "lift", "heave2", "chop", "cut", "raise0", "raise1", "plant",
-		"burst", "glare0", "gaze", "clench0", "reach", "heave", "cut", "clench0", "reach",
+		"burst", "glare0", "gaze", "clench0", "reach", "round0", "round_hit", "clench0", "reach",
 		"right_g", "right", "swing_r", "raise_g", "down_hit", "call_g", "call", "call_hit", "curse_g", "curse_hit",
 		"call_g", "down_hit", "raise_g", "down_hit"]
 
@@ -1230,7 +1230,7 @@ func sealed_turns() -> void:
 	for turn: Array in [
 		["cherub_end", "dart", 1.9, 0.35, 0.60, Vector2(42, 1.5), "dash"],
 		["cherub_end", "ways", 1.6, 1.2, 0.46, Vector2(21, 1.3), "ways_hit"],
-		["forsworn", "round", 1.8, 0.3, 0.70, Vector2(6.5, 4), "cut"],
+		["forsworn", "round", 1.8, 0.3, 0.70, Vector2(6.5, 4), "round_hit"],
 		["forsworn", "hooks", 1.6, 0.25, 0.60, Vector2(21, 1.5), "reach"],
 		["archangel", "close", 2.0, 0.3, 0.20, Vector2(44, 22.0 / 3.0), "down_hit"],
 		["archangel", "cleave", 1.8, 1.0, 0.20, Vector2(220, 1.5), "down_hit"],
@@ -1300,7 +1300,8 @@ func sealed_turns() -> void:
 			"round":
 				f.check(not b.burns(at + Vector3.RIGHT * 2.49) and not b.burns(at + Vector3.RIGHT * 10.51), "Round spares centre and edge")
 				b.tick(0.31)
-				f.check(b.task != null and b.left == 1.2 and b._pose() == "wrench", "Round opens a seal")
+				# Still round at full length as the turn ends (cut2, then the wrench, after it).
+				f.check(b.task != null and b.left == 1.2 and b._pose() == "round_hit", "Round opens a seal")
 			"hooks":
 				b.tick(0.26)
 				f.check(b.blows.size() == 5 and b.blows[0].warn >= 0.6, "Five hauls told")

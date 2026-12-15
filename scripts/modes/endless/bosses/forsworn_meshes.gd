@@ -41,10 +41,10 @@ const TABARD := [[-0.55, 0.22, 2.2, 1.0], [-0.02, 0.27, 2.85, -0.7], [0.5, 0.21,
 const HOOKS := [[0.62, 1.25], [1.4, 1.65], [2.12, 0.95], [2.9, 1.45], [3.68, 0.5], [4.4, 1.55], [5.22, 1.05]]
 
 ## The drawings the cast cuts (the rest of POSES is the contact sheet).
-const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "round0", "round1", "round_hit", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
-const FALLBACK := {"round0": "heave", "round1": "heave2", "round_hit": "cut", "hooks0": "clench0", "hooks1": "clench1", "hooks_hit": "reach"}
+const FALLBACK := {"hooks0": "clench0", "hooks1": "clench1", "hooks_hit": "reach"}
 
 ## hip: its height; fore: its way ahead; bend: loin, chest, shoulders and neck,
 ## degrees ahead; sway: the same to his left; step: a stride; kneel: 1 on one knee,
@@ -102,6 +102,13 @@ const POSES := {
 	"clench1": {"hip": 2.95, "open": 1.0, "limbs": 3, "bend": [20, 30, 38, 36], "step": 0.3, "right": Vector3(1.0, 4.2, 1.2), "left": Vector3(-1.0, 4.3, 1.3), "look": 0.8},
 	"reach": {"hip": 3.3, "open": 1.0, "limbs": 3, "bend": [-10, -16, -20, -6], "step": 0.5, "right": Vector3(-2.85, 4.0, -0.4), "left": Vector3(2.8, 4.2, -0.3), "look": 0.5},
 	"haul": {"hip": 3.2, "open": 1.0, "limbs": 3, "bend": [-14, -20, -22, -8], "step": -0.6, "right": Vector3(-1.0, 4.6, 0.9), "left": Vector3(1.0, 4.7, 1.0), "look": 0.5},
+	# The Round: turned from the Lead Rat, coiled down on his right, both fists on the
+	# grip low behind his hip and the blade laid out back along the street; held lower,
+	# wound further. Then round at its whole length, both arms out after it, leaning
+	# back against it as he turns.
+	"round0": {"hip": 2.72, "fore": -0.2, "bend": [26, 34, 36, 20], "sway": [-8, -12, -9, 0], "step": 1.05, "right": Vector3(-2.35, 2.5, -0.85), "left": Vector3(-1.25, 2.9, -0.35), "look": 0.6, "seals": true, "blade": Vector3(-0.62, -0.1, -0.78)},
+	"round1": {"hip": 2.45, "fore": -0.3, "bend": [34, 44, 46, 24], "sway": [-12, -16, -12, 0], "step": 1.2, "right": Vector3(-2.45, 2.2, -1.2), "left": Vector3(-1.45, 2.65, -0.65), "look": 0.7, "seals": true, "blade": Vector3(-0.52, -0.08, -0.85)},
+	"round_hit": {"hip": 2.95, "fore": 0.1, "bend": [-6, -10, -13, 0], "sway": [5, 7, 5, 0], "step": 1.35, "right": Vector3(-0.32, 3.2, 3.55), "left": Vector3(0.32, 3.3, 3.3), "look": 0.75, "seals": true, "blade": Vector3(0.0, -0.06, 1.0)},
 	# The eye set down before him to be bitten, on its stalk out of his helm.
 	"bow": {"hip": 1.6, "kneel": 2, "open": 1.0, "limbs": 4, "bend": [40, 62, 74, 56], "right": Vector3(-1.75, 0.28, 2.2), "left": Vector3(1.7, 0.28, 2.45), "look": 0.25},
 	# Spent: on his knees, the sword let fall beside him.
@@ -187,11 +194,14 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
 		"fall":
 			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
-		# The new attacks (church.md), on their fallbacks until they are cut.
 		"round_warn":
 			return _shown("round0") if f < 3 else _shown("round1", shiver)
 		"round":
-			return _shown("round_hit", jolt) if f < 1 else _shown("cut2" if f < 3 else "wrench")
+			# Round at full length the whole turn; past it, the blade bitten into the
+			# stones and his helm down at it; then wrenched out.
+			if f < 4:
+				return _shown("round_hit", jolt if f == 0 else Vector3.ONE)
+			return _shown("cut2" if f < 7 else "wrench")
 		"hooks_warn":
 			return _shown("hooks0") if f < 3 else _shown("hooks1", shiver)
 		"hooks":
