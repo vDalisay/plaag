@@ -78,6 +78,21 @@ const POSES := {
 	"pitch": {"bend": [30, 42, 46, 26], "twist": -30, "sink": 0.26, "rf": Vector3(-0.46, 0.44, -0.75), "lf": Vector3(0.46, 0.20, 1.00), "right": Vector3(-1.70, 2.55, -1.35), "torch": Vector3(-0.45, 0.5, -0.7), "fire": 1.4, "wind": Vector3(0.3, 0.3, -0.7), "left": Vector3(0.85, 2.65, 2.35), "fork": Vector3(0.0, 0.45, 1.0), "embers": Vector3(0.0, 0.45, 1.0), "brim": 30, "chin": 16},
 	"pitch_past": {"bend": [38, 50, 54, 34], "twist": -44, "sink": 0.34, "rf": Vector3(-0.46, 0.48, -0.85), "lf": Vector3(0.46, 0.20, 1.05), "right": Vector3(-1.55, 2.20, -1.05), "torch": Vector3(-0.45, 0.6, -0.5), "fire": 1.2, "wind": Vector3(0.3, 0.4, -0.6), "left": Vector3(0.35, 1.25, 2.45), "fork": Vector3(-0.25, -0.32, 1.0), "brim": 22, "chin": 20},
 	"pitch_back": {"bend": [12, 18, 22, 8], "twist": -10, "sink": 0.10, "rf": Vector3(-0.42, 0.20, -0.15), "lf": Vector3(0.42, 0.20, 0.55), "right": Vector3(-1.05, 2.60, 0.65), "torch": Vector3(-0.15, 0.9, -0.3), "fire": 1.0, "wind": Vector3(0.6, 0.3, -0.5), "left": Vector3(0.90, 2.25, 1.35), "fork": Vector3(0.05, 1.0, 0.1), "brim": 12, "chin": 26},
+	# The Burning Round: crouched, the torch drawn back low across his body to his left hip,
+	# the fork planted out to his left to swing round; further, lower, the fire 2.1, shaking...
+	"round0": {"bend": [26, 34, 36, 20], "twist": 40, "sink": 0.38, "rf": Vector3(-0.54, 0.20, 0.50), "lf": Vector3(0.52, 0.20, -0.25), "right": Vector3(1.20, 1.10, -0.40), "torch": Vector3(0.6, 0.15, -0.8), "fire": 1.6, "wind": Vector3(0.3, 0.5, -0.5), "left": Vector3(1.45, 2.00, 0.95), "fork": Vector3(0.15, 1.0, 0.15), "brim": 0, "chin": 10, "look": -34},
+	"round1": {"bend": [30, 38, 40, 22], "twist": 54, "sink": 0.48, "rf": Vector3(-0.56, 0.20, 0.55), "lf": Vector3(0.54, 0.20, -0.35), "right": Vector3(1.55, 0.85, -0.95), "torch": Vector3(0.5, 0.1, -0.9), "fire": 2.1, "wind": Vector3(0.3, 0.6, -0.4), "left": Vector3(1.50, 1.90, 1.00), "fork": Vector3(0.15, 1.0, 0.15), "brim": -2, "chin": 12, "look": -46},
+	"round1b": {"bend": [32, 40, 42, 24], "twist": 56, "sink": 0.50, "rf": Vector3(-0.56, 0.20, 0.55), "lf": Vector3(0.54, 0.20, -0.35), "right": Vector3(1.60, 0.82, -1.00), "torch": Vector3(0.5, 0.1, -0.9), "fire": 2.25, "wind": Vector3(0.1, 0.7, -0.5), "left": Vector3(1.50, 1.88, 1.00), "fork": Vector3(0.15, 1.0, 0.15), "brim": -4, "chin": 12, "look": -48},
+	# ...swung round at arm's length on the drawing the ring bites, the fire laid flat along it
+	# and the brim flying; round behind him, the other foot off; unwinding.
+	"round_hit": {"bend": [20, 26, 28, 14], "twist": -46, "sway": [-6, -8, -6, 0], "sink": 0.26, "rf": Vector3(-0.50, 0.46, -0.30), "lf": Vector3(0.50, 0.20, 0.30), "right": Vector3(-2.65, 1.00, 0.95), "torch": Vector3(-0.85, -0.12, 0.5), "fire": 2.4, "wind": Vector3(0.9, -0.55, 1.4), "left": Vector3(1.60, 2.60, -0.60), "fork": Vector3(0.6, 0.6, -0.5), "brim": 28, "chin": 12, "look": -16},
+	"round_past": {"bend": [22, 28, 30, 16], "twist": -76, "sink": 0.30, "rf": Vector3(-0.50, 0.20, -0.30), "lf": Vector3(0.50, 0.44, 0.35), "right": Vector3(-2.20, 1.10, -1.90), "torch": Vector3(-0.55, -0.1, -0.85), "fire": 1.9, "wind": Vector3(-1.2, -0.5, 0.7), "left": Vector3(1.25, 2.85, 1.20), "fork": Vector3(0.4, 0.7, 0.6), "brim": 18, "chin": 10, "look": 40},
+	"round_back": {"bend": [16, 22, 26, 14], "twist": -20, "sink": 0.15, "rf": Vector3(-0.42, 0.20, 0.10), "lf": Vector3(0.42, 0.20, 0.30), "right": Vector3(-1.30, 1.90, 0.45), "torch": Vector3(-0.4, 0.6, 0.6), "fire": 1.1, "wind": Vector3(0.6, 0.4, -0.4), "left": Vector3(0.95, 2.20, 0.90), "fork": Vector3(0.05, 1.0, 0.1), "brim": 8, "chin": 10, "look": 6},
+	# The cost: his torch sleeve caught; the fork stood in the stubble, the torch held off at
+	# arm's length, the free hand raised and slapping the sleeve out, the hat knocked down his
+	# back as in the cough so that the man shows.
+	"beat0": {"bend": [18, 26, 30, 22], "twist": -22, "sink": 0.15, "rf": Vector3(-0.42, 0.20, 0.25), "lf": Vector3(0.42, 0.20, -0.10), "right": Vector3(-1.55, 1.55, 1.10), "torch": Vector3(-0.6, -0.25, 0.7), "fire": 0.6, "wind": Vector3(0.3, 0.6, -0.2), "left": Vector3(-0.65, 2.95, 1.35), "open": 1.0, "planted": [Vector3(1.15, 2.0, 0.55), Vector3(0.12, 1.0, 0.05)], "smoulder": true, "puff": 0.0, "brim": -2, "chin": -4, "look": -28, "roll": 18, "slide": Vector3(0.1, -0.55, -0.75), "tip": -75},
+	"beat1": {"bend": [26, 36, 42, 30], "twist": -28, "sink": 0.24, "rf": Vector3(-0.42, 0.20, 0.25), "lf": Vector3(0.42, 0.20, -0.10), "right": Vector3(-1.45, 1.40, 1.20), "torch": Vector3(-0.6, -0.25, 0.7), "fire": 0.5, "wind": Vector3(0.3, 0.6, -0.2), "left": Vector3(-1.05, 1.75, 1.30), "open": 0.9, "planted": [Vector3(1.15, 2.0, 0.55), Vector3(0.12, 1.0, 0.05)], "smoulder": true, "puff": 1.0, "brim": -6, "chin": -10, "look": -32, "roll": -10, "slide": Vector3(0.15, -0.6, -0.7), "tip": -82},
 	# His Ward: by his stacks, the fork driven in, the torch held out over the stubble.
 	"ward0": {"bend": [4, 8, 10, 4], "twist": -16, "rf": Vector3(-0.44, 0.20, 0.25), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-1.75, 3.55, 0.90), "torch": Vector3(-0.8, 0.55, 0.2), "fire": 1.25, "wind": Vector3(1.2, 0.3, -0.4), "left": Vector3(0.95, 2.20, 0.80), "fork": Vector3(0.0, 1.0, 0.05), "brim": 6, "chin": 14, "look": -12},
 	"ward1": {"bend": [2, 6, 8, 2], "twist": -20, "bob": 0.05, "rf": Vector3(-0.44, 0.20, 0.25), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-1.85, 3.70, 0.80), "torch": Vector3(-0.85, 0.55, 0.15), "fire": 1.45, "wind": Vector3(1.5, 0.4, -0.3), "left": Vector3(0.95, 2.25, 0.80), "fork": Vector3(0.0, 1.0, 0.05), "brim": 8, "chin": 16, "look": -16},
@@ -120,11 +135,14 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["raise1", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
 		"brands":
 			return _fling(t, since, beat)
-		"mark_line", "ward_line", "round":
-			# The Ward's lines, and the round's until its own drawings are cut.
+		"mark_line", "ward_line":
 			return _wind(t, since)
 		"sheaf":
 			return _sheaf(t, since)
+		"round":
+			return _round(t, since)
+		"round_rest":
+			return _round_rest(t, since)
 		"ignite", "ward_lit":
 			return _laid(since)
 		"sheaf_rest":
@@ -134,7 +152,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if _left(t, since) < 0.17:
 				return ["back", 0.0, 0.6]
 			return ["cough%d" % posmod(n / 5, 2), 0.0, 0.5, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if n == 4 else Vector3.ONE]
-		"recover", "brands_rest", "round_rest":
+		"recover", "brands_rest":
 			# The cost, open: winded on the fork in his own smoke; up again at the last.
 			if n < 1:
 				return ["back", 0.0, 0.8]
@@ -205,6 +223,37 @@ static func _sheaf(t: float, since: float) -> Array:
 	return ["sheaf2" if n % 2 == 0 or first else "sheaf2b", 0.0, 1.0, 0.0, 0.0, JOLT if first else (SHAKE if n % 2 == 1 else Vector3.ONE)]
 
 
+## The Burning Round's tell (`round`, 1.5 s; the ring bites as it ends): crouched, the torch
+## drawn back low across him to his left hip, then further and lower, the fire growing, held
+## shaking for the last 0.42 s.
+static func _round(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		return ["round0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var left := _left(t, since)
+	if left >= 0.75:
+		return ["round0", 0.0, 1.0]
+	if left >= 0.42:
+		return ["round1", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.67 else Vector3.ONE]
+	return ["round1b" if n % 2 == 0 else "round1", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
+
+
+## The Round's cost (`round_rest`, 1.3 s; the ring has bitten as it begins): swung round at
+## arm's length on the first drawing, round behind him, unwinding, then the sleeve that caught
+## beaten out against the fork stood in the stubble; up again at the last.
+static func _round_rest(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n < 2:
+		return ["round_hit", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
+	if n < 4:
+		return ["round_past", 0.0, 1.0]
+	if n < 6:
+		return ["round_back", 0.0, 0.8]
+	if _left(t, since) < 0.17:
+		return ["back", 0.0, 0.6]
+	return ["beat%d" % posmod((n - 6) / 2, 2), 0.0, 0.6, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
+
+
 ## The fire laid (`ignite`, 0.45 s; the line catches as it begins): swept along the stubble on
 ## the first drawing, past it, and back.
 static func _laid(since: float) -> Array:
@@ -268,6 +317,15 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		for c: Array in [[0.5, 0.3, 0.12], [1.1, -0.25, 0.10], [1.7, 0.45, 0.08], [2.3, -0.1, 0.06]]:
 			var at := tines + way * float(c[0]) + Vector3.UP * float(c[1])
 			k.sliver(at - way * 0.46, at, float(c[2]), Vector3(0, 0.59, 0.81), TRIM)
+	if p.has("planted"):
+		# The fork stood in the stubble, his hand off it.
+		var planted: Array = p.planted
+		fork(k, planted[0], (planted[1] as Vector3).normalized())
+	if p.has("smoulder"):
+		# His torch arm's sleeve caught: a lick of his fire at the cuff and its smoke going up.
+		var cuff: Vector3 = (p.right as Vector3).lerp(h.at(5.0, -PI * 0.5), 0.3)
+		flame(k, cuff + Vector3.UP * 0.08, 0.62, Vector3(0.3, 0.4, -0.3))
+		smoke(k, cuff + Vector3(0.1, 0.75, -0.1), 0.9, float(p.get("puff", 0.0)))
 	if p.has("lie"):
 		# The torch flung down, still burning a little.
 		var lie: Array = p.lie
