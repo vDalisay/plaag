@@ -29,14 +29,18 @@ const POSES := {
 	"gather": {"bend": [22, 44, 66, 70], "sway": [0, 0, 0, 0], "twist": -30, "sink": 0.25, "right": Vector3(0.45, 1.9, 1.35), "left": Vector3(-0.35, 1.6, 1.35), "crutch": Vector3(1.7, 0, 0.2), "let": true, "tipped": 1.42, "fly": -0.5, "open": 1.0},
 	"hold0": {"bend": [34, 66, 90, 84], "twist": -70, "sink": 0.48, "right": Vector3(0.55, 1.45, 1.35), "left": Vector3(-0.50, 1.25, 1.35), "crutch": Vector3(1.75, 0, 0.1), "let": true, "tipped": 1.42, "fly": -1.0, "open": 1.0},
 	"hold1": {"bend": [38, 70, 94, 86], "twist": -84, "sink": 0.56, "right": Vector3(0.55, 1.35, 1.35), "left": Vector3(-0.50, 1.15, 1.35), "crutch": Vector3(1.75, 0, 0.1), "let": true, "tipped": 1.42, "fly": -0.86, "open": 1.0},
+	# Tighter, lower, and the hole in his face open: he is drawing the breath in.
+	"hold2": {"bend": [42, 74, 98, 88], "twist": -94, "sink": 0.62, "right": Vector3(0.55, 1.25, 1.3), "left": Vector3(-0.50, 1.1, 1.3), "crutch": Vector3(1.75, 0, 0.1), "let": true, "tipped": 1.42, "fly": -1.15, "open": 1.0, "shout": 0.45},
+	"hold3": {"bend": [45, 77, 101, 89], "twist": -102, "sink": 0.66, "right": Vector3(0.52, 1.2, 1.32), "left": Vector3(-0.48, 1.04, 1.3), "crutch": Vector3(1.75, 0, 0.1), "let": true, "tipped": 1.42, "fly": -1.25, "open": 1.0, "shout": 0.6},
 	"tense": {"bend": [44, 78, 100, 90], "twist": -100, "sink": 0.66, "right": Vector3(0.55, 1.2, 1.3), "left": Vector3(-0.50, 1.05, 1.3), "crutch": Vector3(1.75, 0, 0.1), "let": true, "tipped": 1.42, "fly": -1.0, "open": 1.0},
 	# Open: every rag at its full length, and the hole he breathes out of.
-	"release": {"bend": [-14, -22, -18, 6], "twist": 10, "bob": 0.30, "right": Vector3(-2.15, 3.3, 0.5), "left": Vector3(2.2, 3.5, 0.3), "crutch": Vector3(2.3, 0.3, -0.5), "let": true, "tipped": 1.42, "fly": 1.25, "open": 0.0, "shout": 1.5, "wide": 1.18},
-	"cloud0": {"bend": [-8, -14, -10, 14], "twist": 0, "bob": 0.12, "right": Vector3(-2.0, 2.6, 0.75), "left": Vector3(2.05, 2.8, 0.65), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 0.92, "open": 0.1, "shout": 1.15},
-	"cloud1": {"bend": [-6, -10, -6, 20], "twist": 12, "bob": 0.04, "right": Vector3(-2.05, 2.8, 0.6), "left": Vector3(2.0, 2.5, 0.8), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 0.74, "open": 0.1, "shout": 0.9, "roll": 0.5},
-	"cloud2": {"bend": [-10, -16, -12, 12], "twist": -12, "bob": 0.08, "right": Vector3(-1.95, 2.35, 0.9), "left": Vector3(2.1, 3.0, 0.5), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 1.02, "open": 0.1, "shout": 1.25, "roll": -0.4},
-	"sag0": {"bend": [24, 48, 72, 70], "sway": [-6, -8, 0, 0], "sink": 0.2, "right": Vector3(-1.15, 0.95, 1.35), "left": Vector3(1.25, 1.5, 0.9), "crutch": Vector3(1.9, 0, 0.5), "let": true, "tipped": 1.42, "fly": 0.4, "open": 0.4},
-	"sag1": {"bend": [20, 40, 62, 66], "sway": [-12, -10, -4, 0], "sink": 0.12, "right": Vector3(-0.9, 1.2, 1.25), "left": Vector3(1.35, 2.0, 0.7), "crutch": Vector3(1.65, 0, 0.85), "bell": 0.6, "fly": 0.1},
+	"release": {"bend": [-14, -22, -18, 6], "twist": 10, "bob": 0.30, "right": Vector3(-2.15, 3.3, 0.5), "left": Vector3(2.2, 3.5, 0.3), "crutch": Vector3(2.3, 0.3, -0.5), "let": true, "tipped": 1.42, "fly": 1.25, "open": 0.0, "shout": 1.5, "wide": 1.18, "breath": 1.0},
+	"cloud0": {"bend": [-8, -14, -10, 14], "twist": 0, "bob": 0.12, "right": Vector3(-2.0, 2.6, 0.75), "left": Vector3(2.05, 2.8, 0.65), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 0.92, "open": 0.1, "shout": 1.15, "breath": 0.86},
+	"cloud1": {"bend": [-6, -10, -6, 20], "twist": 12, "bob": 0.04, "right": Vector3(-2.05, 2.8, 0.6), "left": Vector3(2.0, 2.5, 0.8), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 0.74, "open": 0.1, "shout": 0.9, "roll": 0.5, "breath": 0.74},
+	"cloud2": {"bend": [-10, -16, -12, 12], "twist": -12, "bob": 0.08, "right": Vector3(-1.95, 2.35, 0.9), "left": Vector3(2.1, 3.0, 0.5), "crutch": Vector3(2.1, 0, -0.3), "let": true, "tipped": 1.42, "fly": 1.02, "open": 0.1, "shout": 1.25, "roll": -0.4, "breath": 0.92},
+	# Spent: bent double over the crutch he has snatched back, coughing up the last of it.
+	"sag0": {"bend": [34, 62, 86, 74], "sway": [-8, -10, -2, 0], "sink": 0.32, "right": Vector3(-0.95, 0.85, 1.45), "left": Vector3(1.25, 1.75, 1.0), "crutch": Vector3(1.75, 0, 1.2), "bell": 0.9, "fly": 0.3, "open": 0.4, "shout": 0.5, "breath": 0.22},
+	"sag1": {"bend": [28, 54, 78, 72], "sway": [-12, -12, -4, 0], "sink": 0.24, "right": Vector3(-1.0, 1.0, 1.35), "left": Vector3(1.3, 1.9, 0.9), "crutch": Vector3(1.7, 0, 1.1), "bell": 0.4, "fly": 0.18, "open": 0.5, "shout": 0.3},
 	"flinch": {"bend": [-14, -18, -6, 22], "sway": [12, 10, 0, 0], "right": Vector3(-1.5, 2.7, 0.6), "left": Vector3(1.6, 2.6, 0.2), "crutch": Vector3(1.9, 0, 0.5), "bell": 0.9, "fly": 0.5},
 	"fall0": {"bend": [-22, -30, -20, 0], "sway": [14, 10, 4, 0], "right": Vector3(-1.5, 3.1, -0.2), "left": Vector3(1.5, 3.0, -0.2), "crutch": Vector3(2.2, 0, 0.6), "let": true, "tipped": 1.42, "fly": 0.6, "open": 0.2, "shout": 0.9},
 	"fall1": {"bend": [16, 40, 70, 84], "sink": 0.55, "sway": [-10, -10, 0, 0], "right": Vector3(-1.2, 0.8, 1.1), "left": Vector3(1.2, 0.8, 1.0), "let": true, "crutch": Vector3(1.9, 0, 0.6), "tipped": 0.7, "fly": 0.3, "open": 0.3},
@@ -65,7 +69,31 @@ static func cut(name: String) -> Knife:
 	_hood(k, body, p)
 	_arms(k, p, body)
 	_crutch(k, p)
+	if p.has("breath"):
+		_breath(k, body, float(p.breath), float(p.get("roll", 0.0)))
 	return k
+
+
+## What he breathes on you: rolls of it out of the hole in his face, down onto the
+## street as far as the cloud he throws, a bone line in each, as smoke is cut.
+static func _breath(k: Knife, body: Dictionary, far: float, roll := 0.0) -> void:
+	var at: Array = body["head"]
+	var mouth: Vector3 = (at[0] as Vector3) + (at[1] as Vector3) * 0.62 - (at[2] as Vector3) * 0.2
+	var land := Vector3(mouth.x * 0.3, 0.3, mouth.z + 5.6 * far)
+	var side := Vector3.RIGHT
+	for c: Array in [[0.08, 0.42, 0.0, 1.0], [0.3, 0.75, 0.3, -1.0], [0.52, 0.95, -0.34, 1.0], [0.78, 1.35, 0.2, -1.0], [0.96, 1.1, -0.5, 1.0]]:
+		var u: float = c[0]
+		if u > far + 0.25:
+			break
+		var s: float = float(c[1]) * (0.3 + 0.7 * far)
+		var root := mouth.lerp(land, u) + Vector3.UP * sin(u * PI * 0.8) * 1.7 * far + side * (float(c[2]) * (0.5 + u * 2.6) + roll * u * 1.4) * far
+		var turn: float = c[3]
+		var line := [root, root + side * turn * s * 0.55 + Vector3.UP * s * 0.15, root + side * turn * s * 1.05 + Vector3.UP * s * 0.7, root + side * turn * s * 0.78 + Vector3.UP * s * 1.25, root + side * turn * s * 0.22 + Vector3.UP * s * 1.1, root + side * turn * s * 0.34 + Vector3.UP * s * 0.68]
+		k.dark.tube(Knife.curve(line, 2), [0.03, 0.14 * s, 0.24 * s, 0.32 * s, 0.34 * s, 0.30 * s, 0.25 * s, 0.18 * s, 0.12 * s, 0.07 * s, 0.02], INK, 6)
+		k.sliver(root + side * turn * s * 1.14 + Vector3(0, s * 0.4, s * 0.2), root + side * turn * s * 0.9 + Vector3(0, s * 1.3, s * 0.2), 0.1 * s, Vector3(0, 0.4, 0.9), BONE, side * turn * s * 0.2)
+	# Where it comes down, the street is wet with it.
+	if far > 0.5:
+		Parts.smear(k, [land + Vector3(-1.6 * far, 0, -0.6), land + Vector3(-0.8 * far, 0, -0.2), land + Vector3(0.1, 0, 0.1), land + Vector3(0.9 * far, 0, -0.1), land + Vector3(1.7 * far, 0, -0.5)], 0.32 * far)
 
 
 ## Bands wound round him, lap over lap.
