@@ -88,6 +88,62 @@ func town_tells() -> void:
 		await frames(3)
 
 
+func harbour_tells() -> void:
+	# Walk turns on the square. Check the locked boundaries, then straddle
+	# the end of the warning on the hunter's own clock.
+	var sim: ColonySim = g._colony.sim
+	# Distance, warning, exposed rest.
+	const TURNS := {
+		"quarantine_master": {"gavel": [3, 1.45, 1.3], "cordon": [5, 1.5, 1.4]},
+		"net_caster": {"bolas": [4, 1.3, 1.2], "trawl": [7, 1.3, 1.4]},
+	}
+	for kind: String in TURNS:
+		var b := hunter(kind)
+		var master := kind == "quarantine_master"
+		for move: String in TURNS[kind]:
+			reset()
+			var turn: Array = TURNS[kind][move]
+			b.position = home - Vector3.RIGHT * turn[0]
+			b.enter("walk", 0.1)
+			b.beat_count = 3 if master else 1
+			b.advance(lead)
+			var z: DangerZone = b.zone
+			var warn: float = turn[1]
+			f.check(b.action == move and z != null and z.danger_time_left >= warn, move + " tell")
+			if not z:
+				continue
+			var safe: Vector3 = b.position
+			if move in ["cordon", "trawl"]:
+				var half := 0.45 if master else 1.1
+				var start := 1.2 if master else 0.0
+				var length := 9.0 if master else 8.0
+				safe = home + Vector3.BACK * (half + 0.01)
+				var middle: Vector3 = b.position + Vector3.RIGHT * (start + length / 2)
+				f.check(z.danger_center.is_equal_approx(middle) and z.danger_radius == length / 2
+					and z.lane_half_width == half and not z.danger_contains(safe), move + " strip")
+			else:
+				safe += Vector3.RIGHT * (3.41 if master else 3.39)
+				f.check(z.danger_radius == (3.4 if master else 5.0) and not z.danger_contains(safe), move + " ring")
+			var caught := sim.add_rat(false, home)
+			var spared := sim.add_rat(true, safe)
+			b._physics_process(warn - 0.01)
+			f.check(lead.health == lead.max_health and sim.has_rat(caught) and z.is_active(), move + " waits")
+			b._physics_process(b.remaining)
+			var pulled := sim.has_rat(caught) and sim.rat_position(caught).distance_to(b.position) < 0.5
+			var followers := pulled if move == "trawl" else not sim.has_rat(caught)
+			f.check(followers and sim.has_rat(spared) and sim.rat_position(spared).is_equal_approx(safe)
+				and lead.position == home and is_equal_approx(lead.max_health - lead.health, 1.0), move + " contact")
+			f.check(not z.is_active() and b.weak and b.action == move + "_rest" and b.duration == turn[2], move + " recovery")
+			clear_rats()
+		b.playground_move("barrage")
+		var waves: Array = b.barrage.waves
+		f.check(waves.size() == (1 if master else 2) and waves[0].warn >= (1.6 if master else 1.3)
+			and (master or (waves[1].warn >= 1.3 and waves[1].delay == 0.55)), kind + " barrage tells")
+		b.queue_free()
+		await frames(3)
+	reset()
+
+
 func run(flow: Node) -> void:
 	f = flow
 	g = f.scene
@@ -235,6 +291,7 @@ func run(flow: Node) -> void:
 	b = hunter("quarantine_master")
 	var spec: Dictionary = b.build_pen_spec(home - Vector3.BACK * 2.0, Vector3.RIGHT, Vector3.BACK, 3.0, 4.0, false)
 	b.begin_pen_mark(home, home + Vector3.RIGHT*8, false, spec)
+	f.check(b.duration >= 1.35 and b.pending_pens[0].zone.danger_time_left >= 1.35, "Pen tell")
 	b._finish_pending_pens()
 	observe("pen", lead.stun_left == 0.6)
 	b.queue_free()
@@ -242,6 +299,7 @@ func run(flow: Node) -> void:
 	reset()
 	b = hunter("net_caster")
 	b.begin_cast_net(home)
+	f.check(b.duration >= 1.15 and b.pending_casts[0].zone.danger_time_left >= 1.15, "Net tell")
 	b._land_pending_casts()
 	observe("net", lead.stun_left == 0.8)
 	f.check(harbour_blows(), "Harbour blows on their drawings")
@@ -319,6 +377,7 @@ func run(flow: Node) -> void:
 	if not film:
 		reset()
 		await town_tells()
+		await harbour_tells()
 	await defend()
 	await inquisitor()
 	if not film:
