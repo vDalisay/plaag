@@ -2,6 +2,7 @@ extends Node3D
 ## The Church's hours: who comes when, what they share (their figures, the holy
 ## light, what flies off), and what the Archangel's death is worth.
 
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Bits := preload("res://scripts/modes/endless/church/bits.gd")
@@ -68,6 +69,8 @@ var _draw_left := 0.0
 var _task := -1
 var _blocks := {}
 var _angel := {}
+var _country := false
+var _angel_started := false
 var _archangel_at := -1.0             # --archangel-at=<s> (elapsed seconds), for films
 var _archangel_forced := false
 var _archangel_kind := "archangel"
@@ -95,30 +98,51 @@ func _ready() -> void:
 			_archangel_at = maxf(0.5, float(arg.trim_prefix("--archangel-at=")))
 			next = HOURS.size() - 1
 	if DisplayServer.get_name() != "headless":
-		_task = WorkerThreadPool.add_task(_cut)
+		_country = end_boss_kind() == "cherub_end"
+		_task = WorkerThreadPool.add_task(_cut.bind(_country))
 
 
-func _cut() -> void:
+func _cut(country: bool) -> void:
 	var all := People.list()
 	all.merge(Works.list())
-	all.merge(CherubCast.list())
-	all.merge(ForswornCast.list())
-	var angel := Seraph.list()
-	for sets: Dictionary in [all, angel]:
-		for key: String in sets:
-			sets[key].prepare()
+	if country:
+		all.merge(CherubCast.list())
+		all.merge(ForswornCast.list())
+	for key: String in all:
+		all[key].prepare()
 	_blocks = all
+
+
+func _cut_angel() -> void:
+	var angel := Seraph.list()
+	for key: String in angel:
+		angel[key].prepare()
 	_angel = angel
 
 
 ## Upload a pose per frame before the Church arrives. A developer spawn can
 ## still ask for the whole edition on the first frame of the Round.
-func _print(all_now := true) -> void:
+func _print(all_now := true, kind := "gallery") -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not all_now and not PrintBudget.available():
+		return
 	if _task >= 0:
 		if not all_now and not Run.task_done(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	# Forced fights and the gallery can request any cast, in any Area.
+	if all_now and not _country and kind in ["gallery", "cherub_end", "forsworn"]:
+		_country = true
+		var extra := CherubCast.list()
+		extra.merge(ForswornCast.list())
+		for key: String in extra:
+			extra[key].prepare()
+		_blocks.merge(extra)
+	if all_now and not _angel_started and kind in ["gallery", "archangel"]:
+		_angel_started = true
+		_cut_angel()
 	for key: String in _blocks.keys():
 		cast.pool(key, _blocks[key].mesh(cast), ForswornCast.slots(key, CherubCast.slots(key, Works.SLOTS.get(key, 12))), _blocks[key].throws)
 		_blocks.erase(key)
@@ -222,7 +246,7 @@ func end_boss_title() -> String:
 
 
 func _begin_archangel_announce(forced: bool, land_at: float) -> void:
-	_print()
+	_print(true, "archangel" if forced else end_boss_kind())
 	archangel_warning = true
 	_archangel_forced = forced
 	_archangel_kind = "archangel" if forced else end_boss_kind()
@@ -314,6 +338,10 @@ func _process(delta: float) -> void:
 	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
 		_print(false)
 	var final_kind: String = "archangel" if _archangel_at >= 0.0 else end_boss_kind()
+	if final_kind == "archangel" and not _angel_started and _task < 0 and DisplayServer.get_name() != "headless":
+		if (_archangel_at - game.director.elapsed if _archangel_at >= 0.0 else HOURS.back() - town_seconds()) <= 60.0:
+			_angel_started = true
+			_task = WorkerThreadPool.add_task(_cut_angel)
 	# The Church's hours wait while the Forsworn is fought under his tree.
 	if next < HOURS.size() and not _quiet() and not active.has(final_kind) and not active.has("forsworn"):
 		if _archangel_at >= 0.0 and next == HOURS.size() - 1:
@@ -349,6 +377,9 @@ func _process(delta: float) -> void:
 	var objectives := get_tree().get_nodes_in_group("raid_people")
 	if objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
 		return
+	# A Ward may precede the first scheduled encounter.
+	if not objectives.is_empty() and (_task >= 0 or not _blocks.is_empty()):
+		_print(true, "ward")
 	# Crowded streets use two travel samples per authored pose. The attack
 	# clocks, lights and deaths still advance every physics tick.
 	_draw_left -= delta
@@ -424,7 +455,7 @@ func spawn(kind: String) -> void:
 	var index := ORDER.find(kind)
 	if (kind == "archangel" or kind == end_boss_kind()) and archangel_warning:
 		_clear_archangel_announce()
-	_print()
+	_print(true, kind)
 	var actor: Encounter = KINDS[kind].new()
 	var at := Vector3.INF
 	if kind == "forsworn" and game.get("hanged") != null:

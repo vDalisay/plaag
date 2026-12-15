@@ -54,6 +54,9 @@ var top_inset := 0.0
 
 var _time := 0.0
 var _last_drawing := -1
+var _camera_transform := Transform3D()
+var _projection := Projection()
+var _had_camera := false
 var _pending: Dictionary[int, Hit] = {}   # life_id -> one open window
 var _closing: Array[int] = []
 var _numbers: Array[Hit] = []
@@ -76,6 +79,7 @@ class Hit:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	process_priority = 1001  # sample the camera after the recorder zoom
 	_font = UiKit.body_font()
 	add_to_group(&"infection_feedback")
 
@@ -91,12 +95,22 @@ func _process(delta: float) -> void:
 		f[3] += delta
 		if f[3] >= FLY_TIME:
 			_flights.remove_at(i)
+			queue_redraw()
 			landed.emit(f[0], f[1])
 		else:
 			i += 1
 	var cam := get_viewport().get_camera_3d()
-	var drawing := floori(RunClock.now_ms() * 0.024)
-	if cam == null or cam.size < 55.0 or drawing != _last_drawing:
+	var drawing := floori(_time * 12.0)
+	# Keep the world anchors glued to the camera, including pans between poses.
+	var moved := _had_camera != (cam != null)
+	_had_camera = cam != null
+	if cam:
+		var view := cam.get_camera_transform()
+		var projection := cam.get_camera_projection()
+		moved = moved or view != _camera_transform or projection != _projection
+		_camera_transform = view
+		_projection = projection
+	if moved or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
 
@@ -153,6 +167,7 @@ func add_payout(kind: String, amount: int, world_pos: Vector3) -> void:
 		landed.emit(kind, amount)
 		return
 	var from := cam.unproject_position(at)
+	queue_redraw()
 	_flights.append([kind, amount, from, 0.0, randf_range(0.6, 1.0) * (1.0 if randf() < 0.5 else -1.0)])
 
 
@@ -169,11 +184,14 @@ func pending(kind: String) -> int:
 func land_all() -> void:
 	for f: Array in _flights:
 		landed.emit(f[0], f[1])
+	if not _flights.is_empty():
+		queue_redraw()
 	_flights.clear()
 
 
 ## The ink vignette at the screen edges (the Lead Rat was hit).
 func flash_hit() -> void:
+	queue_redraw()
 	_vignette = VIGNETTE_TIME
 
 
@@ -196,9 +214,11 @@ func _step_numbers() -> void:
 	if not _numbers_on():
 		_pending.clear()
 		_numbers.clear()
+		queue_redraw()
 		return
 	while not _numbers.is_empty() and _time - _numbers[0].started >= NUMBER_TIME:
 		_numbers.pop_front()
+		queue_redraw()
 	for id: int in _pending:
 		# Windows open in insertion order. Further hits never extend them.
 		if _time - _pending[id].started < NUMBER_WINDOW:
@@ -239,6 +259,7 @@ func _spawn_number(hit: Hit, crowd: bool) -> void:
 	hit.text = "+%.1f%%" % hit.amount if hit.resisted or hit.amount < 1.0 else "+%d%%" % roundi(hit.amount)
 	hit.started = _time
 	_numbers.append(hit)
+	queue_redraw()
 
 
 func _target(kind: String) -> Vector2:
@@ -372,7 +393,7 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 	if cam.is_position_behind(door_pos):
 		return
 	var p := cam.unproject_position(door_pos)
-	p.y += sin(_time * 4.5) * 3.0
+	p.y += sin(floorf(_time * 12.0) * (4.5 / 12.0)) * 3.0
 	var key := UiKit.prompt("door")
 	var fs := UiKit.SIZE_SMALL + 1
 	var kw := _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -427,7 +448,7 @@ func _draw_numbers(cam: Camera3D) -> void:
 	for num in _numbers:
 		if cam.is_position_behind(num.world):
 			continue
-		var t := (_time - num.started) / NUMBER_TIME
+		var t := floorf((_time - num.started) * 12.0) / (12.0 * NUMBER_TIME)
 		var p := cam.unproject_position(num.world) + Vector2(0, -NUMBER_RISE * t)
 		var text := num.text
 		var fs := UiKit.SIZE_BODY

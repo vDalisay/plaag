@@ -198,6 +198,14 @@ func _ready() -> void:
 		if game.playground:
 			game.playground.recorder = frames
 	if game.playground:
+		for arg in args:
+			if arg.begins_with("--profile-from="):
+				profile_from = float(arg.trim_prefix("--profile-from="))
+				if args.has("--profile-1080") and DisplayServer.get_name() != "headless":
+					_profile_window()
+				RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+				game.playground.report_profile = _report_profile
+				return
 		set_process(false)
 		return
 	street_laps = args.has("--street-laps")
@@ -457,13 +465,7 @@ func _ready() -> void:
 	full_crowd = args.has("--full-crowd") and DisplayServer.get_name() != "headless"
 	crowd_gates = args.has("--crowd-gates")
 	if full_crowd or (args.has("--profile-1080") and DisplayServer.get_name() != "headless"):
-		# Keep a 1080p render target even when Windows reserves the title bar.
-		var window := get_window()
-		window.content_scale_size = Vector2i(1920, 1080)
-		window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
-		window.borderless = true
-		window.size = Vector2i(1920, 1080)
+		_profile_window()
 	hunt.setup(game,args)
 	god = args.has("--god")
 	capture_mode = args.has("--captures")
@@ -802,7 +804,67 @@ func _review_pick(id: String) -> void:
 	_review_at = game.director.elapsed + 1.0
 
 
+func _profile_window() -> void:
+	# Keep a 1080p render target even when Windows reserves the title bar.
+	var window := get_window()
+	window.content_scale_size = Vector2i(1920, 1080)
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	window.borderless = true
+	window.size = Vector2i(1920, 1080)
+
+
+func _sample_profile(frame_ms: float) -> void:
+	var rid := get_viewport().get_viewport_rid()
+	profile_frames.append(frame_ms)
+	cpu_frames.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
+	gpu_frames.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+	work_frames[0].append(game.stream_us)
+	work_frames[1].append(game.effects.arms.last_us)
+	work_frames[2].append(game.crowd.last_us)
+
+
+func _record_worst(frame_ms: float, second: float) -> void:
+	if frame_ms > worst_ms:
+		worst_ms = frame_ms
+		worst_second = second
+		worst_work = {"stream_us": game.stream_us, "reinforce_us": game.reinforcement_us,
+			"weapons_us": game.effects.arms.last_us, "tests": game.effects.arms.tests,
+			"hits": game.effects.arms.hits, "flights": game.effects.arms.flights.size()}
+
+
+func _report_profile() -> void:
+	if not profile_frames.is_empty():
+		profile_frames.sort()
+		cpu_frames.sort()
+		gpu_frames.sort()
+		var p := floori((profile_frames.size() - 1) * 0.95)
+		var total := 0.0
+		for ms in profile_frames:
+			total += ms
+		print("STREET_PROFILE from=%.1f frames=%d fps=%.2f p50_ms=%.2f p95_ms=%.2f p99_ms=%.2f render_cpu_p95_ms=%.2f gpu_p95_ms=%.2f" % [profile_from, profile_frames.size(), profile_frames.size() * 1000.0 / total,
+			profile_frames[floori((profile_frames.size() - 1) * 0.50)], profile_frames[p],
+			profile_frames[floori((profile_frames.size() - 1) * 0.99)], cpu_frames[p], gpu_frames[p]])
+		for times: Array in work_frames:
+			times.sort()
+		print("STREET_WORK_P95 stream_us=%d weapons_us=%d crowd_us=%d" % [work_frames[0][p], work_frames[1][p], work_frames[2][p]])
+		print("STREET_WORST ms=%.2f second=%.2f worst_work=%s" % [worst_ms, worst_second, JSON.stringify(worst_work)])
+
+
 func _process(delta: float) -> void:
+	if game.playground:
+		# The Area clock stays at zero. Measure only uninterrupted fight frames.
+		var age: float = game.playground.age
+		if get_tree().paused or age < profile_from:
+			previous = 0
+			return
+		var stamp := Time.get_ticks_usec()
+		if previous:
+			var ms := (stamp - previous) / 1000.0
+			_sample_profile(ms)
+			_record_worst(ms, age)
+		previous = stamp
+		return
 	var d: RoundDirector = game.director
 	if quick_hands and d.elapsed >= _review_at and not game.picker.visible and not get_tree().paused and d.elapsed < limit - 1.0:
 		if game.hands == 0:
@@ -997,13 +1059,7 @@ func _process(delta: float) -> void:
 		measured_peak = maxi(measured_peak, living)
 		frames.append(frame_ms)
 		if d.elapsed >= profile_from:
-			var rid := get_viewport().get_viewport_rid()
-			profile_frames.append(frame_ms)
-			cpu_frames.append(RenderingServer.viewport_get_measured_render_time_cpu(rid))
-			gpu_frames.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
-			work_frames[0].append(game.stream_us)
-			work_frames[1].append(game.effects.arms.last_us)
-			work_frames[2].append(game.crowd.last_us)
+			_sample_profile(frame_ms)
 		if perf_crowd > 0 and d.elapsed >= next_crowd_sample:
 			next_crowd_sample = d.elapsed + 1.0
 			var on_screen := 0
@@ -1023,12 +1079,7 @@ func _process(delta: float) -> void:
 		if frame_ms > 60.0:
 			slow.append([snappedf(d.elapsed, 0.1), roundi(frame_ms), game.stream_us, game.reinforcement_us, game.effects.arms.last_us, game.crowd.last_us,
 				roundi(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), roundi(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)])
-		if frame_ms > worst_ms:
-			worst_ms = frame_ms
-			worst_second = d.elapsed
-			worst_work = {"stream_us": game.stream_us, "reinforce_us": game.reinforcement_us,
-				"weapons_us": game.effects.arms.last_us, "tests": game.effects.arms.tests,
-				"hits": game.effects.arms.hits, "flights": game.effects.arms.flights.size()}
+		_record_worst(frame_ms, d.elapsed)
 	previous = now
 	_town_sum += Vector3(game.crowd.count(), game.crowd.hostiles, 1.0)
 	if d.elapsed >= kill_sample:
@@ -1558,18 +1609,7 @@ func finish() -> void:
 	set_process(false)
 	if street_laps and has_meta("lap_start"):
 		preload("res://scripts/modes/endless/bosses/raid_probe.gd").finish_street_lap(self)
-	if not profile_frames.is_empty():
-		profile_frames.sort()
-		cpu_frames.sort()
-		gpu_frames.sort()
-		var p := floori((profile_frames.size() - 1) * 0.95)
-		var total := 0.0
-		for ms in profile_frames:
-			total += ms
-		print("STREET_PROFILE from=%.1f frames=%d fps=%.2f p95_ms=%.2f render_cpu_p95_ms=%.2f gpu_p95_ms=%.2f" % [profile_from, profile_frames.size(), profile_frames.size() * 1000.0 / total, profile_frames[p], cpu_frames[p], gpu_frames[p]])
-		for times: Array in work_frames:
-			times.sort()
-		print("STREET_WORK_P95 stream_us=%d weapons_us=%d crowd_us=%d" % [work_frames[0][p], work_frames[1][p], work_frames[2][p]])
+	_report_profile()
 	frames.sort()
 	visible_crowd.sort()
 	render_gpu.sort()

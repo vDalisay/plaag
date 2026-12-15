@@ -3,6 +3,7 @@ extends Node
 ## announcements and pauses. The recorder keeps counting drawn frames.
 var game: Node
 var recorder: Node
+var report_profile: Callable
 var age := 0.0
 var no_intro := false
 var _roster: PackedStringArray
@@ -198,6 +199,8 @@ func _finish(reason: String) -> void:
 	if game.director.elapsed != 0.0 or game.crowd.count() or game.finds.count():
 		_fail("Playground was interrupted: " + report)
 		return
+	if report_profile.is_valid():
+		report_profile.call()
 	print("PLAYGROUND PASS " + report)
 	get_tree().quit()
 

@@ -35,13 +35,20 @@ const AbbeyMeshes := preload("res://scripts/modes/endless/abbey_meshes.gd")
 ## plus the immutable prop meshes. Each Run still builds its own ArrayMesh and
 ## live ShaderMaterial so Drowned God's wet() next_pass mutation never leaks.
 static var _role_cache := {}      # role -> Dictionary
+static var _robes: Dictionary[String, PoseSheet] = {}
 static var _prop_cache := {}      # prop name -> ArrayMesh
 
 var cache_hit := false
 var abbey := false
 var total_bodies := 0
 var _instances: Dictionary[MultiMesh, MultiMeshInstance3D] = {}
-var _live := {}                 # role -> MultiMesh
+var _batches := {}              # role -> MultiMesh
+## Drowned God's wet() takes all the materials at once, even unseen roles.
+var _live: Dictionary:
+	get:
+		for role: String in ROBED:
+			ensure_role(role)
+		return _batches
 var _bodies := {}               # role -> MultiMesh
 var _buffers: Dictionary[String, StreetPoseBuffer] = {}
 var _next := {}
@@ -51,18 +58,22 @@ var pose_lods := {}             # role -> index buffers, shared with the bled bo
 
 static func clear_cache() -> void:
 	_role_cache.clear()
+	for robe: PoseSheet in _robes.values():
+		robe.join()
+	_robes.clear()
 	_prop_cache.clear()
 
 
 func _ready() -> void:
 	var all_cached := true
 	for role: String in ROLES:
-		if not _bake(role, role, Color.TRANSPARENT):
+		if not _bake(role):
 			all_cached = false
+	# StreetWalk takes its buffer references once. Reserve even the rare
+	# roles now, then fill the hidden batches before their first reveal.
 	for role: String in ROBED:
-		var spec: Array = ROBED[role]
-		if not _bake(role, spec[0] as String, spec[1] as Color):
-			all_cached = false
+		_batches[role] = _batch(null, LIVE, true, true)
+		_bodies[role] = _batch(null, BODIES, false, true)
 	if abbey:
 		for role: String in AbbeyMeshes.ROLES:
 			if not _role_cache.has(role):
@@ -73,10 +84,10 @@ func _ready() -> void:
 	for prop: Array in _props():
 		var key: String = prop[0]
 		var prop_mesh: ArrayMesh = prop[1]
-		_live[key] = _batch(prop_mesh, SICK if key == "buboes" else PROPS, key != "buboes", false)
-	for key: String in _live:
+		_batches[key] = _batch(prop_mesh, SICK if key == "buboes" else PROPS, key != "buboes", false)
+	for key: String in _batches:
 		var buffer := StreetPoseBuffer.new()
-		buffer.setup(_live[key])
+		buffer.setup(_batches[key])
 		_buffers[key] = buffer
 
 
@@ -99,110 +110,170 @@ func _props() -> Array:
 	return out
 
 
-func _bake(role: String, model: String, cloth: Color) -> bool:
-	var hit := _role_cache.has(role)
-	if not hit:
-		var rig := (load("res://Assets/characters/%s/%s.glb" % [model, model]) as PackedScene).instantiate() as Node3D
-		rig.rotation.y = PI         # the rigs face -Z
-		add_child(rig)
-		var player := rig.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-		var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		var parts: Array[MeshInstance3D] = []
-		for node: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
-			if model == "town_guard" and node.name == "Tool2":
-				continue # his shield is the Plate's (elites/street_meshes.gd) and goes with it
-			if cloth.a == 0.0 or not node.name.begins_with("Tool") or role == "unplated" and node.name == "Tool":
-				parts.append(node)
-		var flat := []
-		flat.resize(Mesh.ARRAY_MAX)
-		var vertices := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var uvs := PackedVector2Array()
-		var colors := PackedColorArray()
-		var indices := PackedInt32Array()
-		var drawing: Texture2D
-		for part in parts:
-			for surface in part.mesh.get_surface_count():
-				if _shed(role, part, surface):
-					continue
-				var arrays := part.mesh.surface_get_arrays(surface)
-				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-				var base := vertices.size()
-				var source := part.mesh.surface_get_material(surface) as BaseMaterial3D
-				var ink := source.albedo_color
-				var slot := source.resource_name
-				if cloth.a > 0.0 and slot.begins_with("Cloth"):
-					ink = cloth
-				elif role in ENEMIES and slot.ends_with("RED"):
-					ink = EnemyInk.KEY
-				elif cloth.a > 0.0 and not (slot.begins_with("Skin") or slot.begins_with("Ink")):
-					ink = cloth.darkened(0.2)
-				# Alpha says whether the line drawing lies over this part.
-				ink.a = 1.0 if source.albedo_texture != null else 0.0
-				if source.albedo_texture != null:
-					drawing = source.albedo_texture
-				vertices.append_array(points)
-				normals.append_array(arrays[Mesh.ARRAY_NORMAL])
-				if arrays[Mesh.ARRAY_TEX_UV] != null:
-					uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
-				uvs.resize(vertices.size())
-				var tone := PackedColorArray()
-				tone.resize(points.size())
-				tone.fill(ink)
-				colors.append_array(tone)
-				for index: int in arrays[Mesh.ARRAY_INDEX]:
-					indices.append(base + index)
-		flat[Mesh.ARRAY_VERTEX] = vertices
-		flat[Mesh.ARRAY_NORMAL] = normals
-		flat[Mesh.ARRAY_TEX_UV] = uvs
-		flat[Mesh.ARRAY_COLOR] = colors
-		flat[Mesh.ARRAY_INDEX] = indices
-		var rows := ceili(vertices.size() / float(WIDTH))
-		var at := PackedVector3Array()
-		var facing := PackedVector3Array()
-		for clip: Array in CLIPS:
-			var length := player.get_animation(clip[0]).length
-			for frame: int in clip[1]:
-				player.play(clip[0])
-				player.seek(minf(length * lerpf(clip[2], clip[3], frame / maxf(1.0, clip[1] - 1.0)), length - 0.001), true)
-				# The skin follows the skeleton one notification late; bring it along now.
-				skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
-				var posed := PackedVector3Array()
-				var turned := PackedVector3Array()
-				for part in parts:
-					var shape: Mesh = part.mesh
-					if part.skin != null:
-						shape = part.bake_mesh_from_current_skeleton_pose()
-					var xf := _place(part, skeleton, rig)
-					var turn := Transform3D(xf.basis.orthonormalized())
-					for surface in shape.get_surface_count():
-						if _shed(role, part, surface):
-							continue
-						var arrays := shape.surface_get_arrays(surface)
-						posed.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
-						turned.append_array(turn * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
-				posed.resize(rows * WIDTH)
-				turned.resize(rows * WIDTH)
-				at.append_array(posed)
-				facing.append_array(turned)
-				LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
-		# All parts now occupy their places on the same standing figure. Simplify
-		# its indices only: the shader still finds every limb by its original vertex ID.
-		flat[Mesh.ARRAY_VERTEX] = at.slice(0, vertices.size())
-		flat[Mesh.ARRAY_NORMAL] = facing.slice(0, vertices.size())
-		var drawing_mesh := ImporterMesh.new()
-		drawing_mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, flat)
-		drawing_mesh.generate_lods(45.0, 0.0, [])
-		var lods := {}
-		for level in drawing_mesh.get_surface_lod_count(0):
-			lods[drawing_mesh.get_surface_lod_size(0, level)] = drawing_mesh.get_surface_lod_indices(0, level)
-		var baked := drawing_mesh.get_mesh()
-		rig.free()
-		_cache_poses(role, baked.surface_get_arrays(0), rows, at, facing, lods, drawing)
-	else:
-		LoadingScreen.pump()
+## The base rig and its robed role share a skeleton. Keep only the robed
+## surfaces, in their original order, and copy all 21 rows on a worker.
+## Only the main thread touches the rig, scene tree and GPU resources.
+class PoseSheet:
+	var task := -1
+	var spans: Array[Vector2i] = []
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var drawing: Texture2D
+	var rows := 0
+	var at := PackedVector3Array()
+	var facing := PackedVector3Array()
+	var mesh: ImporterMesh
+
+	func join() -> void:
+		if task >= 0:
+			WorkerThreadPool.wait_for_task_completion(task)
+			task = -1
+
+
+static func _dress(robe: PoseSheet, source_at: PackedVector3Array, source_facing: PackedVector3Array, stride: int) -> void:
+	var count := 0
+	for span in robe.spans:
+		count += span.y - span.x
+	robe.rows = ceili(count / float(WIDTH))
+	for pose in POSES:
+		var offset := pose * stride
+		for span in robe.spans:
+			robe.at.append_array(source_at.slice(offset + span.x, offset + span.y))
+			robe.facing.append_array(source_facing.slice(offset + span.x, offset + span.y))
+		robe.at.resize((pose + 1) * robe.rows * WIDTH)
+		robe.facing.resize((pose + 1) * robe.rows * WIDTH)
+	robe.mesh = _reduce(robe.at, robe.facing, robe.uvs, robe.colors, robe.indices)
+
+
+func _exit_tree() -> void:
+	for robe: PoseSheet in _robes.values():
+		robe.join()
+
+
+func ensure_role(role: String) -> void:
+	if _next.has(role):
+		return
+	if not _role_cache.has(role):
+		var robe := _robes[role]
+		robe.join()
+		_store(role, robe.mesh, robe.rows, robe.at, robe.facing, robe.drawing)
+		_robes.erase(role)
 	_bind_role(role)
-	return hit
+
+
+func _bake(role: String) -> bool:
+	if _role_cache.has(role):
+		LoadingScreen.pump()
+		_bind_role(role)
+		return true
+	var rig := (load("res://Assets/characters/%s/%s.glb" % [role, role]) as PackedScene).instantiate() as Node3D
+	rig.rotation.y = PI         # the rigs face -Z
+	add_child(rig)
+	var player := rig.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var skeleton := rig.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var parts: Array[MeshInstance3D] = []
+	var variant := ""
+	var robe: PoseSheet
+	for other: String in ROBED:
+		if ROBED[other][0] == role:
+			variant = other
+			robe = PoseSheet.new()
+			_robes[other] = robe
+			break
+	var base := PoseSheet.new()
+	for part: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		if role == "town_guard" and part.name == "Tool2":
+			continue # his shield is the Plate's and goes with it
+		parts.append(part)
+		for surface in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(surface)
+			var source := part.mesh.surface_get_material(surface) as BaseMaterial3D
+			var start := base.colors.size()
+			_add_surface(base, role, arrays, source, Color.TRANSPARENT)
+			if robe and (not part.name.begins_with("Tool") or variant == "unplated" and part.name == "Tool") and not _shed(variant, part, surface):
+				robe.spans.append(Vector2i(start, base.colors.size()))
+				_add_surface(robe, variant, arrays, source, ROBED[variant][1])
+	var rows := ceili(base.colors.size() / float(WIDTH))
+	var at := PackedVector3Array()
+	var facing := PackedVector3Array()
+	for clip: Array in CLIPS:
+		var length := player.get_animation(clip[0]).length
+		for frame: int in clip[1]:
+			player.play(clip[0])
+			player.seek(minf(length * lerpf(clip[2], clip[3], frame / maxf(1.0, clip[1] - 1.0)), length - 0.001), true)
+			# The skin follows the skeleton one notification late; bring it along now.
+			skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
+			var posed := PackedVector3Array()
+			var turned := PackedVector3Array()
+			for part in parts:
+				var shape: Mesh = part.mesh
+				if part.skin != null:
+					shape = part.bake_mesh_from_current_skeleton_pose()
+				var xf := _place(part, skeleton, rig)
+				var turn := Transform3D(xf.basis.orthonormalized())
+				for surface in shape.get_surface_count():
+					var arrays := shape.surface_get_arrays(surface)
+					posed.append_array(xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+					turned.append_array(turn * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+			posed.resize(rows * WIDTH)
+			turned.resize(rows * WIDTH)
+			at.append_array(posed)
+			facing.append_array(turned)
+			LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
+	rig.free()
+	if robe:
+		robe.task = WorkerThreadPool.add_task(_dress.bind(robe, at, facing, rows * WIDTH), false, "Crowd " + variant)
+	_store(role, _reduce(at, facing, base.uvs, base.colors, base.indices), rows, at, facing, base.drawing)
+	_bind_role(role)
+	return false
+
+
+static func _add_surface(sheet: PoseSheet, role: String, arrays: Array, source: BaseMaterial3D, cloth: Color) -> void:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var base := sheet.colors.size()
+	var ink := source.albedo_color
+	var slot := source.resource_name
+	if cloth.a > 0.0 and slot.begins_with("Cloth"):
+		ink = cloth
+	elif role in ENEMIES and slot.ends_with("RED"):
+		ink = EnemyInk.KEY
+	elif cloth.a > 0.0 and not (slot.begins_with("Skin") or slot.begins_with("Ink")):
+		ink = cloth.darkened(0.2)
+	ink.a = 1.0 if source.albedo_texture != null else 0.0
+	if source.albedo_texture != null:
+		sheet.drawing = source.albedo_texture
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		sheet.uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+	sheet.uvs.resize(base + points.size())
+	var tone := PackedColorArray()
+	tone.resize(points.size())
+	tone.fill(ink)
+	sheet.colors.append_array(tone)
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
+		sheet.indices.append(base + index)
+
+
+## Reduce indices only. The shader finds each limb by its original vertex ID.
+static func _reduce(at: PackedVector3Array, facing: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array) -> ImporterMesh:
+	var flat := []
+	flat.resize(Mesh.ARRAY_MAX)
+	flat[Mesh.ARRAY_VERTEX] = at.slice(0, colors.size())
+	flat[Mesh.ARRAY_NORMAL] = facing.slice(0, colors.size())
+	flat[Mesh.ARRAY_TEX_UV] = uvs
+	flat[Mesh.ARRAY_COLOR] = colors
+	flat[Mesh.ARRAY_INDEX] = indices
+	var mesh := ImporterMesh.new()
+	mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, flat)
+	mesh.generate_lods(45.0, 0.0, [])
+	return mesh
+
+
+func _store(role: String, mesh: ImporterMesh, rows: int, at: PackedVector3Array, facing: PackedVector3Array, drawing: Texture2D) -> void:
+	var lods := {}
+	for level in mesh.get_surface_lod_count(0):
+		lods[mesh.get_surface_lod_size(0, level)] = mesh.get_surface_lod_indices(0, level)
+	_cache_poses(role, mesh.get_mesh().surface_get_arrays(0), rows, at, facing, lods, drawing)
 
 
 ## Cut the Abbey's small figures directly into the same pose sheets. No
@@ -258,8 +329,12 @@ func _bind_role(role: String) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, entry["arrays"] as Array, [], entry["lods"] as Dictionary)
 	mesh.custom_aabb = entry["aabb"] as AABB
 	mesh.surface_set_material(0, _material(entry))
-	_live[role] = _batch(mesh, LIVE, true, true)
-	_bodies[role] = _batch(mesh, BODIES, false, true)
+	if role in ROBED:
+		_batches[role].mesh = mesh
+		_bodies[role].mesh = mesh
+	else:
+		_batches[role] = _batch(mesh, LIVE, true, true)
+		_bodies[role] = _batch(mesh, BODIES, false, true)
 	_next[role] = 0
 
 
@@ -490,7 +565,10 @@ func draw_prop(kind: String, xf: Transform3D) -> void:
 
 func finish() -> void:
 	for key: String in _buffers:
-		show_count(_live[key], _buffers[key].flush())
+		var count := _buffers[key].flush()
+		if count > 0 and _batches[key].mesh == null:
+			ensure_role(key)
+		show_count(_batches[key], count)
 
 func show_count(mm: MultiMesh, count: int) -> void:
 	if mm.visible_instance_count != count:
@@ -501,10 +579,11 @@ func show_count(mm: MultiMesh, count: int) -> void:
 ## A breathing person owns a single instance of the living drawing. The
 ## corpse renderer compacts and recolours its own visible slots every tick.
 func sleeper(role: String, seed_value: float) -> MultiMeshInstance3D:
+	ensure_role(role)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = (_live[role] as MultiMesh).mesh
+	mm.mesh = (_batches[role] as MultiMesh).mesh
 	mm.instance_count = 1
 	mm.set_instance_transform(0, Transform3D.IDENTITY)
 	mm.set_instance_custom_data(0, Color(LYING, 0.0, seed_value, 0.0))
@@ -517,6 +596,7 @@ func sleeper(role: String, seed_value: float) -> MultiMeshInstance3D:
 
 ## Leaves a body in the street until BODIES more of the same trade have fallen.
 func lay(role: String, xf: Transform3D, seed_value: float) -> void:
+	ensure_role(role)
 	var mm: MultiMesh = _bodies[role]
 	var n: int = _next[role]
 	mm.set_instance_transform(n, xf)

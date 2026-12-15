@@ -3,6 +3,7 @@ extends RefCounted
 ## a frame, long before the first of them is called (plates.gd turns the wheel).
 ## One set of inks per hunter, shared by all his drawings.
 
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const BODY := preload("res://shaders/ink/ink_exterminator.gdshader")
@@ -48,11 +49,11 @@ static var _task := -1
 static var _halt := false
 
 
-static func warm() -> void:
-	if _task >= 0 or DisplayServer.get_name() == "headless":
+static func warm(kinds: Array = []) -> void:
+	if kinds.is_empty() or _task >= 0 or DisplayServer.get_name() == "headless":
 		return
 	_halt = false
-	_task = WorkerThreadPool.add_task(_cut_all, false, "Exterminators")
+	_task = WorkerThreadPool.add_task(_cut_all.bind(kinds), false, "Exterminators")
 
 
 static func rest() -> void:
@@ -60,15 +61,16 @@ static func rest() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	_cut.clear()
 
 
-static func _cut_all() -> void:
+static func _cut_all(kinds: Array) -> void:
 	# The walk of each first: somebody may come early. A Journeyman comes late in
 	# a Run, so his drawings are cut after all of his master's.
 	for lesser: bool in [false, true]:
 		for first: bool in [true, false]:
 			for kind: String in KINDS:
-				if kind.ends_with("_journeyman") != lesser:
+				if kind.trim_suffix("_journeyman") not in kinds or kind.ends_with("_journeyman") != lesser:
 					continue
 				for pose: String in KINDS[kind].POSES:
 					if _halt:
@@ -96,20 +98,32 @@ static func _make(kind: String, pose: String) -> void:
 	var k: Knife = KINDS[kind].cut(pose.get_slice("@", 0), int(pose.get_slice("@", 1)) if "@" in pose else 0)
 	k.prepare()
 	_lock.lock()
-	_cut[key] = k
+	if not meshes.has(key):
+		_cut[key] = k
 	_lock.unlock()
 
 
 ## Inks at most one of them; true while there are more.
 static func turn() -> bool:
 	_lock.lock()
-	var key := "" if _cut.is_empty() else str(_cut.keys()[0])
+	if _cut.is_empty() or not PrintBudget.available():
+		var pending := not _cut.is_empty()
+		_lock.unlock()
+		return pending or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task))
+	var key := str(_cut.keys()[0])
 	var k: Knife = _cut.get(key)
 	_cut.erase(key)
 	_lock.unlock()
-	if k:
-		meshes[key] = _keep(k, k.commit(ink(key.get_slice("/", 0))))
-	return not _cut.is_empty() or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task))
+	_commit(key, k)
+	return true
+
+
+static func _commit(key: String, k: Knife) -> void:
+	var mesh := _keep(k, k.commit(ink(key.get_slice("/", 0))))
+	_lock.lock()
+	meshes[key] = mesh
+	_cut.erase(key)  # a simultaneous first-use cut may have finished too
+	_lock.unlock()
 
 
 ## What the cutting marked (an eye's place) goes with the drawing.
@@ -120,7 +134,7 @@ static func _keep(k: Knife, mesh: ArrayMesh) -> ArrayMesh:
 
 
 static func drawing(kind: String, pose: String) -> ArrayMesh:
-	return meshes.get(kind + "/" + pose)
+	return now(kind, pose)
 
 
 ## A drawing that cannot wait.
@@ -133,7 +147,7 @@ static func now(kind: String, pose: String) -> ArrayMesh:
 		_cut.erase(key)
 		_lock.unlock()
 		if k:
-			meshes[key] = _keep(k, k.commit(ink(kind)))
+			_commit(key, k)
 	return meshes.get(key)
 
 

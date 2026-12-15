@@ -10,6 +10,8 @@
 ## things stand is rite_marks.gd's.
 extends Control
 
+const RunClock := preload("res://scripts/game/run_clock.gd")
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Cuts := preload("res://scripts/modes/endless/meter_cuts.gd")
 const Loop := preload("res://scripts/modes/endless/meter_loop.gd")
 const UNIT := 2.0 / 3.0
@@ -70,7 +72,9 @@ var _leveled := 99.0
 var _shown := 0.0
 var _t := 0.0
 var _frame := -1
-var _px := 0.0
+var _px := -1.0
+var _task := -1
+var _images := {}
 var _prints := {}             # "part/size/kind" -> ImageTexture
 
 
@@ -79,9 +83,16 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_ready_done = true
+	if DisplayServer.get_name() != "headless":
+		_fit()
 
 
 func _process(delta: float) -> void:
+	if (_task >= 0 or not _images.is_empty()) and PrintBudget.available():
+		if _task >= 0 and RunClock.task_done(_task):
+			_join()
+		if _task < 0 and not _images.is_empty():
+			_texture(_images.keys()[0])
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.1)
 	_t += real
 	_leveled += real
@@ -108,6 +119,8 @@ func calm() -> bool:
 
 # ------------------------------------------------------------------------ drawing
 func _draw() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	_fit()
 	if elapsed >= 0.0:
 		_draw_clock()
@@ -233,8 +246,41 @@ func _wave(x: float) -> float:
 func _fit() -> void:
 	var px := snappedf(Woodcut.pixel_scale(self), 0.125)
 	if not is_equal_approx(px, _px):
+		_join()
 		_px = px
 		_prints.clear()
+		_images.clear()
+		_task = WorkerThreadPool.add_task(_warm.bind(px))
+
+
+func _exit_tree() -> void:
+	_join()
+
+
+func _join() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _warm(px: float) -> void:
+	for kind: String in ["rim", "ink", "rim_bone", "red"]:
+		_images["loop/" + kind] = _raster(Loop.LOOP[0], _layers(Loop.LOOP[1], Loop.LOOP[2], RIM, kind), maxf(0.25, px))
+		for part: String in Cuts.PARTS:
+			var spec: Array = Cuts.PARTS[part]
+			for base: float in [SMALL, BIG, HUGE]:
+				var key := "%s/%.2f/%s" % [part, base, kind]
+				_images[key] = _raster(Rect2(Vector2.ZERO, (spec[0] as Rect2).end),
+					_layers(spec[1], spec[2], RIM / base, kind), maxf(0.25, px * base))
+
+
+func _texture(key: String) -> Texture2D:
+	if not _prints.has(key):
+		_join()
+		var image: Image = _images[key]
+		_prints[key] = ImageTexture.create_from_image(image) if image else null
+		_images.erase(key)
+	return _prints[key]
 
 
 ## `kind`: "rim" (red), "rim_bone", "ink" or "red" (ink and red change places).
@@ -252,24 +298,17 @@ func _layers(outline: String, layers: Array, rim: float, kind: String) -> Array:
 
 
 func _print(part: String, base: float, kind: String) -> Texture2D:
-	var key := "%s/%.2f/%s" % [part, base, kind]
-	if not _prints.has(key):
-		var spec: Array = Cuts.PARTS[part]
-		_prints[key] = _raster(Rect2(Vector2.ZERO, (spec[0] as Rect2).end), _layers(spec[1], spec[2], RIM / base, kind), maxf(0.25, _px * base))
-	return _prints[key]
+	return _texture("%s/%.2f/%s" % [part, base, kind])
 
 
 ## The loop, printed in page units: its box is Loop.LOOP's own, not from the origin.
 func _print_loop(kind: String) -> Texture2D:
-	var key := "loop/%s" % kind
-	if not _prints.has(key):
-		_prints[key] = _raster(Loop.LOOP[0], _layers(Loop.LOOP[1], Loop.LOOP[2], RIM, kind), maxf(0.25, _px))
-	return _prints[key]
+	return _texture("loop/" + kind)
 
 
 ## Layers [path, colour, rim] over `view` grown by the stamp's pad; a rim is a stroke
 ## in the layer's own colour (Woodcut.raster's rims are always bone).
-static func _raster(view: Rect2, layers: Array, px: float) -> ImageTexture:
+static func _raster(view: Rect2, layers: Array, px: float) -> Image:
 	var room := view.grow(Woodcut.PAD)
 	var svg := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%.3f" height="%.3f" viewBox="%.3f %.3f %.3f %.3f">' % [
 			room.size.x, room.size.y, room.position.x, room.position.y, room.size.x, room.size.y]])
@@ -284,7 +323,7 @@ static func _raster(view: Rect2, layers: Array, px: float) -> ImageTexture:
 		return null
 	img.fix_alpha_edges()
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return img
 
 ## The dial is total playing time. Each minute burns one taper to the socket.
 ## Both stop with the director during choices, menus and other pauses.
