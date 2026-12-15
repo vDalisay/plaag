@@ -10,9 +10,9 @@ const People := preload("res://scripts/modes/endless/church/people.gd")
 const ONE := Vector3.ONE
 const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.97, 1.03)
-const HIT := Vector3(1.10, 0.88, 1.10)
+const HIT := Vector3(1.16, 0.84, 1.16)
 ## How far over their shoulders the bearers hold it up when it burns (world units).
-const LIFT := 0.95
+const LIFT := 1.6
 ## Keys asked by the new attacks (church.md) before their own are cut.
 const STAND_IN := {"shrine_cock": "shrine_strain", "shrine_fling": "shrine_burst", "bearer_drop": "bearer_sag", "bearer_up": "bearer_lift0"}
 
@@ -21,8 +21,8 @@ const POSES := {
 	"bearer_brace0": {"hood": "bald", "lean": 0.58, "kneel": 0.38, "left": Vector3(0.04, 0.26, 0.22), "right": Vector3(0.32, 0.14, 0.38), "bob": -0.22, "side": -0.12, "nod": 0.5, "wide": 1.08},
 	"bearer_brace1": {"hood": "bald", "lean": 0.62, "kneel": 0.44, "left": Vector3(0.06, 0.22, 0.24), "right": Vector3(0.30, 0.10, 0.40), "bob": -0.26, "side": 0.06, "nod": 0.6, "wide": 1.08},
 	# The shrine held up over their heads at arms' length, heads thrown back, legs braced apart.
-	"bearer_lift0": {"hood": "bald", "lean": -0.14, "left": Vector3(0.04, 0.80, 0.10), "right": Vector3(0.30, 0.76, 0.16), "bob": 0.06, "step": 0.55, "side": -0.08, "nod": -0.45, "wide": 1.06},
-	"bearer_lift1": {"hood": "bald", "lean": -0.08, "left": Vector3(0.08, 0.74, 0.12), "right": Vector3(0.26, 0.80, 0.14), "bob": 0.02, "step": -0.45, "side": 0.10, "nod": -0.35, "wide": 1.06},
+	"bearer_lift0": {"hood": "bald", "lean": -0.14, "left": Vector3(0.04, 0.98, 0.08), "right": Vector3(0.28, 0.94, 0.12), "bob": 0.06, "step": 0.55, "side": -0.08, "nod": -0.45, "wide": 1.06},
+	"bearer_lift1": {"hood": "bald", "lean": -0.08, "left": Vector3(0.08, 0.92, 0.10), "right": Vector3(0.26, 0.98, 0.12), "bob": 0.02, "step": -0.45, "side": 0.10, "nod": -0.35, "wide": 1.06},
 	# It comes down on them: bent double under it, a knee nearly down.
 	"bearer_sag": {"hood": "bald", "lean": 0.86, "kneel": 0.62, "left": Vector3(0.10, 0.12, 0.26), "right": Vector3(0.30, 0.02, 0.40), "bob": -0.30, "side": -0.16, "nod": 0.7, "wide": 1.10},
 }
@@ -52,23 +52,25 @@ static func tell(t: float, clock: float) -> Array:
 	if t < 0.42:
 		var u := smoothstep(0.14, 0.42, t)
 		return ["shrine0", lerpf(-0.28, LIFT, u), JOLT if t < 0.19 else ONE, "bearer_brace0" if u < 0.35 else "bearer_lift0"]
+	# Held up shaking, and swelling with what is in it.
 	var shake := beat % 2 == 0
-	return ["shrine_strain", LIFT + (0.05 if shake else 0.0), SHAKE if shake else ONE, "bearer_lift%d" % (beat % 2)]
+	var swell := 1.0 + 0.12 * smoothstep(0.42, 1.0, t)
+	return ["shrine_strain", LIFT + (0.08 if shake else 0.0), (SHAKE if shake else ONE) * swell, "bearer_lift%d" % (beat % 2)]
 
 
 ## The blaze, `since` seconds in: the doors flung wide, then burning held up high.
 static func blaze(since: float, clock: float) -> Array:
 	if since < 1.0 / 12.0:
-		return ["shrine_burst", LIFT + 0.18, HIT, "bearer_lift0"]
+		return ["shrine_burst", LIFT + 0.3, HIT, "bearer_lift0"]
 	if since < 0.25:
-		return ["shrine_burst", LIFT + 0.06, ONE, "bearer_lift1"]
+		return ["shrine_burst", LIFT + 0.1, Vector3(1.06, 0.96, 1.06), "bearer_lift1"]
 	return ["shrine2", LIFT, ONE, "bearer_lift%d" % posmod(floori(clock * 2.0), 2)]
 
 
 ## As it shuts, `since` seconds in: slammed back down on their shoulders.
 static func shut(since: float) -> Array:
 	if since < 1.0 / 12.0:
-		return ["shrine1", LIFT * 0.4, ONE, "bearer_lift0"]
+		return ["shrine1", LIFT * 0.5, ONE, "bearer_lift0"]
 	if since < 1.0 / 6.0:
 		return ["shrine0", -0.22, HIT, "bearer_sag"]
 	return ["shrine0", -0.10, ONE, "bearer_sag"]

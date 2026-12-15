@@ -77,6 +77,9 @@ var _reel_kind := ""
 var _struck := -INF
 var _drawn := "inq_bide"
 var _drawn_xf := Transform3D()
+## Where his cross lies when he has let it go: along the street at his right, towards the page.
+const DROPPED_AT := Vector3(1.8, 0.05, 1.3)
+const DROPPED_TURN := -PI * 0.5 + 0.25
 
 
 func begin() -> void:
@@ -603,15 +606,15 @@ func draw() -> void:
 		var t := clampf(_fell / 0.4, 0.0, 1.0)
 		var flung := floorf(t * 5.0) / 5.0
 		var arc := 4.0 * flung * (1.0 - flung)
-		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, him.yaw + lerpf(0.4, 2.1, flung)) * Basis(Vector3.RIGHT, lerpf(-0.5, -1.5, flung)) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + Basis(Vector3.UP, him.yaw) * Vector3(2.6, 0.0, -0.8) * flung + Vector3(0, 1.4 * BIG * (1.0 - flung) + 1.2 * arc, 0)))
+		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, lerpf(0.0, DROPPED_TURN, flung)) * Basis(Vector3.RIGHT, lerpf(-0.4, -1.5, flung)) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + DROPPED_AT * flung + Vector3(0, 1.4 * BIG * (1.0 - flung) + 1.2 * arc, 0)))
 		return
 	cast.place(key, xf, him.infection.flashing(Run.now_ms()))
 	var held: Variant = Meshes.cross_at(key, xf, BIG, shown[1])
 	if held != null:
 		cast.place("inq_cross", held)
 	elif state in [OPEN, REEL, HAUL]:
-		# The cross lies where he dropped it, across the street behind him, clear of him.
-		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, him.yaw + PI * 0.5 + 0.25) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + Basis(Vector3.UP, him.yaw) * Vector3(1.9, 0.05, -2.3)))
+		# The cross lies where he dropped it, along the street beside him, clear of him.
+		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, DROPPED_TURN) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + DROPPED_AT))
 	_draw_chain()
 	for s in souls:
 		if s == him:
@@ -646,16 +649,18 @@ func _draw_chain() -> void:
 				_link((last + p) * 0.5, p - last, k)
 				last = p
 			return
-		# Whirled over his hood in a loop that grows as the aim is taken.
-		var r := lerpf(0.6, 1.1, u) * BIG
-		var mid := fist + Vector3(0, 0.6 * BIG, 0)
+		# Whirled over his hood in a loop that grows as the aim is taken, turned to the page so
+		# that it is a ring and not a line.
+		var r := lerpf(0.55, 0.95, u) * BIG
+		var mid := fist + Vector3(0, 0.55 * BIG, 0)
+		var up := Vector3(0.0, 0.91, -0.41)
 		var turn := floorf(clock * 12.0) * 1.1
-		var n := clampi(roundi(TAU * r * 0.86 / 0.62), 6, 30)
+		var n := clampi(roundi(TAU * r * 0.86 / 0.75), 6, 30)
 		var last := fist
 		for k in n + 1:
 			var a := turn + TAU * 0.86 * k / n
-			var p := mid + Vector3(cos(a) * r, 0.12 * r * sin(a * 2.0), sin(a) * r)
-			_link((last + p) * 0.5, p - last, k)
+			var p := mid + Vector3.RIGHT * cos(a) * r + up * sin(a) * r * 0.8
+			_link((last + p) * 0.5, p - last, k, 1.9)
 			last = p
 		return
 	if thrown <= 0.0 and state != HAUL:
@@ -684,9 +689,9 @@ func _draw_chain() -> void:
 			_link(lead.global_position + Vector3(cos(a) * 0.55, 0.45 + 0.1 * sin(a), sin(a) * 0.55), Vector3(-sin(a), 0, cos(a)), k)
 
 
-func _link(at: Vector3, dir: Vector3, k: int) -> void:
+func _link(at: Vector3, dir: Vector3, k: int, big := 1.55) -> void:
 	if dir.length_squared() < 0.0001:
 		return
 	var z := dir.normalized()
 	var up := Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT
-	cast.place("link", Transform3D(Basis.looking_at(z, up) * Basis(Vector3.BACK, PI * 0.5 * (k % 2)) * Basis.from_scale(Vector3.ONE * 1.55), at))
+	cast.place("link", Transform3D(Basis.looking_at(z, up) * Basis(Vector3.BACK, PI * 0.5 * (k % 2)) * Basis.from_scale(Vector3.ONE * big), at))
