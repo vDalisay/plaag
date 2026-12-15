@@ -154,7 +154,7 @@ The end of a run is the hardest picture to read. What it took:
 - Solid red and black from effects stays under about 15 % of the screen. `--vfx-film=20 --vfx-scenes=cover` measures it.
 - Warnings are cut strokes that fill in, with prints to show direction. Never a filled or see-through shape, and never under anything.
 - Crowded black figures become one lump. Give each a pale collar or hood, 1.6 m to his neighbour and 2.15 m between ranks.
-- Bars and buboes tell progress. Numbers are only for the Lead Rat's own bite and for great bursts.
+- Buboes tell how far gone someone is; only bosses keep bars. Damage numbers rise over everyone the plague hits, summed per person, at most 24 alive; the Swipe's print larger, in bone.
 - A thrown thing needs its ground shadow from the first frame.
 
 ## Order on the screen
