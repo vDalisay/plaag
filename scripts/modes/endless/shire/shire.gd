@@ -233,6 +233,8 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	# In the Shire only Surge gnaws doors. Save the Swipe for the Round.
+	_rat._bite.enabled = false
 	# Launched as the first scene (a check), the save may not be read yet.
 	set_process(false)
 	set_process_unhandled_input(false)

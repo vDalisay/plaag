@@ -154,8 +154,8 @@ func _times(spec: PackedStringArray) -> void:
 			while kind == "torch" and foe.prop != "torch":
 				crowd.leave(foe)
 				foe = _person(band, at)
+		lead.heading = Vector3.RIGHT
 		lead._bite._cooldown_left = 0.0
-		lead._bite._scan_left = 0.0
 		# A kill may refill the pooled Crowd node before the next physics frame.
 		var death := [false]
 		var record_death := func(): death[0] = true

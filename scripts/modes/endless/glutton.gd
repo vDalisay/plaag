@@ -703,7 +703,7 @@ func wobble() -> void:
 		_rest = maxf(_rest, 0.3)
 
 
-## The Lead Rat's own teeth, Biting.
+## Snap once when the Lead Rat's Swipe lands.
 func bite() -> void:
 	if snap < 0 and move == "":
 		snap = 0 if lead.bulk > 1.4 else 2

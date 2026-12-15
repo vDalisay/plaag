@@ -1,7 +1,6 @@
 ## The Lead Rat: the one rat the player steers. Scurries over the ground plane
-## (move_* actions) and turns to face where it runs. It does not Bite: the
-## Colony does the killing, and the Lead Rat's own attack (Miasma) comes with
-## "unlock_miasma" (--dev). If a BiteComponent child is ever added back, it is used.
+## (move_* actions) and turns to face where it runs. In Endless it Swipes
+## along its last heading on the beat of its BiteComponent.
 ## With `bot_mode` it steers itself to the nearest healthy townsperson (--bot);
 ## once an Exterminator is in the town it goes for it and circles it so
 ## the Colony crowds round and Bites (M6 boss tests). It dodges danger zones
@@ -14,8 +13,8 @@
 ## Colony's adults break off and hunt everyone near; released, they huddle.
 ## The bot Surges when two or more townsfolk (or an Exterminator) are in reach.
 ## Hide: the Colony calls hide_in() when it walks into a door; it funnels in,
-## is hidden (out of group "rats", in "hidden_rats", ignores hits) and Bites
-## the occupants until pour_out(). The bot runs for a door when down to a third of its health.
+## is hidden (out of group "rats", ignores hits) and stops Swiping until
+## pour_out(). The bot runs for a door when down to a third of its health.
 ## knockback() shoves it away from a broom; it costs no hit.
 ## UX pass: a thin near-black ground ring (the shader inks it as a circle)
 ## always marks the Lead Rat in the swarm; it flashes wide when hit and is
@@ -31,7 +30,7 @@ signal violent_bite(at: Vector3, strength: float)
 
 const Props := preload("res://scripts/town_props.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
-## Bite lunge: seconds out and back, and how far the body darts forward.
+## Swipe lunge: seconds out and back, and how far the body darts forward.
 const LUNGE_OUT := 0.06
 const LUNGE_BACK := 0.16
 const LUNGE_REACH := 0.62
@@ -95,6 +94,9 @@ var is_hidden := false
 var surging := false
 ## The steering direction this frame (stick or bot), unit or zero.
 var wish := Vector3.ZERO
+## Last movement on the ground. The yaw pivot eases into turns and can
+## turn towards a meal while standing still, without steering the Swipe.
+var heading := Vector3.BACK
 ## Remember the rank through the last mouthful, even if the body is
 ## returned to a pool. A multi-meal animal is still ordinary prey.
 var major_meal := false
@@ -104,8 +106,8 @@ var violent_bites := 0
 var _visual: Node3D          # yaw pivot, faces the movement direction
 const CharacterModel := preload("res://scripts/game/character_model.gd")
 var _model: CharacterModel
-var _body: Node3D            # child of the pivot, lunges forward on a Bite
-var _lunge_t := INF          # seconds since the last Bite lunge began
+var _body: Node3D            # child of the pivot, lunges forward on a hit
+var _lunge_t := INF          # seconds since the last lunge began
 var _bot_detour := Vector3.ZERO
 var _bot_detour_left := 0.0
 var _bot_stuck_check := 0.0
@@ -171,11 +173,12 @@ func _ready() -> void:
 	_build_eyes()
 	if _bite:
 		_bite.is_lead = true
+		_bite.set_physics_process(false)  # Endless steps the Swipe after movement.
 		_bite.bit.connect(_on_bit)
 	_bot_stuck_from = global_position
 	_layer = collision_layer
 	_mask = collision_mask
-	# Make the District's Vfx node now rather than on the first Bite.
+	# Make the District's Vfx node before the first Swipe.
 	(func() -> void: Vfx.get_vfx(get_tree())).call_deferred()
 	# The pointer Surge is sent to (docs/adr/0012), for a player at the controls.
 	if not bot_mode and DisplayServer.get_name() != "headless":
@@ -212,7 +215,7 @@ func _process(delta: float) -> void:
 ## brow (replaces the old ground circle; readable straight from overhead).
 func _build_eyes() -> void:
 	# Its own glowing material (kept out of the ink conversion) so the eyes can
-	# smoulder and flare with the Bite cooldown.
+	# smoulder and flare with the Swipe cooldown.
 	_eye_mat = StandardMaterial3D.new()
 	_eye_mat.set_meta(&"no_ink", true)
 	_eye_mat.albedo_color = Color(0.95, 0.08, 0.06)
@@ -231,7 +234,7 @@ func _build_eyes() -> void:
 		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(eye)
 		_eye_nodes.append(eye)
-	# Twin crisp crimson cross-gleams that flare dramatically when Bite comes off cooldown!
+	# Twin cross-gleams flare when the Swipe comes off cooldown.
 	_eye_gleam = Node3D.new()
 	_eye_gleam.name = "EyeGleam"
 	_eye_gleam.position = Vector3(0.0, 0.055, -0.21) * s
@@ -253,9 +256,6 @@ func _build_eyes() -> void:
 
 
 func _update_eyes(delta: float) -> void:
-	# The rig's eyes hide when its cut figure takes over.
-	if _eye_mat == null or not _eye_nodes[0].visible:
-		return
 	_eye_t += delta
 	var prog := eye_charge()
 	if _prev_bite_prog < 0.999 and prog >= 0.999 and not is_dead and not is_hidden:
@@ -263,6 +263,9 @@ func _update_eyes(delta: float) -> void:
 	_prev_bite_prog = prog
 	if _eye_flare > 0.0:
 		_eye_flare = maxf(0.0, _eye_flare - delta)
+	# Keep the beat even when the cut figure hides the rig's eyes.
+	if _eye_mat == null or _eye_nodes.is_empty() or not _eye_nodes[0].visible:
+		return
 	if is_dead:
 		_eye_mat.albedo_color = Props.INK
 		_eye_mat.emission_energy_multiplier = 0.0
@@ -308,13 +311,12 @@ func eye_glow_state() -> String:
 	return "ready" if eye_charge() >= 0.999 else "cooldown"
 
 
-## What the eyes show: the Miasma pulse charging (or a Bite cooldown if a
-## BiteComponent is ever added back). 1 = ready.
+## The eyes refill on every Swipe, including a miss.
 func eye_charge() -> float:
-	return miasma_progress() if _bite == null or miasma_unlocked else bite_cooldown_progress()
+	return bite_cooldown_progress() if _bite else miasma_progress()
 
 
-## Bite cooldown progress (0 = just bit, 1 = ready) for the diegetic HUD ring.
+## Swipe cooldown progress (0 = just swung, 1 = ready).
 func bite_cooldown_progress() -> float:
 	return _bite.cooldown_progress() if _bite else 1.0
 
@@ -324,7 +326,7 @@ func bite_range_val() -> float:
 
 
 func has_bite_target() -> bool:
-	return _bite != null and not is_hidden and not is_dead and _bite.find_target() != null
+	return _bite != null and _bite.enabled and not is_hidden and not is_dead and not _bite.swipe_targets(heading).is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -365,6 +367,7 @@ func _physics_process(delta: float) -> void:
 	position.y = 0.0
 	# Face the way we're actually running, with slight smoothing.
 	if flat.length_squared() > 0.04:
+		heading = flat.normalized()
 		var yaw := atan2(flat.x, flat.z)
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, yaw, 1.0 - exp(-turn_rate * delta))
 	_update_feeding(flat.length(), delta)
@@ -406,7 +409,8 @@ func _update_miasma(delta: float) -> void:
 	_pulse_from = global_position
 	_pulse_hit.clear()
 	miasma_pulses += 1
-	_eye_flare = 0.28
+	if not _bite:
+		_eye_flare = 0.28
 	Vfx.play(get_tree(), &"miasma_pulse", global_position, Vector3.ZERO, miasma_radius * miasma_widen, MIASMA_SWEEP)
 
 
@@ -784,18 +788,10 @@ func _bot_pick_target() -> Node3D:
 	return best_healthy if best_healthy else best_any
 
 
-# ---------------------------------------------------------------------- bite feedback
-func _on_bit(target: Node3D) -> void:
-	if is_hidden:
-		return  # the house shows the Bite
-	var to := target.global_position - global_position
-	to.y = 0.0
-	if to.length_squared() > 0.0001:
-		_visual.rotation.y = atan2(to.x, to.z)
-		GameFeel.punch_camera(get_tree(), to, 0.14)
-	# Short forward lunge with squash-stretch and crisp micro-hitstop.
-	_lunge_t = 0.0
-	GameFeel.hitstop(get_tree(), 0.028, 0.22, 0)
+# ---------------------------------------------------------------------- Swipe feedback
+func _on_bit(_target: Node3D) -> void:
+	if _bite.cooldown > 0.5 and _recoil == INF:
+		_lunge_t = 0.0
 
 
 # ---------------------------------------------------------------------- feeding
@@ -920,8 +916,7 @@ func meal_progress() -> float:
 
 
 # ---------------------------------------------------------------------- houses
-## Funnels into `h`'s door: shrinks into the door point and hides inside,
-## its Bite turned on the occupants. Called by the Colony.
+## Funnels into `h`'s door and pauses the Swipe until it comes out.
 func hide_in(h: House) -> void:
 	is_hidden = true
 	_bot_want_hide = false
