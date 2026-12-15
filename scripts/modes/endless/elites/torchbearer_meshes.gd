@@ -27,10 +27,13 @@ const POSES := {
 	"gather": {"bend": [10, 12, 18, 30], "twist": -30, "step": 0.3, "right": Vector3(-1.45, 2.1, 0.1), "axis": Vector3(-0.85, 0.45, -0.3), "off": 0.7, "left": Vector3(-0.85, 1.8, 0.35), "fire": [1.0, 2]},
 	"hold0": {"bend": [30, 48, 62, 30], "twist": -58, "sink": 0.30, "step": 0.7, "fore": 0.1, "right": Vector3(-1.75, 1.15, -0.2), "axis": Vector3(-0.95, -0.20, -0.22), "off": -0.8, "left": Vector3(-0.95, 1.3, 0.1), "fire": [1.15, 0]},
 	"hold1": {"bend": [34, 52, 66, 28], "twist": -66, "sink": 0.36, "step": 0.7, "fore": 0.1, "right": Vector3(-1.8, 1.05, -0.35), "axis": Vector3(-0.94, -0.18, -0.30), "off": -0.8, "left": Vector3(-1.0, 1.22, 0.0), "fire": [1.25, 1]},
+	# Lower and further round, and the fire feeding on the wait.
+	"hold2": {"bend": [38, 56, 70, 26], "twist": -74, "sink": 0.42, "step": 0.8, "fore": 0.12, "right": Vector3(-1.85, 0.95, -0.55), "axis": Vector3(-0.92, -0.16, -0.36), "off": -0.8, "left": Vector3(-1.05, 1.15, -0.1), "fire": [1.45, 2]},
+	"hold3": {"bend": [41, 59, 72, 25], "twist": -80, "sink": 0.46, "step": 0.8, "fore": 0.12, "right": Vector3(-1.82, 0.9, -0.68), "axis": Vector3(-0.9, -0.15, -0.42), "off": -0.8, "left": Vector3(-1.08, 1.1, -0.18), "fire": [1.6, 0]},
 	# And the whole of it round, flat along the paving.
-	"sweep": {"bend": [52, 70, 80, 10], "twist": 44, "sink": 0.42, "step": 1.0, "fore": 0.35, "right": Vector3(0.95, 0.95, 2.35), "axis": Vector3(0.86, -0.16, 0.48), "off": -0.8, "left": Vector3(0.25, 1.1, 1.95), "fire": [1.5, 2], "wake": 1.0},
-	"run0": {"bend": [46, 60, 66, 12], "twist": 24, "sink": 0.26, "step": 0.9, "fore": 0.3, "right": Vector3(0.15, 1.15, 2.45), "axis": Vector3(0.30, -0.22, 0.92), "off": -0.8, "left": Vector3(-0.1, 1.35, 1.75), "fire": [1.2, 0], "wake": 0.7},
-	"run1": {"bend": [42, 56, 62, 16], "twist": -14, "sink": 0.14, "bob": 0.1, "step": -0.9, "fore": 0.25, "right": Vector3(-0.85, 1.2, 2.2), "axis": Vector3(-0.62, -0.20, 0.75), "off": -0.8, "left": Vector3(-0.35, 1.38, 1.65), "fire": [1.2, 1], "wake": 0.7},
+	"sweep": {"bend": [54, 72, 82, 8], "twist": 50, "sink": 0.44, "step": 1.1, "fore": 0.45, "right": Vector3(1.3, 0.95, 2.45), "axis": Vector3(0.9, -0.14, 0.42), "off": -0.8, "left": Vector3(0.45, 1.1, 2.05), "fire": [2.0, 2], "wake": 1.3, "swept": 1.0},
+	"run0": {"bend": [46, 60, 66, 12], "twist": 24, "sink": 0.26, "step": 0.9, "fore": 0.3, "right": Vector3(0.15, 1.15, 2.45), "axis": Vector3(0.30, -0.22, 0.92), "off": -0.8, "left": Vector3(-0.1, 1.35, 1.75), "fire": [1.4, 0], "wake": 0.9, "swept": 0.7},
+	"run1": {"bend": [42, 56, 62, 16], "twist": -14, "sink": 0.14, "bob": 0.1, "step": -0.9, "fore": 0.25, "right": Vector3(-0.85, 1.2, 2.2), "axis": Vector3(-0.62, -0.20, 0.75), "off": -0.8, "left": Vector3(-0.35, 1.38, 1.65), "fire": [1.35, 1], "wake": 0.8, "swept": 0.7},
 	"stoke0": {"bend": [-8, -10, -2, 14], "step": 0.4, "right": Vector3(-1.15, 3.2, 0.6), "axis": Vector3(-0.30, 0.95, 0.0), "left": Vector3(1.6, 2.9, 0.8), "open2": 0.1, "fire": [1.45, 0]},
 	"stoke1": {"bend": [-4, -4, 2, 18], "step": 0.4, "right": Vector3(-1.1, 3.0, 0.7), "axis": Vector3(-0.18, 0.98, 0.0), "left": Vector3(1.6, 2.6, 0.95), "open2": 0.2, "fire": [1.3, 2]},
 	"sag0": {"bend": [22, 36, 52, 52], "sink": 0.14, "right": Vector3(-1.0, 1.35, 1.25), "axis": Vector3(-0.55, 0.65, 0.5), "left": Vector3(0.95, 1.15, 1.15), "fire": [0.65, 1]},
@@ -67,6 +70,14 @@ static func cut(name: String) -> Knife:
 		torch(k, p.right, p.axis, 1.2, f)
 	if p.has("wake"):
 		_wake(k, p)
+	if p.has("swept"):
+		# The basket's road along the stones, ahead of him, burnt black.
+		var s: float = p.swept
+		var path := []
+		for i in 7:
+			var u := i / 6.0
+			path.append(Vector3(lerpf(-2.6, 2.4, u) * (0.6 + 0.4 * s), 0, 2.6 + 1.1 * sin(u * PI) * s + 0.12 * sin(u * 9.0)))
+		Parts.smear(k, path, 0.5 * s)
 	if p.has("alight"):
 		var at := h.at(2.6, PI, 0.2)
 		flame(k, at, Vector3(0.1, 1, 0.1), float(p.alight), 1)
