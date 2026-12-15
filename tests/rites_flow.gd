@@ -23,6 +23,7 @@ class LapPhases extends Node:
 	var draw := 0
 	var native := 0
 	var rows: Array[Array] = []
+	var counted: Array[Dictionary] = [] # PerfCounters of each row's frame
 
 	func _ready() -> void:
 		process_physics_priority = 1000000
@@ -60,6 +61,7 @@ class LapPhases extends Node:
 			costs.servers.append(servers * 0.001)
 		rows.append([now - start, ready_at - start, (tick if physics else idle) - ready_at,
 			callbacks, sim, flush, servers, draw - idle, now - draw, physics])
+		counted.append(PerfCounters.take())
 
 	# Conditional means add up on the very same frames. Percentiles do not.
 	func report(lap: int, times: Array[float], costs: Dictionary) -> void:
@@ -91,7 +93,46 @@ class LapPhases extends Node:
 				total += value
 			line += " %s=%.3f" % [key, total / maxi(1, costs[key].size())]
 		print("LAP_PHASE lap=%d group=components tick_frame_mean_ms%s" % [lap, line])
+		_report_counters(lap, times)
 		rows.clear()
+		counted.clear()
+
+	# PerfCounters: the mean per frame of every name over all, p95 and p99 frames
+	# (frames without it count as zero), then the worst 1 % one by one, slowest first.
+	func _report_counters(lap: int, times: Array[float]) -> void:
+		var keys := {}
+		for c in counted:
+			for key in c:
+				keys[key] = true
+		var names: Array = keys.keys()
+		names.sort()
+		for group: String in ["all", "p95", "p99"]:
+			var threshold := 0.0 if group == "all" else times[floori((times.size() - 1) * (0.95 if group == "p95" else 0.99))]
+			var count := 0
+			var sums := {}
+			for i in rows.size():
+				if rows[i][0] / 1000.0 < threshold:
+					continue
+				count += 1
+				for key in counted[i]:
+					sums[key] = sums.get(key, 0) + counted[i][key]
+			var line := ""
+			for key in names:
+				line += " %s=%.3f" % [key, sums.get(key, 0) * 0.001 / maxi(count, 1)]
+			print("LAP_COUNTERS lap=%d group=%s frames=%d mean_ms_or_k%s" % [lap, group, count, line])
+		var order := range(rows.size())
+		order.sort_custom(func(a: int, b: int) -> bool: return rows[a][0] > rows[b][0])
+		for rank in mini(ceili(rows.size() * 0.01), order.size()):
+			var i: int = order[rank]
+			var row: Array = rows[i]
+			var line := ""
+			var c: Dictionary = counted[i]
+			var ranked: Array = c.keys()
+			ranked.sort_custom(func(a: StringName, b: StringName) -> bool: return c[a] > c[b])
+			for key in ranked:
+				line += " %s=%.2f" % [key, c[key] * 0.001]
+			print("LAP_TOP lap=%d rank=%d index=%d tick=%s frame=%.2f callbacks=%.2f process=%.2f draw=%.2f%s" % [
+				lap, rank + 1, i, row[-1], row[0] * 0.001, row[3] * 0.001, row[7] * 0.001, row[8] * 0.001, line])
 
 # Bracket a callback in scene order, before its children run. Keep profiling
 # nodes out of production scenes, including the render-only body batches.
@@ -411,6 +452,8 @@ func street_laps() -> void:
 		# frames(120) resumes *inside* a tick. Start on a full draw boundary.
 		await RenderingServer.frame_post_draw
 		phases.native = colony.native_step_total_us
+		PerfCounters.on = true
+		PerfCounters.take()
 		Townsperson.lap_us = 0
 		FearComponent.lap_us = 0
 		print("LAP_FIXED fps=", LAP_FPS, " pinned=", Run.pinned, " warm=", warm,
@@ -527,6 +570,8 @@ func street_laps() -> void:
 	FearComponent.time_laps = false
 	if fixed:
 		colony.measure_native_step = measuring
+		PerfCounters.on = false
+		PerfCounters.take()
 		phases.queue_free()
 	for timer: LapTimer in timers.values():
 		timer.start.queue_free()
