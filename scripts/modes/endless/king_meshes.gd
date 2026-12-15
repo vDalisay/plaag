@@ -16,6 +16,8 @@ const GREY := Shrouds.GREY
 const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
+## Turned on the Colony (Wrath): the enemy's ink, for its eyes and the lip of its gullet.
+const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
 const TAIL := 9
 
 ## joint -> [parent, place]
@@ -67,9 +69,16 @@ class Flesh extends Shrouds.Block:
 	var joints := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var bind := Callable()              # place -> {joint: share}
+	## His colours turned on the Colony (Wrath, arrays(true)): the same cut, `foe_ink`
+	## where it is set and his own ink everywhere else.
+	var foe_colors := PackedColorArray()
+	var foe_ink: Variant = null
 
 	func tri(a: Vector3, b: Vector3, c: Vector3, ink: Color, heart: Vector3) -> void:
 		super(a, b, c, ink, heart)
+		var turned: Color = ink if foe_ink == null else foe_ink
+		for k in 3:
+			foe_colors.append(turned)
 		for p in points.slice(points.size() - 3):
 			var shares: Dictionary = bind.call(p)
 			var keys := shares.keys()
@@ -82,14 +91,14 @@ class Flesh extends Shrouds.Block:
 				joints.append(names.find(keys[k]) if k < keys.size() else 0)
 				weights.append(shares[keys[k]] / sum if k < keys.size() else 0.0)
 
-	func arrays() -> Array:
+	func arrays(foe := false) -> Array:
 		if _normals.is_empty():
 			prepare()
 		var out := []
 		out.resize(Mesh.ARRAY_MAX)
 		out[Mesh.ARRAY_VERTEX] = points
 		out[Mesh.ARRAY_NORMAL] = _normals
-		out[Mesh.ARRAY_COLOR] = colors
+		out[Mesh.ARRAY_COLOR] = foe_colors if foe else colors
 		out[Mesh.ARRAY_BONES] = joints
 		out[Mesh.ARRAY_WEIGHTS] = weights
 		return out
@@ -238,6 +247,10 @@ static func _lock(fur: Flesh, root: Vector3, out: Vector3, hook: Vector3, long: 
 
 
 ## The fur and the bone of him, ready to be inked. Any thread may cut them.
+## Each carries him turned on the Colony too (Wrath, Flesh.arrays(true)), the same
+## cut: none of our red is left on him. His eyes and the lip of his gullet are the
+## enemy's ink, the rest of the trap black with its ridges and the tongue's furrow cut
+## in bone, and the seam up his belly a bone cut.
 static func cut() -> Array:
 	var fur := Flesh.new()
 	var bone := Flesh.new()
@@ -295,7 +308,9 @@ static func _body(b: Flesh, rng: RandomNumberGenerator) -> void:
 	for k in 9:
 		var z := -0.28 + 0.105 * k
 		_sliver(b, z, -PI * 0.5 - 0.20 + 0.05 * (k % 3), z + 0.03, -PI * 0.5 + 0.18 - 0.04 * (k % 2), 0.016, BONE, 0.0, RINGS, 0.018)
+	b.foe_ink = BONE
 	_sliver(b, -0.36, -PI * 0.5, 0.64, -PI * 0.5 + 0.05, 0.030, RED, 0.06, RINGS, 0.010)
+	b.foe_ink = null
 
 
 ## The hem of the hide: matted locks down both flanks to the dirt, a few of them
@@ -380,7 +395,9 @@ static func _head(fur: Flesh, bone: Flesh) -> void:
 		for k in 5:
 			var a0 := lerpf(-PI + 0.4, -0.4, k / 5.0)
 			var a1 := lerpf(-PI + 0.4, -0.4, (k + 1) / 5.0)
+			fur.foe_ink = INK
 			fur.quad(_hide(SKULL[i], a0, 0.004), _hide(SKULL[i], a1, 0.004), _hide(SKULL[i + 1], a1, 0.004), _hide(SKULL[i + 1], a0, 0.004), INK if k % 2 else RED, Vector3(0, SKULL[i][1], SKULL[i][0]))
+			fur.foe_ink = null
 	# A blunt wet nose, split.
 	fur.gem(Vector3(0, 0.470, -1.055), Vector3(0, 0.75, -0.7).normalized(), 0.085, INK)
 	for flank: float in [-1.0, 1.0]:
@@ -396,7 +413,9 @@ static func _head(fur: Flesh, bone: Flesh) -> void:
 		var look := (_normal(-0.70, up, SKULL) + Vector3(0, 0.35, -0.35)).normalized()
 		var across := look.cross(Vector3.FORWARD).normalized() * flank
 		fur.gem(eye - look * 0.004, look, 0.098, INK)
+		fur.foe_ink = FOE
 		fur.gem(eye + look * 0.040 + Vector3(0, 0, -0.012), look, 0.066, RED)
+		fur.foe_ink = null
 		fur.gem(eye + look * 0.084 + Vector3(-flank * 0.006, 0, -0.020), look, 0.022, INK)
 		# Crow's feet, outside only.
 		for j in 3:
@@ -466,7 +485,10 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 			for k in n:
 				var deep: float = ring[0]
 				var ridge := k % 4 == 1 or (k % 4 == 2 and deep < 0.60) or (k % 8 == 5 and deep < 0.75)
+				# Turned, only its lip is in the enemy's ink; down in the black the ridges are cut.
+				fur.foe_ink = (INK if ridge else FOE) if deep > 0.70 else (BONE if k % 4 == 1 and deep > 0.40 else INK)
 				fur.quad(last[k], last[k + 1], now[k + 1], now[k], INK if deep < 0.40 or ridge else RED, well + Vector3.DOWN * 3.0)
+				fur.foe_ink = null
 		last = now
 	# The gum, a line the knife left, broken.
 	for k in n:
@@ -518,7 +540,9 @@ static func _jaw(fur: Flesh, bone: Flesh) -> void:
 		if k > 0:
 			for j in 3:
 				# A furrow down the middle, and black at the root.
+				fur.foe_ink = BONE if j == 1 and k > 1 and k < 6 else INK
 				fur.quad(row_last[j], row[j], row[j + 1], row_last[j + 1], INK if (j == 1 and k < 6) or k == 1 else RED, Vector3(0, 0.0, -0.8))
+				fur.foe_ink = null
 		row_last = row
 
 
