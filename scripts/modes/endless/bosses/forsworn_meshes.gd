@@ -41,7 +41,10 @@ const TABARD := [[-0.55, 0.22, 2.2, 1.0], [-0.02, 0.27, 2.85, -0.7], [0.5, 0.21,
 const HOOKS := [[0.62, 1.25], [1.4, 1.65], [2.12, 0.95], [2.9, 1.45], [3.68, 0.5], [4.4, 1.55], [5.22, 1.05]]
 
 ## The drawings the cast cuts (the rest of POSES is the contact sheet).
-const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "heave", "drag", "cut", "plant", "kneel", "hang0", "hang1", "split", "gaze", "reach", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
+## until Opus cuts their own.
+const FALLBACK := {"round0": "heave", "round1": "heave2", "round_hit": "cut", "hooks0": "clench0", "hooks1": "clench1", "hooks_hit": "reach"}
 
 ## hip: its height; fore: its way ahead; bend: loin, chest, shoulders and neck,
 ## degrees ahead; sway: the same to his left; step: a stride; kneel: 1 on one knee,
@@ -56,12 +59,28 @@ const POSES := {
 	"walk1": {"hip": 3.18, "bend": [12, 17, 25, 32], "step": -0.85, "sway": [-3, 2, 3, 0], "right": Vector3(-2.45, 2.4, 0.1), "left": Vector3(2.0, 2.55, -0.35), "seals": true},
 	# He climbs out of the roots, a fist on the stones ahead, the sword trailing.
 	"climb": {"hip": 1.55, "kneel": 2, "bend": [36, 46, 50, 24], "right": Vector3(-2.1, 1.1, -0.5), "left": Vector3(1.75, 0.25, 2.5), "look": 0.75, "seals": true},
-	# The cut's wind-up: back arched, both fists over his helm, the blade behind.
-	"heave": {"hip": 3.45, "bend": [-8, -15, -20, -6], "step": 0.55, "right": Vector3(-0.55, 8.7, -0.95), "left": Vector3(0.2, 8.45, -0.75), "look": 0.3, "seals": true},
+	# The drag's wind-up: turned to the lane, the point dug into the stones behind him,
+	# leaning into it like an ox at the yoke; held, lower, further.
+	"set0": {"hip": 3.1, "fore": 0.2, "bend": [18, 26, 30, 22], "step": 0.9, "sway": [4, -2, -3, 0], "right": Vector3(-2.3, 1.7, -1.4), "left": Vector3(2.1, 3.2, 1.7), "look": 0.6, "seals": true},
+	"set1": {"hip": 2.92, "fore": 0.32, "bend": [25, 33, 37, 26], "step": 1.08, "sway": [5, -2, -4, 0], "right": Vector3(-2.38, 1.42, -1.72), "left": Vector3(2.22, 3.02, 1.98), "look": 0.7, "seals": true},
 	# The drag: bowed into the walk, the sword arm hauling the blade behind him.
 	"drag": {"hip": 2.95, "fore": 0.25, "bend": [22, 30, 34, 24], "step": 0.95, "right": Vector3(-2.2, 1.95, -1.05), "left": Vector3(2.05, 3.05, 1.45), "look": 0.72, "seals": true},
-	# The cut landed: thrown down after it, both fists at the stones ahead.
+	"drag1": {"hip": 3.1, "fore": 0.3, "bend": [20, 28, 32, 22], "step": -0.95, "sway": [-3, 2, 3, 0], "right": Vector3(-2.25, 2.05, -0.9), "left": Vector3(1.95, 2.7, 0.2), "look": 0.7, "seals": true},
+	# The cut: the blade swung up onto his shoulder; then over his helm, both fists,
+	# back arched, the blade out over his right shoulder; held further back; the
+	# downswing; landed, thrown down after it, both fists at the stones ahead; past it,
+	# the blade bitten in and his helm down at it; and wrenched out.
+	"lift": {"hip": 3.35, "bend": [2, -2, -6, 4], "step": 0.4, "right": Vector3(-1.2, 6.2, -0.4), "left": Vector3(-0.6, 5.9, 0.2), "look": 0.4, "seals": true, "blade": Vector3(-0.35, 0.72, -0.6)},
+	"heave": {"hip": 3.45, "bend": [-8, -15, -20, -6], "step": 0.55, "right": Vector3(-0.55, 8.7, -0.95), "left": Vector3(0.2, 8.45, -0.75), "look": 0.3, "seals": true, "blade": Vector3(-0.55, 0.6, -0.58)},
+	"heave2": {"hip": 3.55, "bend": [-13, -21, -27, -10], "step": 0.65, "right": Vector3(-0.6, 8.95, -1.5), "left": Vector3(0.22, 8.7, -1.3), "look": 0.22, "seals": true, "blade": Vector3(-0.5, 0.35, -0.8)},
+	"chop": {"hip": 3.2, "fore": 0.3, "bend": [16, 24, 28, 18], "step": 0.9, "right": Vector3(-0.4, 6.6, 2.6), "left": Vector3(0.3, 6.4, 2.4), "look": 0.7, "seals": true},
 	"cut": {"hip": 2.4, "fore": 0.6, "bend": [38, 52, 58, 28], "step": 1.25, "right": Vector3(-0.45, 1.0, 3.6), "left": Vector3(0.3, 1.15, 3.35), "look": 0.95, "seals": true},
+	"cut2": {"hip": 2.1, "fore": 0.8, "bend": [46, 60, 66, 42], "step": 1.38, "right": Vector3(-0.4, 0.62, 3.8), "left": Vector3(0.35, 0.75, 3.55), "look": 1.05, "seals": true},
+	"wrench": {"hip": 2.75, "fore": 0.3, "bend": [8, 2, -4, 8], "step": 1.1, "right": Vector3(-0.5, 2.2, 3.0), "left": Vector3(0.35, 2.4, 2.8), "look": 0.6, "seals": true},
+	# The plant's wind-up: the sword lifted high before him point down, both fists on
+	# its grip over his helm; held higher, up on it.
+	"raise0": {"hip": 3.4, "bend": [-2, -4, -8, 4], "step": 0.3, "right": Vector3(-0.35, 9.0, 2.0), "left": Vector3(0.38, 9.2, 1.95), "look": 0.35, "seals": true, "hilt": Vector3(0.0, 9.1, 2.0), "tip": Vector3(0.0, 2.3, 2.7)},
+	"raise1": {"hip": 3.56, "bend": [-6, -10, -14, 0], "step": 0.3, "right": Vector3(-0.33, 9.6, 1.8), "left": Vector3(0.36, 9.8, 1.75), "look": 0.25, "seals": true, "hilt": Vector3(0.0, 9.7, 1.8), "tip": Vector3(0.0, 2.9, 2.5)},
 	# The sword driven into the street as a cross before him, his fists on its grip.
 	"plant": {"hip": 3.3, "bend": [12, 18, 22, 28], "step": 0.4, "right": Vector3(-0.32, 6.1, 2.3), "left": Vector3(0.36, 6.3, 2.25), "seals": true},
 	# On one knee at it as at his oath, his fists on its guard, his helm bowed.
@@ -69,10 +88,20 @@ const POSES := {
 	# Hoisted on the tree's rope by the neck, as his king was: hanging, swinging.
 	"hang0": {"hip": 4.0, "hang": 1.0, "bend": [2, 3, 5, 26], "sway": [-3, -5, -7, -26], "right": Vector3(-1.7, 1.7, 0.3), "left": Vector3(1.55, 1.95, 0.1), "look": 0.55},
 	"hang1": {"hip": 4.0, "hang": 1.0, "bend": [3, 4, 6, 22], "sway": [3, 4, 5, -18], "right": Vector3(-1.6, 1.8, 0.1), "left": Vector3(1.65, 1.85, 0.3), "look": 0.6},
-	# Ward III: the plate bursts from within and the helm tears open on the eye.
+	# Ward III: doubled over as it tears in him; then the plate bursts from within and
+	# the helm tears open on the eye.
+	"burst": {"hip": 2.9, "bend": [30, 44, 52, 40], "step": 0.3, "right": Vector3(-1.2, 3.6, 1.5), "left": Vector3(1.2, 3.7, 1.4), "look": 0.5, "open": 0.45, "limbs": 1},
 	"split": {"hip": 3.3, "open": 1.0, "limbs": 2, "bend": [-4, -6, -8, 10], "step": 0.3, "right": Vector3(-2.65, 3.6, 0.6), "left": Vector3(2.6, 3.75, 0.7), "look": 0.6},
+	# The gaze: hunched, the shoulders up, the helm lowered at the lane; held lower.
+	"glare0": {"hip": 3.0, "open": 1.0, "limbs": 2, "bend": [22, 34, 44, 52], "step": 0.7, "right": Vector3(-2.4, 2.4, 0.4), "left": Vector3(2.4, 2.7, 0.9), "look": 1.1},
+	"glare1": {"hip": 2.88, "open": 1.0, "limbs": 2, "bend": [27, 39, 49, 58], "step": 0.82, "right": Vector3(-2.5, 2.2, 0.2), "left": Vector3(2.5, 2.5, 0.7), "look": 1.2},
 	"gaze": {"hip": 3.1, "open": 1.0, "limbs": 2, "bend": [16, 28, 36, 40], "step": 0.6, "right": Vector3(-2.3, 2.6, 0.8), "left": Vector3(2.3, 2.9, 1.2), "look": 0.95},
+	# The reach: the arms locked across his breast, hunched over what is in him; held
+	# tighter; then flung wide as it goes; and hauling it back.
+	"clench0": {"hip": 3.1, "open": 1.0, "limbs": 2, "bend": [14, 24, 30, 30], "step": 0.3, "right": Vector3(0.9, 4.4, 1.4), "left": Vector3(-0.9, 4.5, 1.5), "look": 0.7},
+	"clench1": {"hip": 2.95, "open": 1.0, "limbs": 3, "bend": [20, 30, 38, 36], "step": 0.3, "right": Vector3(1.0, 4.2, 1.2), "left": Vector3(-1.0, 4.3, 1.3), "look": 0.8},
 	"reach": {"hip": 3.3, "open": 1.0, "limbs": 3, "bend": [-10, -16, -20, -6], "step": 0.5, "right": Vector3(-2.85, 4.0, -0.4), "left": Vector3(2.8, 4.2, -0.3), "look": 0.5},
+	"haul": {"hip": 3.2, "open": 1.0, "limbs": 3, "bend": [-14, -20, -22, -8], "step": -0.6, "right": Vector3(-1.0, 4.6, 0.9), "left": Vector3(1.0, 4.7, 1.0), "look": 0.5},
 	# The eye set down before him to be bitten, on its stalk out of his helm.
 	"bow": {"hip": 1.6, "kneel": 2, "open": 1.0, "limbs": 4, "bend": [40, 62, 74, 56], "right": Vector3(-1.75, 0.28, 2.2), "left": Vector3(1.7, 0.28, 2.45), "look": 0.25},
 	# Spent: on his knees, the sword let fall beside him.
@@ -95,6 +124,84 @@ const POSES := {
 	"sheet_inside": {"show": "inside"},
 	"sheet_fire": {"show": "fire"},
 }
+
+
+## Which drawing, and how it is squashed, `since` seconds into `action` (`t` of it
+## gone; church/forsworn_sealed.gd `_drawn_action` names it). Every blow opens on its
+## gather and holds it, shaking; the strike drawing comes as the blow lands, jolted,
+## never before it; the cut's downswing is only its last drawing.
+static func drawing(action: String, t: float, since: float, clock: float, stride: float) -> Array:
+	var f := maxi(0, floori(since * 12.0 + 0.0001))
+	var still := UiKit.reduce_motion()
+	var shiver := Vector3.ONE if still or f % 2 == 0 else Vector3(1.02, 0.98, 1.02)
+	var jolt := Vector3.ONE if still else Vector3(1.1, 0.9, 1.1)
+	var left := since / maxf(t, 0.001) - since
+	match action:
+		"walk":
+			return _shown("walk%d" % posmod(floori(stride * 0.6), 2))
+		"climb":
+			return _shown("climb")
+		"set":
+			return _shown("set0") if f < 3 else _shown("set1", shiver)
+		"drag":
+			if f < 2:
+				return _shown("drag", jolt if f == 0 else Vector3.ONE)
+			return _shown("drag" if posmod(floori(stride * 0.5), 2) == 0 else "drag1")
+		"cut_warn":
+			if left < 1.0 / 12.0 and t > 0.0:
+				return _shown("chop")
+			if f < 3:
+				return _shown("lift")
+			return _shown("heave") if t < 0.5 else _shown("heave2", shiver)
+		"cut":
+			if f < 1:
+				return _shown("cut", jolt)
+			if f < 3:
+				return _shown("cut2")
+			return _shown("wrench", shiver)
+		"raise":
+			return _shown("raise0") if f < 3 else _shown("raise1", shiver)
+		"plant":
+			return _shown("plant", jolt if f == 0 else Vector3.ONE)
+		"kneel":
+			return _shown("kneel")
+		"split":
+			if f < 4:
+				return _shown("burst", Vector3.ONE if f < 3 else shiver)
+			return _shown("split", jolt if f == 4 else Vector3.ONE)
+		"torn":
+			return _shown("split")
+		"glare":
+			return _shown("glare0") if f < 3 else _shown("glare1", shiver)
+		"gaze":
+			return _shown("gaze", jolt if f == 0 else Vector3.ONE)
+		"clench":
+			return _shown("clench0") if f < 3 else _shown("clench1", shiver)
+		"reach":
+			return _shown("reach", jolt if f == 0 else Vector3.ONE)
+		"haul":
+			return _shown("haul", jolt if f == 0 else Vector3.ONE)
+		"lowered":
+			return _shown("bow")
+		"spent":
+			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
+		"fall":
+			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
+		# The new attacks (church.md), on their fallbacks until they are cut.
+		"round_warn":
+			return _shown("round0") if f < 3 else _shown("round1", shiver)
+		"round":
+			return _shown("round_hit", jolt) if f < 1 else _shown("cut2" if f < 3 else "wrench")
+		"hooks_warn":
+			return _shown("hooks0") if f < 3 else _shown("hooks1", shiver)
+		"hooks":
+			return _shown("hooks_hit", jolt if f == 0 else Vector3.ONE)
+	return _shown("stand%d" % posmod(floori(clock * 2.0), 2))
+
+
+## A drawing by name, or the one it falls back to until it is cut.
+static func _shown(name: String, squash := Vector3.ONE) -> Array:
+	return [name if POSES.has(name) else String(FALLBACK.get(name, "stand0")), squash]
 ## His kit: the blade, what the oath and the rope are made of, the hooks of his
 ## seal, what is inside him, the crows that know him and his fire.
 const KIT := ["sword", "seal", "hook", "chain", "stake", "rope", "noose", "crow", "limb", "claw", "eye", "flame0", "flame1", "flame2",
