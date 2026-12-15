@@ -46,6 +46,8 @@ const POSES := {
 	# Beaten: the whistle out of his hands, down on his seat, and over on his face.
 	"fall0": {"hip": Vector3(0.04, 1.66, 0.08), "bend": [-18, -34, -40, -30], "sway": [-10, -12, -10, 0], "twist": -40, "rf": Vector3(0.0, 0.06, 0.0), "lf": Vector3(0.75, 1.00, 0.30), "right": Vector3(-1.30, 3.00, 0.0), "left": Vector3(1.35, 2.70, 0.25), "thrown": 0.5, "fly": 1.2},
 	"fall1": {"hip": Vector3(0.0, 0.40, -0.30), "bend": [6, 24, 48, 70], "sway": [0, 6, 10, 8], "rf": Vector3(-0.80, 0.12, 0.95), "lf": Vector3(0.80, 0.12, 1.00), "right": Vector3(-0.95, 0.14, 0.05), "left": Vector3(0.95, 0.14, -0.05), "thrown": 1.0, "fly": -0.3, "hem": Vector3(0, -0.28, 0.30)},
+	# Spent, as his master: sat in the road, his head going down and up.
+	"spent": {"hip": Vector3(0.0, 0.40, -0.30), "bend": [10, 32, 60, 88], "sway": [0, -4, -8, -6], "rf": Vector3(-0.85, 0.12, 0.90), "lf": Vector3(0.75, 0.12, 1.05), "right": Vector3(-0.90, 0.14, 0.15), "left": Vector3(1.0, 0.14, 0.0), "thrown": 1.0, "fly": -0.4, "hem": Vector3(0, -0.28, 0.30)},
 	"fall2": {"hip": Vector3(0.0, 0.55, -0.40), "bend": [50, 80, 100, 115], "sway": [10, -10, -14, 14], "rf": Vector3(-0.90, 0.10, 0.20), "lf": Vector3(0.85, 0.10, -0.20), "right": Vector3(-1.20, 0.15, 1.30), "left": Vector3(1.20, 0.30, 0.80), "thrown": 1.4, "fly": 0.5, "hem": Vector3(0, -0.32, -0.55)},
 	"fall3": {"hip": Vector3(0.0, 0.32, -0.55), "bend": [82, 90, 94, 94], "sway": [8, -14, -18, 24], "rf": Vector3(-0.95, 0.10, -1.25), "lf": Vector3(0.90, 0.10, -0.85), "right": Vector3(-1.30, 0.12, 1.00), "left": Vector3(1.25, 0.12, 1.35), "thrown": 1.5, "fly": -0.2, "hem": Vector3(0, -0.06, -0.90)},
 }
@@ -70,11 +72,14 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.68:
 				return ["skip%d" % posmod(beat / 2, 2), 0.16, 0.4]
 			return ["bow0" if t < 0.76 else "bow1", 0.0, 0.4]
-		"note":
+		"note", "chord":
+			# The loudest drawing on the dancers' capture (t 0.60), not after it.
 			if t < 0.34:
 				return ["play0", 0.0, 1.0]
-			return ["play%d" % clampi(1 + floori((t - 0.34) / 0.66 * 3.0), 1, 3), 0.0, 1.0]
-		"curtsy":
+			return ["play1" if t < 0.58 else "play2" if t < 0.80 else "play3", 0.0, 1.0, 0.0, 0.0, Vector3(0.96, 1.05, 0.96) if t >= 0.58 and t < 0.66 else Vector3.ONE]
+		"shrug":
+			return ["spent" if t < 0.4 else "skip0", 0.0, 0.35]
+		"curtsy", "chord_rest":
 			return ["bow0" if t < 0.10 or t > 0.93 else "bow1" if beat % 8 < 4 else "bow2", 0.0, 0.8]
 		"taunt":
 			return ["mock%d" % posmod(beat / 3, 2), 0.0, 0.5]
@@ -83,7 +88,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"ward":
 			return ["skip%d" % posmod(beat / 2, 2), 0.12 if beat % 4 < 2 else 0.0, 0.4]
 		"exhausted":
-			return ["fall1", 0.0, 0.35]
+			return ["fall1" if posmod(beat / 5, 2) == 0 else "spent", 0.0, 0.35]
 		"death":
 			return ["fall0" if t < 0.28 else "fall1" if t < 0.46 else "fall2" if t < 0.66 else "fall3", 0.0, 0.5]
 	return ["walk%d" % (posmod(beat / 5, 2) * 2), 0.0, 1.0]
