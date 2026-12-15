@@ -15,6 +15,10 @@ const RIM := 0.11
 ## His master's strokes, drawn again: none is cut again for a quarter.
 const AIMED := {"bait": false, "bait1": false, "strike": false, "strike1": false}
 const SHOWN := ["show0", "walk0", "strike", "walk2", "fall3", "call0", "warn1", "bait"]
+## As his master's (catcher_meshes.gd): contacts shown on their first frame, and
+## the recovery a bite cannot shake.
+const BLOWS := ["rage", "rage_rest"]
+const BRACED := ["rage_rest"]
 
 ## bend: loin, chest, neck. right and left: his hands. pole: where it runs from
 ## the right hand; grip: how much of it is behind that hand; off: the left hand
@@ -63,18 +67,24 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["walk1" if t < 0.12 else "call0" if t < 0.36 else "show0" if t < 0.72 else "show%d" % posmod(beat / 2, 2), 0.0, 0.55 if t > 0.12 else 1.0]
 		"whistle":
 			return ["call0" if t < 0.25 or beat % 4 == 3 else "call1", 0.0, 0.8]
-		"bait":
+		"bait", "fling":
 			return ["bait1" if t < 0.25 or t > 0.85 else "bait", 0.0, 1.0]
-		"taunt":
+		"taunt", "fling_rest":
 			return ["show%d" % posmod(beat / 2, 2), 0.0, 0.55]
 		"rage":
-			if t > 0.86:
-				return ["strike" if t < 0.95 else "strike1", 0.0, 1.0]
-			return ["warn0" if t < 0.30 else "warn1" if beat % 4 < 2 else "warn2", 0.0, 1.0]
+			# Gathered, then wound up in two steps, not a flicker; the strike on
+			# its last frames.
+			if t >= 0.90:
+				return ["strike", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+			return ["warn0" if t < 0.30 else "warn1" if t < 0.58 else "warn2", 0.0, 1.0]
+		"rage_rest":
+			return ["strike" if t < 0.2 else "strike1" if t < 0.55 else "bait1", 0.0, 1.0]
+		"shrug":
+			return ["bait" if t < 0.4 else "call0", 0.0, 0.35]
 		"ward":
 			return ["call%d" % posmod(beat / 4, 2), 0.0, 0.35]
 		"exhausted":
-			return ["bait1", 0.0, 0.35]
+			return ["bait1" if posmod(beat / 6, 2) == 0 else "bait", 0.0, 0.35]
 		"death":
 			return ["fall0" if t < 0.22 else "fall1" if t < 0.42 else "fall2" if t < 0.68 else "fall3", 0.0, 0.4]
 	return ["walk1" if beat % 14 < 8 else "walk3", 0.0, 1.0]
