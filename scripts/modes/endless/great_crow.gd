@@ -48,6 +48,16 @@ const GCROW_SHADOW_KEYS: PackedStringArray = [
 	"gcrow_shadow0", "gcrow_shadow1", "gcrow_shadow2",
 	"gcrow_shadow3", "gcrow_shadow4", "gcrow_shadow5",
 ]
+## Turned on the Colony (Wrath): the same drawings in the enemy's inks, a bone rim and
+## the enemy's edge where the Colony's red line was, the Starstone and the gape in the
+## enemy's ink. Cut only when a Wrath takes this form.
+const GCROW_FOE_KEYS: PackedStringArray = ["gcrow_foe0", "gcrow_foe1", "gcrow_foe2", "gcrow_foe3", "gcrow_foe4", "gcrow_foe5"]
+const FOE_RIM := 0.10
+## Its fall, drawing by drawing, and how it is turned in each.
+const FALL_POSE := [Cut.FLARE, Cut.FLARE, Cut.UP, Cut.UP, Cut.FOLD, Cut.FOLD, Cut.DOWN]
+const FALL_TILT := [Vector3(-0.4, 0, 0), Vector3(-0.45, 0, 0.1), Vector3(-0.2, 0, 0.5), Vector3(0, 0, 0.8),
+	Vector3(0.3, 0, 1.2), Vector3(0.4, 0, 1.0), Vector3(0.2, 0, 0.6)]
+const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 
 var titan: Node
 var arms: Node
@@ -91,6 +101,16 @@ var _veil: MeshInstance3D
 var _veil_mat: ShaderMaterial
 var _trail: Array = []          # [ground, yaw, pose, shadow_size] of the last drawings of a dive
 var _last_drawing := -1
+## A god turned on the Colony (wrath.gd): its own inks, no Murder with it, drawn no
+## smaller than `span_floor` metres across, thrown by a bite (`shock`, 1 to 0) and
+## falling (`falling`, the share of its fall; below 0 it is not).
+var foe := false
+var span_floor := 0.0
+var shock := 0.0
+var falling := -1.0
+var _foe_task := -1
+var _foe_cut: Array = []
+var _foe_inked := false
 
 
 func _init(owner_titan: Node) -> void:
@@ -351,7 +371,7 @@ func _batter_houses(at: Vector3, radius: float) -> void:
 ## once all are cut; until then nothing of it is drawn (the awakening plate is up).
 func _ensure_drawings() -> bool:
 	if _inked:
-		return true
+		return not foe or _ensure_foe()
 	if _cut_task < 0:
 		_cut.resize(Cut.COUNT)
 		_cut_task = WorkerThreadPool.add_group_task(_cut_one, Cut.COUNT, 3, false, "Great Crow")
@@ -383,7 +403,7 @@ func _ensure_drawings() -> bool:
 	_veil.visible = false
 	arms.figures.add_child(_veil)
 	_inked = true
-	return true
+	return not foe or _ensure_foe()
 
 
 func _cut_one(i: int) -> void:
@@ -391,6 +411,46 @@ func _cut_one(i: int) -> void:
 	for b: RefCounted in blocks:
 		b.prepare()
 	_cut[i] = blocks
+
+
+func _ensure_foe() -> bool:
+	if _foe_inked:
+		return true
+	if _foe_task < 0:
+		_foe_cut.resize(Cut.COUNT)
+		_foe_task = WorkerThreadPool.add_group_task(_cut_foe, Cut.COUNT, 3, false, "Great Crow turned")
+		return false
+	if not Run.group_done(_foe_task):
+		return false
+	WorkerThreadPool.wait_for_group_task_completion(_foe_task)
+	for pose in Cut.COUNT:
+		var crow := Cut.mesh(arms.figures, _foe_cut[pose], FOE_RIM)
+		# Above the Colony's marks, in the Exterminators' inks (beast_figures.gd _above_marks).
+		for surface in crow.get_surface_count():
+			var ink := crow.surface_get_material(surface) as ShaderMaterial
+			while ink:
+				match ink.shader.resource_path.get_file():
+					"ink_titan.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator.gdshader")
+					"ink_titan_flat.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator_flat.gdshader")
+					"ink_titan_rim.gdshader": ink.shader = preload("res://shaders/ink/ink_exterminator_rim.gdshader")
+				ink.set_shader_parameter("window_radius", 0.0)
+				ink = ink.next_pass as ShaderMaterial
+		if EnemyEdge.on():
+			var last := crow.surface_get_material(0) as ShaderMaterial
+			while last.next_pass:
+				last = last.next_pass as ShaderMaterial
+			last.next_pass = EnemyEdge.edge(FOE_RIM)
+		arms.figures.add_pool(GCROW_FOE_KEYS[pose], crow, 1)
+	_foe_cut.clear()
+	_foe_inked = true
+	return true
+
+
+func _cut_foe(i: int) -> void:
+	var blocks := Cut.cut(i, true)
+	for b: RefCounted in blocks:
+		b.prepare()
+	_foe_cut[i] = blocks
 
 
 func _draw(st: int, girth: float) -> void:
@@ -407,6 +467,10 @@ func _draw(st: int, girth: float) -> void:
 	var wheel_size: float = minf(STAGE_SCALE[st] * (0.92 + 0.04 * minf(girth, 5.0)) * wide, murder.view() * SPAN_MOST / SPAN)
 	var ground_size: float = wheel_size / Murder.HIGH_SCALE
 	var size: float = ground_size * Murder.height_scale(alt)
+	if span_floor > 0.0:
+		# As wide as the lane it cuts, even at the foot of its stoop.
+		ground_size = maxf(ground_size, span_floor / SPAN)
+		size = maxf(ground_size, minf(ground_size * Murder.height_scale(alt), murder.view() * SPAN_MOST / SPAN))
 	var beat := 0
 	var pose := Cut.GLIDE
 	var tilt := Vector3.ZERO
@@ -432,6 +496,40 @@ func _draw(st: int, girth: float) -> void:
 				pose = Cut.BEAT[beat]
 				bob = float(Cut.RISE[beat]) * size
 			tilt.z = -0.30
+	var down := 0.0
+	if foe:
+		var n := floori(_t * 12.0)
+		match state:
+			TELEGRAPH:
+				# Two hard beats, then it rears with its wings thrown up and hangs there
+				# shaking, swelling as the tell runs out. FLARE is kept for the strike.
+				var u := clampf(_t / maxf(0.05, _telegraph_dur), 0.0, 1.0)
+				pose = [Cut.LEVEL, Cut.DOWN, Cut.LEVEL, Cut.DOWN, Cut.LEVEL][n] if n < 5 else Cut.UP
+				tilt.x = -0.12 if n < 5 else -0.30 - 0.14 * u
+				if n >= 5 and not still:
+					tilt.z = 0.06 if n % 2 == 0 else -0.06
+				size *= 1.0 + 0.18 * smoothstep(0.3, 1.0, u)
+			PULLUP:
+				# Past its mark, low over the street, then up again on slow, heavy beats.
+				if n < 3:
+					pose = [Cut.GLIDE, Cut.DOWN, Cut.DOWN][n]
+					tilt.x = [0.22, 0.1, -0.1][n]
+				else:
+					beat = ((n - 3) / 2) & 3
+					pose = Cut.BEAT[beat]
+		if shock > 0.0:
+			# Bitten, it throws its wings up and rolls off the bite.
+			if shock > 0.5:
+				pose = Cut.UP
+			tilt.z += 0.45 * shock
+			tilt.x -= 0.15 * shock
+		if falling >= 0.0:
+			# Struck from the air: it rears, throws its wings up, turns over, and comes
+			# down on the street spread out, one wing over.
+			var k := floori(falling * 15.0)
+			pose = FALL_POSE[k] if k < FALL_POSE.size() else Cut.GLIDE
+			tilt = FALL_TILT[k] if k < FALL_TILT.size() else Vector3(0.08, 0.0, 0.3)
+			down = clampf((k - 3) / 4.0, 0.0, 1.0)
 	if Engine.has_meta("crow_gallery"):
 		var n := floori(clock * 2.0)
 		pose = n % Cut.COUNT
@@ -447,17 +545,18 @@ func _draw(st: int, girth: float) -> void:
 		return
 	var ground := Vector3(pos.x, Murder.GROUND_Y, pos.z)
 	var parallax := Murder.height_parallax(alt)
-	var lift := Murder.height_lift(alt, STREET_LIFT)
+	var lift := Murder.height_lift(alt, STREET_LIFT) * (1.0 - 0.85 * down)
 	var draw_at := ground + Vector3(0.0, 0.0, -parallax - bob * 0.4 * alt) + back * lift
 	if size > 0.0:
 		var turn := Basis(Vector3.UP, yaw) * Basis.from_euler(tilt)
-		arms.figures.place(GCROW_KEYS[pose], Transform3D(turn.scaled(Vector3.ONE * size), draw_at))
+		arms.figures.place((GCROW_FOE_KEYS if foe else GCROW_KEYS)[pose], Transform3D(turn.scaled(Vector3.ONE * size), draw_at))
 		_draw_shadow(pose, ground, ground_size, drawing)
-		if state != DIVE:
+		if state != DIVE and not foe:
 			_draw_court(st, size, grow, clock, drawing, draw_at, back, still)
 	elif state != DIVE:
 		_draw_flock(grow, clock, drawing, back, still)
-	if state == DIVE:
+	# Turned on the Colony, its Murder is not with it.
+	if state == DIVE and not foe:
 		_draw_wedge(st, size, grow, drawing, back)
 	_draw_veil(st, beat, clock, still)
 
