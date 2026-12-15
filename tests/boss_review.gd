@@ -294,7 +294,8 @@ func run(flow: Node) -> void:
 		print("DODGE refresh, snapshot, burrow, rooftop failures=", f.failures)
 	for kind in ["Butcher", "Knight"]:
 		reset()
-		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home - Vector3.RIGHT * 3.0)
+		# Stand beyond chop range to exercise the Butcher's bleeding charge.
+		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home - Vector3.RIGHT * 3.5)
 		t.fight._warn(lead.position - t.person.position)
 		t.fight._strike()
 		observe(kind, lead.stun_left == 0.5 if kind == "Knight" else lead.bleed_ticks == 6)
@@ -319,6 +320,80 @@ func run(flow: Node) -> void:
 		await town_tells()
 	await defend()
 	await inquisitor()
+	if not film:
+		elite_tells()
+
+
+func elite_tells() -> void:
+	const Play := preload("res://scripts/modes/endless/elites/play.gd")
+	# In turn order: distance, move, warning floor, number of marks, radius, standing rest.
+	const TURNS := {
+		"Butcher": [[5, "", 0.90, 4, 1.42, 1.5], [3, "chop", 0.90, 1, 1.4, 1.6]],
+		"Leper": [[5, "", 1.20, 1, 3.05, 1.5], [3.5, "embrace", 1.20, 1, 1.6, 1.8]],
+		"Sexton": [[6, "", 1.40, 1, 2.25, 1.9], [3, "coffin", 1.40, 1, 1.9, 1.9]],
+		"Midwife": [[4, "", 0.72, 1, 2.35, 1.5], [2, "cup", 0.80, 1, 1.8, 1.2]],
+		"Miller": [[3, "", 1.15, 1, 4.1, 1.6], [3, "bowl", 1.20, 4, 1.3, 1.8]],
+		"Knight": [[3, "", 0.70, 1, 4.8, 0.5], [3, "thrust", 0.80, 3, 1.0, 1.2]],
+		"Houndmaster": [[3, "bite", 0.72, 3, 1.93, 1.6], [6, "fire", 1.10, 3, 1.48, 1.6], [3, "dogs", 1.10, 1, 2.35, 1.6]],
+		"Torchbearer": [[6, "", 1.00, 4, 1.30, 1.5], [6, "hurl", 1.00, 1, 1.5, 1.0]],
+	}
+	for kind: String in TURNS:
+		var missing := PackedStringArray()
+		for key: String in Play.PLAY[kind]:
+			for row: Array in Play.PLAY[kind][key]:
+				for pose: String in row[1]:
+					var poses: Dictionary = Play.KINDS[kind].POSES
+					if not poses.has(pose) and not poses.has(Play.FALLBACK.get(pose, "")):
+						missing.append(pose)
+		f.check(missing.is_empty(), kind + " missing poses " + str(missing))
+		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home)
+		var fight: RefCounted = t.fight
+		for turn: Array in TURNS[kind]:
+			reset()
+			t.person.position = home - Vector3.RIGHT * turn[0]
+			var label := kind + " " + str(turn[1])
+			var meal: Node3D
+			if kind == "Sexton" and turn[1] == "":
+				meal = g.crowd.drop_corpse(t.person.position + Vector3.BACK * 4.0)
+			fight._warn(lead.position - t.person.position)
+			var told: bool = fight.move == turn[1] and fight.left >= turn[2] and fight.marks.size() == turn[3]
+			for mark: DangerZone in fight.marks:
+				told = told and mark.danger_time_left >= turn[2] and mark.danger_radius == turn[4]
+			f.check(told, label + " tell")
+			lead.position = fight.marks[0].danger_center
+			fight.tick(fight.left)
+			if fight.phase == "hazard" and fight.move == "":
+				fight.tick(0.01)
+			var hit := is_equal_approx(lead.max_health - lead.health, 1.0)
+			if fight.move != "" and kind != "Houndmaster":
+				hit = hit and lead.wound_cause == kind.to_snake_case() + "_" + fight.move
+				hit = hit and lead.stun_left == 0 and lead.bleed_ticks == 0 and lead._knock_left == 0
+			f.check(hit, label + " contact")
+			if fight.move == "hurl":
+				lead._invulnerable_left = 0.0
+				fight.tick(0.75)
+				f.check(t.person.position == fight.origin and is_equal_approx(lead.max_health - lead.health, 1.0), "Hurl burns in place, one wound")
+			if meal:
+				f.check(meal.eaten and is_equal_approx(t.person.yaw, 0.0), "Sexton faces and eats a corpse at 4 m")
+			if kind == "Miller" and turn[1] == "":
+				f.check(fight.left >= 1.10 and fight.marks[0].danger_radius == 5.2 and Play.pose(kind, "warning", fight.ring_time(), false) == "thump", "First ring and second tell")
+				reset()
+				fight.tick(fight.left)
+				f.check(is_equal_approx(lead.max_health - lead.health, 1.0), "Second ring contact")
+			if fight.phase != "approach":
+				fight.tick(fight.left)
+			lead.position = t.person.position + Vector3.RIGHT * 15.0
+			var ready: bool = fight.rest == turn[5] and fight.left >= fight.KINDS[kind][6] * 0.86
+			fight.tick(turn[5] - 0.01)
+			fight.walk(1.0)
+			ready = ready and fight.phase == "approach" and t.person.velocity.is_zero_approx()
+			lead.position = t.person.position + Vector3.RIGHT
+			fight.tick(fight.left - 0.001)
+			fight.walk(1.0)
+			f.check(ready and fight.phase == "approach", label + " rest")
+		g.crowd.leave(t.person)
+		g.rites._unwear(t)
+	reset()
 
 func gnaw(t: RefCounted, kind: String) -> void:
 	g.finds.clear()
