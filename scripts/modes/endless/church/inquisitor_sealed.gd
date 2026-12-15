@@ -23,6 +23,10 @@ extends "res://scripts/modes/endless/church/sealed_fight.gd"
 # ------------------------------------------------------------------ tuning
 ## Him, his pyre and his stakes.
 const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd")
+## Drawn as the street Inquisitor is (inquisitor_meshes.gd).
+const Meshes := preload("res://scripts/modes/endless/church/inquisitor_meshes.gd")
+const DROPPED_AT := Vector3(1.8, 0.05, 1.3)
+const DROPPED_TURN := -PI * 0.5 + 0.25
 const BIG := 3.1                # as the street Inquisitor (inquisitor.gd): a boss at the Church's view
 const STAND_R := 3.6              # he keeps his pyre between him and the Lead Rat
 const WALK := 2.8
@@ -168,6 +172,14 @@ var _pyre_on := false
 var _burnt := false
 var _strides := 0.0
 var _hit := 0.0
+# Drawn only: what he was last drawn as and where, and when the act drawn began, how long it was
+# to last, and what was left of it.
+var _drawn := "inq_bide"
+var _drawn_xf := Transform3D()
+var _drawn_act := ""
+var _act_from := 0.0
+var _act_long := 1.0
+var _act_was := 0.0
 var _trace := "--church-trace" in OS.get_cmdline_user_args()
 var _trace_t := 0.0
 
@@ -1632,42 +1644,54 @@ func _draw_boss() -> void:
 		_draw_burning()
 		return
 	var beat := floori(clock * 12.0)
-	var pose := _pose()
+	var shown := _pose()
+	var key: String = shown[0]
 	var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0.0, 0.0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
-	cast.place(pose, stand(position + jolt, heart.yaw, BIG), heart.infection.flashing(Run.now_ms()))
-	if not pose.begins_with("inq_walk") and not pose.begins_with("inq_stand") and not pose.begins_with("inq_raise") and not pose.begins_with("inq_strike") \
-			and not pose.begins_with("inq_cast") and not pose.begins_with("inq_ward") and not pose.begins_with("inq_exhausted"):
-		# The cross stands where he dropped it.
-		cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, heart.yaw) * Vector3(1.7, 0.0, 0.5)))
+	var xf := stand(position + jolt, heart.yaw, BIG)
+	if not UiKit.reduce_motion():
+		xf.basis = xf.basis * Basis.from_scale(shown[2])
+	_drawn = key
+	_drawn_xf = xf
+	cast.place(key, xf, heart.infection.flashing(Run.now_ms()))
+	var held: Variant = Meshes.cross_at(key, xf, BIG, shown[1])
+	if held != null:
+		cast.place("inq_cross", held)
+	else:
+		# The cross lies where he dropped it, beside him, clear of him.
+		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, heart.yaw + DROPPED_TURN) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + Basis(Vector3.UP, heart.yaw) * DROPPED_AT))
 	_draw_chains()
 
 
-func _pose() -> String:
+## The street Inquisitor's drawing for what he does (inquisitor_meshes.gd `drawing()`):
+## [key, cross grown, squash]. The acts are timed from when they are first drawn.
+func _pose() -> Array:
+	if act != _drawn_act or act_left > _act_was + 0.02:
+		_drawn_act = act
+		_act_from = clock
+		_act_long = maxf(act_left, 0.05)
+	_act_was = act_left
 	var held := bearing()
 	if held != "":
-		return "inq_%s%d" % [held, frame(clock, 2.0, 2)]
+		return Meshes.drawing(held, 0.0, 1.0, clock)
 	match state:
 		KNEEL:
-			return "inq_stagger0" if left > KNEEL_TIME * 0.8 else "inq_stagger1" if frame(clock, 2.5, 2) == 0 else "inq_stagger2"
+			return Meshes.drawing("open", KNEEL_TIME - left, KNEEL_TIME, clock)
 		ENTER:
-			return "inq_walk%d" % frame(_strides, 0.75) if _strides > 0.0 else "inq_stand"
+			return Meshes.drawing("walk", 0.0, 1.0, clock, INF, false, _strides)
 	for c in chains:
 		if c.hooked >= 0.0 and not c.over:
-			if c.hooked < 0.2:
-				return "inq_cast1"
-			return "inq_pull1" if fmod(c.hooked, GRIP) < 0.4 else "inq_pull0"
+			return Meshes.drawing("haul", c.hooked, 6.0, clock)
+	var since := clock - _act_from
 	match act:
-		"cast":
-			return "inq_cast0" if act_left > 0.15 else "inq_cast1"
-		"raise":
-			return "inq_raise0" if act_left > 1.0 else "inq_raise1"
+		"cast", "raise":
+			return Meshes.drawing(act, since, _act_long, clock)
 		"strike":
-			return "inq_strike"
+			return Meshes.drawing("brand", since, _act_long, clock, since)
 		"reel":
-			return "inq_stagger1"
+			return Meshes.drawing("pyre", since, _act_long, clock)
 	if position.distance_to(_stand_spot()) > 0.4:
-		return "inq_walk%d" % frame(_strides, 0.75)
-	return "inq_stand"
+		return Meshes.drawing("walk", 0.0, 1.0, clock, INF, false, _strides)
+	return Meshes.drawing("walk", 0.0, 1.0, clock)
 
 
 func _draw_pyre() -> void:
@@ -1729,7 +1753,8 @@ func _draw_chains() -> void:
 		if c.over or c.hooked < 0.0:
 			continue
 		any = true
-		var from := _hand()
+		# From his fist on the page (the drawing's, not the fight's reckoning of it).
+		var from := _drawn_xf * Meshes.hand(Meshes.pose(_drawn), 1.0)
 		var to := from.lerp(c.end + Vector3(0.0, 0.45, 0.0), clampf(c.thrown, 0.0, 1.0))
 		var length := from.distance_to(to)
 		var n := clampi(roundi(length / 0.62), 2, 34)
@@ -1768,11 +1793,16 @@ func _draw_burning() -> void:
 	var beat := floori(_fell * 12.0)
 	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
 	if _fell < 1.25:
-		var pose := "inq_stagger1" if beat % 4 < 2 else "inq_stagger2"
-		cast.place(pose, stand(position + Vector3(0.0, 0.45 * clampf(_fell / 0.6, 0.0, 1.0), 0.0), yaw, BIG), _fell > 0.35 and beat % 2 == 0)
+		# The street Inquisitor's death: reeling, down on his knees, sinking.
+		var shown := Meshes.drawing("death", _fell, 30.0, clock)
+		var xf := stand(position + Vector3(0.0, 0.45 * clampf(_fell / 0.6, 0.0, 1.0), 0.0), yaw, BIG)
+		if not UiKit.reduce_motion():
+			xf.basis = xf.basis * Basis.from_scale(shown[2])
+		cast.place(shown[0], xf, _fell > 0.35 and beat % 2 == 0)
 		if not UiKit.reduce_motion() and beat % 2 == 0:
 			church.bits.spear(position + Vector3(0.0, 1.5 + _fell, -0.6), dice.randf() * TAU, 1.5 + 3.0 * _fell, 0.16)
 	else:
 		# What is left: the hood and the robe, flat on the faggots.
 		cast.place("fall_cone", Transform3D(Basis(Vector3.UP, yaw + 2.0) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3(BIG, BIG, BIG * 0.35)), _flat(ring_at) + Vector3(0.0, 0.7, 0.0)))
-	cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN - 0.1) * Basis(Vector3.BACK, 0.12 if _fell < 1.25 else 0.5) * Basis.from_scale(Vector3.ONE * BIG), _flat(ring_at) + Vector3(0.9, 0.5, -0.4)))
+	# His cross, leaning in the faggots and then fallen across them.
+	cast.place("inq_cross", Transform3D(Basis(Vector3.RIGHT, -LEAN - 0.1) * Basis(Vector3.BACK, 0.12 if _fell < 1.25 else 1.2) * Basis.from_scale(Vector3.ONE * BIG * 0.85), _flat(ring_at) + Vector3(0.9, 0.5, -0.4)))

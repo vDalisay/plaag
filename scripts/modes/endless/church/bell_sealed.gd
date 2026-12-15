@@ -14,6 +14,7 @@ extends "res://scripts/modes/endless/church/sealed_fight.gd"
 ## Built on church/sealed_fight.gd (seal, framing view, Colony shield, lull, blows, bot).
 
 const Works := preload("res://scripts/modes/endless/church/works.gd")
+const BellMeshes := preload("res://scripts/modes/endless/church/bell_meshes.gd")
 
 # ------------------------------------------------------------------ tuning
 ## Cart, bell & crew layout (matches open-street church/bell.gd).
@@ -1134,25 +1135,32 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
 		return
 	var rope_top := xf * (Works.BELL_AT + Vector3(0.0, -0.2 - 0.3 * shown, -1.15))
 	var flash := s.infection.flashing(Run.now_ms())
+	# The street Bell's ringer (bell_meshes.gd), drawn as large on the cart.
+	var big := Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER)
 	if state == WARD1_CLIMB:
 		var t := 1.0 - clampf(left / maxf(0.1, WARD1_CLIMB_TIME / haste()), 0.0, 1.0)
 		if t < 0.35:
 			put(s, "pull%d" % frame(clock, 8.0))
+			cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
 		else:
-			cast.place("ring3", xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + Vector3(0.0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t))), flash)
-		cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
+			# Up the back of the cart hand over hand.
+			var climb := "ringer_hang%d" % frame(clock, 4.0, 2)
+			var him := xf * Transform3D(big, RINGER_AT + Vector3(0.0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t)))
+			cast.place(climb, him, flash)
+			cast.bar("rope", rope_top, him * BellMeshes.grip(climb), 0.10)
 		return
-	var pose := "ring1"
+	var pose := "ringer_haul"
 	match state:
 		WARD1_ROLL:
-			pose = "ring0" if frame(clock, 1.2, 2) else "ring1"
+			pose = "ringer_wait%d" % frame(clock, 1.2, 2)
 		WARD1_WIND:
-			pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
+			pose = "ringer_reach" if shown > 0.15 else "ringer_haul" if shown > -0.2 else "ringer_down"
 		WARD1_HANG:
-			pose = "ring2" if left > WARD1_HANG_TIME * 0.75 else "ring3" if frame(clock, 2.0, 2) else "ring2"
-	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), -0.35, 0.0) if state == WARD1_HANG else Vector3.ZERO
-	cast.place(pose, xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + hang), flash)
-	cast.bar("rope", rope_top, xf * (RINGER_AT + hang + Vector3(0.0, 1.9 if pose == "ring0" else 1.35 if pose == "ring1" else 1.1, 0.5)), 0.10)
+			pose = "ringer_drop" if left > WARD1_HANG_TIME * 0.75 else "ringer_hang%d" % frame(clock, 2.0, 2)
+	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), 0.2 if pose.begins_with("ringer_hang") else 0.0, 0.0) if state == WARD1_HANG else Vector3.ZERO
+	var him_xf := xf * Transform3D(big, RINGER_AT + hang)
+	cast.place(pose, him_xf, flash)
+	cast.bar("rope", rope_top, him_xf * BellMeshes.grip(pose), 0.10)
 
 
 func _draw_seal_penitent(s: Soul, xf: Transform3D, shown: float) -> void:
@@ -1163,11 +1171,13 @@ func _draw_seal_penitent(s: Soul, xf: Transform3D, shown: float) -> void:
 		return
 	if s == active_penitent and penitent_at_cart:
 		var rope_top := xf * (Works.BELL_AT + Vector3(0.0, -0.2 - 0.3 * shown, -1.15))
-		var pose := "ring2" if frame(clock, 3.0, 2) else "ring1"
+		# Hauling on the rope as the ringer did (bell_meshes.gd), drawn as the penitent he is.
+		var pose := "ringer_down" if frame(clock, 3.0, 2) else "ringer_haul"
 		var flash := s.infection.flashing(Run.now_ms())
 		var at := Vector3(0.0, 0.0, RINGER_AT.z)
-		cast.place(pose, xf * Transform3D(Basis.from_scale(Vector3.ONE * PENITENT_SIZE / BIG), at), flash)
-		cast.bar("rope", rope_top, xf * (at + Vector3(0.0, 1.35, 0.5)), 0.10)
+		var him := xf * Transform3D(Basis.from_scale(Vector3.ONE * PENITENT_SIZE / BIG), at)
+		cast.place(pose, him, flash)
+		cast.bar("rope", rope_top, him * BellMeshes.grip(pose), 0.10)
 		return
 	put(s, "pull%d" % frame(clock, 8.0))
 

@@ -25,6 +25,8 @@ const BEARERS: Array[Vector3] = [
 const POLE := 1.98
 const BIG := 1.72
 const BARE_SCALE := 1.86
+## Ward I drawn as the street Reliquary is.
+const Meshes := preload("res://scripts/modes/endless/church/reliquary_meshes.gd")
 
 ## Arrival & seal kit.
 const ENTER_TIME := 2.0
@@ -893,22 +895,32 @@ func _draw_shrine() -> void:
 		if state == WARD2_BLAZE and church.bits.all.size() < 60 and dice.randf() < 0.35:
 			church.bits.spear(position + Vector3(0.0, 3.0, -0.8), dice.randf() * TAU, dice.randf_range(2.2, 4.2), 0.22)
 		return
-	# Ward I: carried on poles by the four bearers.
-	var key := "shrine0"
-	if state == WARD1_OPENING:
-		key = "shrine0" if left > 0.45 else "shrine1"
-	elif state == WARD1_BLAZING:
-		key = "shrine2"
-	elif state == WARD1_SHUT:
-		key = "shrine1"
+	# Ward I: carried on poles by the four bearers, heaved up and held through the blaze as the
+	# street Reliquary is (reliquary_meshes.gd).
+	var shown := _shown()
+	var key: String = shown[0]
 	var bob := (0.07 if beat % 2 else 0.0) if state == WARD1_WALK else 0.0
 	var rock := 0.035 * (1.0 if beat < 2 else -1.0) if state == WARD1_WALK else 0.0
 	if state == WARD1_BLAZING and not UiKit.reduce_motion():
 		rock = 0.02 * (1.0 if beat % 2 else -1.0)
 	var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
-	cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG), position + Vector3(0.0, POLE + bob - sag, 0.0)))
+	var squash: Vector3 = shown[2] if not UiKit.reduce_motion() else Vector3.ONE
+	cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG) * Basis.from_scale(squash), position + Vector3(0.0, POLE + bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag)), 0.0)))
 	if state == WARD1_BLAZING and church.bits.all.size() < 60 and dice.randf() < 0.3:
 		church.bits.spear(position + Vector3(0.0, 2.6, -1.0), dice.randf() * TAU, dice.randf_range(2.0, 3.6), 0.20)
+
+
+## Ward I's shrine and bearers now (reliquary_meshes.gd): [shrine key, lift, squash, bearers'
+## key], the bearers' key "" while it walks.
+func _shown() -> Array:
+	match state:
+		WARD1_OPENING:
+			return Meshes.tell(1.0 - left / (WARD1_WARN / haste()), clock)
+		WARD1_BLAZING:
+			return Meshes.blaze(WARD1_BLAZE - left, clock)
+		WARD1_SHUT:
+			return Meshes.shut(WARD1_SHUT_TIME - left)
+	return ["shrine0", 0.0, Vector3.ONE, ""]
 
 
 ## Five separate relics, one to a lane. Follow the blow's actual bearing,
@@ -937,8 +949,8 @@ func _draw_souls() -> void:
 		var n := frame(clock + s.post.x * 0.13, 6.0)
 		match s.role:
 			"bearer":
-				var straining := state == WARD1_OPENING or state == WARD1_BLAZING
-				var pose := ("heave%d" % (frame(clock, 2.0, 2) * 2 + 1)) if straining else (("heave%d" if s.moving and state == WARD1_WALK and carried() == 4 else "bear%d") % (n if s.moving else 1))
+				var held: String = _shown()[3] if ward == 1 and state in [WARD1_OPENING, WARD1_BLAZING, WARD1_SHUT] else ""
+				var pose := held if held != "" else (("heave%d" if s.moving and state == WARD1_WALK and carried() == 4 else "bear%d") % (n if s.moving else 1))
 				put(s, pose)
 			"ring_candle":
 				var pose := "candle%d" % ((frame(clock, 6.0) + c_idx) % 4)
