@@ -374,6 +374,10 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 		boss.set("remaining", 99.0)
 		if is_instance_valid(prey_cat) and not bool(prey_cat.call("is_dead")):
 			prey_cat.global_position = kill_spot + Vector3(0.4, 0.0, 0.0)
+			# Hold contact through the staggered Bite timers, as for the edge rat above.
+			for id in biters:
+				if sim.has_rat(id):
+					sim.set_rat_position(id, prey_cat.global_position)
 		_clear_interrupts(field_scene)
 		await flow.get_tree().physics_frame
 	colony.bell_left = 0.0
