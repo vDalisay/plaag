@@ -45,6 +45,8 @@ const FLINCH_BACK := {"great_crow": 0.55, "tide": 0.7, "danse": 0.5, "rat_wheel"
 ## Hostile, the Rider and the Great Crow are drawn to the reach of their lanes, not
 ## at the size the player's own walk beside the Lead Rat (beast_figures.gd 1.3).
 const RIDER_SIZE := 1.62
+## The Wyrm as the Rider (1.62 against his 1.3): its fire leaves the larger jaws.
+const WYRM_SIZE := 1.25
 const CROW_SPAN := 7.4
 ## The Wheel rolls by the ground it covers (metres a turn), and winds back in its tell.
 const WHEEL_TURN := 6.1
@@ -272,9 +274,9 @@ func show_form(delta: float) -> void:
 				pose = "gather" if n < 5 or (n / 3) % 2 == 1 else "gather1"
 			elif action == "rush":
 				pose = "gape"
-				var jaw := start + heading * Wyrm.JAW
+				var jaw := start + heading * Wyrm.JAW * WYRM_SIZE
 				var frame := clampi(floori(u * Wyrm.GOUT), 0, Wyrm.GOUT - 1)
-				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT, true)
+				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW * WYRM_SIZE), false, frame, Wyrm.GOUT, true)
 			elif action == "rest" and n < Wyrm.ROAR:
 				pose = "roar"
 			elif action == "rest" and n < Wyrm.ROAR + 6:
@@ -287,7 +289,7 @@ func show_form(delta: float) -> void:
 			elif shock > 0.0:
 				pose = "gather"
 			if size > 0.0:
-				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, heading, size, age * 3.0, true)
+				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, heading, size * WYRM_SIZE, age * 3.0, true)
 		"rider":
 			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
 			var fall := 0.0
