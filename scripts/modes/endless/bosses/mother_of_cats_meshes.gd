@@ -53,12 +53,13 @@ const POSES := {
 	# The cost: bent double, the skirts empty and flat, her hands on her knees; heaving.
 	"bow0": {"high": 2.70, "stoop": 1.10, "lump": 0.0, "rf": Vector3(-0.48, 0.12, 0.30), "lf": Vector3(0.48, 0.12, 0.00), "right": Vector3(-0.80, 1.10, 0.95), "left": Vector3(0.82, 1.05, 0.95), "open": 0.4, "cat": 0.4, "eyes": 0, "tails": 0.0},
 	"bow1": {"high": 2.58, "stoop": 1.22, "lump": 0.0, "rf": Vector3(-0.48, 0.12, 0.30), "lf": Vector3(0.48, 0.12, 0.00), "right": Vector3(-0.82, 1.00, 1.00), "left": Vector3(0.80, 0.98, 1.00), "open": 0.4, "cat": 0.7, "eyes": 1, "tails": 0.0},
-	# The Barrage: a long-nailed hand drawn back over her shoulder and raked down across
-	# before her, then the other.
-	"cock0": {"high": 3.65, "stoop": 0.25, "twist": -34, "lump": 1.8, "flare": 0.2, "rf": Vector3(-0.55, 0.12, -0.15), "lf": Vector3(0.50, 0.14, 0.50), "right": Vector3(-1.70, 4.05, -0.55), "left": Vector3(1.40, 2.10, 1.10), "open": 1.0, "cat": 1.8, "eyes": 4, "tails": 1.0},
-	"rake0": {"high": 3.05, "stoop": 0.95, "twist": 36, "lump": 2.8, "flare": 0.35, "bob": 0.0, "rf": Vector3(-0.55, 0.12, -0.15), "lf": Vector3(0.55, 0.12, 0.80), "right": Vector3(1.55, 0.75, 2.55), "left": Vector3(1.60, 2.00, -0.20), "open": 1.0, "cat": 1.6, "eyes": 3, "tails": 0.4, "trail": [Vector3(-1.90, 4.10, 0.1), Vector3(-2.40, 2.30, 2.20), Vector3(-0.20, 1.20, 3.40)]},
-	"cock1": {"high": 3.65, "stoop": 0.25, "twist": 34, "lump": 0.9, "flare": 0.2, "rf": Vector3(-0.50, 0.14, 0.50), "lf": Vector3(0.55, 0.12, -0.15), "right": Vector3(-1.40, 2.10, 1.10), "left": Vector3(1.70, 4.05, -0.55), "open": 1.0, "cat": 1.8, "eyes": 4, "tails": 1.6},
-	"rake1": {"high": 3.05, "stoop": 0.95, "twist": -36, "lump": 0.2, "flare": 0.35, "rf": Vector3(-0.55, 0.12, 0.80), "lf": Vector3(0.55, 0.12, -0.15), "right": Vector3(-1.60, 2.00, -0.20), "left": Vector3(-1.55, 0.75, 2.55), "open": 1.0, "cat": 1.6, "eyes": 3, "tails": 0.8, "trail": [Vector3(1.90, 4.10, 0.1), Vector3(2.40, 2.30, 2.20), Vector3(0.20, 1.20, 3.40)]},
+	# The Barrage: a long-nailed hand drawn back high over her shoulder and raked down across
+	# before her as far as she reaches, the claw grown to the prints' size, then the other
+	# (the owner's eye: an arm across her, small against prints 2.9 m apart).
+	"cock0": {"high": 3.70, "stoop": 0.15, "twist": -40, "lump": 1.8, "flare": 0.2, "rf": Vector3(-0.55, 0.12, -0.25), "lf": Vector3(0.50, 0.14, 0.55), "right": Vector3(-2.05, 4.75, -0.75), "left": Vector3(1.40, 2.10, 1.10), "open": 1.0, "claw": 1.7, "cat": 1.8, "eyes": 4, "tails": 1.0},
+	"rake0": {"high": 2.95, "stoop": 1.05, "twist": 40, "lump": 2.8, "flare": 0.40, "bob": 0.0, "rf": Vector3(-0.55, 0.12, -0.25), "lf": Vector3(0.60, 0.12, 0.95), "right": Vector3(2.10, 0.55, 3.30), "left": Vector3(1.60, 2.00, -0.40), "open": 1.0, "claw": 1.7, "cat": 1.6, "eyes": 3, "tails": 0.4, "trail": [Vector3(-2.40, 4.90, -0.2), Vector3(-3.30, 2.40, 2.40), Vector3(0.40, 0.60, 4.60)]},
+	"cock1": {"high": 3.70, "stoop": 0.15, "twist": 40, "lump": 0.9, "flare": 0.2, "rf": Vector3(-0.50, 0.14, 0.55), "lf": Vector3(0.55, 0.12, -0.25), "right": Vector3(-1.40, 2.10, 1.10), "left": Vector3(2.05, 4.75, -0.75), "open": 1.0, "claw": 1.7, "cat": 1.8, "eyes": 4, "tails": 1.6},
+	"rake1": {"high": 2.95, "stoop": 1.05, "twist": -40, "lump": 0.2, "flare": 0.40, "rf": Vector3(-0.60, 0.12, 0.95), "lf": Vector3(0.55, 0.12, -0.25), "right": Vector3(-1.60, 2.00, -0.40), "left": Vector3(-2.10, 0.55, 3.30), "open": 1.0, "claw": 1.7, "cat": 1.6, "eyes": 3, "tails": 0.8, "trail": [Vector3(2.40, 4.90, -0.2), Vector3(3.30, 2.40, 2.40), Vector3(-0.40, 0.60, 4.60)]},
 	# Her Ward: the hands raised over her skirts, the skirts heaving, every eye open.
 	"ward0": {"high": 3.70, "stoop": 0.10, "twist": -8, "lump": 0.6, "flare": 0.25, "rf": Vector3(-0.50, 0.12, 0.25), "lf": Vector3(0.50, 0.12, 0.05), "right": Vector3(-1.70, 4.20, 0.70), "left": Vector3(1.70, 4.25, 0.65), "open": 1.0, "cat": 2.0, "eyes": 6, "tails": 0.5},
 	"ward1": {"high": 3.78, "stoop": 0.05, "twist": 8, "lump": 2.0, "flare": 0.32, "bob": 0.05, "rf": Vector3(-0.50, 0.12, 0.25), "lf": Vector3(0.50, 0.12, 0.05), "right": Vector3(-1.80, 4.35, 0.60), "left": Vector3(1.80, 4.40, 0.55), "open": 1.0, "cat": 1.7, "eyes": 5, "tails": 1.5},
@@ -249,12 +250,15 @@ static func cut(name: String, _quarter := 0) -> Knife:
 			var way := Vector3(sin(a), 0.0, cos(a))
 			_leaper(k, Vector3(0, 0.25 + float(c[2]), 0) + way * float(c[1]), way, 1.3)
 	if p.has("trail"):
-		# The claw's path, in three black strokes behind it.
+		# The nails' path, raked behind them: four strokes as far apart as her nails, the
+		# outer lit, so that the rake is as wide as the prints it leaves.
 		var path: Array = p.trail
-		for c: Array in [[0.0, 0.0, 0.08], [0.14, 0.35, 0.06], [0.42, 0.62, 0.045]]:
-			var off := Vector3(0, -0.5, 0.3) * float(c[0])
+		var across := ((path[2] as Vector3) - (path[0] as Vector3)).cross(Vector3(0, 0.59, 0.81)).normalized()
+		for c: Array in [[-0.27, 0.0, 0.13], [-0.09, 0.08, 0.12], [0.09, 0.18, 0.10], [0.27, 0.30, 0.08]]:
+			var off := across * float(c[0])
 			var from: Vector3 = (path[0] as Vector3).lerp(path[1], float(c[1]))
-			k.dark.tube([from + off, (path[1] as Vector3) + off * 1.3, (path[2] as Vector3) + off * 1.6], [0.01, float(c[2]), 0.012], INK, 4)
+			k.dark.tube([from + off * 0.6, (path[1] as Vector3) + off, ((path[1] as Vector3).lerp(path[2], 0.6)) + off * 1.1, (path[2] as Vector3) + off * 1.2], [0.01, float(c[2]), float(c[2]) * 0.8, 0.012], INK, 4)
+		k.sliver((path[1] as Vector3) - across * 0.36, (path[1] as Vector3).lerp(path[2], 0.55) - across * 0.40, 0.045, Vector3(0, 0.59, 0.81))
 	return k
 
 
@@ -329,7 +333,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		k.sliver(from.lerp(elbow, 0.25) + lit * 0.2, elbow + lit * 0.2, 0.055, lit)
 		# The sleeve's ragged mouth, and the thin wrist out of it.
 		k.dark.tube([to - way * 0.42, to - way * 0.22], [0.36, 0.20], INK, 7)
-		_claw(k, to - way * 0.18, way, lit, 1.15, float(p.get("open", 0.4)), side)
+		_claw(k, to - way * 0.18, way, lit, float(p.get("claw", 1.15)), float(p.get("open", 0.4)), side)
 
 
 ## A long hand with long hooked nails; `open` 0 a fist, 1 spread wide.
