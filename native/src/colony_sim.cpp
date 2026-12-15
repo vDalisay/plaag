@@ -2,7 +2,9 @@
 #include "colony_sim.h"
 
 #include <algorithm>
+#include <godot_cpp/classes/worker_thread_pool.hpp>
 #include <cstring>
+#include <chrono>
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/rect2.hpp>
@@ -91,6 +93,7 @@ void ColonySim::upload() {
 // ---------------------------------------------------------------------- setup and inputs
 
 void ColonySim::configure(const Dictionary &d) {
+	barrier();
 	Params &p = core.params;
 	auto f = [&](const char *key, float &out) {
 		if (d.has(key)) {
@@ -213,11 +216,13 @@ void ColonySim::configure(const Dictionary &d) {
 }
 
 void ColonySim::set_multimeshes(const Ref<MultiMesh> &adults, const Ref<MultiMesh> &pups) {
+	barrier();
 	set_batch(BATCH_ADULTS, adults);
 	set_batch(BATCH_PUPS, pups);
 }
 
 void ColonySim::set_breed_multimeshes(const Array &meshes) {
+	barrier();
 	bool all = true;
 	for (int k = 0; k < BREEDS - 1; k++) {
 		const Ref<MultiMesh> mm = k < meshes.size() ? Ref<MultiMesh>(meshes[k]) : Ref<MultiMesh>();
@@ -228,6 +233,7 @@ void ColonySim::set_breed_multimeshes(const Array &meshes) {
 }
 
 void ColonySim::set_nav_grid(const Dictionary &g) {
+	barrier();
 	// Compatibility with plain-data callers.
 	auto grid = std::make_shared<NavGridData>(g.get("bounds", Rect2(-34, -34, 68, 68)));
 	grid->cols = g.get("w_cols", 0);
@@ -246,6 +252,7 @@ void ColonySim::set_nav_grid(const Dictionary &g) {
 }
 
 void ColonySim::set_nav_grid_from_native(const Ref<NavFieldOps> &ops, bool patch) {
+	barrier();
 	ERR_FAIL_COND(ops.is_null() || !ops->snapshot());
 	install_grid(ops->snapshot(), 0.5f, 1.0f, patch);
 }
@@ -360,6 +367,7 @@ bool ColonySim::pocket_sealed(const PackedByteArray &solid, const PackedInt32Arr
 }
 
 void ColonySim::set_lead(const Vector3 &position, const Vector3 &velocity, float max_speed, float frenzy_mult) {
+	barrier();
 	LeadInput &L = core.lead;
 	L.x = (float)position.x;
 	L.z = (float)position.z;
@@ -370,6 +378,7 @@ void ColonySim::set_lead(const Vector3 &position, const Vector3 &velocity, float
 }
 
 void ColonySim::set_townsfolk(const PackedInt64Array &handles, const PackedVector3Array &positions) {
+	barrier();
 	const int n = (int)std::min(handles.size(), positions.size());
 	core.folk_handle.resize(n);
 	core.folk_x.resize(n);
@@ -385,6 +394,7 @@ void ColonySim::set_townsfolk(const PackedInt64Array &handles, const PackedVecto
 
 void ColonySim::set_corpses(const PackedInt64Array &handles, const PackedVector3Array &positions,
 		const PackedInt32Array &meals_left, const PackedInt32Array &max_meals) {
+	barrier();
 	const int n = (int)std::min(std::min(handles.size(), positions.size()), std::min(meals_left.size(), max_meals.size()));
 	core.corpse_handle.resize(n);
 	core.corpse_feed_progress.assign(n, 0.0f);
@@ -405,6 +415,7 @@ void ColonySim::set_corpses(const PackedInt64Array &handles, const PackedVector3
 
 void ColonySim::set_houses(const PackedInt64Array &handles, const PackedVector3Array &doors,
 		const PackedVector3Array &normals, const PackedInt32Array &living) {
+	barrier();
 	for (HouseEntry &h : core.houses) {
 		h.valid = false;
 	}
@@ -425,6 +436,7 @@ void ColonySim::set_houses(const PackedInt64Array &handles, const PackedVector3A
 }
 
 void ColonySim::set_danger_zones(const PackedFloat32Array &zones) {
+	barrier();
 	constexpr int W = 13;
 	const int n = (int)(zones.size() / W);
 	core.zones.resize(n);
@@ -449,6 +461,7 @@ void ColonySim::set_danger_zones(const PackedFloat32Array &zones) {
 }
 
 void ColonySim::set_surge(bool surging, const PackedVector3Array &targets) {
+	barrier();
 	core.surging = surging;
 	const int n = (int)targets.size();
 	core.surge_in_x.resize(n);
@@ -462,6 +475,7 @@ void ColonySim::set_surge(bool surging, const PackedVector3Array &targets) {
 }
 
 void ColonySim::set_surge_point(const Vector3 &at) {
+	barrier();
 	core.surge_at = std::isfinite((float)at.x) && std::isfinite((float)at.z);
 	if (core.surge_at) {
 		core.surge_px = (float)at.x;
@@ -470,25 +484,81 @@ void ColonySim::set_surge_point(const Vector3 &at) {
 }
 
 void ColonySim::refresh_surge_targets(const PackedInt64Array &slots) {
+	barrier();
 	refresh_targets(core, slots.ptr(), (int)slots.size());
 }
 
 void ColonySim::clear_surge_targets() {
+	barrier();
 	clear_targets(core);
 }
 
 // ---------------------------------------------------------------------- the frame
 
+ColonySim::~ColonySim() {
+	// Never release core or the grid owner under a worker. No upload on teardown.
+	if (task >= 0) WorkerThreadPool::get_singleton()->wait_for_task_completion(task);
+}
+
+void ColonySim::prepare(void *instance) {
+	auto *self = static_cast<ColonySim *>(instance);
+	if (!self->measure_prepare) {
+		prepare_colony(self->core, self->step_delta);
+		return;
+	}
+	const auto start = std::chrono::steady_clock::now();
+	prepare_colony(self->core, self->step_delta);
+	self->prepare_us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+}
+
+void ColonySim::begin_step(double delta, const Ref<TownTargets> &snapshot, bool measure) {
+	barrier();
+	ERR_FAIL_COND(snapshot.is_null());
+	pending = snapshot;
+	step_delta = float(delta);
+	measure_prepare = measure;
+	prepare_us = 0;
+	// At small populations there is less work than the cost of waking a worker.
+	if (core.rats.count >= 400) {
+		task = WorkerThreadPool::get_singleton()->add_native_task(prepare, this, true);
+	}
+}
+
+int64_t ColonySim::finish_step() {
+	if (pending.is_null()) return 0;
+	int64_t wait_us = 0;
+	if (task >= 0) {
+		std::chrono::steady_clock::time_point start;
+		if (measure_prepare) start = std::chrono::steady_clock::now();
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(task);
+		if (measure_prepare) {
+			wait_us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+		}
+		task = -1;
+	} else {
+		prepare_colony(core, step_delta);
+	}
+	Ref<TownTargets> snapshot = pending;
+	pending.unref();
+	snapshot->submit(this);
+	finish_colony(core, step_delta);
+	upload();
+	return wait_us;
+}
+
 void ColonySim::step(double delta) {
+	barrier();
 	step_colony(core, (float)delta);
 	upload();
 }
 
 bool ColonySim::has_events() const {
+	barrier();
 	return !core.events.empty();
 }
 
 Dictionary ColonySim::flush_events() {
+	barrier();
 	Events &e = core.events;
 	Dictionary d;
 	d["bite_folk"] = to_packed<int64_t, PackedInt64Array>(e.bite_folk);
@@ -524,6 +594,7 @@ Dictionary ColonySim::flush_events() {
 // ---------------------------------------------------------------------- rats by id
 
 int ColonySim::add_rat(bool pup, const Vector3 &position, int breed) {
+	barrier();
 	Rats &r = core.rats;
 	if (r.count >= MAX_RATS) {
 		return -1;
@@ -589,12 +660,14 @@ int ColonySim::add_rat(bool pup, const Vector3 &position, int breed) {
 }
 
 int ColonySim::rat_breed(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, -1, "ColonySim: no rat with that id.");
 	return core.rats.breed[i];
 }
 
 void ColonySim::set_rat_breed(int rat_id, int breed) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	Rats &r = core.rats;
@@ -617,6 +690,7 @@ void ColonySim::set_rat_breed(int rat_id, int breed) {
 }
 
 PackedInt32Array ColonySim::breed_counts(bool adults_only) const {
+	barrier();
 	PackedInt32Array out;
 	out.resize(BREEDS);
 	for (int b = 0; b < BREEDS; b++) {
@@ -626,6 +700,7 @@ PackedInt32Array ColonySim::breed_counts(bool adults_only) const {
 }
 
 void ColonySim::leap(int rat_id, const Vector3 &from, const Vector3 &to, float time, float height) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	Rats &r = core.rats;
@@ -662,6 +737,7 @@ void ColonySim::leap(int rat_id, const Vector3 &from, const Vector3 &to, float t
 }
 
 PackedInt32Array ColonySim::nearest_of_breed(int breed, const Vector3 &at, float reach, int most) const {
+	barrier();
 	const Rats &r = core.rats;
 	const float ax = (float)at.x;
 	const float az = (float)at.z;
@@ -689,6 +765,7 @@ PackedInt32Array ColonySim::nearest_of_breed(int breed, const Vector3 &at, float
 }
 
 PackedByteArray ColonySim::rat_density(const Vector3 &center, float cell, int size) const {
+	barrier();
 	PackedByteArray out;
 	size = clampi(size, 1, 256);
 	out.resize((int64_t)size * size);
@@ -715,6 +792,7 @@ PackedByteArray ColonySim::rat_density(const Vector3 &center, float cell, int si
 }
 
 void ColonySim::set_rat_grown(int rat_id, int meals) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	Rats &r = core.rats;
@@ -727,6 +805,7 @@ void ColonySim::set_rat_grown(int rat_id, int meals) {
 }
 
 PackedInt32Array ColonySim::grown_counts() const {
+	barrier();
 	PackedInt32Array out;
 	const int most = core.params.king_most;
 	out.resize(most + 1);
@@ -742,10 +821,12 @@ PackedInt32Array ColonySim::grown_counts() const {
 }
 
 void ColonySim::relayout() {
+	barrier();
 	core.dirty_layout = true;
 }
 
 int ColonySim::outdoor_count() const {
+	barrier();
 	const Rats &r = core.rats;
 	int n = 0;
 	for (int i = 0; i < r.count; i++) {
@@ -761,6 +842,7 @@ int ColonySim::outdoor_count() const {
 Dictionary ColonySim::weigh_contacts(const Array &fighters, const PackedFloat64Array &reach,
 			const Vector3 &lead, double surge_squared, const PackedFloat32Array &weights,
 			const Dictionary &scattered, const PackedVector3Array &giants, double giant_weight) const {
+	barrier();
 	const int bands = fighters.size();
 	ERR_FAIL_COND_V(reach.size() != bands || weights.size() < BREEDS, Dictionary());
 	struct Rank {
@@ -820,6 +902,7 @@ Dictionary ColonySim::weigh_contacts(const Array &fighters, const PackedFloat64A
 }
 
 PackedInt32Array ColonySim::rat_ids() const {
+	barrier();
 	PackedInt32Array out;
 	out.resize(core.rats.count);
 	if (core.rats.count > 0) {
@@ -829,12 +912,14 @@ PackedInt32Array ColonySim::rat_ids() const {
 }
 
 Vector3 ColonySim::rat_position(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, Vector3(), "ColonySim: no rat with that id.");
 	return Vector3(core.rats.pos_x[i], 0.0f, core.rats.pos_z[i]);
 }
 
 void ColonySim::set_rat_position(int rat_id, const Vector3 &position) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	core.rats.pos_x[i] = (float)position.x;
@@ -842,42 +927,49 @@ void ColonySim::set_rat_position(int rat_id, const Vector3 &position) {
 }
 
 float ColonySim::rat_hp(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, 0.0f, "ColonySim: no rat with that id.");
 	return core.rats.hp[i];
 }
 
 void ColonySim::set_rat_hp(int rat_id, float hp) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	core.rats.hp[i] = hp;
 }
 
 float ColonySim::rat_maturity(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, 0.0f, "ColonySim: no rat with that id.");
 	return core.rats.maturity[i];
 }
 
 void ColonySim::set_rat_maturity(int rat_id, float maturity) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	core.rats.maturity[i] = maturity;
 }
 
 bool ColonySim::rat_is_pup(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, false, "ColonySim: no rat with that id.");
 	return core.rats.is_pup[i] != 0;
 }
 
 int ColonySim::rat_state(int rat_id) const {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, -1, "ColonySim: no rat with that id.");
 	return core.rats.state[i];
 }
 
 Dictionary ColonySim::rat_info(int rat_id) const {
+	barrier();
 	Dictionary d;
 	const int i = index_of(rat_id);
 	if (i < 0) {
@@ -916,6 +1008,7 @@ Dictionary ColonySim::rat_info(int rat_id) const {
 }
 
 PackedInt32Array ColonySim::lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit) {
+	barrier();
 	PackedInt32Array ids;
 	const Vector3 span = to - from;
 	const float length2 = std::max(0.001f, span.length_squared());
@@ -935,21 +1028,25 @@ PackedInt32Array ColonySim::lure_adults(const Vector3 &from, const Vector3 &to, 
 }
 
 void ColonySim::lure_goal(int id, const Vector3 &goal) {
+	barrier();
 	auto it = core.lures.find(id);
 	if (it != core.lures.end()) it->second = { goal.x, goal.z };
 }
 
 void ColonySim::release_lure(int id) {
+	barrier();
 	core.lures.erase(id);
 }
 
 bool ColonySim::damage_rat(int rat_id, float damage) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_V_MSG(i < 0, false, "ColonySim: no rat with that id.");
 	return damage_at(core, i, damage);
 }
 
 void ColonySim::kill_rat(int rat_id) {
+	barrier();
 	const int i = index_of(rat_id);
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	kill_at(core, i);
@@ -960,6 +1057,7 @@ void ColonySim::kill_rat(int rat_id) {
 // and their positions must retain the old rat_ids() encounter order.
 PackedVector3Array ColonySim::kill_in_marks(const PackedVector3Array &centres, double radius,
 		const Vector3 &direction, double half, double feet) {
+	barrier();
 	PackedVector3Array dead;
 	const Rats &r = core.rats;
 	if (centres.is_empty() || r.count == 0) return dead;
@@ -989,6 +1087,7 @@ PackedVector3Array ColonySim::kill_in_marks(const PackedVector3Array &centres, d
 // The Executioner sweeps only the strip travelled this tick. Project onto
 // the unnormalised segment so the first and last edges are square.
 PackedVector3Array ColonySim::kill_in_lane(const Vector3 &start, const Vector3 &end, double half_width) {
+	barrier();
 	const double dx = end.x - start.x, dz = end.z - start.z;
 	const double length2 = dx * dx + dz * dz;
 	if (length2 == 0.0) return {};
@@ -1021,6 +1120,7 @@ PackedVector3Array ColonySim::kill_marked(const std::vector<int> &victims) {
 }
 
 PackedVector3Array ColonySim::rat_positions(bool pups) const {
+	barrier();
 	PackedVector3Array out;
 	const Rats &r = core.rats;
 	for (int i = 0; i < r.count; i++) {
@@ -1034,26 +1134,32 @@ PackedVector3Array ColonySim::rat_positions(bool pups) const {
 // ---------------------------------------------------------------------- Hide & Raid
 
 void ColonySim::hide_all_in(int64_t house, const Vector3 &door, const Vector3 &normal) {
+	barrier();
 	plaag::hide_all_in(core, house, (float)door.x, (float)door.z, (float)normal.x, (float)normal.z);
 }
 
 void ColonySim::pour_all_out(int64_t house, const Vector3 &door, const Vector3 &normal) {
+	barrier();
 	plaag::pour_all_out(core, house, (float)door.x, (float)door.z, (float)normal.x, (float)normal.z);
 }
 
 int ColonySim::raid_available_count() const {
+	barrier();
 	return plaag::raid_available_count(core);
 }
 
 int ColonySim::start_raid(int64_t house, const Vector3 &door, const Vector3 &normal, int max_n, float duration) {
+	barrier();
 	return plaag::start_raid(core, house, (float)door.x, (float)door.z, (float)normal.x, (float)normal.z, max_n, duration);
 }
 
 PackedInt64Array ColonySim::raid_house_handles() const {
+	barrier();
 	return to_packed<int64_t, PackedInt64Array>(plaag::raid_house_handles(core));
 }
 
 int ColonySim::raiders_inside() const {
+	barrier();
 	return plaag::raiders_inside(core);
 }
 
@@ -1062,11 +1168,13 @@ int ColonySim::raiders_inside() const {
 // Pickups and steering need just the closest point. Use the same hash,
 // tie order and inclusion test without building a Dictionary for each query.
 Vector3 ColonySim::nearest_follower(const Vector3 &center, float radius) const {
+	barrier();
 	const CrowdResult q = plaag::query_crowd(core, (float)center.x, (float)center.z, radius);
 	return q.count > 0 ? Vector3(q.nearest_x, 0.0f, q.nearest_z) : Vector3(INF, INF, INF);
 }
 
 PackedVector3Array ColonySim::mote_pickups(const PackedVector3Array &points, float radius) const {
+	barrier();
 	PackedVector3Array mouths;
 	mouths.resize(points.size());
 	Vector3 *out = mouths.ptrw();
@@ -1077,6 +1185,7 @@ PackedVector3Array ColonySim::mote_pickups(const PackedVector3Array &points, flo
 }
 
 Dictionary ColonySim::query_crowd(const Vector3 &center, float radius) const {
+	barrier();
 	const CrowdResult q = plaag::query_crowd(core, (float)center.x, (float)center.z, radius);
 	Dictionary d;
 	d["count"] = q.count;
@@ -1087,6 +1196,7 @@ Dictionary ColonySim::query_crowd(const Vector3 &center, float radius) const {
 }
 
 int ColonySim::hit_circles(const PackedVector3Array &centres, float radius, float damage) {
+	barrier();
 	std::vector<std::pair<float, float>> marks;
 	marks.reserve(centres.size());
 	for (int i = 0; i < centres.size(); ++i) {
@@ -1097,24 +1207,29 @@ int ColonySim::hit_circles(const PackedVector3Array &centres, float radius, floa
 }
 
 int ColonySim::hit_circle(const Vector3 &center, float radius, bool pups_only, float damage) {
+	barrier();
 	return plaag::hit_circle(core, (float)center.x, (float)center.z, radius, pups_only, damage);
 }
 
 int ColonySim::hit_arc(const Vector3 &origin, const Vector3 &dir, float radius, float half_angle, float feet_radius, bool pups_only, float damage) {
+	barrier();
 	return plaag::hit_arc(core, (float)origin.x, (float)origin.z, (float)dir.x, (float)dir.y, (float)dir.z,
 			radius, half_angle, feet_radius, pups_only, damage);
 }
 
 int ColonySim::sweep_arc(const Vector3 &origin, const Vector3 &dir, float radius, float half_angle, float feet_radius, float strength, float pup_damage) {
+	barrier();
 	return plaag::sweep_arc(core, (float)origin.x, (float)origin.z, (float)dir.x, (float)dir.y, (float)dir.z,
 			radius, half_angle, feet_radius, strength, pup_damage);
 }
 
 int ColonySim::knockback_circle(const Vector3 &from, float radius, float strength, bool kill_pups, float pup_damage) {
+	barrier();
 	return plaag::knockback_circle(core, (float)from.x, (float)from.z, radius, strength, kill_pups, pup_damage);
 }
 
 PackedVector3Array ColonySim::blast(const Vector3 &at, float core, int most, float ring, float strength, const Vector3 &ahead, float half) {
+	barrier();
 	PackedVector3Array out;
 	for (const auto &p : plaag::blast(this->core, (float)at.x, (float)at.z, core, most, ring, strength, (float)ahead.x, (float)ahead.z, half)) {
 		out.push_back(Vector3(p.first, 0.0f, p.second));
@@ -1123,10 +1238,12 @@ PackedVector3Array ColonySim::blast(const Vector3 &at, float core, int most, flo
 }
 
 bool ColonySim::hit_one_near(const Vector3 &at, float radius, float damage) {
+	barrier();
 	return plaag::hit_one_near(core, (float)at.x, (float)at.z, radius, damage);
 }
 
 PackedVector3Array ColonySim::sample_adult_positions(int max_out) {
+	barrier();
 	PackedVector3Array out;
 	const Rats &r = core.rats;
 	if (r.count == 0 || max_out <= 0) {
@@ -1144,6 +1261,7 @@ PackedVector3Array ColonySim::sample_adult_positions(int max_out) {
 }
 
 Array ColonySim::random_runner() {
+	barrier();
 	Array out;
 	const Rats &r = core.rats;
 	if (r.count == 0) {
@@ -1160,6 +1278,7 @@ Array ColonySim::random_runner() {
 }
 
 Dictionary ColonySim::follow_state() const {
+	barrier();
 	const FollowState &fs = core.follow;
 	Dictionary d;
 	d["pooled"] = fs.pooled;
@@ -1177,6 +1296,9 @@ Dictionary ColonySim::follow_state() const {
 // ---------------------------------------------------------------------- bindings
 
 void ColonySim::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("begin_step", "delta", "snapshot", "measure"), &ColonySim::begin_step, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("last_prepare_us"), &ColonySim::last_prepare_us);
+	ClassDB::bind_method(D_METHOD("finish_step"), &ColonySim::finish_step);
 	ClassDB::bind_method(D_METHOD("configure", "params"), &ColonySim::configure);
 	ClassDB::bind_method(D_METHOD("set_multimeshes", "adults", "pups"), &ColonySim::set_multimeshes);
 	ClassDB::bind_method(D_METHOD("set_breed_multimeshes", "meshes"), &ColonySim::set_breed_multimeshes);

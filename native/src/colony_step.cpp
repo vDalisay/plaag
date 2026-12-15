@@ -115,7 +115,7 @@ static bool king_grows(SimCore &c, int i) {
 	return true;
 }
 
-void step_colony(SimCore &c, float delta) {
+void prepare_colony(SimCore &c, float delta) {
 	c.time += delta;
 	for (int b = 0; b < BATCHES; b++) {
 		c.visible[b] = 0;
@@ -124,6 +124,25 @@ void step_colony(SimCore &c, float delta) {
 	if (r.count == 0) {
 		return;
 	}
+	// Refresh the flow field toward the Lead Rat at ~10 Hz.
+	c.flow_left -= delta;
+	if (c.flow_left <= 0.0f) {
+		c.flow_left = 0.1f;
+		c.nav.update_flow(c.lead.x, c.lead.z);
+	}
+
+	rebuild_spatial_hash(c);
+	// The Follow's trail and plan, then what every rat feels from its neighbours.
+	follow_begin(c, delta);
+	crowd_pass(c, delta);
+	king_push(c, delta);
+}
+
+// The street snapshot is ready now. Neither the plan nor the neighbour pass
+// reads it. Keep the ordered rat loop and all its event writes together.
+void finish_colony(SimCore &c, float delta) {
+	Rats &r = c.rats;
+	if (!r.count) return;
 	const Params &p = c.params;
 	const MoveFrame f = make_move_frame(c);
 	// Each Breed's Adults run at their own pace (Pups keep the plain one).
@@ -150,20 +169,8 @@ void step_colony(SimCore &c, float delta) {
 		c.tg_z[k] = c.surge_in_z[k];
 	}
 
-	// Refresh the flow field toward the Lead Rat at ~10 Hz.
-	c.flow_left -= delta;
-	if (c.flow_left <= 0.0f) {
-		c.flow_left = 0.1f;
-		c.nav.update_flow(lpx, lpz);
-	}
-
 	index_townsfolk(c);
 	find_dart_marks(c, lpx, lpz);
-	rebuild_spatial_hash(c);
-	// The Follow's trail and plan, then what every rat feels from its neighbours.
-	follow_begin(c, delta);
-	crowd_pass(c, delta);
-	king_push(c, delta);
 
 	const float bite_r2 = p.bite_range * p.bite_range;
 	const float bite_cd_base = p.bite_cooldown / c.lead.frenzy_mult;

@@ -17,6 +17,9 @@
 #include "street_copies.h"
 #include "street_walk.h"
 #include "street_pose_buffer.h"
+#include "prey_walker.h"
+#include "street_body.h"
+#include "blight_field.h"
 
 using namespace godot;
 
@@ -36,6 +39,9 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(StreetWalker);
 	GDREGISTER_CLASS(StreetWalk);
 	GDREGISTER_CLASS(StreetPoseBuffer);
+	GDREGISTER_CLASS(PreyWalker);
+	GDREGISTER_CLASS(StreetBody);
+	GDREGISTER_CLASS(BlightField);
 }
 
 void uninitialize_plaag_native(ModuleInitializationLevel p_level) {

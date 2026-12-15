@@ -43,6 +43,7 @@ const FAN := {
 	"follow_cohesion": 3.6, "follow_pool_spacing": 1.02, "follow_separation": 76.0,
 }
 var _formation := "elastic"
+var _split_rims := false
 var _open := 0.0
 
 
@@ -139,13 +140,18 @@ func dress_breed(breed: int) -> void:
 	var baked := ColonyCut.bake(kind)
 	mmi.multimesh.mesh = baked[0]
 	var mat := ColonyCut.ink(baked[1] as Texture2D, kind)
+	var adult := _adult_mmi.material_override as ShaderMaterial
+	if _split_rims:
+		adult = _adult_mmi.multimesh.mesh.surface_get_material(0) as ShaderMaterial
 	var pass_mat := mat
 	while pass_mat != null:
 		_lay_bodies(pass_mat)
-		pass_mat.set_shader_parameter("ground_throws", (_adult_mmi.material_override as ShaderMaterial).get_shader_parameter("ground_throws"))
-		pass_mat.set_shader_parameter("rage", (_adult_mmi.material_override as ShaderMaterial).get_shader_parameter("rage"))
+		pass_mat.set_shader_parameter("ground_throws", adult.get_shader_parameter("ground_throws"))
+		pass_mat.set_shader_parameter("rage", adult.get_shader_parameter("rage"))
 		pass_mat = pass_mat.next_pass as ShaderMaterial
 	mmi.material_override = mat
+	if _split_rims:
+		ColonyCut.split_rim(mmi)
 	dress_ms += (Time.get_ticks_usec() - start) / 1000.0
 
 
@@ -195,6 +201,11 @@ func print_rage(drawing: float) -> void:
 	var adults: Array[MultiMeshInstance3D] = [_adult_mmi]
 	adults.append_array(_breed_mmis)
 	for mmi in adults:
+		if _split_rims:
+			var mesh := mmi.multimesh.mesh
+			for i in mesh.get_surface_count():
+				(mesh.surface_get_material(i) as ShaderMaterial).set_shader_parameter("rage", drawing)
+			continue
 		var mat := mmi.material_override as ShaderMaterial
 		while mat != null:
 			if mat.shader == ColonyCut.BODY or mat.shader == ColonyCut.EDGE:
@@ -208,7 +219,7 @@ func _send_corpses() -> void:
 		super()
 		_sent_meals = true
 	elif _sent_meals:
-		sim.set_corpses(PackedInt64Array(), PackedVector3Array(), PackedInt32Array(), PackedInt32Array())
+		_targets.clear_corpses()
 		_sent_meals = false
 
 func gorge_near(at: Vector3, first: Node3D) -> int:
@@ -264,6 +275,21 @@ func return_follower(pup: bool, at: Vector3, breed: int) -> int:
 
 
 func _spawn_start() -> void:
+	# Deferred by Colony._ready, after Round._tint_swarm has duplicated and
+	# updated the overrides. Late Breed changes use the same conversion.
+	if not _split_rims and DisplayServer.get_name() != "headless":
+		# In scenes without Round, undressed Breeds can still share
+		# the Adult override. Split that material only once.
+		var shared: Dictionary[Material, Mesh] = {}
+		for mmi in swarm_batches():
+			var source := mmi.material_override
+			if shared.has(source):
+				mmi.multimesh.mesh = shared[source]
+				mmi.material_override = null
+			else:
+				ColonyCut.split_rim(mmi)
+				shared[source] = mmi.multimesh.mesh
+		_split_rims = true
 	var before := sim.rat_count()
 	var room := maxi(0, follower_cap - before)
 	start_adults = clampi(start_adults, 0, room)

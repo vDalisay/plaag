@@ -3,7 +3,9 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/callable.hpp>
 #include <unordered_map>
-#include "colony_sim.h"
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
+class ColonySim;
 #include "target_grid.h"
 
 namespace godot {
@@ -13,6 +15,14 @@ class TownTargets : public RefCounted {
 	std::unordered_map<uint64_t, uint64_t> infections;
 	PackedInt64Array handles;
 	PackedVector3Array positions;
+	// Cached group order, not a population count. Pool reuse can replace any
+	// member without changing the count. Sample meal counts and positions live.
+	TypedArray<Node3D> bodies;
+	PackedInt64Array meals;
+	PackedVector3Array places;
+	PackedInt32Array left, maximum;
+	bool send_meals = false;
+	void refresh_bodies(SceneTree *tree);
 
 	// Arms samples in process order, with a reach, a cap and optional indoor
 	// targets. Never let a Colony physics snapshot replace this membership.
@@ -42,7 +52,12 @@ public:
 	int sweep(const Vector3 &pos, double radius, const Vector3 &lead, double limit, Object *arms,
 			int hit_budget, int test_budget, double power, const String &kind, int generation) const;
 	static int nearest_slot(const PackedVector3Array &points, const Vector3 &at);
-	void send(const Ref<ColonySim> &sim, const Array &people, const Callable &find_infection);
+	void sample(const Array &people, const Callable &find_infection);
+	void sample_corpses(SceneTree *tree, Node3D *taken, int turn);
+	void clear_corpses();
+	Node3D *find_corpse(SceneTree *tree, Vector3 pos, double radius);
+	void submit(ColonySim *sim);
+	void apply_bites(Object *colony, const Dictionary &events, const Dictionary &meters);
 	bool matches(const PackedInt64Array &ids, const PackedVector3Array &at) const {
 		return handles == ids && positions == at;
 	}

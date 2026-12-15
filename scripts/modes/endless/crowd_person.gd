@@ -17,6 +17,8 @@ const NON_FLEEING_KINDS := ["elite", "keepers", "peasants", "pitchfork_levy", "f
 ## flown (thrown: how long in the air, and since when on the Crowd's clock), bitten_at
 ## (when their Infection began), inward, fallen, role, prop and kind (their Band's).
 ##
+## Also native are slot, spot, detour, may_fight, blind_left, flee_wait (a separate
+## timer for fleeing roles), held_xf and held_pose (negative when the holder draws).
 ## MARCH in a column, MILL in a market, PANIC away, CHARGE at rats, STRIKE with a
 ## telegraph, SWING at followers, JAB at the Lead Rat by touch, REEL from a Surge,
 ## ALARM seeing a neighbour run, ARM picking something up, SHELTER running for a
@@ -27,24 +29,15 @@ enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, S
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
 var ticket := 0  # order of the current admission, including returns from indoors
-var may_fight := false # assigned on every recruitment, including reuse
 var infection := CrowdInfection.new()
 var band: RefCounted:
 	set(value):
 		band = value
 		kind = value.kind if value else ""
-var slot := Vector2.ZERO
-## Something has hold of them: it moves them, and they are drawn where it says.
-var held_pose := -1             # below zero the holder draws them itself
-var held_xf := Transform3D.IDENTITY
-var spot := Vector3.ZERO
 var aim := Vector3.ZERO         # what they swing at
-var detour := Vector3.ZERO
 var door: House                 # on their way in or out
 var hidden_left := 0.0          # indoors until
-var blind_left := 0.0           # pecked by crows: stumbling, disarmed
 var dropped_prop := ""          # weapon dropped while blinded
-var flee_wait := 0.0            # repath / mill timer for fleeing roles (keeps native wait at 0)
 
 
 func _init() -> void:

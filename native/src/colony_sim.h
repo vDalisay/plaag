@@ -3,7 +3,8 @@
 // The seam is data in, events out. Each frame the Colony (colony.gd) hands
 // the sim plain data (configure() for tuning, set_lead() / set_townsfolk() /
 // set_corpses() / set_houses() / set_danger_zones() / set_surge() for this
-// frame), calls step(), then applies flush_events(): Bites, deaths, births,
+// frame), calls begin_step/finish_step or step(), then applies flush_events():
+// Bites, deaths, births,
 // maturings, meals and house Bites. The sim never touches game nodes except
 // the two rat MultiMeshes it packs.
 //
@@ -27,6 +28,7 @@
 
 #include "sim_core.h"
 #include "nav_field_ops.h"
+#include "town_targets.h"
 
 using namespace godot;
 
@@ -55,6 +57,17 @@ private:
 	std::shared_ptr<const NavGridData> field;
 	void install_grid(std::shared_ptr<const NavGridData> grid, float wall_cell, float flow_cell, bool patch);
 	plaag::SimCore core;
+	// Main thread owns the pending targets and grid. The pool task only
+	// reads/writes plain simulation data and never calls back into Godot.
+	Ref<TownTargets> pending;
+	float step_delta = 0;
+	bool measure_prepare = false;
+	int64_t prepare_us = 0;
+	int64_t task = -1;
+	static void prepare(void *instance);
+	void barrier() const {
+		if (pending.is_valid()) const_cast<ColonySim *>(this)->finish_step();
+	}
 	Batch batches[plaag::BATCHES];
 
 	void set_batch(int b, const Ref<MultiMesh> &mm);
@@ -67,6 +80,10 @@ protected:
 
 public:
 	ColonySim();
+	~ColonySim() override;
+	void begin_step(double delta, const Ref<TownTargets> &snapshot, bool measure);
+	int64_t finish_step();
+	int64_t last_prepare_us() const { barrier(); return prepare_us; }
 
 	// ---- setup and per-frame inputs
 	void configure(const Dictionary &params);
@@ -103,11 +120,11 @@ public:
 	void set_rat_breed(int rat_id, int breed);
 	// Living rats of each Breed (PLAIN first), all or Adults only.
 	PackedInt32Array breed_counts(bool adults_only) const;
-	int darts() const { return core.darts; }
+	int darts() const { barrier(); return core.darts; }
 	// Black Lightning: leaps begun this Round, and one rat's leap from `from` (or
 	// where it stands, if `from` is not finite) to `to` in `time` s, `height` m
 	// high at the top, nose first. It lands where it leapt to.
-	int leaps() const { return core.leaps; }
+	int leaps() const { barrier(); return core.leaps; }
 	void leap(int rat_id, const Vector3 &from, const Vector3 &to, float time, float height);
 	// The ids of the nearest outdoor Adults of `breed` within `reach` of `at` that
 	// are on their feet (not thrown, leaping or knocked), `most` at most, nearest first.
@@ -118,20 +135,21 @@ public:
 	// Sewer Kings: living Brute Adults by the meals they have grown by (0 first),
 	// and the meals that grew one this Round.
 	PackedInt32Array grown_counts() const;
-	int king_meals() const { return core.king_meals; }
+	int king_meals() const { barrier(); return core.king_meals; }
 	// Dev and films: a Brute Adult grown by `meals` at once (its wounds kept).
 	void set_rat_grown(int rat_id, int meals);
 	void relayout();
-	int rat_count() const { return core.rats.count; }
-	int adult_count() const { return core.rats.adult_count; }
-	int pup_count() const { return core.rats.pup_count; }
+	int rat_count() const { barrier(); return core.rats.count; }
+	int adult_count() const { barrier(); return core.rats.adult_count; }
+	int pup_count() const { barrier(); return core.rats.pup_count; }
 	int outdoor_count() const;
 	float feed_progress(int64_t handle) const {
+		barrier();
 		const int i = core.corpse_at(handle);
 		return i >= 0 && core.rats.count > 0 ? core.corpse_feed_progress[i] : 0.0f;
 	}
-	int active_feeders() const { return core.active_feeders; }
-	float max_corpse_eaten() const { return core.max_corpse_eaten; }
+	int active_feeders() const { barrier(); return core.active_feeders; }
+	float max_corpse_eaten() const { barrier(); return core.max_corpse_eaten; }
 	Dictionary weigh_contacts(const Array &fighters, const PackedFloat64Array &reach,
 			const Vector3 &lead, double surge_squared, const PackedFloat32Array &weights,
 			const Dictionary &scattered, const PackedVector3Array &giants, double giant_weight) const;
@@ -139,7 +157,7 @@ public:
 	PackedInt32Array lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit);
 	void lure_goal(int id, const Vector3 &goal);
 	void release_lure(int id);
-	bool has_rat(int rat_id) const { return index_of(rat_id) >= 0; }
+	bool has_rat(int rat_id) const { barrier(); return index_of(rat_id) >= 0; }
 	Vector3 rat_position(int rat_id) const;
 	void set_rat_position(int rat_id, const Vector3 &position);
 	float rat_hp(int rat_id) const;

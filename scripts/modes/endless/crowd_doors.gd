@@ -4,12 +4,6 @@ extends RefCounted
 ## and some have found a weapon in there.
 
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
-const AT_DOORS := 14            # on their way in at once
-const INSIDE := 60              # hidden at once
-const SEEK_REACH := 11.0
-const FLEEING_SEEK_REACH := 14.0
-const SHELTER_SPEED := 3.9
-const FLEEING_SHELTER_SPEED := 4.4
 const IN_TIME := 0.42
 const PEEK_TIME := 0.75
 const OUT_TIME := 0.5
@@ -78,66 +72,20 @@ func _look() -> void:
 			_houses.append(house)
 
 
-## A door near enough, not on the far side of what they run from.
-func seek(p: Person) -> bool:
-	if _heading_in >= AT_DOORS or inside.size() >= INSIDE or p.hostile() or p.infection.value > 55.0:
-		return false
-	var fleeing := p.fleeing_role()
-	if fposmod(p.seed_value * 7.3, 1.0) > (0.72 if fleeing else 0.55):
-		return false
-	var reach := FLEEING_SEEK_REACH if fleeing else SEEK_REACH
-	var best: House = null
-	var best_score := reach
-	var danger: Vector3 = crowd.minds.threat
-	for house in _houses:
-		if not is_instance_valid(house) or house.fallen or house.is_barred():
-			continue
-		var at := house.door_position
-		var far := at.distance_to(p.position)
-		# They must be there well before the rats, and not run through them.
-		var theirs := at.distance_to(danger)
-		if far > reach or theirs < far * 0.9 + 1.5:
-			continue
-		if (at - p.position).dot(danger - p.position) > 0.35 * far * danger.distance_to(p.position):
-			continue
-		if far < best_score:
-			best_score = far
-			best = house
-	if best == null:
-		return false
-	_heading_in += 1
-	p.state = Person.SHELTER
-	p.door = best
-	p.wait = 4.5
-	return true
-
-
+## A person sent to shelter outside the normal Crowd turn takes the same approach.
 func approach(p: Person, slow: float) -> void:
-	if not is_instance_valid(p.door) or p.door.fallen or p.wait <= 0.0:
-		_give_up(p)
-		return
-	var at := p.door.door_position
-	var far := Vector2(at.x - p.position.x, at.z - p.position.z).length()
-	if p.door.is_barred():
-		# Too late: they beat on it and run on.
-		if far < 1.4:
-			p.door.rattle_door()
-			p.velocity = Vector3.ZERO
-			p.wait = 0.0
-			return
-		_give_up(p)
-		return
-	if far < 1.1:
-		p.state = Person.STEP
-		p.inward = true
-		p.velocity = Vector3.ZERO
-		p.spot = p.position
-		p.wait = IN_TIME
-		p.door.open_door(IN_TIME + 0.15)
-		_crossing.append(p)
-		return
-	var pace := FLEEING_SHELTER_SPEED if p.fleeing_role() else SHELTER_SPEED
-	p.velocity = crowd.minds.steer(p, at, pace * slow) if far > 1.0 else (at - p.position).normalized() * 3.0
+	crowd.minds.walk.shelter(p, self, slow)
+
+
+# StreetWalk checks the live doors in the sampled order and steers to the winner.
+func enter(p: Person) -> void:
+	p.state = Person.STEP
+	p.inward = true
+	p.velocity = Vector3.ZERO
+	p.spot = p.position
+	p.wait = IN_TIME
+	p.door.open_door(IN_TIME + 0.15)
+	_crossing.append(p)
 
 
 func _give_up(p: Person) -> void:
