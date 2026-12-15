@@ -54,7 +54,7 @@ At most two headless engine processes run concurrently through the runner; rende
 
 ## Playground
 
-Run `playground.bat executioner` for a windowed fight with normal controls. Extra arguments go to the Round. The playground requires the debug editor executable and is unavailable in exports. It uses a separate save slot and the Town's open square ground. The Area clock stays at zero. There are no street encounters, pickups or Perk hands.
+Run `playground.bat executioner` for a windowed fight with normal controls. Extra arguments go to the Round. The playground requires the debug editor executable and is unavailable in exports. It uses a separate save slot and the Town's open square ground, or the Harbour's quays with `--area=harbour`. The Area clock stays at zero. There are no street encounters, pickups or Perk hands.
 
 | Flag | Effect |
 |---|---|
@@ -66,10 +66,14 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--endless-probe` | Hold position. Without a frame recording the probe runs for at least 45 seconds, allowing 10 seconds per listed move. Override the duration with `--limit=<seconds>`. |
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
 | `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
+| `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. Any other Area keeps the square. |
+| `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first hunter, so a film keeps both in the picture; with a number, the view is at least that many metres high (13 with no rats, 23.5 with a hundred). |
 
 | Hunter | Moves | Master only |
 |---|---|---|
-| All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `exhausted`, `death`, `barrage` (except Fumigator) | |
+| All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `ward=<seconds>` (a Ward broken after that long, as `exhausted` breaks one at once), `exhausted`, `death`, `barrage` (except Fumigator) | |
+| Quarantine Master | `pen` (a pen marked where his turn would put it), `boat` (the nearest moored deck set alight, rats aboard or not; needs `--area=harbour`) | |
+| Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | |
 | Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |

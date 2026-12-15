@@ -105,6 +105,24 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.35, true)
 
 
+## The drawings tell the net biting (net_caster_meshes.gd `net_snap`) from his
+## Barrage, which barrage.gd also poses as `cast_throw`.
+func pose_action() -> String:
+	return "net_snap" if action == "cast_throw" else super()
+
+
+## Dev (playground.gd): `net` casts where his turn would. It hauls only what
+## it catches, so give the playground rats (--rats=) to see the haul.
+func playground_move(move_name: String) -> bool:
+	if move_name != "net":
+		return super(move_name)
+	if not playground_in_range(16.5):
+		return false
+	var at := defence.target(lead_rat().global_position)
+	begin_cast_net(at if defence.knot.is_finite() else _pick_net_patch(at), false)
+	return true
+
+
 func _light_mgr() -> Light:
 	var parent_node := get_parent()
 	if parent_node != null:

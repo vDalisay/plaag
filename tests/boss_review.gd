@@ -244,6 +244,7 @@ func run(flow: Node) -> void:
 	b.begin_cast_net(home)
 	b._land_pending_casts()
 	observe("net", lead.stun_left == 0.8)
+	f.check(harbour_blows(), "Harbour blows on their drawings")
 	g.rites.movement.choose("burrow")
 	Input.action_press("move_right")
 	Input.action_press("surge")
@@ -394,6 +395,39 @@ func elite_tells() -> void:
 		g.crowd.leave(t.person)
 		g.rites._unwear(t)
 	reset()
+
+## The Harbour's blows land on the drawings that strike (docs/work/gods/anim/harbour.md):
+## the drawing on the page as each mark ends, or as what he throws leaves his hand.
+func harbour_blows() -> bool:
+	var seen := [
+		struck_at("quarantine_master", "mark_pen", 1.35, 1.35),
+		struck_at("quarantine_master", "mark_pen", 1.6, 1.6),
+		struck_at("quarantine_master", "mark_boat", 1.35, 0.35 * 1.35),
+		struck_at("net_caster", "cast_mark", 1.15, 0.35 * 1.15),
+		struck_at("net_caster", "cast_mark", 1.15, 1.15),
+		struck_at("net_caster", "cast_throw", 1.85, 1.3),
+		struck_at("net_caster", "cast_throw", 1.85, 1.85),
+	]
+	print("HARBOUR blows ", seen)
+	return seen == ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam"]
+
+
+## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
+## for BLOWS and the hunt's phase, at 60 frames a second.
+func struck_at(kind: String, action: String, length: float, at: float) -> String:
+	var meshes: Variant = load("res://scripts/modes/endless/bosses/%s_meshes.gd" % kind)
+	var key := ""
+	var last := -1
+	var k := 0
+	while k / 60.0 < at - 0.00001:
+		var e := k / 60.0
+		var tick := floori(e * 12.0 + 0.00001)
+		if tick != last:
+			last = tick
+			key = meshes.drawing(action, e / length, (tick + 0.5) / 12.0, e, 0.0)[0]
+		k += 1
+	return key
+
 
 func gnaw(t: RefCounted, kind: String) -> void:
 	g.finds.clear()

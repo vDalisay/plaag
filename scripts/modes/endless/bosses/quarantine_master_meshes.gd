@@ -27,8 +27,12 @@ const FLAT_PALE := true
 ## his hat, never across his face when he turns.
 const STAFF := 6.5
 ## Strokes that go where their mark is; none is cut again for each quarter.
-const AIMED := {"hurl": false, "after": false}
-const SHOWN := ["walk0", "proclaim1", "raise0", "thump", "hurl", "stoop0", "ward1", "spent0"]
+const AIMED := {"hurl": false, "after": false, "follow": false}
+const SHOWN := ["walk0", "proclaim1", "raise4", "thump", "hurl", "stoop0", "ward1", "spent0"]
+## Timed from their own start (figure.gd), so the staff is on the stone and the brand
+## leaves his hand on the drawings their marks close in. "gavel", "cordon" and their
+## rests are the new attacks' (harbour.md), drawn on the pen's until they are cut.
+const BLOWS := ["mark_pen", "mark_boat", "recover", "boat_rest", "gavel", "cordon", "gavel_rest", "cordon_rest"]
 
 ## bend: waist, belly, chest, neck, degrees forward (back is less than nothing); sway:
 ## to his left; twist: the shoulders turned to his left. rf, lf: his ankles' places on
@@ -53,15 +57,32 @@ const POSES := {
 	"gather": {"bend": [6, 10, 12, 10], "sink": 0.12, "rf": Vector3(-0.46, 0.0, 0.25), "lf": Vector3(0.46, 0.0, -0.20), "right": Vector3(-0.75, 2.55, 0.85), "foot": Vector3(-0.85, 0.55, 0.95), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.45, "wave": 0.2, "chin": 0},
 	"raise0": {"bend": [-12, -16, -10, -8], "rf": Vector3(-0.48, 0.0, 0.20), "lf": Vector3(0.48, 0.0, -0.15), "right": Vector3(-0.58, 3.70, 0.55), "foot": Vector3(-0.66, 1.50, 0.72), "both": true, "fly": Vector3(-1.0, 0.2, -0.2), "wave": 0.0, "jaw": 0.6, "chin": -22, "keys": 0.2},
 	"raise1": {"bend": [-13, -17, -11, -8], "bob": 0.06, "rf": Vector3(-0.48, 0.0, 0.20), "lf": Vector3(0.48, 0.0, -0.15), "right": Vector3(-0.58, 3.78, 0.55), "foot": Vector3(-0.66, 1.58, 0.72), "both": true, "fly": Vector3(-1.0, 0.25, -0.1), "wave": 0.5, "jaw": 1.0, "chin": -24, "keys": -0.2},
-	"thump": {"bend": [18, 24, 20, 14], "sink": 0.18, "rf": Vector3(-0.50, 0.0, 0.75), "lf": Vector3(0.50, 0.0, -0.45), "right": Vector3(-0.50, 2.35, 1.25), "foot": Vector3(-0.42, 0.0, 1.85), "both": true, "fly": Vector3(-0.7, 0.3, 0.7), "wave": 0.3, "jaw": 0.5, "keys": 0.6, "swing": Vector3(0.0, 0.0, 0.25), "chin": -6},
-	# A boat: a brand from his belt, lit, held back, and thrown.
-	"brand": {"bend": [-2, -4, 0, 6], "twist": 10, "rf": Vector3(-0.42, 0.0, 0.40), "lf": Vector3(0.42, 0.0, -0.25), "right": Vector3(-1.44, 2.80, -0.20), "foot": Vector3(-1.61, 0.00, -0.05), "left": Vector3(1.05, 2.45, 0.85), "brand": Vector3(0.25, 1.0, 0.35), "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.2, "chin": -4, "look": 20},
-	"aloft": {"bend": [-10, -14, -6, 0], "twist": 30, "rf": Vector3(-0.46, 0.0, 0.55), "lf": Vector3(0.46, 0.0, -0.45), "right": Vector3(-1.44, 2.85, -0.10), "foot": Vector3(-1.61, 0.00, 0.15), "left": Vector3(1.55, 4.05, -0.85), "brand": Vector3(-0.1, 0.75, 0.9), "fly": Vector3(-1.0, 0.1, -0.3), "wave": 0.6, "jaw": 0.4, "chin": -14},
-	"hurl": {"bend": [16, 22, 16, 10], "twist": -28, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.70, -0.35), "foot": Vector3(-1.64, 0.00, -0.30), "left": Vector3(0.50, 3.00, 2.05), "open": 0.25, "fly": Vector3(-0.9, 0.1, 0.4), "wave": 0.1, "jaw": 0.8, "keys": 0.5, "swing": Vector3(0.08, 0.0, 0.22), "chin": -8},
-	"after": {"bend": [22, 28, 20, 14], "twist": -40, "sink": 0.1, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.60, -0.40), "foot": Vector3(-1.64, 0.00, -0.35), "left": Vector3(-0.35, 1.95, 1.75), "open": 0.35, "fly": Vector3(-0.9, 0.0, 0.5), "wave": 0.4, "jaw": 0.3, "keys": 0.7, "swing": Vector3(0.0, 0.0, 0.25), "chin": -4},
-	# Winded: both hands on the staff, the belly hanging, the hat gone over one ear.
-	"stoop0": {"bend": [24, 30, 24, 16], "sink": 0.22, "rf": Vector3(-0.50, 0.0, 0.35), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-0.55, 2.45, 1.15), "foot": Vector3(-0.68, 0.0, 1.50), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.85, "wave": 0.2, "jaw": 0.7, "chin": -2, "tilt": 16, "keys": 0.1},
-	"stoop1": {"bend": [27, 33, 27, 20], "sink": 0.26, "rf": Vector3(-0.50, 0.0, 0.35), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-0.55, 2.40, 1.15), "foot": Vector3(-0.68, 0.0, 1.50), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.9, "wave": 0.4, "jaw": 0.25, "chin": 4, "tilt": 16, "keys": 0.0},
+	# Higher at every step of the hold, the staff drawn out and the flag spread wider.
+	"raise2": {"bend": [-16, -21, -14, -10], "bob": 0.02, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.18), "right": Vector3(-0.56, 4.05, 0.45), "foot": Vector3(-0.62, 1.85, 0.60), "both": true, "long": 1.08, "big": 1.2, "fly": Vector3(-1.0, 0.3, -0.15), "wave": 0.25, "jaw": 1.0, "chin": -26, "keys": 0.25},
+	"raise3": {"bend": [-17, -22, -15, -10], "bob": 0.06, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.18), "right": Vector3(-0.56, 4.08, 0.42), "foot": Vector3(-0.62, 1.88, 0.58), "both": true, "long": 1.08, "big": 1.2, "fly": Vector3(-1.0, 0.36, -0.05), "wave": 0.7, "jaw": 0.6, "chin": -24, "keys": -0.2},
+	"raise4": {"bend": [-20, -25, -17, -12], "rf": Vector3(-0.52, 0.0, 0.25), "lf": Vector3(0.52, 0.0, -0.20), "right": Vector3(-0.52, 4.35, 0.32), "foot": Vector3(-0.56, 2.15, 0.45), "both": true, "long": 1.16, "big": 1.4, "fly": Vector3(-1.0, 0.35, -0.05), "wave": 0.75, "jaw": 1.0, "chin": -30, "keys": -0.25},
+	"raise5": {"bend": [-21, -26, -18, -12], "bob": 0.05, "rf": Vector3(-0.52, 0.0, 0.25), "lf": Vector3(0.52, 0.0, -0.20), "right": Vector3(-0.52, 4.40, 0.28), "foot": Vector3(-0.56, 2.20, 0.42), "both": true, "long": 1.16, "big": 1.4, "fly": Vector3(-1.0, 0.25, -0.2), "wave": 0.2, "jaw": 0.7, "chin": -28, "keys": 0.3},
+	# Coming down: the hips first, the staff's foot halfway to the stone, the flag left behind.
+	"slam": {"bend": [8, 12, 10, 6], "sink": 0.06, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.50, 0.0, -0.35), "right": Vector3(-0.50, 3.05, 1.35), "foot": Vector3(-0.45, 1.05, 2.05), "both": true, "long": 1.22, "big": 1.35, "fly": Vector3(-0.6, 0.65, -0.75), "wave": 0.9, "jaw": 1.0, "chin": -14, "keys": 0.4, "swing": Vector3(0.0, 0.0, 0.1)},
+	# The blow: the foot on the stone before him, the staff as long as the pen is wide.
+	"thump": {"bend": [20, 26, 22, 16], "sink": 0.22, "rf": Vector3(-0.50, 0.0, 0.75), "lf": Vector3(0.50, 0.0, -0.45), "right": Vector3(-0.48, 2.05, 1.60), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "long": 1.25, "big": 1.35, "fly": Vector3(-0.7, 0.3, 0.7), "wave": 0.3, "jaw": 0.9, "keys": 0.6, "swing": Vector3(0.0, 0.0, 0.25), "chin": -6},
+	# Past it: down over the staff, the hat pitched forward; then the first rise back.
+	"drive": {"bend": [30, 36, 30, 24], "sink": 0.34, "rf": Vector3(-0.50, 0.0, 0.75), "lf": Vector3(0.50, 0.0, -0.45), "right": Vector3(-0.47, 1.70, 1.85), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "long": 1.25, "big": 1.3, "fly": Vector3(-0.45, -0.1, 1.0), "wave": 0.55, "jaw": 0.6, "keys": 0.95, "swing": Vector3(0.0, 0.0, 0.42), "chin": 4, "hat": Vector3(0.0, -0.04, 0.22), "tilt": 6},
+	"jar": {"bend": [16, 21, 17, 12], "sink": 0.16, "rf": Vector3(-0.50, 0.0, 0.75), "lf": Vector3(0.50, 0.0, -0.45), "right": Vector3(-0.48, 2.20, 1.50), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "long": 1.15, "big": 1.15, "fly": Vector3(-0.85, 0.1, 0.45), "wave": 0.8, "jaw": 0.4, "keys": 0.3, "swing": Vector3(0.0, 0.0, 0.18), "chin": -4, "hat": Vector3(0.0, 0.0, 0.10)},
+	# A boat: a brand from his belt, lit and catching, swung back further, and thrown.
+	"brand": {"bend": [-2, -4, 0, 6], "twist": 10, "rf": Vector3(-0.42, 0.0, 0.40), "lf": Vector3(0.42, 0.0, -0.25), "right": Vector3(-1.44, 2.80, -0.20), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.05, 2.45, 0.85), "brand": Vector3(0.25, 1.0, 0.35), "fly": Vector3(-1.0, 0.05, -0.35), "wave": 0.2, "chin": -4, "look": 20},
+	"brand1": {"bend": [-4, -6, -2, 4], "twist": 14, "rf": Vector3(-0.42, 0.0, 0.40), "lf": Vector3(0.42, 0.0, -0.25), "right": Vector3(-1.44, 2.82, -0.18), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.00, 2.62, 0.92), "brand": Vector3(0.2, 1.0, 0.25), "blaze": 1.35, "fly": Vector3(-1.0, 0.08, -0.32), "wave": 0.45, "jaw": 0.3, "chin": -8, "look": 14},
+	"aloft": {"bend": [-10, -14, -6, 0], "twist": 30, "rf": Vector3(-0.46, 0.0, 0.55), "lf": Vector3(0.46, 0.0, -0.45), "right": Vector3(-1.44, 2.85, -0.10), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.55, 4.05, -0.85), "brand": Vector3(-0.1, 0.75, 0.9), "blaze": 1.5, "fly": Vector3(-1.0, 0.1, -0.3), "wave": 0.6, "jaw": 0.4, "chin": -14},
+	"aloft1": {"bend": [-14, -18, -10, -2], "twist": 40, "rf": Vector3(-0.48, 0.0, 0.62), "lf": Vector3(0.48, 0.0, -0.52), "right": Vector3(-1.44, 2.85, -0.10), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.80, 4.20, -1.30), "brand": Vector3(-0.2, 0.6, 1.0), "blaze": 1.9, "fly": Vector3(-1.0, 0.15, -0.3), "wave": 0.85, "jaw": 0.8, "chin": -18},
+	"hurl": {"bend": [16, 22, 16, 10], "twist": -28, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.70, -0.35), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(0.50, 3.00, 2.05), "open": 0.25, "fly": Vector3(-0.9, 0.1, 0.4), "wave": 0.1, "jaw": 0.8, "keys": 0.5, "swing": Vector3(0.08, 0.0, 0.22), "chin": -8},
+	"after": {"bend": [22, 28, 20, 14], "twist": -40, "sink": 0.1, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.60, -0.40), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(-0.35, 1.95, 1.75), "open": 0.35, "fly": Vector3(-0.9, 0.0, 0.5), "wave": 0.4, "jaw": 0.3, "keys": 0.7, "swing": Vector3(0.0, 0.0, 0.25), "chin": -4},
+	# Back up off the throw, the arm still out after it; then he points the fire home and calls it.
+	"follow": {"bend": [8, 12, 8, 4], "twist": -22, "sink": 0.05, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.75, -0.25), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(0.75, 2.90, 1.85), "open": 0.1, "fly": Vector3(-0.95, 0.05, 0.3), "wave": 0.6, "jaw": 0.2, "keys": 0.35, "swing": Vector3(0.05, 0.0, 0.15), "chin": -10},
+	"watch0": {"bend": [-8, -12, -6, 0], "twist": -14, "rf": Vector3(-0.46, 0.0, -0.30), "lf": Vector3(0.46, 0.0, 0.62), "right": Vector3(-1.46, 2.90, -0.15), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(0.95, 3.55, 1.85), "open": 0.0, "fly": Vector3(-1.0, 0.1, 0.0), "wave": 0.1, "jaw": 0.9, "chin": -22, "keys": 0.1},
+	"watch1": {"bend": [-9, -13, -7, 0], "twist": -14, "bob": 0.03, "rf": Vector3(-0.46, 0.0, -0.30), "lf": Vector3(0.46, 0.0, 0.62), "right": Vector3(-1.46, 2.92, -0.15), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.00, 3.62, 1.80), "open": 0.0, "fly": Vector3(-1.0, 0.12, 0.05), "wave": 0.55, "jaw": 0.3, "chin": -24, "keys": -0.1},
+	# Winded: both hands on the staff where it struck, the belly hanging, the hat over one ear.
+	"stoop0": {"bend": [24, 30, 24, 16], "sink": 0.22, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.50, 0.0, -0.25), "right": Vector3(-0.50, 2.40, 1.30), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.85, "wave": 0.2, "jaw": 0.7, "chin": -2, "tilt": 16, "keys": 0.1},
+	"stoop1": {"bend": [27, 33, 27, 20], "sink": 0.26, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.50, 0.0, -0.25), "right": Vector3(-0.50, 2.35, 1.32), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.9, "wave": 0.4, "jaw": 0.25, "chin": 4, "tilt": 16, "keys": 0.0},
 	# Warded: planted, the chest out, the flag standing out from the staff.
 	"ward0": {"bend": [-12, -17, -7, 2], "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.46, 2.95, -0.20), "foot": Vector3(-1.61, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.1, -0.30), "wave": 0.0, "chin": -22},
 	"ward1": {"bend": [-13, -18, -8, 1], "bob": 0.03, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.10), "right": Vector3(-1.46, 2.97, -0.20), "foot": Vector3(-1.61, 0.00, -0.13), "akimbo": true, "fly": Vector3(-1.0, 0.15, -0.20), "wave": 0.5, "chin": -24},
@@ -71,6 +92,8 @@ const POSES := {
 	"flinch": {"bend": [-16, -24, -22, -12], "twist": 16, "rf": Vector3(-0.45, 0.0, 0.40), "lf": Vector3(0.50, 0.0, -0.30), "right": Vector3(-1.40, 3.10, 0.20), "foot": Vector3(-1.95, 0.0, 0.45), "left": Vector3(1.90, 3.70, 0.60), "open": 0.1, "jaw": 0.8, "chin": -20, "hat": Vector3(0.10, 0.32, -0.15), "tilt": -18, "fly": Vector3(-1.0, 0.3, 0.1), "wave": 0.6, "keys": 0.7},
 	# He goes over backwards like a felled tree, and his flag comes down on him.
 	"fall0": {"bend": [-28, -34, -30, -24], "sink": 0.25, "rf": Vector3(-0.45, 0.30, 0.95), "lf": Vector3(0.50, 0.0, 0.50), "right": Vector3(-1.70, 3.00, -0.60), "foot": Vector3(-2.30, 0.40, 0.90), "left": Vector3(1.90, 3.50, -0.30), "open": 0.0, "jaw": 1.0, "chin": -30, "hat": Vector3(0.0, 0.55, -0.60), "tilt": -40, "fly": Vector3(-1.0, 0.2, 0.2), "limp": 0.3, "wave": 0.3, "keys": 0.9},
+	# Halfway over, a foot off the stone, the staff going the other way.
+	"topple": {"bend": [-62, -68, -60, -46], "sink": 1.05, "rf": Vector3(-0.45, 0.75, 1.35), "lf": Vector3(0.50, 0.35, 1.05), "right": Vector3(-2.0, 1.90, -1.20), "foot": Vector3(-3.10, 1.20, 0.90), "left": Vector3(2.20, 2.00, -1.00), "open": 0.0, "jaw": 1.0, "chin": -40, "hat": Vector3(0.0, 0.95, -1.05), "tilt": -55, "fly": Vector3(-1.0, 0.3, 0.4), "limp": 0.5, "wave": 0.5, "keys": 1.1},
 	"fall1": {"down": 0.0, "jaw": 0.8},
 	"fall2": {"down": 0.6, "jaw": 0.3},
 	"fall3": {"down": 1.0, "jaw": 0.0, "drape": true},
@@ -88,24 +111,107 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.80:
 				return ["proclaim0" if beat % 6 < 3 else "proclaim1", 0.0, 0.4]
 			return ["walk1", 0.0, 0.4]
-		"mark_pen":
-			if t < 0.20:
-				return ["gather", 0.0, 0.6]
-			if t < 0.72:
-				return ["raise0" if beat % 4 < 2 else "raise1", 0.0, 0.6]
-			return ["thump", 0.0, 1.0]
+		"mark_pen", "gavel", "cordon":
+			# The chain closes (the Barrage's posts land) as the mark ends: the staff is
+			# on the stone for the last drawing and the first of the recovery.
+			# "gavel" and "cordon" are the new attacks', drawn on these until step 4.
+			return _staff_blow(t, since)
+		"recover", "gavel_rest", "cordon_rest":
+			# Past the blow, two returns, then winded on the staff, open.
+			var n := floori(since * 12.0)
+			if n < 1:
+				return ["thump", 0.0, 0.5, 0.0, 0.0, Vector3(1.05, 0.93, 1.05)]
+			if n < 3:
+				return ["drive", 0.0, 0.5]
+			if n < 4:
+				return ["jar", 0.0, 0.5]
+			return ["stoop%d" % posmod((n - 4) / 5, 2), 0.0, 0.5]
 		"mark_boat":
-			# The brand leaves his hand at 0.35 (quarantine_master.gd flies it from there).
-			return ["brand" if t < 0.14 else "aloft" if t < 0.35 else "hurl" if t < 0.56 else "after", 0.0, 1.0]
-		"recover":
-			return ["stoop%d" % posmod(beat / 5, 2), 0.0, 0.5]
+			return _brand_throw(t, since)
+		"boat_rest":
+			# The boat goes up as the mark ends: his arm thrown up after it, then he
+			# stands crowing at his fire, open, and turns back to his strut.
+			var n := floori(since * 12.0)
+			var left := _left(t, since)
+			if n < 1:
+				return ["watch1", 0.0, 0.6, 0.0, 0.0, Vector3(0.97, 1.05, 0.97)]
+			if left < 0.22:
+				return ["halt", 0.0, 0.6]
+			return ["watch%d" % posmod((n - 1) / 4, 2), 0.0, 0.6]
 		"ward":
+			# His Ward's pens are marked as it begins and close 1.05 s on (quarantine_master.gd
+			# PEN_WARD_MARK_TIME): the same blow, then he stands over them.
+			if since < 1.45:
+				return _staff_blow(1.0, since, 1.05)
 			return ["ward%d" % posmod(beat / 4, 2), 0.0, 0.4]
 		"exhausted":
+			# Down on the stone with a bump, then the boil.
+			if since < 1.0 / 12.0:
+				return ["spent1", 0.0, 0.35, 0.0, 0.0, Vector3(1.07, 0.88, 1.07)]
 			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
 		"death":
-			return ["fall0" if t < 0.20 else "fall1" if t < 0.40 else "fall2" if t < 0.62 else "fall3", 0.0, 0.4]
+			if t < 0.18:
+				return ["fall0", 0.0, 0.4]
+			if t < 0.30:
+				return ["topple", 0.0, 0.4]
+			if t < 0.40:
+				# Flat on his back with a thud.
+				return ["fall1", 0.0, 0.4, 0.0, 0.0, Vector3(1.06, 0.82, 1.06) if t < 0.36 else Vector3.ONE]
+			return ["fall2" if t < 0.62 else "fall3", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
+
+
+## What is left of a blow (BLOWS: `t` is the exact phase where the drawing starts, and
+## `since` the drawing's middle, from the blow's start), read back from the two.
+static func _left(t: float, since: float) -> float:
+	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
+
+
+## The staff: gathered, lifted in three steps that grow (staff, knob and flag), each
+## boiling, brought down, and on the stone for the drawing the blow lands in. `at`, if
+## given, is when it lands (the Ward's pens); otherwise at the action's end.
+static func _staff_blow(t: float, since: float, at := -1.0) -> Array:
+	var n := floori(since * 12.0)
+	var left := (at - since) if at > 0.0 else _left(t, since)
+	# `left` is from the drawing's middle: the drawing the blow lands in has it within
+	# half a drawing (1/24 s) either way.
+	if left < -0.21:
+		return ["jar", 0.0, 0.6]
+	if left < -0.045:
+		return ["drive", 0.0, 0.6]
+	if left < 0.125:
+		return ["thump", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05) if left < 0.042 else Vector3.ONE]
+	if left < 0.21:
+		return ["slam", 0.0, 0.8]
+	if since < 0.25:
+		return ["gather", 0.0, 0.6]
+	var boil := n % 4 < 2
+	if left > 0.75:
+		return ["raise0" if boil else "raise1", 0.0, 0.6]
+	if left > 0.45:
+		return ["raise2" if boil else "raise3", 0.0, 0.6]
+	return ["raise4" if boil else "raise5", 0.0, 0.6]
+
+
+## The brand: lit and catching, swung back as its fire grows, thrown on the drawing it
+## leaves his hand (quarantine_master.gd flies it from 0.35 of the mark), past, back, and
+## he points his fire on its way.
+static func _brand_throw(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	var left := _left(t, since)
+	var throw := 0.35 * (since + left)
+	var at := floori(throw * 12.0)
+	if n < at - 3:
+		return ["brand" if n < at - 4 else "brand1", 0.0, 1.0]
+	if n < at - 1:
+		return ["aloft" if n < at - 2 else "aloft1", 0.0, 1.0]
+	if n < at + 1:
+		return ["hurl", 0.0, 1.0]
+	if n < at + 3:
+		return ["after", 0.0, 1.0]
+	if n < at + 4:
+		return ["follow", 0.0, 1.0]
+	return ["watch%d" % posmod((n - at - 4) / 3, 2), 0.0, 1.0]
 
 
 static func cut(name: String, _quarter := 0) -> Knife:
@@ -414,7 +520,9 @@ static func _hat(k: Knife, at: Vector3, up: Vector3, face: Vector3) -> void:
 static func _staff(k: Knife, p: Dictionary) -> Array:
 	var foot: Vector3 = p["foot"]
 	var d: Vector3 = ((p["lie"] as Vector3) if "lie" in p else (p["right"] as Vector3) - foot).normalized()
-	var top := foot + d * STAFF
+	# Drawn out as the threat grows (the pen's hold), as big as its reach at the blow.
+	var long := float(p.get("long", 1.0))
+	var top := foot + d * STAFF * long
 	var side := d.cross(Vector3.BACK).normalized()
 	if side.length_squared() < 0.5:
 		side = Vector3.RIGHT
@@ -425,16 +533,17 @@ static func _staff(k: Knife, p: Dictionary) -> Array:
 	k.dark.tube([foot, foot.lerp(top, 0.5) + side * 0.02, top], [0.105, 0.115, 0.10], INK, 6)
 	k.dark.tube([foot - d * 0.02, foot + d * 0.34], [0.115, 0.125], GREY, 6)
 	# The knob, pale as the chain: what he is from the top of the street.
-	k.pale.tube([top - d * 0.04, top + d * 0.08, top + d * 0.24, top + d * 0.40, top + d * 0.46], [0.10, 0.20, 0.23, 0.15, 0.04], BONE, 8)
-	k.sliver(top + d * 0.22 + face * 0.24 - side * 0.05, top + d * 0.10 + face * 0.19 + side * 0.10, 0.03, face, INK, Vector3.ZERO, k.pale)
+	var knob := sqrt(long)
+	k.pale.tube([top - d * 0.04, top + d * 0.08 * knob, top + d * 0.24 * knob, top + d * 0.40 * knob, top + d * 0.46 * knob], [0.10, 0.20 * knob, 0.23 * knob, 0.15 * knob, 0.04], BONE, 8)
+	k.sliver(top + d * 0.22 * knob + face * 0.24 * knob - side * 0.05, top + d * 0.10 * knob + face * 0.19 * knob + side * 0.10, 0.03, face, INK, Vector3.ZERO, k.pale)
 	if not p.get("bare", false):
-		_flag(k, top - d * 0.06, d, p.get("fly", Vector3(-1.0, 0.0, -0.3)), float(p.get("wave", 0.0)), float(p.get("limp", 0.0)))
+		_flag(k, top - d * 0.06, d, p.get("fly", Vector3(-1.0, 0.0, -0.3)), float(p.get("wave", 0.0)), float(p.get("limp", 0.0)), float(p.get("big", 1.0)))
 	return [foot, top, d]
 
 
 ## The flag: a sick yellow, the only colour on him, flying from the staff's head; a
 ## few folds cut into it in ink, its fly torn.
-static func _flag(k: Knife, top: Vector3, d: Vector3, fly: Vector3, wave: float, limp: float) -> void:
+static func _flag(k: Knife, top: Vector3, d: Vector3, fly: Vector3, wave: float, limp: float, big := 1.0) -> void:
 	var out := (fly - d * fly.dot(d)).normalized()
 	var face := out.cross(d).normalized()
 	if face.z + face.y * 0.4 < 0.0:
@@ -442,8 +551,8 @@ static func _flag(k: Knife, top: Vector3, d: Vector3, fly: Vector3, wave: float,
 	# Limp, it falls toward the staff.
 	var bend := limp * 1.25
 	var way := out * cos(bend) - d * sin(bend)
-	var hoist := 0.66
-	var reach := 1.0
+	var hoist := 0.66 * big
+	var reach := 1.0 * big
 	var cols := 6
 	var rows := 2
 	var front := []
@@ -513,7 +622,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, staff: Array) -> void:
 		k.sliver(to - way * 0.46 + up * 0.40, to - way * 0.10 + up * 0.38, 0.08, up)
 		k.hand(k.dark, to + way * 0.04, way, up, 0.82, curl, INK, 0.3, side)
 		if s == 1 and p.has("brand"):
-			_brand(k, to + way * 0.30, (p.brand as Vector3).normalized())
+			_brand(k, to + way * 0.30, (p.brand as Vector3).normalized(), float(p.get("blaze", 1.0)))
 		if s == 1 and p.get("scroll", false):
 			_scroll(k, to + way * 0.30 + up * 0.10, way)
 
@@ -534,11 +643,12 @@ static func _scroll(k: Knife, at: Vector3, way: Vector3) -> void:
 		k.sliver(y + across * float(c[1]), y + across * float(c[2]), c[3], face, INK, Vector3.ZERO, k.pale)
 
 
-## A firebrand: a stick bound in pitch, and the fire on it red with a bone heart.
-static func _brand(k: Knife, at: Vector3, d: Vector3) -> void:
+## A firebrand: a stick bound in pitch, and the fire on it red with a bone heart; the
+## fire bigger (`blaze`) as he swings it back to throw.
+static func _brand(k: Knife, at: Vector3, d: Vector3, blaze := 1.0) -> void:
 	k.dark.tube([at - d * 0.40, at + d * 0.40], [0.06, 0.07], INK, 6)
 	k.dark.tube([at + d * 0.34, at + d * 0.48, at + d * 0.62], [0.10, 0.12, 0.08], INK, 7)
-	_flame(k, at + d * 0.58, d, 1.0)
+	_flame(k, at + d * 0.58, d, blaze)
 
 
 ## Fire: tongues of red in an ink line, a bone heart, never white.

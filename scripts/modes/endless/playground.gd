@@ -17,13 +17,25 @@ var _limit := INF
 var _first: Node3D
 ## The Elites it brings, if any (elites/playground_elites.gd).
 var _elites: RefCounted
+## --playground-frame[=<metres>]: the view holds the first hunter and the Lead Rat
+## together, at least so many metres high.
+var _frame := false
+var _frame_view := 0.0
+## A forced `ward=<seconds>` is broken after so long, as `exhausted` breaks one at once.
+var _ward_left := INF
 
 const MOVES := {
 	"executioner": ["arc", "block", "dash"],
 	"catcher": ["whistle", "bait", "sweep", "rage"],
 	"doctor": ["flask", "vapour", "bleed"],
 	"piper": ["note", "curtsy"],
+	# The Harbour's two. `boat` needs a boat: the Harbour's ground (--area=harbour).
+	"quarantine_master": ["pen", "boat"],
+	"net_caster": ["net"],
 }
+## The grounds it can stand on besides the Town's square (--area=<id>), and the
+## streets they are built of: the Harbour's quays, with their boats and water.
+const GROUNDS := {"harbour": ["quay"]}
 const MASTER_MOVES := {
 	"catcher": ["drop", "snare"],
 	"doctor": ["gape", "lance"],
@@ -38,7 +50,10 @@ func _init(roster: String, args: PackedStringArray) -> void:
 	_probe = args.has("--endless-probe")
 	_circle = _probe and args.has("--playground-lead=circle")
 	for arg in args:
-		if arg.begins_with("--playground-moves="):
+		if arg == "--playground-frame" or arg.begins_with("--playground-frame="):
+			_frame = true
+			_frame_view = maxf(0.0, float(arg.get_slice("=", 1))) if "=" in arg else 0.0
+		elif arg.begins_with("--playground-moves="):
 			_moves = arg.trim_prefix("--playground-moves=").split(",")
 		elif arg.begins_with("--rats="):
 			_rats = clampi(int(arg.trim_prefix("--rats=")), 0, ColonySim.MAX_RATS)
@@ -48,12 +63,26 @@ func _init(roster: String, args: PackedStringArray) -> void:
 		_limit = maxf(45.0, 10.0 * _moves.size())
 
 
+## The Area it stands in: the Town, or a ground of GROUNDS asked for by --area=.
+func area_of(asked: String) -> String:
+	return asked if GROUNDS.has(asked) else preload("res://scripts/modes/endless/areas.gd").first_id()
+
+
+## The streets its ground is built of.
+func streets(area: String) -> Array:
+	return GROUNDS.get(area, ["square"])
+
+
 ## Stream only the Town's existing square floor. Skip buildings, yards,
 ## scrap, wanderers and residents, including at the edges of a long walk.
+## A Harbour quay also keeps its waterside: the water, its walls and the boats.
 func open_ground(chunk: Node) -> void:
 	chunk.frontage.clear()
 	chunk.dress_ground()
 	chunk.pave()
+	if chunk.has_method("quay_lines"):
+		chunk.furnish()
+		chunk.place_scenery()
 	chunk.region.bake(chunk.bounds, chunk._blockers)
 
 
@@ -103,8 +132,8 @@ func _start() -> void:
 	if _roster[0] == first:
 		known.append_array(MASTER_MOVES.get(first, []))
 	for move_name in _moves:
-		if move_name.begins_with("walk="):
-			var seconds := move_name.trim_prefix("walk=")
+		if move_name.begins_with("walk=") or move_name.begins_with("ward="):
+			var seconds := move_name.get_slice("=", 1)
 			if seconds.is_valid_float() and is_finite(float(seconds)) and float(seconds) > 0.0:
 				continue
 		if move_name not in known:
@@ -157,8 +186,11 @@ func _turn(boss: Node3D) -> void:
 	if not boss.raid.active:
 		boss.enter("walk", 0.1)
 	var move_name := _moves[0]
-	if not boss.playground_move(move_name):
+	var timed := move_name.begins_with("ward=")
+	if not boss.playground_move("ward" if timed else move_name):
 		return
+	if timed:
+		_ward_left = float(move_name.trim_prefix("ward="))
 	_moves.remove_at(0)
 	var frame := " frame=%d" % recorder._n if recorder else ""
 	print("PLAYGROUND move=%s boss=%s age=%.3f%s" % [move_name, boss.kind, age, frame])
@@ -184,6 +216,18 @@ func _physics_process(delta: float) -> void:
 	# A scripted break can also end a Ward with player-only objectives.
 	if not _moves.is_empty() and _moves[0] == "exhausted" and is_instance_valid(_first) and _first.raid.active:
 		_turn(_first)
+	if is_finite(_ward_left):
+		_ward_left -= delta
+		if _ward_left <= 0.0:
+			_ward_left = INF
+			if is_instance_valid(_first) and _first.raid.active:
+				_first.raid.finish_ward()
+	if _frame and is_instance_valid(_first) and not _first.is_queued_for_deletion():
+		# Halfway between the Lead Rat it follows and the hunter's middle, a
+		# standing figure's height north of his feet as the view sees it.
+		game._camera.hold_at = _first.global_position + Vector3.FORWARD * 2.5
+		game._camera.hold = 0.5
+		game._camera.least_view = _frame_view
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
 	if _elites:
