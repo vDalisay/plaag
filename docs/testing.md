@@ -72,8 +72,8 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Hunter | Moves | Master only |
 |---|---|---|
 | All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `ward=<seconds>` (a Ward broken after that long, as `exhausted` breaks one at once), `exhausted`, `death`, `barrage` (except Fumigator) | |
-| Quarantine Master | `pen` (a pen marked where his turn would put it), `boat` (the nearest moored deck set alight, rats aboard or not; needs `--area=harbour`) | |
-| Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | |
+| Quarantine Master | `pen` (a pen marked where his turn would put it), `boat` (the nearest moored deck set alight, rats aboard or not; needs `--area=harbour`) | `gavel` (Order! strikes within 3.4 m), `cordon` (a 9 × 0.9 m chain lane starting 1.2 m ahead, leaving no wall) |
+| Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | `bolas` (the ring from 3.4 to 5 m, safe inside), `trawl` (an 8 × 2.2 m lane that pulls followers to his feet and releases them immediately) |
 | Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |

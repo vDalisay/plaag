@@ -40,6 +40,8 @@ const MASTER_MOVES := {
 	"catcher": ["drop", "snare"],
 	"doctor": ["gape", "lance"],
 	"piper": ["reel", "leap"],
+	"quarantine_master": ["gavel", "cordon"],
+	"net_caster": ["bolas", "trawl"],
 }
 
 

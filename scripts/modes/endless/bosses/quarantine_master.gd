@@ -11,6 +11,11 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const HarbourMark := preload("res://scripts/modes/endless/bosses/harbour_mark.gd")
+
+const GAVEL_RANGE := 3.6
+const CORDON_START := 1.2
+const CORDON_LENGTH := 9.0
 
 const PEN_MARK_TIME := 1.35
 const PEN_WARD_MARK_TIME := 1.05
@@ -55,6 +60,7 @@ var boat_burn_kills := 0
 var boat_burned_ids: Dictionary = {}
 var boats_sunk := 0
 
+var _next_gavel := 0.0
 var _boat_dwell: Dictionary = {}  # rat id -> seconds spent on a burning boat since last wound
 var _boat_tick_left := 0.0
 var _lead_boat_dwell := 0.0
@@ -94,17 +100,24 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover":
+		"entrance", "recover", "gavel_rest", "cordon_rest":
 			enter("walk", 1.55)
 		"walk":
 			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
-			beat_count += 1
+			if not has_meta("journeyman") and age >= _next_gavel and flat_dist(global_position, lead.global_position) <= GAVEL_RANGE:
+				_gavel(lead)
+				return
 			# If a moored boat has rats aboard, prioritise setting it alight.
 			var target_boat: Dictionary = find_target_boat(target_at, true)
 			if not defence.knot.is_finite() and not target_boat.is_empty():
 				if begin_burn_boat(target_boat):
+					return
+			if not has_meta("journeyman") and target_boat.is_empty():
+				beat_count += 1
+				if beat_count % 4 == 0:
+					_cordon(target_at)
 					return
 			var pen_target: Vector3 = target_at if defence.knot.is_finite() else _pick_swarm_focus(target_at)
 			if begin_pen_mark(pen_target, lead.global_position, false):
@@ -120,6 +133,37 @@ func advance(lead: Node3D) -> void:
 		"mark_boat":
 			_finish_pending_boats()
 			enter("recover", 1.45, true)
+		"gavel", "cordon":
+			var at := zone.danger_center
+			if colony:
+				if action == "gavel":
+					colony.kill_followers_in_circle(at, zone.danger_radius)
+				else:
+					colony.kill_followers_where(zone.danger_contains)
+			if zone.danger_contains(lead.global_position):
+				lead.hit(1.0, at, kind, self)
+			Impact.land(lead, at, 0.34, heading)
+			Impact.jolt(lead, at, 0.68)
+			if action == "gavel":
+				Vfx.play(get_tree(), &"stomp", at, heading, 1.4)
+				enter("gavel_rest", 1.3, true)
+			else:
+				for u: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
+					Vfx.play(get_tree(), &"topple", at + heading * zone.danger_radius * u, heading)
+				enter("cordon_rest", 1.4, true)
+
+
+func _gavel(lead: Node3D) -> void:
+	_next_gavel = age + 6.0
+	aim(lead.global_position)
+	enter("gavel", 1.45)
+	circle(global_position, 3.4)
+
+
+func _cordon(target_at: Vector3) -> void:
+	aim(target_at if defence.knot.is_finite() else _pick_swarm_focus(target_at, false))
+	enter("cordon", 1.5)
+	zone = HarbourMark.new().lane(self, CORDON_START, CORDON_LENGTH, 0.9)
 
 
 ## The drawings tell his two recoveries apart (quarantine_master_meshes.gd): after a
@@ -140,6 +184,16 @@ func playground_move(move_name: String) -> bool:
 			return begin_pen_mark(at if defence.knot.is_finite() else _pick_swarm_focus(at), lead.global_position, false)
 		"boat":
 			return begin_burn_boat(find_target_boat(defence.target(lead.global_position), false))
+		"gavel":
+			if has_meta("journeyman") or not playground_in_range(GAVEL_RANGE):
+				return false
+			_gavel(lead)
+			return true
+		"cordon":
+			if has_meta("journeyman") or not playground_in_range(CORDON_START + CORDON_LENGTH, CORDON_START):
+				return false
+			_cordon(defence.target(lead.global_position))
+			return true
 	return super(move_name)
 
 
@@ -170,7 +224,7 @@ func _resolve_open(p: Vector3) -> Vector3:
 	return flat_p
 
 
-func _pick_swarm_focus(lead_pos: Vector3) -> Vector3:
+func _pick_swarm_focus(lead_pos: Vector3, for_pen := true) -> Vector3:
 	if colony != null and colony.sim != null and colony.sim.adult_count() >= 4:
 		var samples: PackedVector3Array = colony.sim.sample_adult_positions(24)
 		if not samples.is_empty():
@@ -184,7 +238,7 @@ func _pick_swarm_focus(lead_pos: Vector3) -> Vector3:
 					count += 1
 			if count >= 2:
 				return Vector3(sum.x / float(count), 0.0, sum.z / float(count))
-	return flat(lead_pos) - heading * 4.0
+	return flat(lead_pos) - heading * 4.0 if for_pen else flat(lead_pos)
 
 
 # ------------------------------------------------------------------ Pen geometry & safety
@@ -652,6 +706,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 	_sync_nav_blockers()
 	if DisplayServer.get_name() != "headless":
 		Impact.land(lead_rat(), spec["center"] as Vector3, 0.30, heading)
+		Impact.jolt(lead_rat(), spec["center"] as Vector3, 0.60)
 		Vfx.play(get_tree(), &"trap_snap", spec["center"] as Vector3, Vector3.ZERO, 1.5)
 	return pen
 
@@ -871,7 +926,7 @@ func begin_burn_boat(forced_boat: Dictionary = {}, is_ward := false) -> bool:
 	dz.set_circle(center, maxf(length * 0.52, 2.2), BOAT_MARK_TIME)
 	var brand_tok: Node3D = null
 	if figure != null:
-		brand_tok = Marks.token(self, "brand", 1.25)
+		brand_tok = Marks.token(self, "brand", 2.0)
 		brand_tok.global_position = Vector3(global_position.x, 1.8, global_position.z)
 		brand_tok.visible = false
 	pending_boats.append({
@@ -960,6 +1015,7 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 		add_child(fire_light)
 		fire_light.global_position = center + Vector3.UP * 0.65
 		Impact.land(lead_rat(), center, 0.37, axis)
+		Impact.jolt(lead_rat(), center, 0.74)
 		Vfx.play(get_tree(), &"torch_impact", center, Vector3.ZERO, 1.8)
 		for u: float in [-0.35, 0.0, 0.35]:
 			Vfx.play(get_tree(), &"flame", center + axis * (length * u), Vector3.UP, 1.2)
@@ -1037,6 +1093,8 @@ func is_on_burning_boat(pt: Vector3) -> bool:
 
 # ------------------------------------------------------------------ Per-frame stepping
 func during(delta: float, lead: Node3D) -> void:
+	if zone is HarbourMark:
+		zone.warn(1.0 - (remaining - delta) / duration)
 	_step_pending_pens(delta)
 	_step_pens(delta)
 	_step_pending_boats(delta)
@@ -1249,6 +1307,11 @@ func ward_pursue(_next: Vector3, _shift: Vector3) -> void:
 	_clear_all_pens(true)
 	if raid != null and raid.active:
 		ward_begin(_ward_phase_active)
+		# Pursuit leaves the action at "ward". Restart only the drawing's
+		# clock so the staff lands again with the new set of pens.
+		if figure:
+			figure._since = age
+			figure._frame = -1
 
 
 func ward_end(_exiting: bool) -> void:

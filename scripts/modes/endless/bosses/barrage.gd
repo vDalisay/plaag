@@ -217,7 +217,7 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 		Impact.land(lead, nearest, 0.35, wave.dir)
 	else:
 		Impact.land(lead, nearest, 0.27 + 0.02 * wave.points.size(), boss.heading)
-	if boss.kind in ["catcher", "doctor", "piper"]:
+	if boss.kind in ["catcher", "doctor", "piper", "quarantine_master", "net_caster"]:
 		Impact.jolt(lead, nearest, 0.7)
 	wave.clear()
 

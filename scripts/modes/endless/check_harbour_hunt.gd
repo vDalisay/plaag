@@ -238,6 +238,7 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 		var picked_boat: Dictionary = boss.call("find_target_boat", lead.global_position, true) as Dictionary
 		var zones_b0: int = flow.get_tree().get_node_count_in_group("danger_zones")
 		var boat_started: bool = bool(boss.call("begin_burn_boat", boat, false))
+		flow.check(boat_started and boss.duration >= 1.35 and boss.pending_boats[0].zone.danger_time_left >= 1.35, "Boat tell")
 		var zones_b1: int = flow.get_tree().get_node_count_in_group("danger_zones")
 		flow.check(not picked_boat.is_empty() and boat_started and zones_b1 > zones_b0 and int(boss.get("boats_ignited")) == 0,
 			"Quarantine Master: moored boat with rats aboard is detected and marked in enemy ink before ignition")
@@ -294,6 +295,7 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 	# Ward I: breaking Ward posts ends his Ward.
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
+	flow.check(boss._ward_mark_left >= 1.05 and boss.pending_pens[0].zone.danger_time_left >= 1.05, "Ward pen tell")
 	t0 = Run.now_ms()
 	while not bool(boss.get("_ward_pens_live")) and Run.now_ms() - t0 < 2500:
 		_clear_interrupts(harbour_scene)
@@ -491,6 +493,7 @@ static func _check_net_caster(flow: Node, harbour_scene: Node) -> void:
 	# Ward I: biting through Ward nets breaks his Ward.
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
+	flow.check(boss.pending_casts[0].zone.danger_time_left >= 1.0, "Ward net tell")
 	var goal_w1: int = int(boss.call("ward_goal", 1))
 	t0 = Run.now_ms()
 	while bool(raid.get("active")) and Run.now_ms() - t0 < 6000:

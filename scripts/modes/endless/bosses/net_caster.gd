@@ -11,6 +11,10 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 
 const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
+const HarbourMark := preload("res://scripts/modes/endless/bosses/harbour_mark.gd")
+
+const BOLAS_RANGE := 6.0
+const TRAWL_LENGTH := 8.0
 
 const NET_MARK_TIME := 1.15
 const NET_WARD_MARK_TIME := 1.00
@@ -84,14 +88,22 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover":
+		"entrance", "recover", "bolas_rest", "trawl_rest":
 			enter("walk", 1.45)
 		"walk":
 			if flat_dist(global_position, target_at) > 16.5:
 				enter("walk", 0.5)
 				return
-			beat_count += 1
+			if not has_meta("journeyman") and flat_dist(global_position, lead.global_position) <= BOLAS_RANGE:
+				_bolas(lead)
+				return
 			var patch_pos: Vector3 = target_at if defence.knot.is_finite() else _pick_net_patch(target_at)
+			# Alternate net and Trawl only when the chosen patch is in reach.
+			if not has_meta("journeyman") and flat_dist(global_position, patch_pos) <= TRAWL_LENGTH:
+				beat_count += 1
+				if beat_count % 2 == 0:
+					_trawl(patch_pos)
+					return
 			begin_cast_net(patch_pos, false)
 		"cast_mark":
 			_land_pending_casts(false)
@@ -103,6 +115,52 @@ func advance(lead: Node3D) -> void:
 				enter("recover", 1.25, true)
 		"haul":
 			enter("recover", 1.35, true)
+		"bolas", "trawl":
+			var at := zone.danger_center
+			if zone.danger_contains(lead.global_position):
+				lead.hit(1.0, at, kind, self)
+			Impact.land(lead, at, 0.30, heading)
+			Impact.jolt(lead, at, 0.60)
+			if action == "bolas":
+				if colony:
+					colony.kill_followers_where(zone.danger_contains)
+				var radius := (zone.danger_radius + (zone as HarbourMark).inner) * 0.5
+				for i in 8:
+					var dir := heading.rotated(Vector3.UP, i * TAU / 8.0)
+					Vfx.play(get_tree(), &"stomp", at + dir * radius, dir)
+				enter("bolas_rest", 1.2, true)
+			else:
+				_pull_trawl()
+				enter("trawl_rest", 1.4, true)
+
+
+func _bolas(lead: Node3D) -> bool:
+	aim(lead.global_position)
+	enter("bolas", 1.3)
+	zone = HarbourMark.new().ring(self, 3.4, 5.0)
+	if not zone:
+		enter("walk", 0.5)
+		return false
+	return true
+
+
+func _trawl(at: Vector3) -> void:
+	aim(at)
+	enter("trawl", 1.3)
+	zone = HarbourMark.new().lane(self, 0.0, TRAWL_LENGTH, 2.2)
+
+
+func _pull_trawl() -> void:
+	if not colony or not colony.sim:
+		return
+	# One heave, released the same tick. Use the haul's direct pull for
+	# Adults and Pups alike. A lasting lure would cap the catch at 64 Adults
+	# and its rounded ends would also take rats beyond the marked strip.
+	var sim := colony.sim
+	var feet := _resolve_open(global_position)
+	for id in sim.rat_ids():
+		if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and zone.danger_contains(sim.rat_position(id)):
+			sim.set_rat_position(id, feet)
 
 
 ## The drawings tell the net biting (net_caster_meshes.gd `net_snap`) from his
@@ -114,6 +172,16 @@ func pose_action() -> String:
 ## Dev (playground.gd): `net` casts where his turn would. It hauls only what
 ## it catches, so give the playground rats (--rats=) to see the haul.
 func playground_move(move_name: String) -> bool:
+	if move_name == "bolas":
+		if has_meta("journeyman") or not playground_in_range(BOLAS_RANGE):
+			return false
+		return _bolas(lead_rat())
+	if move_name == "trawl":
+		if has_meta("journeyman") or not playground_in_range(TRAWL_LENGTH):
+			return false
+		var target := defence.target(lead_rat().global_position)
+		_trawl(target if defence.knot.is_finite() else _pick_net_patch(target))
+		return true
 	if move_name != "net":
 		return super(move_name)
 	if not playground_in_range(16.5):
@@ -342,6 +410,7 @@ func _land_net(c: Dictionary) -> Dictionary:
 	nets_landed += 1
 	if DisplayServer.get_name() != "headless":
 		Impact.land(lead, at, 0.26, heading)
+		Impact.jolt(lead, at, 0.52)
 		Vfx.play(get_tree(), &"trap_snap", at, Vector3.ZERO, 1.45)
 
 	# A normal net that caught nothing snaps empty and retires (rewards dodging).
@@ -558,6 +627,8 @@ func _on_bitten(chunk: float) -> void:
 
 # ------------------------------------------------------------------ Per-frame stepping
 func during(delta: float, _lead: Node3D) -> void:
+	if zone is HarbourMark:
+		zone.warn(1.0 - (remaining - delta) / duration)
 	_step_pending_casts(delta)
 	_step_active_nets(delta)
 
@@ -588,7 +659,8 @@ func _step_pending_casts(delta: float) -> void:
 			tok.global_position = pos
 			tok.rotation.y = u * TAU * 2.0
 			# It opens as it flies, to the net that lies on the stone as it lands.
-			tok.scale = Vector3.ONE * lerpf(0.45, 1.15 if bool(c["ward"]) else 1.0, u * u)
+			var size := lerpf(0.45, 1.15, u * u) if bool(c["ward"]) else lerpf(0.7, 1.4, u * u)
+			tok.scale = Vector3.ONE * size
 			tok.visible = frac >= 0.35
 		if t >= dur and (bool(c["ward"]) or action != "cast_mark"):
 			pending_casts.remove_at(i)
