@@ -18,8 +18,6 @@ const RUN_DISTANCE := 12.0
 const RUN_LANE := Vector2(13.0, 2.4)
 const FRONT := 2.5 * BIG # front of the cart bed, before the shafts
 const KNELL_BAND := Vector2(4.35, 2.15)
-const TEAM_STAND_IN := {"pull_brace": "pull1", "pull_heave0": "pull0", "pull_heave1": "pull2",
-	"pull_run0": "pull1", "pull_run1": "pull3", "pull_spent": "pull1"}
 const REACH := 25.0
 const SPEED := 10.5
 const THICK := 0.95
@@ -774,8 +772,7 @@ func draw() -> void:
 			"pull" when bearing() != "" and not over:
 				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
 			"pull":
-				var key := pull_now(s)
-				put(s, TEAM_STAND_IN.get(key, key))
+				put(s, pull_now(s))
 			"censer":
 				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 and clock >= s.swung else "censer%d" % frame(clock + s.post.x, 5.0))
 			"pike":

@@ -38,21 +38,47 @@ const POSES := {
 	"ringer_hang1": {"left": Vector3(-0.12, 1.00, 0.06), "right": Vector3(0.12, 0.96, 0.06), "lean": -0.22, "step": -0.7, "side": -0.16, "bend": Vector3(-0.22, -0.10, -0.30)},
 }
 
+## The cart's team, on the ropes to its shafts (people.gd's `pull%d` beside them), the cone hood
+## of the Church's penitents. +Z is the cart's way, which they face.
+const TEAM_BASE := {"hood": "cone"}
+const TEAM := {
+	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
+	# along the ground, one leg and then the other driving.
+	"pull_brace": {"lean": 0.96, "kneel": 0.52, "bob": -0.20, "step": 0.6, "wide": 1.06, "left": Vector3(-0.08, -0.26, 0.26), "right": Vector3(0.10, -0.20, 0.28), "prop": "rope", "bend": Vector3(0.0, -0.24, 0.52)},
+	"pull_heave0": {"lean": 1.34, "kneel": 0.30, "bob": -0.30, "step": 1.0, "side": 0.06, "wide": 1.08, "left": Vector3(-0.06, -0.06, 0.16), "right": Vector3(0.10, 0.0, 0.20), "prop": "rope", "bend": Vector3(0.06, -0.30, 0.62)},
+	"pull_heave1": {"lean": 1.28, "kneel": 0.34, "bob": -0.32, "step": -1.0, "side": -0.06, "wide": 1.08, "left": Vector3(-0.10, 0.0, 0.18), "right": Vector3(0.06, -0.06, 0.16), "prop": "rope", "bend": Vector3(-0.06, -0.30, 0.62)},
+	# Running with it: long strides, the rope over the shoulder in one fist, the other arm thrown back.
+	"pull_run0": {"lean": 0.74, "bob": 0.08, "step": 1.0, "side": 0.08, "wide": 1.04, "left": Vector3(-0.04, 0.10, 0.22), "right": Vector3(0.18, -0.34, -0.46), "bend": Vector3(0.08, -0.12, 0.44)},
+	"pull_run1": {"lean": 0.70, "bob": 0.0, "step": -1.0, "side": -0.08, "wide": 1.04, "left": Vector3(-0.20, -0.34, -0.44), "right": Vector3(0.04, 0.12, 0.22), "bend": Vector3(-0.08, -0.12, 0.44)},
+	# Blown: down on their knees, hands on their thighs, the hood hanging, the rope let go.
+	"pull_spent": {"lean": 0.92, "kneel": 1.0, "bob": -0.04, "side": 0.08, "left": Vector3(0.18, -0.60, 0.40), "right": Vector3(-0.16, -0.56, 0.36), "bend": Vector3(0.14, -0.42, 0.62)},
+}
+
 
 static func pose(key: String) -> Dictionary:
+	if key in TEAM:
+		var t := TEAM_BASE.duplicate()
+		t.merge(TEAM[key], true)
+		return t
 	var p := RINGER.duplicate()
 	p.merge(POSES.get(STAND_IN.get(key, key), POSES["ringer_wait0"]), true)
 	return p
 
 
+static func keys() -> Array:
+	return POSES.keys() + TEAM.keys()
+
+
 static func list() -> Dictionary:
 	var sets := {}
-	for key: String in POSES:
+	for key: String in keys():
 		sets[key] = People.person(pose(key))
 	return sets
 
 
 static func slots(key: String, otherwise: int) -> int:
+	if key in TEAM:
+		return 8
 	return 2 if key in POSES else otherwise
 
 
