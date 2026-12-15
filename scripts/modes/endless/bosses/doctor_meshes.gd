@@ -17,13 +17,14 @@ const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.13
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"throw": false, "after": false, "settle0": false, "settle1": false, "reach": false, "lancet": false, "lancet1": false, "lancet2": false}
+const AIMED := {"throw": false, "after": false, "settle0": false, "settle1": false, "reach": false, "lancet": false, "lancet1": false, "lancet2": false, "gape0": false, "gape0b": false, "gape1": false, "gape1b": false, "gape2": false, "gape2b": false, "gape_shut": false, "lance_cock0": false, "lance_cock0b": false, "lance_cock1": false, "lance_cock1b": false, "lance_lunge": false, "lance_back0": false, "lance_back1": false}
 ## The drawings in which his eye glints, once as the blow begins (figure.gd).
-const GLINT := ["wide", "wide1", "aloft1", "seep2", "draw", "lancet1"]
-const SHOWN := ["burst", "walk0", "aloft1", "throw", "walk2", "spent0", "ward0", "bow1", "lancet"]
+const GLINT := ["wide", "wide1", "aloft1", "seep2", "draw", "lancet1", "lance_cock1", "gape2"]
+## Eight, as the gallery's places beside the townsfolk are eight (gallery.gd `_beside`).
+const SHOWN := ["burst", "walk0", "aloft1", "throw", "gape2", "spent0", "lance_lunge", "lancet"]
 ## Actions whose first drawing is a contact (figure.gd, once the Town's behaviour
 ## reads it), and those a bite cannot shake.
-const BLOWS := ["vapour_rest", "gape_rest", "lance", "lance_rest"]
+const BLOWS := ["vapour_rest", "gape_rest", "lance", "lance_rest", "dose"]
 const BRACED := ["gape", "lance"]
 
 ## bend: waist, chest, shoulder, neck. hem: how wide the coat stands. wing: he
@@ -73,6 +74,42 @@ const POSES := {
 	"lancet2": {"bend": [24, 44, 62, 72], "twist": 16, "hem": 1.12, "trail": 0.25, "right": Vector3(-0.5, 2.25, 2.7), "left": Vector3(1.4, 3.9, 0.3), "beak": 42, "jaw": 52, "blade": Vector3(0.08, -0.1, 1), "staff": Vector3(0.32, 1.0, -0.35), "look": -4},
 	"swell": {"bend": [-14, -20, -10, 8], "twist": -4, "hem": 1.3, "bob": 0.12, "trail": -0.2, "right": Vector3(-1.2, 2.6, 0.9), "left": Vector3(1.3, 3.2, 0.6), "beak": 6, "jaw": 36, "blade": Vector3(-0.3, 0.95, 0.1), "staff": Vector3(0.1, 1.0, 0.1), "look": -20},
 	"draw": {"bend": [-8, -6, 8, 28], "twist": -26, "hem": 1.1, "right": Vector3(-1.0, 3.5, -0.4), "left": Vector3(0.95, 2.9, 1.3), "beak": 24, "blade": Vector3(-0.35, 0.9, 0.2), "look": -22, "staff": Vector3(0.05, 1.0, 0.25), "swing": 0.0},
+	# The coat's bite: the coat opened like jaws in three steps, the beak raised as
+	# the upper one, the skirts thrown out further at each until their hem is on the
+	# arc's edge; slammed shut across it, bent into it; tangled in it, wriggling;
+	# shaken loose.
+	"gape0": {"bend": [-4, -6, 2, 16], "hem": 0.9, "wing": true, "sink": 0.1, "right": Vector3(-1.7, 3.1, 1.6), "left": Vector3(1.6, 3.0, 1.7), "skirt": 1.2, "beak": 12, "jaw": 30, "look": -8, "staff": Vector3(0.3, 1.0, 0.1)},
+	"gape0b": {"bend": [-6, -8, 0, 14], "hem": 0.9, "wing": true, "sink": 0.12, "right": Vector3(-1.75, 3.15, 1.55), "left": Vector3(1.62, 3.05, 1.68), "skirt": 1.3, "beak": 8, "jaw": 34, "look": -10, "staff": Vector3(0.32, 1.0, 0.1)},
+	"gape1": {"bend": [-8, -12, -4, 10], "hem": 0.86, "wing": true, "sink": 0.16, "right": Vector3(-2.4, 2.9, 2.5), "left": Vector3(2.3, 2.8, 2.6), "skirt": 2.2, "beak": 0, "jaw": 46, "look": -6, "staff": Vector3(0.4, 1.0, 0.15)},
+	"gape1b": {"bend": [-10, -14, -6, 8], "hem": 0.86, "wing": true, "sink": 0.18, "right": Vector3(-2.45, 2.95, 2.45), "left": Vector3(2.32, 2.85, 2.58), "skirt": 2.3, "beak": -4, "jaw": 50, "look": -8, "staff": Vector3(0.42, 1.0, 0.15)},
+	"gape2": {"bend": [-12, -18, -10, 4], "hem": 0.82, "wing": true, "sink": 0.22, "right": Vector3(-3.0, 2.7, 3.4), "left": Vector3(2.9, 2.6, 3.5), "skirt": 3.2, "beak": -12, "jaw": 60, "look": -4, "staff": Vector3(0.5, 1.0, 0.2)},
+	"gape2b": {"bend": [-14, -20, -12, 2], "hem": 0.82, "wing": true, "sink": 0.24, "right": Vector3(-3.05, 2.75, 3.35), "left": Vector3(2.92, 2.62, 3.48), "skirt": 3.3, "beak": -16, "jaw": 64, "look": -6, "staff": Vector3(0.52, 1.0, 0.2)},
+	"gape_shut": {"bend": [40, 60, 74, 84], "hem": 0.9, "wing": true, "sink": 0.3, "right": Vector3(0.55, 1.3, 4.3), "left": Vector3(-0.5, 1.2, 4.45), "skirt": 3.6, "beak": 74, "jaw": 0, "look": 0, "staff": Vector3(-0.4, 1.0, 0.6)},
+	"tangle0": {"bend": [18, 32, 50, 72], "twist": 34, "hem": 1.1, "bud": true, "sink": 0.24, "right": Vector3(0.4, 2.4, 1.1), "left": Vector3(-0.2, 2.6, 1.2), "beak": 70, "jaw": 20, "look": 30, "staff": Vector3(0.6, 1.0, 0.3), "swing": 0.4},
+	"tangle1": {"bend": [-8, -4, 10, 30], "twist": -28, "hem": 1.15, "bud": true, "sink": 0.1, "right": Vector3(-0.6, 3.3, 0.9), "left": Vector3(0.5, 2.3, 1.2), "beak": 18, "jaw": 40, "look": -44, "staff": Vector3(-0.3, 1.0, 0.2), "swing": -0.4},
+	"shake": {"bend": [6, 14, 26, 44], "twist": 22, "hem": 1.0, "wing": true, "bob": 0.12, "right": Vector3(-2.7, 3.5, 0.4), "left": Vector3(1.0, 2.2, 1.3), "beak": 30, "jaw": 20, "look": 20, "staff": Vector3(0.2, 1.0, 0.1), "swing": 0.6},
+	# The lancet's lunge, as a fencer's: on guard with his weight on his heel and the
+	# blade grown in two steps, the glint again; lunged out to the lane's end with the
+	# coat flung behind; hauled back out of it in two; wiped down his sleeve.
+	"lance_cock0": {"bend": [-10, -14, -4, 14], "twist": -20, "hem": 1.08, "trail": -0.5, "sink": 0.12, "right": Vector3(-0.65, 3.2, 1.45), "left": Vector3(1.6, 3.6, -0.8), "beak": 20, "jaw": 10, "look": -10, "blade": Vector3(0.05, 0.3, 1), "blade_size": 1.8, "staff": Vector3(0.3, 1.0, -0.4)},
+	"lance_cock0b": {"bend": [-12, -16, -6, 12], "twist": -22, "hem": 1.08, "trail": -0.52, "sink": 0.14, "right": Vector3(-0.68, 3.22, 1.4), "left": Vector3(1.62, 3.62, -0.84), "beak": 18, "jaw": 12, "look": -12, "blade": Vector3(0.05, 0.32, 1), "blade_size": 1.85, "staff": Vector3(0.32, 1.0, -0.42)},
+	"lance_cock1": {"bend": [-16, -22, -12, 6], "twist": -30, "hem": 1.05, "trail": -0.62, "sink": 0.24, "right": Vector3(-0.8, 3.3, 1.0), "left": Vector3(1.8, 3.9, -1.0), "beak": 10, "jaw": 14, "look": -14, "blade": Vector3(0.05, 0.42, 1), "blade_size": 2.6, "staff": Vector3(0.4, 1.0, -0.5)},
+	"lance_cock1b": {"bend": [-18, -24, -14, 4], "twist": -32, "hem": 1.05, "trail": -0.64, "sink": 0.26, "right": Vector3(-0.82, 3.32, 0.96), "left": Vector3(1.82, 3.92, -1.04), "beak": 8, "jaw": 16, "look": -16, "blade": Vector3(0.05, 0.44, 1), "blade_size": 2.65, "staff": Vector3(0.42, 1.0, -0.52)},
+	"lance_lunge": {"bend": [40, 56, 66, 72], "twist": 18, "hem": 1.2, "trail": -0.9, "sink": 0.3, "right": Vector3(-0.2, 2.1, 3.6), "left": Vector3(1.9, 3.3, -1.5), "beak": 40, "jaw": 30, "look": 4, "blade": Vector3(0, 0, 1), "blade_to": Vector3(0.0, 0.8, 6.5), "staff": Vector3(0.5, 1.0, -0.7), "swing": -0.6},
+	"lance_back0": {"bend": [24, 40, 56, 66], "twist": 12, "hem": 1.15, "trail": -0.5, "sink": 0.2, "right": Vector3(-0.4, 2.4, 2.6), "left": Vector3(1.7, 3.2, -1.0), "beak": 46, "jaw": 20, "blade": Vector3(0.05, -0.2, 1), "blade_size": 1.4, "staff": Vector3(0.4, 1.0, -0.5)},
+	"lance_back1": {"bend": [10, 22, 40, 56], "twist": 4, "hem": 1.15, "trail": -0.25, "sink": 0.08, "right": Vector3(-0.65, 2.6, 1.6), "left": Vector3(1.3, 3.0, -0.3), "beak": 40, "jaw": 12, "blade": Vector3(-0.2, 0.6, 0.8), "blade_size": 1.1, "staff": Vector3(0.25, 1.0, -0.25)},
+	"wipe": {"bend": [6, 18, 34, 52], "twist": -18, "hem": 1.15, "trail": -0.2, "right": Vector3(0.45, 3.0, 1.05), "left": Vector3(1.25, 2.9, 0.6), "beak": 34, "jaw": 8, "look": 20, "blade": Vector3(-0.95, -0.25, 0.2), "staff": Vector3(0.2, 1.0, 0.1)},
+	# The four bottles: into the coat for one, held up and back, thrown; the next
+	# from the side; and spent, his gloves hanging.
+	"dose_reach": {"bare": true, "bend": [18, 34, 50, 64], "twist": 24, "hem": 1.15, "right": Vector3(0.45, 2.1, 0.95), "left": Vector3(1.1, 2.8, 0.7), "beak": 52, "look": 20, "staff": Vector3(0.2, 1.0, 0.1)},
+	"dose_aloft": {"bend": [-14, -20, -10, 8], "twist": -34, "hem": 1.05, "trail": -0.2, "right": Vector3(-1.7, 4.15, -0.4), "left": Vector3(1.7, 3.0, 1.3), "beak": 2, "jaw": 18, "fsize": 1.6, "look": -24, "staff": Vector3(0.45, 1.0, 0.35), "swing": 0.4},
+	"dose_throw": {"bare": true, "bend": [22, 44, 64, 76], "twist": 40, "hem": 1.15, "trail": 0.3, "right": Vector3(0.3, 2.2, 2.7), "left": Vector3(1.9, 2.6, -1.1), "beak": 48, "jaw": 24, "staff": Vector3(0.3, 1.0, -0.5), "swing": -0.6},
+	"dose_throw1": {"bare": true, "bend": [12, 28, 46, 62], "twist": 52, "hem": 1.2, "trail": 0.2, "right": Vector3(-2.3, 2.4, 1.7), "left": Vector3(1.7, 2.9, -0.9), "beak": 40, "jaw": 30, "look": -30, "staff": Vector3(0.3, 1.0, -0.4), "swing": 0.5},
+	"dose_rest": {"bare": true, "bend": [30, 52, 74, 96], "hem": 1.25, "sink": 0.22, "right": Vector3(-0.9, 1.3, 0.8), "left": Vector3(0.9, 2.4, 0.6), "beak": 78, "jaw": 30, "open": 0.2, "staff": Vector3(0.05, 1.0, 0.1)},
+	# Up off his knees on the staff with your rats on him, and the coat flung open
+	# to throw them off.
+	"shrug0": {"bend": [20, 40, 66, 96], "kneel": true, "sink": -0.3, "hem": 1.55, "right": Vector3(-1.4, 1.0, 1.4), "left": Vector3(1.25, 1.7, 1.1), "beak": 60, "jaw": 30, "open": 0.2, "staff": Vector3(0.1, 1.0, 0.15), "gnawers": 0.0},
+	"shrug1": {"bend": [-12, -16, -8, 8], "hem": 0.85, "wing": true, "bob": 0.12, "right": Vector3(-2.9, 3.7, 0.5), "left": Vector3(2.8, 3.5, 0.6), "beak": -10, "jaw": 50, "look": 10, "staff": Vector3(0.6, 1.0, 0.0), "gnawers": 1.0},
 	# Wards: shut up tight in his own weather, and it turns.
 	"ward0": {"bend": [-2, 2, 12, 30], "hem": 1.15, "bud": true, "smoke": 0.0, "right": Vector3(-0.30, 3.1, 1.0), "left": Vector3(0.36, 2.9, 1.05), "beak": 34, "staff": Vector3(-0.04, 1.0, 0.04), "swing": 0.0},
 	"ward1": {"bend": [2, 6, 16, 34], "hem": 1.22, "bud": true, "smoke": 0.9, "right": Vector3(-0.34, 3.0, 1.0), "left": Vector3(0.36, 3.0, 1.05), "beak": 38, "staff": Vector3(-0.04, 1.0, 0.04), "swing": 0.12},
@@ -107,8 +144,43 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# back to his feet.
 			return [_flask_at(t), 0.0, 1.0]
 		"dose":
-			# Until the four bottles have drawings of their own: a throw for each.
-			return [_flask_at(fmod(since, 0.46) / 0.46 * 0.7), 0.0, 1.0]
+			# Four bottles, one shown each 0.46 s and thrown as it is shown: the throw
+			# (overhand, then from the side, by turns), into the coat for the next, held
+			# up and back; after the fourth, two drawings back to his feet.
+			if since >= 1.84:
+				return ["after" if since < 2.0 else "settle0" if since < 2.2 else "settle1", 0.0, 1.0]
+			var w := fmod(since, 0.46) / 0.46
+			if w < 0.3:
+				return ["dose_throw" if posmod(int(since / 0.46), 2) == 0 else "dose_throw1", 0.0, 1.0]
+			return ["dose_reach" if w < 0.62 else "dose_aloft", 0.0, 1.0]
+		"dose_rest":
+			return ["dose_rest" if t < 0.55 else _bowed(t, beat), 0.0, 0.5]
+		"gape":
+			# Shut and sinking; the coat opened like jaws in three steps, the skirts
+			# further out at each; the bite opens `gape_rest`.
+			if t < 0.21:
+				return ["bud" if t < 0.1 else "bud1", 0.0, 0.5]
+			var b := "b" if posmod(beat / 2, 2) == 1 else ""
+			return [("gape0" if t < 0.48 else "gape1" if t < 0.74 else "gape2") + b, 0.0, 1.0, 0.0, 0.0, Vector3(0.97, 1.04, 0.97) if t >= 0.74 else Vector3.ONE]
+		"gape_rest":
+			# Slammed shut across the arc; tangled in it; shaken loose; up again.
+			if t < 0.15:
+				return ["gape_shut", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+			if t < 0.75:
+				return ["tangle0" if t < 0.35 else "tangle1" if t < 0.55 else "shake", 0.0, 0.6]
+			return ["bow0", 0.0, 0.5]
+		"lance":
+			# Drawn by the beak, then on guard with his weight back and the blade grown
+			# in two steps; the lunge opens `lance_rest`.
+			if t < 0.24:
+				return ["draw", 0.0, 1.0]
+			var b2 := "b" if posmod(beat / 2, 2) == 1 else ""
+			return [("lance_cock0" if t < 0.62 else "lance_cock1") + b2, 0.0, 1.0]
+		"lance_rest":
+			# Lunged to the lane's end; hauled back out of it; the blade wiped.
+			if t < 0.14:
+				return ["lance_lunge", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04)]
+			return ["lance_back0" if t < 0.40 else "lance_back1" if t < 0.62 else "wipe" if t < 0.90 else "walk1", 0.0, 1.0]
 		"vapour":
 			# Shut and sinking, the coat opened in three steps, his smoke further
 			# out at each, and flung as wide as the ring on its last frames.
@@ -124,14 +196,15 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.34:
 				return ["draw" if t < 0.12 else "reach" if t < 0.24 else "lancet", 0.0, 1.0]
 			return ["lancet%d" % (1 + posmod(beat / 3, 2)) if t < 0.86 else "swell", 0.0, 1.0]
-		"bow", "flask_rest", "bleed_rest", "dose_rest":
+		"bow", "flask_rest", "bleed_rest":
 			return [_bowed(t, beat), 0.0, 0.5]
 		"rage":
 			return ["bud" if t < 0.2 else "wide" if beat % 4 < 2 else "wide1", 0.0, 0.5]
 		"taunt":
 			return ["draw" if t < 0.25 else "wide" if t < 0.55 else "bow0" if t < 0.65 else "bow1", 0.0, 0.5]
 		"shrug":
-			return ["spent1" if t < 0.3 else "flinch" if t < 0.6 else "stand0", 0.0, 0.35]
+			# Up on the staff with your rats on him, then the coat flung open on them.
+			return ["shrug0" if t < 0.45 else "shrug1" if t < 0.8 else "stand0", 0.0, 0.35]
 		"ward":
 			return [["ward0", "ward1", "ward2", "ward1"][posmod(beat / 4, 4)], 0.0, 0.4]
 		"exhausted":
@@ -205,7 +278,22 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		_smoke(k, float(p.smoke))
 	if p.has("seep"):
 		_seep(k, float(p.seep))
+	if p.has("gnawers"):
+		_gnawers(k, h, float(p.gnawers))
 	return k
+
+
+## Your rats on him while he is down, and shaken off as he rises (`gnawers`: 0
+## hanging on, 1 flung clear).
+static func _gnawers(k: Knife, h: Knife.Hide, far: float) -> void:
+	var i := 0
+	for c: Array in [[1.6, 0.8, 0.44], [3.4, -1.2, 0.40], [4.4, 2.6, 0.46], [1.0, -2.2, 0.40], [3.0, 1.9, 0.38]]:
+		var out := h.out(c[0], c[1])
+		var at := h.at(c[0], c[1], 0.12) + out * far * (1.4 + 0.4 * (i % 3)) + Vector3.UP * far * (0.6 + 0.4 * (i % 2))
+		var head := (out * (0.3 + far) + Vector3.UP * (0.9 - far * 0.6)).normalized()
+		k.rat(k.dark, at, head, float(c[2]))
+		k.tail(k.pale, at - head * float(c[2]) * 0.8, -head, 0.7, 0.5 if i % 2 == 1 else -0.4, LINEN, 0.05, 0.3)
+		i += 1
 
 
 ## His smoke let out of the coat: rolls along the ground, further and more of
@@ -231,7 +319,9 @@ static func _seep(k: Knife, far: float) -> void:
 static func _wing(k: Knife, h: Knife.Hide, hand: Vector3, s: float, p: Dictionary) -> void:
 	var root := h.at(4.3, s * 1.0, 0.0) + Vector3(0, 0.05, -0.18)
 	var low := h.at(0.25, s * 1.5, 0.15) + Vector3(s * 0.35, 0.0, -0.25)
-	var mid := Vector3(lerpf(hand.x, low.x, 0.35) + s * 0.75, lerpf(hand.y, low.y, 0.62), lerpf(hand.z, low.z, 0.5) - 0.15)
+	# The skirts thrown out ahead like a lower jaw (the coat's bite).
+	low += Vector3(s * 0.45, 0.0, 1.0) * float(p.get("skirt", 0.0))
+	var mid :=Vector3(lerpf(hand.x, low.x, 0.35) + s * 0.75, lerpf(hand.y, low.y, 0.62), lerpf(hand.z, low.z, 0.5) - 0.15)
 	var normal := (hand - root).cross(low - root).normalized() * s * -1.0
 	if normal.z < 0.0:
 		normal = -normal
@@ -468,10 +558,17 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		if s == 0 and p.has("blade"):
 			var e := (p.blade as Vector3).normalized()
 			var grip := to + way * 0.55
-			k.dark.tube([grip - e * 0.5, grip + e * 0.35], [0.08, 0.10], INK, 6)
+			# Grown on the lunge's tell (`blade_size`), or as long as its lane (`blade_to`).
+			var sz: float = p.get("blade_size", 1.0)
+			if p.has("blade_to"):
+				var run: Vector3 = p.blade_to - grip
+				e = run.normalized()
+				sz = (run.length() - 0.3) / 1.75
+			var w := sqrt(sz)
+			k.dark.tube([grip - e * 0.5, grip + e * 0.35], [0.08, 0.10 * w], INK, 6)
 			var broad := e.cross(Vector3.UP).normalized()
-			k.plate(k.pale, [Vector2(-0.10, 0.0), Vector2(0.13, 0.0), Vector2(0.20, 0.7), Vector2(0.16, 1.2), Vector2(0.0, 1.75), Vector2(-0.08, 0.9)], Transform3D(Basis(broad, e, broad.cross(e)), grip + e * 0.3), 0.08, BONE)
-			k.sliver(grip + e * 0.75 + broad * 0.14 + Vector3.UP * 0.07, grip + e * 2.0 + Vector3.UP * 0.07, 0.07, Vector3.UP, TRIM)
+			k.plate(k.pale, [Vector2(-0.10 * w, 0.0), Vector2(0.13 * w, 0.0), Vector2(0.20 * w, 0.7 * sz), Vector2(0.16 * w, 1.2 * sz), Vector2(0.0, 1.75 * sz), Vector2(-0.08 * w, 0.9 * sz)], Transform3D(Basis(broad, e, broad.cross(e)), grip + e * 0.3), 0.08, BONE)
+			k.sliver(grip + e * (0.3 + 0.45 * sz) + broad * 0.14 * w + Vector3.UP * 0.07, grip + e * (0.3 + 1.7 * sz) + Vector3.UP * 0.07, 0.07 * w, Vector3.UP, TRIM)
 
 
 ## His own weather: rolls of soot cut flat to the page, a curl of bone in each.
