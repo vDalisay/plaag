@@ -32,6 +32,9 @@ const ORBIT := 3.2
 const RIDE_IN := 5.0 / 12.0
 const SWEEP_HALF := 0.7
 const BREATH_HALF := 0.6
+## The Great Crow mantling over its spot after the Stoop from the Sun, drawing by
+## drawing from the third of its rest: 1 the hunched, open-beaked MANTLE1, 0 MANTLE0.
+const MANTLE := [1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1]
 var special := false
 var _ordinary := 0
 var _missed := false
@@ -784,11 +787,16 @@ func _sun_pose(n: int) -> int:
 		return crow.Cut.BEAT[n % 4] if n < 8 else crow.Cut.UP
 	if action == "drop":
 		return crow.Cut.FOLD
-	return crow.Cut.FLARE if n < 2 else crow.Cut.GLIDE
+	# FLARE on the bite, talons in the street; then it throws its wings down over the
+	# spot (MANTLE1, the widest), settles on it with its head down, and holds it there
+	# shaking, slower as it tires, until it goes up on its slow beats (wrath.md).
+	if n < 2:
+		return crow.Cut.FLARE
+	return crow.Cut.MANTLE1 if MANTLE[mini(n - 2, MANTLE.size() - 1)] else crow.Cut.MANTLE0
 
 
 ## Only the upright stoop needs a shadow independent of the bird. Use the
-## crow's own foe and shadow keys, with GLIDE for mantle0/1 until cut.
+## crow's own foe and shadow keys, the mantles among them.
 func _sun(crow: RefCounted, n: int, drawing: int) -> void:
 	var pose := _sun_pose(n)
 	var size: float = CROW_SPAN / crow.SPAN
@@ -801,8 +809,6 @@ func _sun(crow: RefCounted, n: int, drawing: int) -> void:
 		size *= 1.0 + 0.3 * minf(1.0, n / 6.0)
 	elif action == "drop":
 		at.z -= arms.murder.view() * (0.6 if remaining > DROP * 0.5 else 0.22)
-	else:
-		tilt = 0.2 if n >= 2 else 0.0
 	crow._draw_shadow(pose, finish, CROW_SPAN / crow.SPAN, drawing)
 	var facing := Basis(Vector3.UP, crow.yaw) * Basis(Vector3.RIGHT, tilt)
 	at += arms.murder.cam_back() * crow.STREET_LIFT

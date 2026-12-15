@@ -25,8 +25,14 @@ const BONE := Shrouds.BONE
 const RED := Shrouds.RED
 const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
 
-enum {UP, LEVEL, DOWN, FOLD, GLIDE, FLARE}
+enum {UP, LEVEL, DOWN, FOLD, GLIDE, FLARE, MANTLE0, MANTLE1}
 const COUNT := 6
+## Turned on the Colony (wrath.gd, the Stoop from the Sun) it also mantles over the
+## spot it struck: down on the street, the wings thrown forward over the ground like
+## a cloak, the pinions splayed in the dirt, the tail fanned down, the head down in
+## the middle and the hackles up; MANTLE1 hunched higher with the beak open. The two
+## shake in turn. Cut only for a foe: the player's crow keeps its six.
+const FOE_COUNT := 8
 ## The drawings of one beat, in order. The body rises on the way down. The
 ## raised wings (UP) come straight at the camera and read as a splash from over
 ## the roofs, so the beat in the street starts from the glide instead.
@@ -42,6 +48,8 @@ const POSES := [
 	[0.16, 0.92, 0.10, 1.42, 0.04, 0.26, 0.30, 0.22, 0.16],
 	[0.14, 0.02, 0.08, 0.20, 0.36, 1.12, 0.00, 0.78, 0.00],
 	[0.34, -0.48, 0.42, -0.62, 0.62, 1.20, -0.55, 1.20, 0.62],
+	[-0.34, -0.46, -0.56, -0.62, -0.36, 1.18, 0.40, 1.30, 0.08],
+	[-0.16, -0.34, -0.44, -0.50, -0.20, 1.30, 0.26, 1.42, 0.58],
 ]
 
 const ARM := 1.60
@@ -225,12 +233,21 @@ static func cut(pose: int, foe := false) -> Array:
 	var eye := head + look * Vector3(0.20, 0.14, 0.04)
 	cuts.gem(eye, (look * Vector3(0.75, 0.75, 0.15)).normalized(), 0.085, red)
 	_sliver(cuts, head + look * Vector3(0.08, 0.27, -0.14), head + look * Vector3(0.26, 0.20, 0.18), look * Vector3(0.6, 0.8, 0.0), 0.10)
-	# The mane: hackles standing off the nape, every one its own length.
-	for h: Array in [[-0.30, 0.40, 0.14], [0.02, 0.58, 0.16], [0.34, 0.46, 0.14]]:
+	# The mane: hackles standing off the nape, every one its own length. Mantling, they
+	# stand up off the bowed head, half as long again, and two more with them.
+	var mantle := pose >= MANTLE0
+	var mane := [[-0.30, 0.40, 0.14], [0.02, 0.58, 0.16], [0.34, 0.46, 0.14]]
+	if mantle:
+		mane = [[-0.52, 0.52, 0.13], [-0.26, 0.74, 0.15], [0.02, 0.98, 0.17], [0.30, 0.66, 0.15], [0.56, 0.44, 0.12]]
+	for h: Array in mane:
 		var a: float = h[0]
 		var from := neck + turn * Vector3(sin(a) * 0.30, 0.20 + 0.06 * cos(a * 3.0), -0.14)
-		var out := (turn * Vector3(sin(a) * 0.9, 0.50, -0.65)).normalized()
+		var out := (turn * (Vector3(sin(a) * 0.9, 1.05, -0.30) if mantle else Vector3(sin(a) * 0.9, 0.50, -0.65))).normalized()
 		b.tube([from, from + out * float(h[1]) * 0.55 + up * 0.05, from + out * float(h[1])], [float(h[2]), float(h[2]) * 0.6, 0.006], INK, 4)
+	if mantle:
+		# The light along the tallest hackle, so the ruff reads off the black of the wings.
+		var hackle := neck + turn * Vector3(0.0, 0.26, -0.14)
+		_sliver(cuts, hackle, hackle + (turn * Vector3(0.02, 1.05, -0.30)).normalized() * 0.80, (turn * Vector3(0.3, 0.3, 1.0)).normalized(), 0.12)
 	# The light on its back: three cuts down the camera side of the spine.
 	for line: Array in [[0.16, 0.40, 0.58, -0.46, 0.16], [0.30, 0.06, 0.22, -0.34, 0.12], [0.06, -0.40, 0.26, -0.86, 0.11]]:
 		var from := turn * Vector3(line[0], 0.58 - 0.12 * absf(float(line[1])), line[1])
@@ -240,7 +257,8 @@ static func cut(pose: int, foe := false) -> Array:
 	var fan: float = p[7]
 	var rump := turn * Vector3(0, 0.06, -0.90)
 	var tail_up := up
-	var droop := -0.30 if pose == FLARE else -0.04
+	# Mantling, the fanned tail is pressed down into the street behind it.
+	var droop := -0.30 if pose == FLARE else -0.80 if mantle else -0.04
 	var ring: Array = [rump + turn * Vector3(0.20, 0, 0.10)]
 	for k in TAIL.size():
 		var a := (float(k) / (TAIL.size() - 1) - 0.5) * fan
