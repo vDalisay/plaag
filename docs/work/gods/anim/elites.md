@@ -1,0 +1,253 @@
+# The boss animation pass: the Elites and the Anointed
+
+Lane notes of the Opus lane (branch `gods-elites`), 2026-12-15. The brief is `boss_pass_brief.md` beside this file; the rule is "A boss's attack" in `docs/guidance/woodcut-animation.md`; the worked example is `town.md`. Three parts: the pass sheet (what each action lacks), the new attacks, and the behaviour spec the Astra lane builds from. The handover is at the end.
+
+The eight Elites live in `scripts/modes/endless/elites/`: the fight in `elites.gd` (one `Elite` a fight; `KINDS` gives family, borrowed figure, prop, size, reach, warning and recovery), the drawing in `elites/stage.gd`, the drawings' timetable in `elites/play.gd` (`PLAY`: for each kind and phase, rows of `[until, drawings, drawings a second]`), the cutting in `elites/foundry.gd`, and each one's drawings in `elites/<kind>_meshes.gd`. An Anointed (`anoint.gd`) is one Elite with a second kind's attack: after each blow `_recover()` swaps `kind` and `second`, so it alternates, drawn as itself (`Play.borrowed`).
+
+Times are seconds of the fight's own clock. Damage is the Lead Rat's: every Elite blow is `lead.hit(1.0, ...)`. A recovery is `KINDS[6] * 0.86` seconds of `approach` before the next warning can start; `PLAY[kind]["after"]` draws its first part.
+
+## Telegraphs as they are (measured in the code, 2026-12-15)
+
+| Elite | Attack | Mark | Warning | Damage | After it |
+|---|---|---|---|---|---|
+| Butcher | the charge | four circles 1.42 m along his path, 2 to 7 m | 0.90 | 1.0 at the warning's end; then he runs the path in 0.34 (`Charge.Trail`) | 2.75 |
+| Leper | the cloud | circle 3.05 m on the Lead Rat (cast from 7 m) | 1.20 | 1.0 when it opens, then every 0.75 for 2.5 | 3.87 |
+| Sexton | the dig | circle 2.25 m on the nearest corpse, else 1.8 m ahead of him | 1.40 | 1.0; eats the corpse, calls one pilgrim | 4.30 |
+| Midwife | the bell | circle 2.35 m 2.4 m ahead of him on the Lead Rat's side | 0.72 | 1.0; calls two carpenters | 2.06 |
+| Miller | the sack, twice | circle 4.1 m round him, then circle 5.2 m | 1.15, then 1.10 | 1.0 each | 2.58 |
+| Knight | the sweep, then the wall | arc 4.8 m, half 1.03 rad, 0.65 m behind his feet | 0.70 | 1.0; then 1.6 s of wall that pushes the Lead Rat out of the arc and kills followers in it every 0.55 | 1.89 |
+| Houndmaster | the dogs (every third turn) | circle 2.35 m 2.4 m ahead | 1.10 | 1.0; two kennel dogs | 2.75 |
+| Houndmaster | the bite (Lead Rat within 4 m) | three circles 1.93 m, 2.1 m out at -0.84, 0, 0.84 rad | 0.72 | 1.0 | 2.75 |
+| Houndmaster | the fire (beyond 4 m) | three circles 1.48 m round the Lead Rat; three brands fly to them over the last 0.78 | 1.10 | 1.0; scorch prints | 2.75 |
+| Torchbearer | the sweep | four circles 1.30 m along his path, 2 to 7 m | 1.00 | 1.0 when it opens, then every 0.75 for 2.5 while he runs the path (0.8 s) | 3.96 |
+
+His shortest warning for 1.0 damage, the floor for a new attack: Butcher 0.90, Leper 1.20, Sexton 1.40, Midwife 0.72, Miller 1.10, Knight 0.70, Houndmaster 0.72, Torchbearer 1.00. An Anointed keeps each kind's own warning and floor.
+
+## The drawings' timetable as it is (`play.gd`)
+
+| Elite | warning | strike phase | after |
+|---|---|---|---|
+| Butcher | `gather` 0.17, `hold0`/`hold1` at 6 to 0.75, `spring` | charge 0.34: `charge0` 0.09, `charge1` 0.17, `charge2` 0.25, `through` | `past` 0.20, `haul0`/`haul1` at 3 to 1.5 |
+| Leper | `gather` 0.20, `hold0`/`hold1` at 6 to 1.03, `tense` | hazard 2.5: `release` 0.25, `cloud0,1,2,1` at 6 to 2.1, `sag0` | `sag0`/`sag1` at 3 to 1.5 |
+| Sexton | `gather` 0.20, `hold0`/`hold1` at 4 to 0.82, `plant` to 0.94, `dig0`/`dig1` at 6 | (none) | `raise` 0.17, `raise1` 0.5, `beckon` 1.5 |
+| Midwife | `gather` 0.20, `beckon` 0.42, `hold0`/`hold1` at 6 | (none) | `ring` 0.20, `call0`/`call1` at 6 to 0.9, `lower` 1.5 |
+| Miller | `gather` 0.25, `lift` 0.42, `hold0`/`hold1` at 6 (both rings) | (none) | `slam` 0.12, `slam1` 0.42, `over0` 0.9, `over1` 1.6 |
+| Knight | `gather` 0.20, `hold0`/`hold1` at 4 | wall 1.6: `strike` 0.12, `past` 0.25, `plant` 0.38, `wall0`/`wall1` at 4 to 1.5, `lift` | `lift` 0.5 |
+| Houndmaster | `gather` 0.25, `hold0`/`hold1` at 6 | (none) | `loose` 0.25, `point` 0.8, `coil0`/`coil1` at 4 to 1.6 |
+| Torchbearer | `gather` 0.20, `hold0`/`hold1` at 6 | hazard 2.5: `sweep` 0.17, `run0`/`run1` at 6 to 0.8, `stoke0`/`stoke1` at 6 to 2.25, `sag0` | `sag0`/`sag1` at 3 to 1.5 |
+
+Every kind walks `walk0`-`walk3` at 7 a second and idles `idle0`/`idle1` at 2. `flinch` is drawn when his Infection jumps by more than 0.4 in a tick; the fall is `fall0`-`fall3` at 0.17, 0.33, 0.50 and 1.15 s, then `dead` (`fall3` bled pale). `STRIKE` names each one's blow drawing for an Anointed's borrowed blow (`charge1`, `release`, `raise`, `ring`, `slam`, `strike`, `loose`, `sweep`).
+
+## The pass sheet
+
+For each attack, the questions of "A pass on one attack"; for each other action, what it lacks. "Now" is what the before films show (`builds/pv/<kind>_before_*.jpg`); "Wanted" is what this pass draws (D, done now in `<kind>_meshes.gd`) or what the spec below asks the Astra lane to build (B). Every new drawing (D) is cut by the Foundry already (it cuts every key in `POSES`), but the timetable in `play.gd` names only the old keys: until the Astra lane lays the rows in section 2 of the spec, a new key is drawn only in the gallery. Redrawn old keys show at once.
+
+Three things hold for all eight and are not repeated below:
+
+- **Hold and boil.** Every hold is `hold0`/`hold1` flickered at 4 or 6 a second: two near-identical drawings, so it trembles and never grows. Wanted (D): a second step `hold2`/`hold3`, the weapon larger and the body wound further, each step a boil pair. (B) the timetable rows that show the first pair for the first half of the hold and the second for the rest.
+- **The recovery is walked away.** `Play.pose` gives up the `after` drawings once he moves and 0.42 s have gone (`KEEPS`), and `walk()` moves him on as soon as the phase is `approach`. So whatever the recovery costs him is seen for 0.42 s at most and he is never open for it. Wanted (B): he stands through his `after` rows (spec 3). That is the cost; no warning changes.
+- **Bitten, the fall and death.** One `flinch` drawing and the four-drawing fall each, the trophy thrown as he goes. They read; kept.
+
+### Butcher (`butcher_meshes.gd`) — the charge (0.90, then 0.34 of run)
+
+- Gather: `gather` 0.17 s, the cleaver dragged behind. Reads; kept.
+- Hold and boil: `hold0`/`hold1` at 6 for 0.58 s. Wanted (D): `hold0`/`hold1` a boil pair with the cleaver 1.25 and 1.3 times life; `hold2`/`hold3`, wound further (twist -62 to -66), the cleaver 1.55 and 1.62 times; his left foot paws the stones out to the side (the scrape printed flat, grit thrown back), deeper in each. `spring` keeps the 1.6 blade.
+- How the threat grows: it does not. Wanted (D, B): as above.
+- Strike drawing: the blow lands as the warning ends (`_hurt` in `_strike`), on `charge0`, which was a man running with a 1.1 cleaver. Wanted (D): `charge0` stretched flat out behind a cleaver twice life, off the ground (air 0.16), his line of action from the back foot through the blade near 60 degrees off upright, the stones flung from his heels; `charge1` and `charge2` the run, the blade 1.8 and 1.7.
+- Overshoot and two returns: `through` (skid) then `past` and `haul0`/`haul1` at 3 a second. Wanted (D): `through` the overshoot, the blade biting the stones past him and the setts heaved there; `past` the first return; `haul0` the second, the blade dragged back with its scrape behind it. A print behind him was tried and dropped: on the leaned page it stood up over his head like horns.
+- What the recovery costs: nothing seen (0.42 s, then the walk). Wanted (D): `blown0`/`blown1`, a hand on his knee, the cleaver stood on its point, his back heaving. (B) shown after `haul1` while he stands (spec 2, 3).
+- What the world does at the hit: `Impact.land` 0.18 and `stomp` at the first circle. Wanted (B): `stomp` again where the blade bites (the far end of his path) when the run ends, and the jolt by distance there.
+- What trails: `Charge.Trail` on the street. Kept.
+- Marks: four circles along the path from the warning's start. The drawing now leans along them. Fine.
+
+**Walk.** Four drawings at 7 a second; the cleaver swings. Reads; kept. **Idle.** Two drawings; kept.
+
+### Leper (`leper_meshes.gd`) — the cloud (1.20, then 2.5 s of it)
+
+- Gather: `gather`, the rags winding in; reads.
+- Hold and boil: `hold0`/`hold1` for 0.83 s, the knot, all but the same drawing. Wanted (D): `hold2`/`hold3`, tighter and lower, his face's hole opening as he draws the breath in.
+- How the threat grows: it does not. Wanted (D, B): as above.
+- Strike drawing: `release`, thrown open like a flower. It reads, but nothing of him reaches the cloud 3 to 7 m away; the cloud is a mark and a burst. Wanted (D): the breath itself, out of the hole in his face in five rolls (black, a bone line each, as smoke is cut), up and over and down onto the street 5.6 m ahead, where it lies as a wet print. It boils through `cloud0`-`cloud2`, each thrown a different way.
+- Overshoot and two returns: `cloud0,1,2,1` for 1.85 s then `sag0`. Fine as the hazard's hold.
+- What the recovery costs: `sag0`/`sag1` flickered at 3, and the crutch jumped between the street and his hand on every drawing (one had it let go, the other held). Wanted (D): both bent double over the crutch he has snatched back, coughing up the last of it; no more jumping.
+- World at the hit: `Impact.land` 0.18 and `stomp` once when it opens. Kept.
+- Trails: none; the breath is now its own trail.
+- Marks: the circle is on the Lead Rat from the warning's start; the breath lands toward it. Fine.
+
+**Walk.** A hop and drag with the bell; reads; kept.
+
+### Sexton (`sexton_meshes.gd`) — the dig (1.40)
+
+- Gather: `gather`, up on his toes; reads.
+- Hold and boil: `hold0`/`hold1` at 4 for 0.62 s, then `plant` and `dig0`/`dig1` at 6 (the coffin swings over him; good). Wanted (D): `hold2`/`hold3`, higher on his toes each time and the box swung further over.
+- How the threat grows: only in the dig. Wanted (D, B): as above.
+- Strike drawing: `raise`, the spade over his shoulder and the street flung up, at the start of `after`. The clods were six-sided nuts, clean geometry. Wanted (D): torn lumps, no two alike, each shedding dirt, bigger and higher; and the pit he took them from: a torn black hole in the stones ahead of him with the setts heaved round it, there from `raise` to `beckon`.
+- Overshoot and two returns: `raise1` (falling clods), `beckon` held for a second. Wanted (D): kept, with the pit; (B) `lean0`/`lean1` after `beckon` (leaning on the spade, the box pulling him over), drawn now.
+- What the recovery costs: nothing seen. Wanted (D, B): as above.
+- World at the hit: `Impact.land` 0.18 and `stomp` at the mark. Wanted (B): grit thrown at the pit (the Executioner's `ward_swing` grit) as `raise` is shown.
+- Trails: none. Fine for a dig.
+- Marks: the circle at the corpse or 1.8 m ahead. When it is at a corpse 8 m off he digs at his feet: (B) the pit and the clods are drawn ahead of him; that is right only when the mark is. Left as is; owner's eye.
+
+### Midwife (`midwife_meshes.gd`) — the bell (0.72)
+
+- Gather and hold: `gather` 0.2, `beckon` 0.22, `hold0`/`hold1` 0.30 s. Short; there is no room for a second step in 0.72 s. Wanted (D): the bell grows across the pair (1.25, then 1.45 times).
+- Strike drawing: `ring`, from over her head to her knee, with three small cuts a side. Nothing reaches the mark 2.4 m ahead. Wanted (D): the bell 1.8 times life; its voice cut larger and longer; and the peal laid on the street out to where the help comes: three broken rings, no two alike, the farthest the widest (flat black, the bone slivers in them).
+- Overshoot and two returns: `call0`/`call1` at 6 to 0.9, `lower` to 1.5. Wanted (D): the peal fading in step on the calls (0.7, 0.45 of it), the bell coming back to life size.
+- What the recovery costs: `lower`, held. Kept; (B) she stands through it.
+- The bell's lip was a closed tube: seen down its mouth it was a disc of enemy ink half a metre across. Wanted (D): a band, the mouth inside it black (enemy ink back to the striking edge).
+- World at the hit: `Impact.land` 0.18 and `stomp`. Kept; the carpenters arriving are the rest.
+
+### Miller (`miller_meshes.gd`) — the sack, twice (1.15, then 1.10)
+
+- Gather, lift and hold: `gather`, `lift`, `hold0`/`hold1` for both rings, 2.25 s of the same pair.
+- **The first blow has no drawing.** The first ring lands at 1.15 s while he still holds the sack over his head; the phase stays `warning` (`_strike` re-arms it), so the drawing never changes. Wanted (D): `thump` (the sack down in front of him, the ring of setts heaved round it, flour up), `thump1` (it bounces; he hauls), `hoist` (up again); then `hold2`/`hold3`, the second hold, higher, on his toes, the sack 1.15 and 1.2 times. (B) a second timetable for the second turn (spec 4).
+- Strike drawing (the second): `slam`. Wanted (D): the sack 1.3 times and flattened, flour higher, the setts heaved; `slam1` the overshoot (him over it), `over0`, `over1` the two returns. Kept in order.
+- What the recovery costs: `over1`, bent; (B) he stands through it.
+- World at the hit: `Impact.shake` 0.34 and 0.46 and `foe_blow` cracks. Kept; the heaved setts are in the drawing.
+- Triangles: 3699 before, 3707 now (the flour's rolls cut with six sides, not seven, to pay for the heave).
+
+### Knight (`knight_meshes.gd`) — the sweep and the wall (0.70, then 1.6)
+
+- Gather: `gather` 0.2; reads.
+- Hold and boil: `hold0`/`hold1` at 4 for 0.5 s, the sword up over his helm. Wanted (D): `hold2`/`hold3`, further back, the blade 1.25 and 1.32 times.
+- Strike drawing: `strike` 0.12 s from the start of `wall`, a 2.7 m blade on a 4.8 m arc, with the `broom` effect. Wanted (D): the blade 1.55 times (it grows from the guard) so its point is out at the arc's reach, and the arc it went round cut into the street at 3.9 m, nothing where it began and broad at its end.
+- Overshoot and two returns: `past`, `plant`, then `wall0`/`wall1`. Wanted (D): `past` with the whole arc printed and the blade 1.3; `plant` and the wall kept.
+- What the recovery costs: `lift` for 0.5 s. Kept; (B) he stands through it.
+- World at the hit: `Impact.land` 0.32 and `broom`; `plant` throws stones. Kept.
+
+### Houndmaster, Cerberus (`houndmaster_meshes.gd`) — the dogs, the bite, the fire (1.10, 0.72, 1.10)
+
+- All three moves are drawn alike: `gather`, `hold0`/`hold1` (rearing, all three throats up, baying), then `loose`, `point`, `coil0`/`coil1` (the lunge and the heads snapping one after another). That reads for the bite. For the dogs a lunge at nothing follows the call; for the fire the three brands fly from the muzzles while the hound bays to the sky with its jaws away from them.
+- Hold: two drawings. Wanted (D): `hold2`/`hold3`, higher, the forepaw clawing, every jaw at its widest.
+- Wanted (B): the timetable by move (spec 5). Art for it, cut in step 4: `snarl0`/`snarl1` (the bite's hold: low, forward, the heads drawn back), `breathe0`/`breathe1` (the fire's: heads up and back, smoke at the jaws), `spit` (the fire's blow: three heads thrown forward, jaws wide), `bayed` (after the dogs: stood, the heads turned back to the pack).
+- Recovery: `point`, `coil0`/`coil1` (panting). Reads; (B) it stands through them.
+
+### Torchbearer (`torchbearer_meshes.gd`) — the sweep (1.00, then 2.5 s of fire)
+
+- Gather: `gather`; reads.
+- Hold and boil: `hold0`/`hold1`, the fire behind him. Wanted (D): `hold2`/`hold3`, lower and further round, the fire 1.45 and 1.6 times.
+- Strike drawing: `sweep`. In the film he faces away and the fire is hidden behind him at the very drawing it lands. Wanted (D): the basket swung further out (1.3 m to his left, 2.45 ahead) and the fire twice life, so it shows round him whichever way he faces; the basket's road burnt along the stones ahead of him.
+- Overshoot and two returns: `run0`/`run1` (0.63 s), `stoke0`/`stoke1`, `sag0`. Kept, with the road on the runs.
+- What the recovery costs: `sag0`/`sag1`, the fire low. Kept; (B) he stands through them.
+- World at the hit: `Impact.land` 0.23 and `torch_impact`. Kept.
+
+### The Anointed (`anoint.gd`)
+
+- It is drawn as its first kind with a glory (`+a`); its warnings and its blow again with the glory flared (`+r`, the long rays half as long again, their ends in enemy ink), and for the second kind's blow its own blow drawing for 0.25 s, then its own `after`. Film `anointed_before` (Miller with the Knight's arc): it reads, and the flare is the tell. Kept: no change to `anoint.gd`.
+- Wanted (B, later): the flare grown in two steps over the warning, as the holds are (`+r` and a longer `+R`); art cut in step 4 with the holds.
+
+## The new attacks
+
+One new attack for seven of the eight, each chosen by where the Lead Rat stands or by turn, as Cerberus already chooses among three. Cerberus gets none: it has three. Every one hurts as every Elite blow does, `lead.hit(1.0, ...)` once, with no bleed, stun or knockback of its own. No warning is under that Elite's shortest (the floor in the table above). Reach and damage of the old attacks are unchanged. Poses marked "cut in step 4" are drawn when the orchestrator resumes this lane; the rest exist now.
+
+| Elite | The attack (an idea with a verb) | When | Mark | Warning (floor) | Damage | Tell, strike, recovery |
+|---|---|---|---|---|---|---|
+| Butcher | **The chop.** He brings the cleaver down over his head into the stones in front of him. | Lead Rat within 3.2 m (too close to run at). | One circle, r 1.4, 2.2 m ahead. | 0.90 (0.90) | 1.0 | `chop_raise` 0.2, `chop_hold0`/`chop_hold1` boil to 0.90 (the cleaver over his head, growing); `chop` the blow (cleaver buried, setts heaved); `chop_stuck` 0.4, `chop_wrench0`/`chop_wrench1` to 1.6: it sticks and he wrenches it out, standing. |
+| Leper | **The embrace.** He throws himself on the Lead Rat with his arms wide, to hold it to his sores. | Lead Rat within 3.5 m. | One circle, r 1.6, where the Lead Rat stood when warned (at most 3 m out). | 1.20 (1.20) | 1.0 | `lurch_gather` 0.3, `lurch_hold0`/`lurch_hold1` to 1.20 (arms out, swaying); `lurch_air` 0.12 (thrown across; he travels origin to mark in 0.25 s as the Butcher's charge does); `lurch_land` (flat on the stones, arms shut) to 0.6; `lurch_up0`/`lurch_up1` to 1.8, up on the crutch. |
+| Sexton | **The coffin.** He swings the coffin off his back and brings it down lid-first. | Lead Rat within 4.0 m (crowding him). Else the dig. | One circle, r 1.9, 2.6 m ahead. | 1.40 (1.40) | 1.0 | `box_shrug` 0.25, `box_hold0`/`box_hold1` to 1.40 (the coffin swung up over him, end on); `box_slam` (flat on the stones, the lid jumped); `box_lid` 0.4 (the lid falls back); `box_hoist0`/`box_hoist1` to 1.9. |
+| Midwife | **The cup.** She claps the bell down mouth-first over the Lead Rat, as a cup over a wasp. | Lead Rat within 3.0 m. Else the ring. | One circle, r 1.8, 2.0 m ahead. | 0.80 (0.72) | 1.0 | `cup_lift` 0.2, `cup_hold0`/`cup_hold1` to 0.80 (the bell up in both hands, mouth down, 1.6 then 1.9 times); `cup` the blow (the bell over the mark, its lip on the stones, 2.4 times); `cup_after` to 1.2 (she lifts it off). |
+| Miller | **The bowl.** He bowls the sack down the street like a millstone and it flattens what it rolls over. | Every other turn (the double ring on the others). | Four circles r 1.3 along 1.5 to 7.5 m toward the Lead Rat. | 1.20 (1.10) | 1.0, the first circle that holds it | `bowl_back` 0.3 (the sack swung back between his legs), `bowl_hold0`/`bowl_hold1` to 1.20; `bowl` (let go, flat out after it); the sack rolls the lane in 0.5 s (a token, below); `bowl_haul0`/`bowl_haul1` to 1.8, hauling it back on its rope. |
+| Knight | **The thrust.** He lunges and drives the point straight down the street. | Every other turn (the arc and wall on the others). | Three circles r 1.0 at 1.8, 3.6 and 5.4 m ahead. | 0.80 (0.70) | 1.0 | `thrust_couch` 0.2, `thrust_hold0`/`thrust_hold1` to 0.80 (the sword drawn back level, the shield forward); `thrust` (lunged, blade 1.6, line of action along the street); `thrust_over` 0.3 (overreached, weight on the front foot); `thrust_back` to 1.2 (back behind the shield). No wall after it: that is the opening. |
+| Torchbearer | **The hurl.** He pulls a burning stick out of his bundle and hurls it over the street. | Lead Rat beyond 4.5 m, every other such turn. Else the sweep. | One circle r 1.5 where the Lead Rat stood when warned. | 1.00 (1.00) | 1.0 at the landing, then the fire's ticks as his sweep's (every 0.75 s for 2.5 s, same damage) | `throw_pull` 0.2, `throw_light` 0.2 (lit from the basket), `throw_hold0`/`throw_hold1` to 1.00 (arm back, the stick burning); `throw` (thrown, `brand` token flies the last 0.6 s of the warning, as Cerberus's fires fly); `throw_after` to 1.0. |
+
+Why these: each is the thing that character would do with what he carries when the Lead Rat comes too near or stays too far. The four close ones (chop, embrace, coffin, cup) punish standing next to an Elite whose first attack is a reach attack; the three far ones (bowl, thrust, hurl) reach past his old mark. Each has one big tell (the weapon up and growing) and a standing recovery long enough to be punished.
+
+## The behaviour spec for the Astra lane
+
+Build it in this order; each step can be merged alone. Files are under `scripts/modes/endless/`. Do not touch any `elites/*_meshes.gd`, `parts.gd` or `anoint.gd`: the drawings are this lane's. Never shorten a warning or change a mark's size or damage. Pose keys named here are in `POSES` already unless marked "step 4".
+
+### 1. Playground (`elites/playground_elites.gd`; `playground.gd` only at the `_elites` hooks)
+
+The driver exists (commit 0ca370d8). Add one forced move per new attack, named after it: `chop`, `embrace`, `coffin`, `cup`, `bowl`, `thrust`, `hurl`. Each sets the fight's move before `_warn` (as `jaws` and `fire` do for Cerberus), puts the Lead Rat where the choice wants it (inside 3.2 m for `chop`, beyond 4.5 m for `hurl`, and so on), and prints `PLAYGROUND move=<m> blow=<move> boss=<kind>` as now. Document them in `docs/testing.md` "Playground" beside the rows already there.
+
+### 2. The timetable (`elites/play.gd`)
+
+Replace these rows (the others stay):
+
+```gdscript
+"Butcher": {
+	"warning": [[0.17, ["gather"], 1.0], [0.45, ["hold0", "hold1"], 6.0], [0.75, ["hold2", "hold3"], 6.0], [END, ["spring"], 1.0]],
+	"after": [[0.20, ["past"], 1.0], [0.75, ["haul0", "haul1"], 3.0], [1.5, ["blown0", "blown1"], 3.0]]},
+"Leper": {
+	"warning": [[0.20, ["gather"], 1.0], [0.62, ["hold0", "hold1"], 6.0], [1.03, ["hold2", "hold3"], 6.0], [END, ["tense"], 1.0]]},
+"Sexton": {
+	"warning": [[0.20, ["gather"], 1.0], [0.51, ["hold0", "hold1"], 4.0], [0.82, ["hold2", "hold3"], 4.0], [0.94, ["plant"], 1.0], [END, ["dig0", "dig1"], 6.0]],
+	"after": [[0.17, ["raise"], 1.0], [0.5, ["raise1"], 1.0], [1.1, ["beckon"], 1.0], [1.9, ["lean0", "lean1"], 3.0]]},
+"Midwife": {
+	"warning": [[0.20, ["gather"], 1.0], [0.42, ["beckon"], 1.0], [0.57, ["hold0"], 1.0], [END, ["hold1"], 1.0]]},
+"Miller": {
+	"warning": [[0.25, ["gather"], 1.0], [0.42, ["lift"], 1.0], [1.15, ["hold0", "hold1"], 6.0], [1.27, ["thump"], 1.0], [1.45, ["thump1"], 1.0], [1.62, ["hoist"], 1.0], [END, ["hold2", "hold3"], 6.0]]},
+"Knight": {
+	"warning": [[0.20, ["gather"], 1.0], [0.45, ["hold0", "hold1"], 4.0], [END, ["hold2", "hold3"], 4.0]]},
+"Houndmaster": {
+	"warning": [[0.25, ["gather"], 1.0], [0.55, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]]},
+"Torchbearer": {
+	"warning": [[0.20, ["gather"], 1.0], [0.60, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]]},
+```
+
+and `STRIKE["Butcher"] = "charge0"` (redrawn as the blow; `charge1` is the run now).
+
+- The Miller's first ring falls at 1.15 s of a warning that does not end: `_strike` re-arms it and the phase stays `warning`, and `stage.gd` resets `since` only on a change of phase. So `thump` at 1.15 is the first blow. Take the 1.15 from `Elites.KINDS["Miller"][5]` rather than writing it twice, and check in the playground that `thump` is on screen within one drawing (1/12 s) of the `stomp` of the first ring.
+- `Play.anointed()` flares every warning drawing; the new ones add two to four `+r` drawings a kind. The gallery's cut line (`GALLERY cut ... in ms`) and the first frame must stay under 20 ms.
+
+### 3. Recoveries he stands through (`elites.gd`, `elites/play.gd`)
+
+Now `walk()` moves him as soon as the phase is `approach`, and `Play.pose` drops `after` 0.42 s (`KEEPS`) after he moves. So no recovery is seen and none costs him anything.
+
+- `_recover()` sets a new `rest` to the last `until` of `Play.PLAY[k]["after"]` (and of `after:<move>` once moves have their own), `k` the kind drawn (`stage.gd`'s `f.kind`; for an Anointed that is the first kind). `tick()` counts it down; `walk()` keeps `person.velocity` zero while `rest > 0`.
+- That is 1.5 s (Butcher, Leper, Midwife, Torchbearer), 1.9 (Sexton), 1.6 (Miller, Cerberus), 0.5 (Knight): all inside the recoveries `KINDS[6] * 0.86` (2.75, 3.87, 4.30, 2.06, 2.58, 1.89, 2.75, 3.96). The next warning still waits for `left`; nothing comes sooner.
+- `KEEPS` stays for when he is moved anyway (pushed or carried).
+
+### 4. Moves the drawing needs (`elites.gd`, `elites/play.gd`, `elites/stage.gd`)
+
+- Generalise `hound_move` to `move` (keep `hound_move` as a read-only alias for `check_flow.gd`, or change its one use there). `_warn` chooses per kind by the rules in the table above; `""` is the old attack.
+- `Play.pose(kind, phase, since, moving, move := "")` looks up `phase + ":" + move` first, then `phase`. `stage.gd` passes `fight.move`; `Play.borrowed` passes it on too.
+- Cerberus, once the step-4 art is cut (rows; the brands leave the muzzles at 0.32 s of a 1.10 warning, `u = 1 - left / 0.78`, so the spit is there and not at the end):
+  - `warning:dogs` as the warning above; `after:dogs` `[[0.4, ["bayed"], 1.0], [1.6, ["coil0", "coil1"], 4.0]]` (no lunge at nothing).
+  - `warning:bite` `[[0.17, ["gather"], 1.0], [END, ["snarl0", "snarl1"], 6.0]]`; `after:bite` as the `after` now.
+  - `warning:fire` `[[0.20, ["gather"], 1.0], [0.32, ["breathe0"], 1.0], [0.50, ["spit"], 1.0], [END, ["breathe0", "breathe1"], 6.0]]`; `after:fire` `[[0.8, ["point"], 1.0], [1.6, ["coil0", "coil1"], 4.0]]`.
+
+### 5. Thrown things and prints
+
+- The prints (heaved setts, scrapes, the pit, the burnt road, the peal, the breath's landing) are in the drawings and go when the drawing changes. Nothing to build.
+- The hurl: `Marks.token(person, "brand", 1.0)` flown from his hand to the mark over the last 0.6 s of the warning on `Marks.toss`, laid as Cerberus's fires are; on landing `fire0`-`fire2` tokens boil on the mark (12 a second) while it burns, and `Vfx.mark(..., &"scorch", ...)` as Cerberus's fire leaves.
+- The bowl: a `sack` token rolled along the lane in 0.5 s from `bowl`, turning, redrawn `sack0`/`sack1` at 12 a second; `Vfx.play(..., &"stomp", ...)` at each circle it crosses. The two tokens are drawn in step 4 (`bosses/token_meshes.gd`, owner permitting).
+
+### 6. Impact
+
+- The Butcher's run ends with the blade biting the stones: `Impact.land(lead, goal, 0.12, dir)` and `stomp` at `goal` when `charge` ends (it is drawn in `through`). The first blow's `land` 0.18 stays.
+- Every new attack: `Impact.land(lead, centre, 0.28, dir)` at the blow, as the old circles have, and `stomp` for the chop, coffin, cup, embrace; `foe_blow` for the bowl's first circle; `torch_impact` for the hurl. No new freeze: the Lead Rat's own hitstop on gods is enough.
+
+### 7. The new attacks (`elites.gd`)
+
+For each: in `_warn` the choice, the mark (`_circle`), `left` = its warning; in `_strike` its path; in `_hurt` its cause name; `Slayer.SOURCES` names the kind for each cause (`butcher_chop`: Butcher, `leper_embrace`: Leper, `sexton_coffin`: Sexton, `midwife_cup`: Midwife, `miller_bowl`: Miller, `knight_thrust`: Knight, `torchbearer_hurl`: Torchbearer). None of the causes is in `lead_rat.gd`'s bleed, stun or knockback list.
+
+- Chop, coffin, cup: one circle, `_hurt()` at the warning's end, then `_recover()`; the after rows are `after:<move>` from the table.
+- Embrace: as the Butcher's charge but one circle: `phase = "charge"`, `left = 0.25`, he travels `origin` to `goal`; hurt at the warning's end, then `_recover()`. No `Charge.Trail`.
+- Bowl: four circles along the lane; hurt once, at the first circle that holds the Lead Rat, as the Butcher's do; the sack token rolls in `phase = "hazard"` for 0.5 s, then `_recover()`.
+- Thrust: three circles in a line; hurt once; `_recover()` with no `wall`.
+- Hurl: one circle; at the warning's end `phase = "hazard"`, `left = 2.5`, ticks every 0.75 as the Torchbearer's sweep, but he does not travel (`tick()` moves the Torchbearer in `hazard`: skip that for the hurl).
+- The Anointed: a move belongs to the kind acting (`kind` at `_warn`), so it works when borrowed; `Play.borrowed` shows the drawn kind's own blow for 0.25 s, as now.
+
+### 8. Checks
+
+- A tells check (in `check_flow.gd` beside the Cerberus check, or in the boss review): for every kind and every move, the warning `left` at `_warn` is no less than the floor in "Telegraphs as they are" (0.90, 1.20, 1.40, 0.72, 1.10, 0.70, 0.72, 1.00), every mark's radius and every `lead.hit` damage is as in the tables, and every key in `PLAY` (with moves) is in its kind's `POSES` (or its `+a`/`+r`).
+- A rest check: after `_recover()`, `person.velocity` is zero for `rest` seconds and the next `_warn` is no sooner than `KINDS[6] * 0.86`.
+- The playground, headless, with every forced move of every kind and an Anointed (`miller:knight`), `PLAYGROUND PASS`; and rendered films of each move (`builds/film.ps1`) for this lane's timing pass by eye.
+
+## Art the behaviour will ask for
+
+Drawn in step 4, after the behaviour above is in, in the files named.
+
+| Elite | File | Keys | Pose |
+|---|---|---|---|
+| Butcher | `butcher_meshes.gd` | `chop_raise`, `chop_hold0`, `chop_hold1`, `chop`, `chop_stuck`, `chop_wrench0`, `chop_wrench1` | the cleaver over his head in both hands, 1.3 to 1.6 times; buried to the eye in the stones 2.2 m ahead, setts heaved; one foot on the stones wrenching it out |
+| Leper | `leper_meshes.gd` | `lurch_gather`, `lurch_hold0`, `lurch_hold1`, `lurch_air`, `lurch_land`, `lurch_up0`, `lurch_up1` | arms and rags out wide, swaying; thrown flat across 2.5 m; face down with arms shut; up on the crutch |
+| Sexton | `sexton_meshes.gd` | `box_shrug`, `box_hold0`, `box_hold1`, `box_slam`, `box_lid`, `box_hoist0`, `box_hoist1` | the coffin swung up end-on over him; flat on the stones ahead with the lid jumped and dirt out of it; heaving it back up |
+| Midwife | `midwife_meshes.gd` | `cup_lift`, `cup_hold0`, `cup_hold1`, `cup`, `cup_after` | the bell up in both hands mouth down, 1.6 then 1.9 times; the bell down over the mark 2.4 times, its lip on the stones and the peal under it |
+| Miller | `miller_meshes.gd` | `bowl_back`, `bowl_hold0`, `bowl_hold1`, `bowl`, `bowl_haul0`, `bowl_haul1` | the sack swung back between his legs on its rope; flat out after it; hauling on the rope |
+| Knight | `knight_meshes.gd` | `thrust_couch`, `thrust_hold0`, `thrust_hold1`, `thrust`, `thrust_over`, `thrust_back` | sword drawn back level at the hip, shield forward; lunged on the line, blade 1.6; overreached; back behind the shield |
+| Torchbearer | `torchbearer_meshes.gd` | `throw_pull`, `throw_light`, `throw_hold0`, `throw_hold1`, `throw`, `throw_after` | a stick pulled from the bundle; lit at the basket; arm back with it burning; thrown, arm across |
+| Cerberus | `houndmaster_meshes.gd` | `snarl0`, `snarl1`, `breathe0`, `breathe1`, `spit`, `bayed` | low and forward with the heads drawn back; heads up and back with smoke at the jaws; all three heads thrown forward, jaws wide; stood with the heads turned back to the pack |
+| Tokens | `bosses/token_meshes.gd` (owner permitting) | `sack0`, `sack1` | the Miller's sack rolling, two turns of it, 1.2 m |
+| Anointed | `anoint.gd` | `+R` | the glory flared further for the second half of a warning |
