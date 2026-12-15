@@ -496,3 +496,241 @@ The turned crow is cut on worker threads (`_ensure_foe`), and only when a Wrath 
   smallest of the ten.
 - **Some red remains on hostile forms.** The Bubo's heart, the mother's sores, the Tide's rats'
   eyes and the Maw King's mouth and stripes are listed for step 4 above.
+
+## Handover (2026-12-15, Opus, foe cuts: no hostile form in the player's red)
+
+### Commits on `gods-wrathfoe` (cut from gods `c252e58b`)
+- `93aca9ac`: Maw King.
+- `17cab96a`: Rat Wheel.
+- `013c313e`: Great Bubo.
+- `917cc158`: Danse Macabre (Black Mother and her herd).
+- `89fc12cc`: Drowned God's eye.
+- `bdbf89a6`: Living Tide.
+- `7a137a32`: Rat King (the knot).
+- `b3b6bbe7`: Bone Wyrm drawn larger.
+- `735439dc`: merge of gods `97a9e8e8` (the Astra lane's ten new attacks and the fall).
+- The commit that adds this note.
+
+### What each foe cut changes
+Every foe cut is built only when a Wrath takes the form, and is asked for by a foe flag. The
+player's own forms draw exactly as before: every new argument defaults to `false`. No coat is
+recoloured. The enemy's ink (`EnemyInk.KEY`, printed in the player's chosen pigment) goes on
+the danger only: eyes, mouths, the heart, and the Tide's breaking curl. The rest of the red is
+black, with bone in the cuts.
+
+- **Maw King** (`king_meshes.gd`, `king.gd`). `Flesh` carries a second colouring, `foe_colors`,
+  in the one shared cut, and `arrays(foe)` hands it out. The deep gullet is the enemy's ink
+  with bone flecks, and the eye gems are the enemy's ink. The roof stripes and tongue are black,
+  and the belly seam is bone. `king.gd _ready` asks `arrays(lead is Exterminator)`.
+- **Rat Wheel** (`rat_meshes.gd`, `street_figures.gd`). Its rim is a Wrath's own rats,
+  `rat_foe0`-`3`, with eyes in the enemy's ink at radius 0.10 (the player's are 0.082). It has
+  32 slots. `draw_foe_wheel` respects `holding`, as `SteppedFigures.draw_wheel` does.
+- **Great Bubo** (`pox_meshes.gd`, `great_bubo.gd`).
+  - `_heart(..., foe)` leaves out the red patch. The heart is its bone head in a thin torn ring
+    of the enemy's ink, the ring at 0.31 of the heart's width and the head at 0.21. A lobe's
+    heart is only a small bone head.
+  - The split rats' eye gems are the enemy's ink, at 0.08.
+  - `mother_foe0`-`2` are cut on worker threads (`_prepare_foe`, `mother_cut`) and inked on the
+    main thread (`mother_ink`). The ring and vein rats are `rat_foe`.
+- **Danse Macabre** (`mother_meshes.gd`, `young_meshes.gd`, `titan.gd`, `street_figures.gd`).
+  - The mother's mouths are in the enemy's ink inside a wider black gum (inner band 0.75; the
+    player's is 0.66), and a shut seam is bone. Keys `blackmother_foe0`-`7`.
+  - The young's maws are the enemy's ink at inner 0.70. Keys `young_foe0`-`7`.
+  - `_draw_mother(..., foe)` and `_draw_herd(..., foe)`. A dropped young is a `rat_foe`.
+- **Drowned God** (`shaders/ink/ink_deep_eye.gdshader`, `deep_figures.gd`). The `foe` and
+  `enemy` uniforms are on their own material, `eye_foe`. The veins are black. The iris is black
+  with bone spokes, ringed in the enemy's ink at the slit's edge (`edge_of(slit - 0.055)`).
+- **Living Tide** (`tide_meshes.gd`, `tide_figures.gd`).
+  - The crest's edge is bone along the wave and the enemy's ink only on the curl where it
+    breaks (path slices 32 and on).
+  - The rats' throats are the enemy's ink when gaping and black otherwise, and their eyes are
+    the enemy's ink.
+  - 23 foe prints are cut on worker threads, and each is inked the first time it is drawn
+    (`ready_to_print(true)`, `draw(..., true)`).
+- **Rat King** (`rat_meshes.gd`, `giants.gd`).
+  - The knot's rats have eyes and throats in the enemy's ink, the pale ear black, the sore's
+    heart black, and the scar bone.
+  - `king_keys(true)` gives the `king_foe` keys and `fangs_foe`. The fangs have no red gems.
+  - `_foe_knot()` cuts on worker threads and inks at most 6 ms a frame.
+    `_draw_king(size, drawn_in, foe)`.
+- **Bone Wyrm** (`wrath.gd` only). `WYRM_SIZE := 1.25`, chosen: hostile, it is drawn larger, as
+  the Rider is (1.62 against his 1.3).
+  - At the player's size it read smallest of the ten. At 1.25 it reads as a boss, and its
+    breath now visibly leaves the jaws rather than the skull's middle.
+  - The rush's gout starts at `Wyrm.JAW * WYRM_SIZE` and is shortened by the same, so its tip
+    is where it was.
+  - The Wide Breath's gout (from the merge) is drawn from the larger jaws to the same point on
+    the mark's arc. Only the drawing moved. The arc, its warning and its damage are Astra's and
+    unchanged (`zone.set_arc` still at `start + heading * Wyrm.JAW`).
+
+`wrath.gd`'s only other changes are the foe asks in `show_form()` and `_show_tide()`:
+- `draw_foe_wheel`;
+- `sore._draw(true)`;
+- `deep.eye(..., 0.0, 0.0, true)`;
+- `_draw_mother(..., true)` and `_draw_herd(..., true)`, in warn and rush and in ring and close;
+- `_draw_king(..., true)`;
+- `ready_to_print(true)` and `page.draw(..., true)`.
+
+No timing, warning, mark, damage or reach changed. Every film's move frames equal the befores'.
+
+### The merge with gods (`97a9e8e8`)
+Only `wrath.gd` conflicted, in `show_form()` and `_crest()`:
+- **Wyrm.** I took gods' rush, whose pose comes from `_wyrm_pose`, and its `facing`, and kept
+  `WYRM_SIZE`.
+- **Danse.** I took gods' ring and close branch and added the foe flag to its `_draw_herd`.
+- **Tide.** `_crest()` returns the crest, as gods has it. `_show_tide()` draws it with the foe
+  prints.
+
+### The white four-point star
+The star is Wrath's own badge, not anything in my drawing files. This corrects the line above
+that says it "is not Wrath's".
+- It is built in `wrath.gd _build()`, lines 102-115 (`_badge.mesh = BossFigure._star()` at
+  104), and shown by `_show_badge()` at 899-919.
+- The mesh is `bosses/figure.gd _star()`, lines 210-236. Line 215 gives its three layers: an
+  ink rim, a body of `Foundry.Figures.BONE`, and an `EnemyInkStyle.bright()` heart.
+- It is printed after the page pass (alpha, `render_priority` TELEGRAPH + 1). Its bone is
+  therefore never printed through the page, and it reads as white.
+
+`figure.gd` is every boss's twinkle and `wrath.gd _build()` is the Astra lane's, so I did not
+change it. For the owner: to make it read as bone, print the badge through the page, or give
+Wrath its own star with the page's bone tone in place of raw BONE.
+
+### Red that is not Wrath's drawing (for the owners)
+- **Death blobs.** `scripts/vfx/vfx_recipes.gd _ext_beaten()` (line 452, dispatched at 298) is
+  played by `bosses/hunt.gd` line 441 when a boss falls, and also by `scripts/game/exterminator.gd`
+  line 384. It prints red blobs at a Wrath's death.
+- **The Bubo's burst.** `wrath.gd` line 235 plays `endless_rupture` (`vfx_recipes.gd` 131), whose
+  spatter shards are red. Astra's handover gives it to the Gatewarden lane (item 5).
+- **The Maw King's teal outer outline** is the pre-existing `king.gd _outline` and
+  `enemy_edge.gd` (`252f162d`), not this lane's.
+- **The Lead Rat.** Any other red in the takes is the player's own Lead Rat: its rim, its
+  eyes, its bite spark and its counter. I checked this at full size where the Lead Rat stands
+  inside the boss's box (the knot's crush, the Bubo's spatter, the Maw's bellow).
+
+### Films and sheets
+- **First round** (the after takes, 450 frames). `builds/anim/pass/wrath_<form>_foe.mp4`, with
+  42 sheets `builds/pv/wrath/wrath_<form>_foe_NN_<move>.jpg`. Every move frame equals its
+  `_after` film's:
+
+  | Form | Run |
+  |---|---|
+  | tide | `20261215-195145-16320-0c9bb0b7` |
+  | great_bubo | `20261215-195227-23980-d94eae6a` |
+  | danse | `20261215-195306-50428-6e36af1f` |
+  | drowned | `20261215-195343-48812-adda65c4` |
+  | rat_wheel | `20261215-195426-50948-fc125de3` |
+  | maw | `20261215-194223-26896-cbcfff6e` |
+  | rat_king | `20261215-194552-44944-1000c97c` |
+  | wyrm | `20261215-194719-49196-09da21fd` |
+
+- **The player's own forms, unchanged.** `builds/anim/pass/wrath_owned_<form>.mp4` and
+  `builds/pv/wrath/wrath_owned_<form>.jpg`, for maw, great_bubo, danse, drowned, tide,
+  rat_wheel and rat_king. The runs are `20261215-195526` to `20261215-200128-48852-78a6a996`.
+  The player's red is present and the sizes are as they were.
+- **After the merge, with Astra's new takes** (600 frames).
+  `builds/anim/pass/wrath_<form>_foe_new.mp4`, with 55 sheets
+  `builds/pv/wrath/wrath_<form>_foe_new_NN_<move>.jpg`. These are the move frames:
+
+  | Form | Take | Frames | Run |
+  |---|---|---|---|
+  | tide | warn, rush, undertow, drag, walk=2, bite, death | 72, 113, 188, 228, 314, 374, 390 | `20261215-202007-11164-24eefa1a` |
+  | great_bubo | burst, spatter, walk=2, bite, death | 116, 221, 330, 390, 406 | `20261215-202100-26652-a14c5231` |
+  | danse | warn, rush, ring, close, walk=2, bite, death | 72, 113, 199, 247, 311, 371, 387 | `20261215-202144-52604-e0d1e9bf` |
+  | maw | pounce, bellow, walk=2, bite, death | 72, 172, 276, 337, 352 | `20261215-202229-13348-e75a8d4d` |
+  | drowned | warn, slam, sweep, walk=2, bite, death | 72, 72, 164, 281, 341, 357 | `20261215-202315-29604-48328b70` |
+  | rat_wheel | warn, rush, spin, bound, leap, walk=2, bite, death | 72, 113, 113, 206, 238, 329, 390, 405 | `20261215-202400-36756-7709f01e` |
+  | rat_king | warn, rush, crush, fall, walk=2, bite, death | 72, 113, 237, 275, 346, 407, 422 | `20261215-202447-51628-d04af2eb` |
+  | wyrm | warn, gather, rush, gape, roar, wide, gout, walk=2, bite, death | 72, 72, 113, 113, 135, 199, 245, 331, 391, 407 | `20261215-202533-24436-dde0090a` |
+
+Every run's frames were deleted once its film and sheets existed. `builds/sheet.py` makes no
+sheets for a Wrath take, because its move regex (line 18, `boss=(\w+)`) does not match
+`boss=wrath:<form>`. I made the sheets with a scratch tool instead and left `builds/sheet.py`
+alone, as it is not mine.
+
+### Shares, measured on the films
+The share is enemy / (black + enemy + red) in a 280 px box round the boss, over walk=2 to
+bite, first round. The befores' red is given beside it.
+
+| Form | Enemy | Red | Before's red |
+|---|---|---|---|
+| tide | 0.61% | 0 | 0.13% |
+| great_bubo | 2.76% | 0 | 7.39% |
+| danse | 0.70% | 0 | 0.56% |
+| drowned | 0.72% | 0 | 0.45% |
+| rat_wheel | 0.68% | 0 | 0.23% |
+| rat_king | 0.85% | 0 | 0.48% |
+| wyrm | 1.21% | 0 | 1.27% |
+| maw | 11.18% | 0 | 5.53% |
+
+The badge accounts for about 0.05%. The Maw King's 11% is mostly the pre-existing teal outline;
+his cut's own share, measured on the mesh, is 0.56%.
+
+Over each new attack (undertow, spatter, ring and close, bellow, sweep, bound and leap, crush
+and fall, wide and gout), the measured enemy share is 0.9-13%. Almost all of that is the
+attacks' own danger marks inside the box. The only red is the Lead Rat's, as above. No move
+falls back to the player's red.
+
+### Cut budget
+`--playground-cuts` times each cut on the main thread and takes the best of three:
+
+| Form | Drawings | Worst cut | Most triangles | Where it is cut |
+|---|---|---|---|---|
+| maw | none extra | the player's own cut | 7261 | the shared cut carries both colourings |
+| great_bubo | 3 | 38.47 ms | 9561 | worker threads |
+| danse | 16 | 10.19 ms | 2552 | worker threads, as the player's (the first drawing cut at once) |
+| tide | 23 | 45.97 ms | 9015 | worker threads, inked lazily |
+| rat_wheel | 4 | 1.01 ms | 380 | main thread |
+| rat_king | 37 | 6.10 ms | 1326 | worker threads, inked ≤ 6 ms a frame |
+| drowned | none | | | a shader uniform |
+| wyrm | none | | | the existing foe drawings, scaled |
+
+- The Bubo's and the Tide's foe cuts are the player's own cuts with the colours changed. They
+  add no triangles over the player's, and they are over the 20 ms / 6000 budget only as the
+  player's own are.
+- The Maw King's foe cut is in the player's own (134.70 ms on the main thread, measured before
+  the merge into one cut). It costs nothing extra.
+
+### Checks (merged code, `735439dc`)
+- `run_checks`: `CHECKS_QUICK checks=138 failures=0` (`20261215-200429-40112-bfe8d0fd`).
+- `--endless-check --seed=43`: `ENDLESS_FLOW checks=357 failed=0`
+  (`20261215-200432-49028-d5af4064`).
+- `--endless-check --boss-review`: `BOSS_REVIEW checks=512 failed=0`
+  (`20261215-200514-7940-b28e54d7`).
+- `--rites-check --wrath-check`: `RITES_FLOW checks=72 failed=0`
+  (`20261215-200723-4840-3737bba9`).
+- `--rites-check --beasts-check`: `RITES_FLOW checks=19 failed=0`
+  (`20261215-200909-48368-74025773`).
+- `--rites-check --beasts-town`: `RITES_FLOW checks=2 failed=0`
+  (`20261215-201125-51212-2622a171`).
+- `--town-check`: `TOWN_FLOW checks=28 failed=0` (`20261215-201154-19756-a3cec77b`).
+- Playground, headless, `--limit=21`: `PLAYGROUND PASS reason=limit` for every changed form,
+  with no script errors.
+  - Astra's new takes: tide `201344-31220`, great_bubo `201439-48692`, danse `201516-26832`,
+    maw `201546-42956`, drowned `201613-29448`, rat_wheel `201642-50876`, rat_king
+    `201710-51800`, wyrm `201740-50136`.
+  - The befores' takes: `201755` to `201939`.
+  - The eight rendered films above also PASS.
+
+### Review against review.md, beside the loved sheet
+I compared the cuts at full size with `hand_against_hand.jpg`, whose foes carry colour only in
+their eyes and mouths.
+- The foe cuts keep that rule: colour in one or two places (eyes and mouth, or the heart, or
+  the curl), about 0.6-2.8% of the figure.
+- The figures are mostly black, there is no amber, and there is no white in any cut.
+- Nothing floods teal, as the rejected row does.
+- The low shares (Tide 0.61%, Danse 0.70%) are below 1% because the danger is small at take
+  scale. The eyes and mouths still read.
+
+### Temporary changes, reverted
+`playground_duel.gd` was patched in the working tree only: foe keys in `--playground-cuts`, and
+a `share` line for the measurements. It was reverted and none of it is committed.
+
+### Left for others
+- **Astra or the owner.** The badge star's bone, as above. `_ext_beaten`'s red blobs and the
+  Bubo's red `endless_rupture` (`vfx_recipes.gd`, `vfx.gd`).
+- **Opus, the poses lane.** `mantle0` and `mantle1`; the token `sore`; `wheel_squash` and
+  `wheel_up`; `strike_in` and `ride_in0`-`3`.
+  - The token `sore` is not drawn yet. Its flights in `wrath.gd` (line 504) are skipped until
+    `Marks.Tokens` has it, so they print nothing, red or otherwise.
+  - When it is cut, it needs a foe cut of its own (no red).
+- **Whoever owns `builds/sheet.py`.** Its regex could accept `boss=wrath:<form>`.
