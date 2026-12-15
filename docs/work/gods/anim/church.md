@@ -393,8 +393,9 @@ Shares in the previewer's flat print, inside the figure, averaged over four yaws
 - **The roof on held crosses.** It trims every held cross whose top would pass 4.6 of his
   heights, not only the great's. Facing the page, the raise's hold is drawn about 1.0 times
   instead of 1.7, and the Brand's hoist 1.0-1.14 instead of 1.6. The Brand's cross then jumps
-  to 1.6 as it is driven, which reads as the impact. A roof of 5.0 would give back most of
-  the growth and still keep these films' crosses under the boss bar.
+  to 1.6 as it is driven, which reads as the impact. A roof of 5.0 would let the raise's hold
+  grow only to about 1.2 facing the page. The full 1.7 needs about 6.1, and that reaches the top
+  of the framed view again. The other way is a hold that carries the cross lower.
 - **The ringer's body.** At the rail his cone and mantle read clear of the bell, but his body
   below the mantle prints into the cart's black. In the toll's film the cone prints grey.
 - **The Sentence's slammed book** is a black slab with a bone cross, on a black sleeve. The slam
