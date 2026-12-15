@@ -57,6 +57,7 @@ var _last_drawing := -1
 var _camera_transform := Transform3D()
 var _projection := Projection()
 var _had_camera := false
+var _empty := false
 var _pending: Dictionary[int, Hit] = {}   # life_id -> one open window
 var _closing: Array[int] = []
 var _numbers: Array[Hit] = []
@@ -85,6 +86,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	_time += delta
 	if _vignette > 0.0:
 		_vignette = maxf(0.0, _vignette - delta)
@@ -111,8 +113,13 @@ func _process(delta: float) -> void:
 		_camera_transform = view
 		_projection = projection
 	if moved or drawing != _last_drawing:
-		queue_redraw()
+		if not _empty or not _nothing_to_draw(cam):
+			queue_redraw() # including the first empty frame, to clear the old commands
+		elif PerfCounters.on:
+			PerfCounters.add(&"overlay_skip_count", 1)
 	_last_drawing = drawing
+	if PerfCounters.on:
+		PerfCounters.add(&"overlay", Time.get_ticks_usec() - started)
 
 
 # ---------------------------------------------------------------------- API
@@ -270,8 +277,32 @@ func _target(kind: String) -> Vector2:
 
 
 # ---------------------------------------------------------------------- drawing
+# Keep this list alongside _draw. Pending damage has no ink yet. Closing
+# a window or landing a flight also invalidates the canvas directly.
+func _nothing_to_draw(cam: Camera3D) -> bool:
+	if not _numbers.is_empty() or not _flights.is_empty() or _vignette > 0.0:
+		return false
+	if not cam:
+		return true
+	var tree := get_tree()
+	if tree.has_group(&"piper_lanes") or tree.has_group(&"exterminator"):
+		return false
+	var host := tree.get_first_node_in_group(&"crowd_host")
+	if host and ((host.siege and not host.siege.engines.is_empty()) or not host.call("edge_marks").is_empty()):
+		return false
+	return not is_instance_valid(_prompt_house(tree.get_first_node_in_group(&"colony")))
+
+
 func _draw() -> void:
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	var cam := get_viewport().get_camera_3d()
+	# Only trust a blank canvas after actually clearing it. A payout or hit
+	# can also request a redraw between camera samples.
+	_empty = _nothing_to_draw(cam)
+	if _empty:
+		if PerfCounters.on:
+			PerfCounters.add(&"overlay_draw", Time.get_ticks_usec() - started)
+		return
 	if cam != null:
 		_draw_music(cam)
 		_draw_hide_prompt(cam)
@@ -283,6 +314,8 @@ func _draw() -> void:
 	_draw_flights()
 	if _vignette > 0.0:
 		_draw_vignette(_vignette / VIGNETTE_TIME)
+	if PerfCounters.on:
+		PerfCounters.add(&"overlay_draw", Time.get_ticks_usec() - started)
 
 
 ## Keep the narrow edges of the Piper's pull above even a packed Colony.
@@ -380,13 +413,17 @@ func _draw_dancers(piper: Node3D, shield: Vector2, cam: Camera3D) -> void:
 
 ## Floating icon-driven "[E] [Door] • •" doorway prompt (Show, don't tell!).
 ## While Surging it marks the house the door button would Raid instead.
-func _draw_hide_prompt(cam: Camera3D) -> void:
-	var col := get_tree().get_first_node_in_group("colony")
+func _prompt_house(col: Node) -> House:
 	if col == null or not col.has_method("hide_candidate"):
-		return
+		return null
 	# While Surging the door button Raids instead: point at that house.
-	var raid_mode := bool(col.get("surging"))
-	var house: House = (col.call("raid_candidate") if raid_mode else col.call("hide_candidate")) as House
+	return (col.call("raid_candidate") if col.get("surging") else col.call("hide_candidate")) as House
+
+
+func _draw_hide_prompt(cam: Camera3D) -> void:
+	var col := get_tree().get_first_node_in_group(&"colony")
+	var house := _prompt_house(col)
+	var raid_mode := col != null and bool(col.get("surging"))
 	if house == null or not is_instance_valid(house):
 		return
 	var door_pos := house.door_position + Vector3(0.0, 1.85, 0.0)

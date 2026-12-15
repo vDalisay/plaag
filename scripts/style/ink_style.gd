@@ -72,6 +72,7 @@ func _on_node_added(n: Node) -> void:
 
 
 func _flush() -> void:
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	_flush_queued = false
 	var batch := _pending
 	_pending = []
@@ -82,6 +83,9 @@ func _flush() -> void:
 			_step_poses(n as AnimationPlayer)
 		else:
 			Ink.convert_node(n)
+	if PerfCounters.on:
+		PerfCounters.add(&"ink_flush", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"ink_count", batch.size())
 
 
 func _step_poses(p: AnimationPlayer) -> void:

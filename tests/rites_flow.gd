@@ -20,6 +20,8 @@ class LapPhases extends Node:
 	var last_node := 0
 	var before_step := 0
 	var idle := 0
+	var after_process := 0
+	var after_deferred := 0
 	var draw := 0
 	var native := 0
 	var rows: Array[Array] = []
@@ -27,6 +29,7 @@ class LapPhases extends Node:
 
 	func _ready() -> void:
 		process_physics_priority = 1000000
+		process_priority = 1000000
 		get_tree().physics_frame.connect(_tick)
 		get_tree().process_frame.connect(_idle)
 		RenderingServer.frame_pre_draw.connect(_draw_start)
@@ -43,6 +46,14 @@ class LapPhases extends Node:
 
 	func _idle() -> void:
 		idle = Time.get_ticks_usec()
+
+	func _process(_delta: float) -> void:
+		after_process = Time.get_ticks_usec()
+		# Queue behind work requested by the callbacks, including InkStyle.
+		_deferred_end.call_deferred()
+
+	func _deferred_end() -> void:
+		after_deferred = Time.get_ticks_usec()
 
 	func _draw_start() -> void:
 		draw = Time.get_ticks_usec()
@@ -61,6 +72,10 @@ class LapPhases extends Node:
 			costs.servers.append(servers * 0.001)
 		rows.append([now - start, ready_at - start, (tick if physics else idle) - ready_at,
 			callbacks, sim, flush, servers, draw - idle, now - draw, physics])
+		PerfCounters.add(&"proc_nodes", after_process - idle)
+		PerfCounters.add(&"proc_deferred", after_deferred - after_process)
+		# Includes nested deferred work, timers, tweens, deletes and server sync.
+		PerfCounters.add(&"proc_delete_sync", draw - after_deferred)
 		counted.append(PerfCounters.take())
 
 	# Conditional means add up on the very same frames. Percentiles do not.
@@ -72,7 +87,9 @@ class LapPhases extends Node:
 			var count := 0
 			var ticks := 0
 			var threshold := times[floori((times.size() - 1) * (0.95 if group == "p95" else 0.99))]
-			for row in rows:
+			var process := Vector3.ZERO
+			for i in rows.size():
+				var row := rows[i]
 				if group in ["idle", "tick"]:
 					if row[-1] != (group == "tick"):
 						continue
@@ -80,11 +97,16 @@ class LapPhases extends Node:
 					continue
 				count += 1
 				ticks += int(row[-1])
+				var c := counted[i]
+				process += Vector3(c.proc_nodes, c.proc_deferred, c.proc_delete_sync)
 				for k in sums.size():
 					sums[k] += row[k]
 			var line := ""
 			for k in sums.size():
 				line += " %s=%.3f" % [names[k], sums[k] * 0.001 / maxi(count, 1)]
+			process *= 0.001 / maxi(count, 1)
+			print("LAP_PROCESS_PHASE lap=%d group=%s frames=%d mean_ms nodes=%.3f deferred=%.3f delete_sync=%.3f" % [
+				lap, group, count, process.x, process.y, process.z])
 			print("LAP_PHASE lap=%d group=%s frames=%d ticks=%d mean_ms%s" % [lap, group, count, ticks, line])
 		var line := ""
 		for key in ["crowd", "sim", "targets", "effects", "breeds", "motes", "prey", "residents", "arms", "stream", "bodies"]:
@@ -120,17 +142,33 @@ class LapPhases extends Node:
 			for key in names:
 				line += " %s=%.3f" % [key, sums.get(key, 0) * 0.001 / maxi(count, 1)]
 			print("LAP_COUNTERS lap=%d group=%s frames=%d mean_ms_or_k%s" % [lap, group, count, line])
+		var peaks := ""
+		for key in names:
+			var peak := 0
+			var frames := 0
+			for c in counted:
+				if c.has(key):
+					frames += 1
+					peak = maxi(peak, c[key])
+			peaks += " %s=%d/%d" % [key, frames, peak]
+		print("LAP_PEAK lap=%d frames/peak_us_or_count%s" % [lap, peaks])
 		var order := range(rows.size())
 		order.sort_custom(func(a: int, b: int) -> bool: return rows[a][0] > rows[b][0])
-		for rank in mini(ceili(rows.size() * 0.01), order.size()):
+		var cutoff := times[floori((times.size() - 1) * 0.99)]
+		for rank in order.size():
 			var i: int = order[rank]
 			var row: Array = rows[i]
+			if row[0] / 1000.0 < cutoff:
+				break
 			var line := ""
 			var c: Dictionary = counted[i]
 			var ranked: Array = c.keys()
 			ranked.sort_custom(func(a: StringName, b: StringName) -> bool: return c[a] > c[b])
 			for key in ranked:
-				line += " %s=%.2f" % [key, c[key] * 0.001]
+				if String(key).ends_with("_count"):
+					line += " %s=%d" % [key, c[key]]
+				else:
+					line += " %s=%.2f" % [key, c[key] * 0.001]
 			print("LAP_TOP lap=%d rank=%d index=%d tick=%s frame=%.2f callbacks=%.2f process=%.2f draw=%.2f%s" % [
 				lap, rank + 1, i, row[-1], row[0] * 0.001, row[3] * 0.001, row[7] * 0.001, row[8] * 0.001, line])
 
@@ -428,6 +466,7 @@ func street_laps() -> void:
 		test.check(game.forms.has("rat_wheel"), "Late build formed the Rat Wheel")
 		print("LAP_BUILD ", game.stacks, " forms=", game.forms, " pinned=", Run.pinned)
 		await frames(120)
+	var census := fixed and "--lap-census" in OS.get_cmdline_user_args()
 	var view := game.get_viewport().get_viewport_rid()
 	game.profile_frames = true
 	game._colony._timed = true
@@ -443,9 +482,11 @@ func street_laps() -> void:
 	Townsperson.time_laps = true
 	FearComponent.time_laps = true
 	var phases: LapPhases
+	var arms_timer: LapTimer
 	var colony: Colony = game._colony
 	var measuring := colony.measure_native_step
 	if fixed:
+		arms_timer = LapTimer.new().watch(game.effects.arms, false)
 		phases = LapPhases.new()
 		game.add_child(phases)
 		colony.measure_native_step = true
@@ -504,6 +545,8 @@ func street_laps() -> void:
 					Input.action_press("surge")
 				else:
 					Input.action_release("surge")
+			if census and lap == 1 and times.size() == LAP_FRAMES / 2:
+				_lap_census()
 			if filming and times.size() in [14, 100]:
 				await test.capture_frame("stress_%d_%03d" % [lap, times.size()])
 			if elapsed >= next_topup - start:
@@ -513,13 +556,23 @@ func street_laps() -> void:
 					shown += int(game.crowd.in_sight(person.position))
 				samples += 1
 				next_topup += 500000
+			var arms_ticks: int = game.effects.arms.ticks if fixed else 0
 			var ready_at := Time.get_ticks_usec() if fixed else 0
 			await RenderingServer.frame_post_draw
 			var now := Time.get_ticks_usec()
+			if census and times.size() in [0, 360, 720, 744, 780, 1190]:
+				var file := "lap%d_%04d.png" % [lap + 1, times.size()]
+				game.get_viewport().get_texture().get_image().save_png(OS.get_environment("PLAAG_TEST_ROOT").path_join(file))
 			times.append((now - previous) / 1000.0)
 			var physics := Engine.get_physics_frames() != last_tick
 			last_tick = Engine.get_physics_frames()
 			if fixed:
+				# The arms owner's clock excludes indexing and early returns.
+				var body: int = game.effects.arms.last_us if game.effects.arms.ticks != arms_ticks else 0
+				PerfCounters.add(&"arms_body", body)
+				PerfCounters.add(&"arms_front", maxi(0, arms_timer.us - body))
+				PerfCounters.add(&"bodies", timers.bodies.us)
+				PerfCounters.add(&"stream", game.stream_us)
 				phases.record(previous, ready_at, now, physics, colony.native_step_total_us, costs)
 				# Hash before replenishment. Matching caps alone hide different fights.
 				signature = hash([signature, physics, lead.position, game.crowd.count(),
@@ -573,12 +626,59 @@ func street_laps() -> void:
 		PerfCounters.on = false
 		PerfCounters.take()
 		phases.queue_free()
+		arms_timer.start.queue_free()
+		arms_timer.queue_free()
 	for timer: LapTimer in timers.values():
 		timer.start.queue_free()
 		timer.queue_free()
 	RenderingServer.frame_pre_draw.disconnect(keep_view)
 	stock.free()
 	Run.pinned = pinned
+
+# Opt in on a separate run. Walking the tree itself would spoil a timed lap.
+# Visible surfaces are submission candidates, before frustum and pass culling.
+func _lap_census() -> void:
+	var totals := {}
+	for item: GeometryInstance3D in game.find_children("*", "GeometryInstance3D", true, false):
+		if not item.is_visible_in_tree():
+			continue
+		var mesh: Mesh
+		if item is MultiMeshInstance3D:
+			var mm: MultiMesh = item.multimesh
+			if mm == null or mm.visible_instance_count == 0 or mm.instance_count == 0:
+				continue
+			mesh = mm.mesh
+		elif item is MeshInstance3D:
+			mesh = item.mesh
+		if not mesh:
+			continue
+		var category := "other"
+		if item.get_script() == preload("res://scripts/world/wind_mesh.gd"):
+			category = "wind"
+		elif String(item.name).begins_with("Ground_") or item.name == &"WornSetts":
+			category = "ground"
+		elif game.wide_street.is_ancestor_of(item):
+			category = "wide"
+		elif game.crowd.figures.is_ancestor_of(item):
+			category = "crowd"
+		elif game.effects.arms.figures and game.effects.arms.figures.is_ancestor_of(item):
+			category = "arms"
+		elif game._colony.is_ancestor_of(item):
+			category = "colony"
+		var count: Array = totals.get_or_add(category, [0, 0, 0, 0])
+		count[0] += 1
+		for surface in mesh.get_surface_count():
+			count[1] += 1
+			count[2] += int(item.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			var mat := item.material_override
+			if item is MeshInstance3D:
+				mat = item.get_active_material(surface)
+			elif mat == null:
+				mat = mesh.surface_get_material(surface)
+			count[3] += int(mat != null and mat.next_pass != null)
+	for key in totals:
+		print("LAP_MESH category=", key, " nodes/surfaces/shadow/next=", totals[key])
+
 
 func stock_street(stock: Node) -> void:
 	stock_followers(stock)

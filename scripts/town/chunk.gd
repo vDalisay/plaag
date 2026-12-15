@@ -239,13 +239,25 @@ func _paved_width() -> float:
 	return 0.0
 
 
-func dress_ground() -> void:
-	var doors: Array = []
+const GroundScatter := preload("res://scripts/world/ground_scatter.gd")
+var _scatter: GroundScatter
+var _scatter_task := -1
+var _footprints: Array[Dictionary]
+
+
+func _doors() -> Array[Vector3]:
+	var doors: Array[Vector3] = []
 	for h: Dictionary in _houses:
 		doors.append(h.house.door_position)
-	StreetGround.lay(self, kind, origin, facing, doors, SIZE)
+	return doors
+
+
+func _scatter_info(doors: Array[Vector3]) -> Dictionary:
+	var lots := []
+	for h: Dictionary in _houses:
+		lots.append({"center": h.center, "size": h.size, "yaw": h.yaw})
 	var width := _paved_width()
-	var info := {"streets": [bounds], "houses": _houses, "doors": doors, "chunk": true}
+	var info := {"streets": [bounds], "houses": lots, "doors": doors, "chunk": true}
 	if width > 0.0:
 		info.paved = [Rect2(origin.x - 14, origin.z - width, SIZE, width * 2.0)]
 		info.kerbs = []
@@ -257,9 +269,37 @@ func dress_ground() -> void:
 		info.byre = _spot(8.0, -9.8)
 	elif kind == "granary":
 		info.byre = _spot(-7.3, -2.9)
-	var style := "merchant" if width > 0.0 else "slums"
-	var scatter := preload("res://scripts/world/ground_scatter.gd").new(self, _k, visual_stage, style, chunk_seed)
-	scatter.build(info)
+	return info
+
+
+func _new_scatter() -> GroundScatter:
+	var style := "merchant" if _paved_width() > 0.0 else "slums"
+	return GroundScatter.new(null, null, visual_stage, style, chunk_seed)
+
+
+func prepare_ground() -> void:
+	_footprints = _blockers.duplicate(true)
+	_scatter = _new_scatter()
+	var query := free_in.bind(bounds, _footprints)
+	_scatter_task = WorkerThreadPool.add_task(_scatter.prepare.bind(_scatter_info(_doors()), bounds, origin, query))
+
+
+func dress_ground() -> void:
+	var doors := _doors()
+	StreetGround.lay(self, kind, origin, facing, doors, SIZE)
+	if _scatter_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_scatter_task)
+		_scatter_task = -1
+		if _footprints == _blockers:
+			_scatter.upload(self, _k)
+			_scatter = null
+			_footprints = []
+			return
+	_scatter = null
+	_footprints = []
+	var scatter := _new_scatter()
+	scatter.prepare(_scatter_info(doors), bounds, origin, free_in.bind(bounds, _blockers))
+	scatter.upload(self, _k)
 
 
 func pave() -> void:
@@ -386,6 +426,9 @@ func place_scenery() -> void:
 
 
 func _exit_tree() -> void:
+	if _scatter_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_scatter_task)
+		_scatter_task = -1
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -603,6 +646,20 @@ func _dress_yards() -> void:
 			_yard("fence_wattle", 8.3, 5.35, 93)
 			_yard("trough", 6.5, 6.6, 8)
 			_yard("hay_sheaf", 4.65, 5.1)
+
+
+# Canal.water computes distance to the bank stones at each vertex. Fill the
+# existing cache for the two facings and their possible neighbours at load.
+static func warm_canal() -> void:
+	for end in [Canal.End.STEPS, Canal.End.CULVERT]:
+		for east in [false, true]:
+			Canal.stone(end, east)
+			Canal.run(end, east)
+		Canal.water(end, Canal.End.RUNS)
+		Canal.water(Canal.End.RUNS, end)
+		Canal.water(end, Canal.End.CULVERT if end == Canal.End.STEPS else Canal.End.STEPS)
+		LoadingScreen.pump()
+	Canal.water(Canal.End.RUNS, Canal.End.RUNS)
 
 
 func _quay() -> void:

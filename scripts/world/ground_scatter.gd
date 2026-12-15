@@ -47,6 +47,9 @@ var _paved: Array[Rect2] = []
 var _avoid: Array[Vector3] = []      # door points and gates: (x, z, radius) as Vector3(x, r, z)
 var _xf := {}                         # kind -> Array[Transform3D]
 var _chunk := false
+var _bounds: Rect2
+var _origin: Vector3
+var _free: Callable
 
 
 func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value: int) -> void:
@@ -65,6 +68,30 @@ func _init(district: Node3D, kit: Props, stage_: int, style_: String, seed_value
 ## (Array of [Vector3, Vector3]), "gutters" (Array[Vector3] (z, x0, x1)),
 ## "square" (Rect2, merchant planters go round it).
 func build(info: Dictionary) -> void:
+	_bounds = _d.get("bounds")
+	if info.has("chunk"):
+		_origin = _d.get("origin")
+	_free = Callable(_d, &"is_free")
+	_place(info)
+	_flush()
+
+
+# Town supplies only values and a static footprint query. No nodes, materials,
+# meshes or shared dice are touched between dispatch and the upload.
+func prepare(info: Dictionary, rect: Rect2, origin: Vector3, query: Callable) -> void:
+	_bounds = rect
+	_origin = origin
+	_free = query
+	_place(info)
+
+
+func upload(district: Node3D, kit: Props) -> void:
+	_d = district
+	_k = kit
+	_flush()
+
+
+func _place(info: Dictionary) -> void:
 	_chunk = info.has("chunk")
 	_paved.assign(info.get("paved", []))
 	if style == "slums" and not _chunk:
@@ -87,7 +114,7 @@ func build(info: Dictionary) -> void:
 		# Reuse the wall and stone batches across the three look stages.
 		for i in range(19 - stage * 3):
 			var p := _spot(streets, 0.45, true)
-			var offset := p - (_d.get("origin") as Vector3)
+			var offset := p - _origin
 			if not p.is_finite() or absf(offset.z) < 2.1 or absf(offset.x) < 1.3:
 				continue
 			_stone_cluster(p)
@@ -112,7 +139,7 @@ func build(info: Dictionary) -> void:
 				var rect := _paved[_rng.randi() % _paved.size()]
 				p.x = clampf(p.x, rect.position.x, rect.end.x)
 				p.z = rect.end.y + _rng.randf_range(-0.2, 0.6)
-			if not _near_avoid(p, 0.2) and _d.call("is_free", p, 0.2):
+			if not _near_avoid(p, 0.2) and _free.call(p, 0.2):
 				p.y = _ground_y(p)
 				_stone_cluster(p)
 	for i in ceili(float(_look["straw"]) * density):
@@ -138,7 +165,6 @@ func build(info: Dictionary) -> void:
 		var p := _spot(streets, 0.1, false)
 		if p.is_finite():
 			_leaves(p, _rng.randi_range(1, 3))
-	_flush()
 
 
 # ---------------------------------------------------------------------- placing
@@ -152,7 +178,7 @@ func _spot(streets: Array[Rect2], radius: float, mud_only: bool) -> Vector3:
 		var p := Vector3(_rng.randf_range(r.position.x, r.end.x), 0, _rng.randf_range(r.position.y, r.end.y))
 		if mud_only and _on_paving(p, radius):
 			continue
-		if _near_avoid(p, radius) or not _d.call("is_free", p, radius):
+		if _near_avoid(p, radius) or not _free.call(p, radius):
 			continue
 		p.y = _ground_y(p)
 		return p
@@ -297,7 +323,7 @@ func _ruts(line: Vector3) -> void:
 		var b := Vector3(minf(x + l, line.z), 0, nz)
 		var mid := (a + b) * 0.5
 		if _rng.randf() > 0.15 and not _on_paving(mid, 0.5) and not _near_avoid(mid, 0.8) \
-				and _d.call("is_free", mid, 0.4):
+				and _free.call(mid, 0.4):
 			var d := b - a
 			var yaw := atan2(-d.z, d.x)
 			for side: float in [-0.55, 0.55]:
@@ -334,7 +360,7 @@ func _line_tufts(a: Vector3, b: Vector3, chance: float) -> void:
 		if _rng.randf() > chance:
 			continue
 		var p := a + d * ((i + _rng.randf()) / n)
-		if _near_avoid(p, 0.0) or not (_d.get("bounds") as Rect2).grow(-0.3).has_point(Vector2(p.x, p.z)):
+		if _near_avoid(p, 0.0) or not _bounds.grow(-0.3).has_point(Vector2(p.x, p.z)):
 			continue
 		var paved := _on_paving(p, 0.0)
 		if paved and _rng.randf() < 0.6:
@@ -372,7 +398,7 @@ func _kerb(a: Vector3, b: Vector3) -> void:
 	while x < total:
 		var l := _rng.randf_range(0.7, 1.0)
 		var p := a + d / total * (x + l * 0.5)
-		if not _near_avoid(p, 0.2) and _d.call("is_free", p, 0.05):
+		if not _near_avoid(p, 0.2) and _free.call(p, 0.05):
 			_add("kerb", p, yaw + _rng.randf_range(-0.03, 0.03), 1.0, Vector3.ZERO, Vector3(l / 0.95, 1.0, 1.0))
 		x += l + 0.03
 
@@ -383,7 +409,7 @@ func _gutter(line: Vector3) -> void:
 	while x < line.z:
 		var l := _rng.randf_range(1.6, 2.4)
 		var p := Vector3(minf(x + l * 0.5, line.z), PAVED_Y, line.x)
-		if not _near_avoid(p, 0.3) and _d.call("is_free", p, 0.2):
+		if not _near_avoid(p, 0.3) and _free.call(p, 0.2):
 			_add("gutter", p + Vector3(0, 0.006, 0), 0.0, 1.0, Vector3.ZERO, Vector3(l, 1.0, 1.0))
 			for s: float in [-1.0, 1.0]:
 				_add("lip", p + Vector3(0, 0.0, s * 0.17), 0.0, 1.0, Vector3.ZERO, Vector3(l, 1.0, 1.0))
@@ -405,7 +431,7 @@ func _planters(square: Rect2, n: int) -> void:
 			1: p = Vector3(lerpf(square.position.x, square.end.x, t), 0, square.end.y - 0.6)
 			2: p = Vector3(square.position.x + 0.6, 0, lerpf(square.position.y, square.end.y, t))
 			_: p = Vector3(square.end.x - 0.6, 0, lerpf(square.position.y, square.end.y, t))
-		if _near_avoid(p, 1.0) or not _d.call("is_free", p, 0.9):
+		if _near_avoid(p, 1.0) or not _free.call(p, 0.9):
 			continue
 		_avoid.append(Vector3(p.x, 1.4, p.z))
 		done += 1

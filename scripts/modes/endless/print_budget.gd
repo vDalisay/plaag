@@ -30,4 +30,5 @@ static func available() -> bool:
 	if now != _start:
 		return false
 	_left -= 1
+	PerfCounters.add(&"print_slot_count", 1)
 	return true

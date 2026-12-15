@@ -295,7 +295,7 @@ func _process(delta: float) -> void:
 	if cam != null:
 		cam_right = cam.global_basis.x
 		cam_up = cam.global_basis.y
-	var t0 := Time.get_ticks_usec() if _perf else 0
+	var t0 := Time.get_ticks_usec() if _perf or PerfCounters.on else 0
 	# At the wide Endless view these motes travel only a few pixels. Keep
 	# their launch drawing immediate, and interleave two drawings per
 	# authored pose. The hostile ground warnings below follow every frame.
@@ -317,6 +317,8 @@ func _process(delta: float) -> void:
 	var lead := get_tree().get_first_node_in_group("lead_rat") as Node3D
 	_stir_water(lead)
 	areas.update(delta, get_tree(), lead.global_position if lead != null else Vector3.ZERO)
+	if PerfCounters.on:
+		PerfCounters.add(&"vfx", Time.get_ticks_usec() - t0)
 	if _perf:
 		_perf_us += Time.get_ticks_usec() - t0
 		_perf_frames += 1
