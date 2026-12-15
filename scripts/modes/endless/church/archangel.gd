@@ -2319,6 +2319,10 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 ## gather draws them in (a breath before they open again).
 const ARM_KEYS := ["right_g", "left_g", "right", "left", "swing_r", "swing_l", "raise", "down_hit", "curse", "curse_hit"]
 const GATHER_KEYS := ["raise_g", "call_g", "curse_g"]
+## Calling down (rain, eyes, judgement): the great wings thrown up with its arms, the
+## small upper ones opened out of their way, so the call reads from far off as a reach
+## up and not as a hover; they come down again with the strike.
+const CALL_KEYS := ["call"]
 
 
 func _pose_wings(cam: Camera3D, size: float) -> void:
@@ -2327,16 +2331,20 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		quick = 1.0
 	var to := want_wide
 	var low_to := want_lower
+	var up_to := want_upper
 	if _cast_body not in ["", "close"] and state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE]:
 		if _key in ARM_KEYS:
 			# Out of the arm's way: the great wings hauled up, the low ones behind him.
 			to = "lift"
 			low_to = "open"
+		elif _key in CALL_KEYS:
+			to = "lift"
+			up_to = "open"
 		elif _key in GATHER_KEYS:
 			to = "fold"
 	wide = Wings.towards(wide, Wings.WIDE[to], quick)
 	wide_left = Wings.towards(wide_left, Wings.WIDE.get(to + "_l", Wings.WIDE[to]), quick)
-	upper = Wings.towards(upper, Wings.UPPER[want_upper], 0.3)
+	upper = Wings.towards(upper, Wings.UPPER[up_to], 0.3)
 	lower = Wings.towards(lower, Wings.LOWER[low_to], 0.3)
 	if _stood:
 		return

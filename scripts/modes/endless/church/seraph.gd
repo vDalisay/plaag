@@ -559,7 +559,10 @@ const POSES := {
 	"right": {"right": Vector3(-1.95, -0.45, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.34, "flare": -0.9},
 	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, -0.45, 0.4), "lean": 0.34, "flare": 0.9},
 	"down": {"right": Vector3(0.45, -1.35, 0.95), "left": Vector3(-0.35, -1.25, 0.95), "bow": 0.36},
-	"call": {"right": Vector3(-1.55, 1.15, 0.3), "left": Vector3(1.55, 1.15, 0.3), "flare": 0.0},
+	# Calling down: both arms thrown up over its head, the claws open either side of the
+	# sword that hangs there, leaning back into it; above the line of its wings, so it
+	# reads against the page and not as a hover.
+	"call": {"right": Vector3(-0.6, 3.15, 0.2), "left": Vector3(0.65, 3.1, 0.2), "bow": -0.3, "flare": 0.05},
 	"curse": {"right": Vector3(-1.2, -0.2, 0.9), "left": Vector3(0.5, 1.75, 0.3), "lean": 0.16, "flare": 0.4},
 	"kneel0": {"right": Vector3(0.40, -0.75, 1.0), "left": Vector3(-0.40, -0.70, 1.0), "kneel": 1.0, "bow": 0.55},
 	"kneel1": {"right": Vector3(0.40, -0.80, 1.0), "left": Vector3(-0.40, -0.75, 1.0), "kneel": 1.0, "bow": 0.68, "lean": 0.05},
@@ -582,10 +585,10 @@ const POSES := {
 	# the street.
 	"raise_g": {"right": Vector3(0.7, -0.75, 1.15), "left": Vector3(-0.7, -0.7, 1.15), "bow": 0.5, "flare": 0.15},
 	"down_hit": {"right": Vector3(-1.0, -1.7, 1.0), "left": Vector3(1.0, -1.65, 1.0), "bow": 0.7, "flare": 0.0},
-	# Its hands drawn in to its breast before they open (`call`); then thrown up and
-	# wide, leaning back into it.
+	# Its hands drawn in to its breast before they go up (`call`); then flung down and
+	# wide as what it called comes, bowed over it, the arms under its wings' line.
 	"call_g": {"right": Vector3(0.8, 0.45, 1.15), "left": Vector3(-0.8, 0.5, 1.15), "bow": 0.32, "flare": -0.2},
-	"call_hit": {"right": Vector3(-1.3, 2.15, 0.2), "left": Vector3(1.3, 2.2, 0.2), "bow": -0.3, "flare": 0.3},
+	"call_hit": {"right": Vector3(-2.35, -0.35, 0.5), "left": Vector3(2.4, -0.25, 0.5), "bow": 0.34, "flare": 0.3},
 	# The raised hand drawn down across it before it curses (`curse`); then thrust out
 	# at the street, the other arm flung back.
 	"curse_g": {"right": Vector3(-0.85, -0.95, 0.5), "left": Vector3(-0.65, 0.35, 1.1), "lean": -0.14, "bow": 0.28, "flare": -0.35},
