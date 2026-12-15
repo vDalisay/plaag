@@ -665,6 +665,8 @@ func run(flow: Node) -> void:
 		await pits_tells()
 		church_tells()
 		await country_tells()
+		f.check(wrath_blows(), "Wrath blows on their drawings")
+		await frames(2) # Let the departed gods leave the Exterminator group.
 	await defend()
 	await inquisitor()
 	if not film:
@@ -870,6 +872,136 @@ func country_blows() -> bool:
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
 		"gather", "back", "gather", "back", "hold0", "drop", "brace", "sweep", "rake0", "grab", "gather", "brace"]
+
+
+## Two ordinary blows and the third turn, through the real Hunt clock. Stand
+## still for the first, dodge the second (the Tide must have missed), then step
+## into the new mark. Check the drawing at contact or at the moving front's start.
+func wrath_blows() -> bool:
+	# Tell, seconds, radius (lane half-width for the Tide), hole or half-angle.
+	const TURNS := {
+		"great_crow": ["stoop_sun", 1.6, 3.0], "tide": ["undertow", 1.35, 3.5],
+		"great_bubo": ["spatter", 1.5, 1.8], "danse": ["ring", 1.6, 4.0, 1.2],
+		"maw": ["bellow", 1.35, 6.0, 0.55], "drowned": ["sweep", 1.2, 9.0, 0.7],
+		"rat_wheel": ["bound", 1.35, 2.45], "rat_king": ["crush", 1.5, 4.0],
+		"wyrm": ["wide", 1.5, 7.0, 0.6], "rider": ["reap", 1.5, 4.4, 2.0],
+	}
+	var sim: ColonySim = g._colony.sim
+	var seen := []
+	for kind: String in TURNS:
+		var b: Node3D = g.Wrath.instantiate()
+		b.kind = kind
+		b.title = kind
+		var from := home - Vector3.RIGHT * 3.2
+		b.position = from
+		g.add_child(b)
+		b.set_physics_process(false)
+		var floor_s := 1.2 if kind == "maw" else 11.0 / 12.0 if kind == "drowned" else 1.35
+		for i in 2:
+			reset()
+			b.position = from
+			b.enter("walk", 0.1)
+			b.advance(lead)
+			f.check(not b.special and b.duration >= floor_s and b.zone and b.zone.danger_time_left >= floor_s and b.zone.danger_contains(home), kind + " original tell")
+			if i == 1:
+				lead.position += Vector3.BACK * 10.0
+			b._physics_process(b.remaining - 0.001)
+			f.check(lead.health == lead.max_health, kind + " waits")
+			b._physics_process(b.remaining)
+			if i == 0:
+				match kind:
+					"maw": f.check(b.maw.move == "pounce" and b.maw.drawing == 8, "Pounce lands")
+					"drowned": f.check(b.slam.limb.drawing == 11, "Limb flat")
+					"tide": f.check(b._crest(0, 0, 0).phase == "break", "Breaking crest")
+					"wyrm": f.check(b._wyrm_pose(0, 0) == "gape", "Gout opens")
+					"rider": f.check(b._rider_pose(0, 0) == "strike", "Ride opens")
+					"great_bubo":
+						b._bubo_beat(0, 0.0)
+						f.check(b.body.body.pulse() == 1.0, "Burst swells")
+					_: f.check(b.action == "rush", kind + " rush opens")
+			if b.action == "rush":
+				if kind == "great_crow":
+					b._physics_process(0.21)
+					f.check(b.position.is_equal_approx(from), "Crow drops before crossing")
+				b._physics_process(b.remaining)
+			f.check(is_equal_approx(lead.max_health - lead.health, 1.6875 if i == 0 else 0.0) and b.weak and b.duration == 1.75, kind + " original contact")
+		reset()
+		b.advance(lead)
+		if kind != "tide":
+			b.position = from
+			b.advance(lead)
+		var turn: Array = TURNS[kind]
+		var move: String = turn[0]
+		var warning: float = b.duration
+		var marks: Array = [b.zone] if b.zone else b.landings.duplicate()
+		f.check(b.action == move and b.duration >= maxf(turn[1], floor_s) and marks.size() == (3 if move in ["bound", "spatter"] else 1), kind + " third turn")
+		if b.action != move or marks.is_empty():
+			b.depart()
+			continue
+		var safe := home + Vector3.BACK * 9.0
+		var centre := home
+		var z: DangerZone = marks[0]
+		match move:
+			"undertow":
+				f.check(z.start.is_equal_approx(home + Vector3.RIGHT * 4.0) and z.finish.is_equal_approx(from) and z.lane_half_width == turn[2], "Reverse break")
+			"ring", "reap":
+				safe = home
+				lead.position += Vector3.RIGHT * 3.0
+				f.check(z.inner == turn[3] and not z.danger_contains(home), move + " safe middle")
+			"bellow", "sweep", "wide":
+				centre = from + Vector3.RIGHT * (1.4 if move == "wide" else 0.0)
+				safe = centre + Vector3.BACK * 2.0
+				f.check(z.arc_dir.is_equal_approx(Vector3.RIGHT) and z.arc_half == turn[3], move + " arc")
+			"bound": centre = from + Vector3.RIGHT * 2.0
+		var caught := sim.add_rat(false, lead.position)
+		var spared := sim.add_rat(true, safe)
+		for i in marks.size():
+			var spot: DangerZone = marks[i]
+			var delay := i * 0.3 if move == "bound" else 0.0
+			var at := centre
+			if move == "bound":
+				at += Vector3.RIGHT * 4.0 * i
+			if move == "spatter":
+				at += Vector3.BACK * [0.0, -3.0, 3.0][i]
+			f.check(spot.is_active() and spot.danger_time_left >= turn[1] + delay and (move == "undertow" or
+				(spot.danger_center.is_equal_approx(at) and spot.danger_radius == turn[2])), move + " mark " + str(i))
+		b._physics_process(b.remaining - 0.001)
+		f.check(sim.has_rat(caught) and lead.health == lead.max_health and z.is_active(), move + " waits")
+		if move == "stoop_sun":
+			f.check(b._sun_pose(19) == b.body.god.Cut.FOLD, "Crow folded before impact")
+		if move == "spatter":
+			b._bubo_beat(17, 0.0)
+			f.check(b.body.body.beat_left == 0.0 and b.body.body.pulse() == 0.0, "Sores away, Bubo drawn in")
+		b._physics_process(b.remaining)
+		match move:
+			"stoop_sun": seen.append(b._sun_pose(0) == b.body.god.Cut.FLARE)
+			"undertow": seen.append(b.action == "drag" and b._crest(0, 0, 0).phase == "back")
+			"spatter": seen.append(b.landings.is_empty() and b.flights.is_empty())
+			"ring": seen.append(b.action == "close")
+			"bellow": seen.append(b.maw.move == "bellow" and b.maw.drawing == 7)
+			"sweep": seen.append(b.action == "swept" and b.slam.limb.drawing == 5)
+			"bound":
+				for i in 3:
+					seen.append(b.position.is_equal_approx(marks[i].danger_center) and is_zero_approx(b._wheel_height()) and not marks[i].is_active())
+					if i < 2:
+						b._physics_process(0.15)
+						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3, "Wheel in the air")
+						b._physics_process(b.remaining)
+			"crush": seen.append(b.position.is_equal_approx(home) and b.action == "rest")
+			"wide": seen.append(b._wyrm_pose(0, 0) == "gape")
+			"reap": seen.append(b._rider_pose(0, 0) == "strike" and b.duration == 1.0)
+		if move in ["undertow", "wide", "reap"]:
+			b._physics_process(b.remaining * 0.35)
+			f.check(lead.health == lead.max_health and sim.has_rat(caught), move + " waits for front")
+		if not b.weak:
+			b._physics_process(b.remaining)
+		f.check(is_equal_approx(lead.max_health - lead.health, 1.6875) and not sim.has_rat(caught) and sim.has_rat(spared)
+			and not z.is_active() and b.weak and b.duration == 1.75, move + " contact and recovery")
+		print("WRATH blow ", move, " warning=", warning, " loss=", lead.max_health - lead.health)
+		clear_rats()
+		b.depart()
+	reset()
+	return seen.size() == 12 and not seen.has(false)
 
 
 ## The Church's street foes on their drawings (docs/work/gods/anim/church.md), every 60th of
