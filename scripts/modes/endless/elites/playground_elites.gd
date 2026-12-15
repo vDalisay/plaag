@@ -108,6 +108,11 @@ func step() -> void:
 		_walk(0.0)
 		return
 	var fight: RefCounted = first.fight
+	if ground.recorder:
+		# Where it stands in the film, so a contact sheet can be cut round it.
+		var cam: Camera3D = game.get_viewport().get_camera_3d()
+		var at: Vector2 = cam.unproject_position(first.person.position + Vector3.UP * 1.6)
+		print("PLAYGROUND seen frame=%d x=%d y=%d phase=%s" % [ground.recorder._n, at.x, at.y, fight.phase])
 	if ground._moves.is_empty():
 		first.person.infection.gain_cap = _cap
 		_walk(0.0)
