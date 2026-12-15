@@ -407,6 +407,7 @@ class FirePatch extends DangerZone:
 	var _inside := {}       # rat instance id -> seconds inside without leaving
 	var _burned := {}       # rat instance id -> true once hit
 	var _flame_left := 0.0
+	var flame_effect := &"flame"
 	var _smoke_left := 0.1
 	var _light: FireLight
 	const FLAME_RATE := 22.0
@@ -499,7 +500,7 @@ class FirePatch extends DangerZone:
 			_flame_left += 1.0 / FLAME_RATE
 			var a := randf() * TAU
 			var at := global_position + Vector3(sin(a), 0.0, cos(a)) * radius * sqrt(randf()) * 0.85
-			Vfx.play(tree, &"flame", at, Vector3.ZERO, lerpf(0.5, 1.0, k))
+			Vfx.play(tree, flame_effect, at, Vector3.ZERO, lerpf(0.5, 1.0, k))
 		_smoke_left -= delta * k
 		if _smoke_left <= 0.0:
 			_smoke_left += 1.0 / SMOKE_RATE

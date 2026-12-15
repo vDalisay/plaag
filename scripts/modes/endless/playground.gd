@@ -48,6 +48,9 @@ const MASTER_MOVES := {
 	"piper": ["reel", "leap"],
 	"quarantine_master": ["gavel", "cordon"],
 	"net_caster": ["bolas", "trawl"],
+	"fumigator": ["jet", "censer"],
+	"gravedigger_captain": ["tamp", "spadeful"],
+	"bone_burner": ["club", "skull"],
 }
 
 

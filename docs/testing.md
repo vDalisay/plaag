@@ -75,9 +75,9 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Quarantine Master | `pen` (a pen marked where his turn would put it), `boat` (the nearest moored deck set alight, rats aboard or not; needs `--area=harbour`) | `gavel` (Order! strikes within 3.4 m), `cordon` (a 9 × 0.9 m chain lane starting 1.2 m ahead, leaving no wall) |
 | Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | `bolas` (the ring from 3.4 to 5 m, safe inside), `trawl` (an 8 × 2.2 m lane that pulls followers to his feet and releases them immediately) |
 | Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
-| Fumigator | `pot`, `pots` (one or two pots marked where his turn would put them, their smoke down the wind), `fumigate` (the cloud primed round him, then released); he has no `barrage` | |
-| Gravedigger Captain | `dig` (a trench marked where his turn would put it; it caves in 4.55 s after it opens) | |
-| Bone-Burner | `hurl` (a bone drawn from his pyre and thrown where his turn would; every third throw is two) | |
+| Fumigator | `pot`, `pots` (one or two pots, their smoke downwind), `fumigate` (the cloud round him). He has no `barrage`. | `jet` (9 × 1.6 m lane starting 1 m ahead), `censer` (2.2–4.6 m ring, safe at his feet) |
+| Gravedigger Captain | `dig` (a trench that caves in 4.55 s after opening). Use `dig,walk=3` to see him give the order while walking. | `tamp` (2.8 m radius centred 2.6 m ahead), `spadeful` (three clods in a fan 7 m ahead) |
+| Bone-Burner | `hurl` (a bone drawn from his pyre and thrown where his turn would aim it, two every third throw) | `club` (Thighbone, 2.6 m radius centred 3 m ahead), `skull` (three bounces at 3.5, 6.5 and 9.5 m, 0.25 s apart) |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
 | Piper | `note`, `curtsy` | `reel`, `leap` |

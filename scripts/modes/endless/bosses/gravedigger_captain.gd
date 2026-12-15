@@ -1,11 +1,12 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## The Gravedigger Captain (Plague Pits Exterminator).
 ## Digs trenches that cut across the street, blocking the Colony via NavField
 ## (plus a matching physics barrier for the Lead Rat), never sealing the Lead Rat
 ## into a pocket. Marks each cave-in in enemy ink before collapsing the earth on
 ## rats caught inside, then closes trenches so the street opens again.
 
-const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Drawings := preload("res://scripts/modes/endless/bosses/gravedigger_captain_meshes.gd")
+const HEAVE_AT := 0.45
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 
 const DIG_MARK_TIME := 1.05
@@ -28,6 +29,8 @@ var trenches_closed := 0
 var cave_ins := 0
 var cave_in_kills := 0
 var pocket_rejections := 0
+var _next_tamp := 0.0
+var _ordered_trench: Dictionary = {}
 
 var _ward_phase_active := 0
 var _ward_dug := 0
@@ -72,13 +75,20 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover", "rest":
+		"entrance", "recover", "rest", "tamp_rest", "spadeful_rest", "cave":
 			enter("walk", 1.35)
 		"walk":
 			if flat_dist(global_position, target_at) > 13.0:
 				enter("walk", 0.45)
 				return
 			beat_count += 1
+			if not has_meta("journeyman"):
+				if age >= _next_tamp and flat_dist(global_position, lead.global_position) <= 4.0:
+					_tamp(lead)
+					return
+				if beat_count % 3 == 0:
+					_spadeful(target_at)
+					return
 			var trench := {}
 			if defence.knot.is_finite():
 				var axis := heading.cross(Vector3.UP).normalized()
@@ -89,10 +99,67 @@ func advance(lead: Node3D) -> void:
 		"mark_dig":
 			_finish_pending_dig()
 			enter("recover", 1.45, true)
+		"tamp":
+			var at := zone.danger_center
+			strike_mark(lead, zone)
+			land(lead, at, 0.4, heading)
+			Vfx.play(get_tree(), &"stomp", at, heading, 2.2)
+			Vfx.play(get_tree(), &"topple", at, heading)
+			enter("tamp_rest", 1.3, true)
+		"spadeful":
+			var nearest := landings[0].danger_center
+			for mark in landings:
+				strike_mark(lead, mark)
+				var at := mark.danger_center
+				Vfx.play(get_tree(), &"topple", at, heading)
+				if at.distance_squared_to(lead.global_position) < nearest.distance_squared_to(lead.global_position):
+					nearest = at
+			land(lead, nearest, 0.33, heading)
+			enter("spadeful_rest", 1.3, true)
+
+
+func _tamp(lead: Node3D) -> void:
+	_next_tamp = age + 6.0
+	aim(lead.global_position)
+	enter("tamp", 1.35)
+	circle(global_position + heading * 2.6, 2.8)
+
+
+func _spadeful(at: Vector3) -> void:
+	aim(at)
+	enter("spadeful", 1.4)
+	for i in range(-1, 2):
+		mark_landing(global_position + heading.rotated(Vector3.UP, i * 0.54) * 7.0, 1.8)
+
+
+func fly() -> void:
+	if action != "spadeful" or remaining > duration * (1.0 - HEAVE_AT):
+		return
+	if flights.is_empty():
+		# Half a blade beyond the socket on the drawing that let go.
+		var pose: Dictionary = Drawings.POSES[figure.pose_key]
+		var axis: Vector3 = pose.axis.normalized()
+		released_at = figure.block.to_global(pose.grip + axis * (Drawings.SHAFT + 0.5 * pose.get("blade", 1.0)))
+		for mark in landings:
+			flights.append(Marks.thrown(self, "clod", 2.0))
+	var t := 1.0 - remaining / (duration * (1.0 - HEAVE_AT))
+	for i in flights.size():
+		flights[i].global_position = Marks.toss(released_at, landings[i].danger_center, t, released_at.y + 2.5)
+		flights[i].rotation.z = t * TAU
 
 
 ## Dev (playground.gd): `dig` marks a trench where his turn would.
 func playground_move(move_name: String) -> bool:
+	if move_name == "tamp":
+		if has_meta("journeyman") or not playground_in_range(4.0):
+			return false
+		_tamp(lead_rat())
+		return true
+	if move_name == "spadeful":
+		if has_meta("journeyman") or not playground_in_range(8.0, 6.0):
+			return false
+		_spadeful(lead_rat().global_position)
+		return true
 	if move_name != "dig":
 		return super(move_name)
 	if not playground_in_range(13.0):
@@ -355,7 +422,7 @@ func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false
 	trenches_dug += 1
 	_sync_nav_blockers()
 	if DisplayServer.get_name() != "headless":
-		Impact.land(lead_rat(), origin, 0.36, axis)
+		land(lead_rat(), origin, 0.36, axis)
 		Vfx.play(get_tree(), &"stomp", origin, Vector3.ZERO, 2.2)
 		Vfx.play(get_tree(), &"stomp", start_pt.lerp(origin, 0.5), Vector3.ZERO, 1.4)
 		Vfx.play(get_tree(), &"stomp", end_pt.lerp(origin, 0.5), Vector3.ZERO, 1.4)
@@ -387,6 +454,8 @@ func point_in_trench_cave(pt: Vector3, trench: Dictionary) -> bool:
 
 
 func during(delta: float, lead: Node3D) -> void:
+	for mark in landings:
+		mark.danger_time_left = maxf(0.01, remaining - delta)
 	if not pending_dig.is_empty():
 		pending_dig["t"] = float(pending_dig["t"]) + delta
 		var dur: float = maxf(0.05, float(pending_dig["dur"]))
@@ -398,6 +467,14 @@ func during(delta: float, lead: Node3D) -> void:
 		if dz != null and is_instance_valid(dz):
 			dz.danger_time_left = maxf(0.01, dur - float(pending_dig["t"]))
 	_step_trenches(delta, lead)
+	# Follow the trench's clock, including its first tick (zero elapsed).
+	# Hunt subtracts this delta after during(), before choosing the pose.
+	if action == "cave":
+		remaining = delta
+		if _ordered_trench.state == "cave_warn":
+			remaining += _ordered_trench.cave_warn_dur - _ordered_trench.state_t
+		else:
+			_ordered_trench = {}
 
 
 func _step_trenches(delta: float, lead: Node3D) -> void:
@@ -442,6 +519,10 @@ func _begin_cave_in_warn(t: Dictionary) -> void:
 	cz.set_meta(&"priority_telegraph", true)
 	cz.set_circle(origin, maxf(cave_half, length * 0.42), float(t["cave_warn_dur"]))
 	t["cave_zone"] = cz
+	if action == "walk":
+		_ordered_trench = t
+		enter("cave", t["cave_warn_dur"])
+		aim(origin)
 
 
 func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
@@ -479,7 +560,7 @@ func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
 		Vfx.play(get_tree(), &"topple", origin, Vector3.ZERO, 2.6)
 		Vfx.play(get_tree(), &"stomp", origin - x_axis * (half_len * 0.6), Vector3.ZERO, 1.8)
 		Vfx.play(get_tree(), &"stomp", origin + x_axis * (half_len * 0.6), Vector3.ZERO, 1.8)
-		Impact.land(lead_rat(), origin, 0.54, x_axis)
+		land(lead, origin, 0.54, x_axis)
 	if bool(t["ward"]) and raid != null and raid.active:
 		raid.steps += 1
 

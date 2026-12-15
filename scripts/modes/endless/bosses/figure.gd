@@ -41,6 +41,8 @@ const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 var kind: String
 ## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
 var drawn: String
+## The pose actually on the page, for throws released between two drawings.
+var pose_key: String
 var _blows: Array
 var _braced: Array
 var struck := -2.0
@@ -86,10 +88,9 @@ func setup(id: String, journeyman := false) -> void:
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
 	# Contact starts a fresh exposure, even halfway through
 	# the street's beat. Otherwise a single drawing can be lost altogether.
-	# The Doctor's flask leaves partway through its tell. Sample its exact phase
-	# too, so the raised hand and the flying bottle never share a drawing. (The
-	# Fumigator's flask is his own and keeps the street's beat.)
-	var blow := action in _blows or (action == "flask" and kind == "doctor")
+	# These throws also need their own clock. The Fumigator's Ward
+	# releases all pots on the same drawing, 0.6 s after the marks open.
+	var blow := action in _blows or (action == "flask" and kind == "doctor") or (action == "ward" and kind == "fumigator")
 	if action != _action:
 		_action = action
 		_since = clock
@@ -133,6 +134,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		"flask_rest", "bleed_rest", "vapour_rest", "dose_rest", "chord_rest",
 	]:
 		key = "flinch" if action != "exhausted" else key
+	pose_key = key
 	# A stroke goes where its mark lies, though it show the page his back.
 	var want := atan2(dir.x, dir.z)
 	var aimed: bool = keeps >= 1.0 and Foundry.KINDS[drawn].AIMED.has(key)

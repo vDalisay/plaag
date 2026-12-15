@@ -245,7 +245,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 		&"stomp": _stomp(pos, scale)
 		&"club": _club(pos, scale)
 		&"broom": _broom(pos, flat, scale, extra if extra > 0.0 else 100.0)
-		&"flame": _flame(pos, scale)
+		&"flame", &"enemy_flame": _flame(pos, scale, kind == &"enemy_flame")
 		&"furrow":
 			# The furrow the Executioner's axe tears behind his dash (charge_lane.gd),
 			# `scale` one stride's length and `extra` its half width: it lies two and a
@@ -802,10 +802,11 @@ func _broom(origin: Vector3, fwd: Vector3, radius: float, arc_deg: float) -> voi
 
 
 ## One flame tongue of a fire patch (AMBER, emissive, flickering).
-func _flame(pos: Vector3, scale: float) -> void:
+func _flame(pos: Vector3, scale: float, enemy := false) -> void:
 	var s := randf_range(0.7, 1.1) * scale
-	_fe(Vector3(pos.x, 0.08, pos.z), Vector3.UP * randf_range(0.5, 0.9) + _rand_flat() * 0.15,
-		Vector3(0.26, 0.55, 0.26) * s, randf_range(0.35, 0.5), C.FLAME, AMBER, 0.0, 1.5)
+	var at := Vector3(pos.x, maxf(pos.y, 0.08) if enemy else 0.08, pos.z)
+	_fe(at, Vector3.UP * randf_range(0.5, 0.9) + _rand_flat() * 0.15,
+		Vector3(0.26, 0.55, 0.26) * s, randf_range(0.35, 0.5), C.FLAME, EnemyInk.solid() if enemy else AMBER, 0.0, 1.5)
 
 
 ## Pale smoke rising off a fire.

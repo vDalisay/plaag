@@ -164,6 +164,129 @@ func harbour_tells() -> void:
 	reset()
 
 
+func pits_tells() -> void:
+	# Ordinary choices on the Square. Distance, warning, open rest, radius
+	# (half length for the Jet), distance to the centre of the first mark.
+	const TURNS := {
+		"fumigator": {"jet": [7, 1.65, 1.4, 4.5, 5.5], "censer": [3, 1.65, 1.3, 4.6, 0]},
+		"gravedigger_captain": {"tamp": [3, 1.35, 1.3, 2.8, 2.6], "spadeful": [7, 1.4, 1.3, 1.8, 7]},
+		"bone_burner": {"skull": [3.5, 1.4, 1.2, 1.6, 3.5], "club": [3, 1.4, 1.3, 2.6, 3]},
+	}
+	var sim: ColonySim = g._colony.sim
+	for kind: String in TURNS:
+		var b := hunter(kind)
+		for move: String in TURNS[kind]:
+			reset()
+			var turn: Array = TURNS[kind][move]
+			var warn: float = turn[1]
+			b.position = home - Vector3.RIGHT * turn[0]
+			if kind == "bone_burner":
+				b.enter("draw_bone", 0.78)
+				b._draw_turn = 1 if move == "skull" else 2
+			else:
+				b.enter("walk", 0.1)
+				b.beat_count = 2 if move == "spadeful" else 0
+			b.advance(lead)
+			var marks: Array = [b.zone] if b.zone else b.landings.duplicate()
+			f.check(b.action == move and b.duration >= warn and marks.size() == (3 if move in ["skull", "spadeful"] else 1), move + " tell")
+			if marks.is_empty():
+				continue
+			# Require each strike as soon as its drawing exists. Until then
+			# the pose table routes these actions through older drawings.
+			var release := warn * 0.45 if move == "spadeful" else warn * 0.55 if move == "skull" else warn
+			var key: String = {"spadeful": "heave_hit", "skull": "bowl"}.get(move, move + "_hit")
+			var seen := struck_at(kind, move, warn, release)
+			var fallback: String = {"jet": "prime3", "censer": "throw", "tamp": "drive", "spadeful": "raise0", "club": "hurl", "skull": "hurl"}[move]
+			f.check(seen == (key if b.Drawings.POSES.has(key) else fallback), move + " strike drawing " + seen)
+			var safe: Vector3 = b.position - Vector3.RIGHT
+			if move == "jet":
+				safe = home + Vector3.BACK * 0.81
+				f.check(marks[0].lane_half_width == 0.8, "Jet width")
+			if move == "censer":
+				safe = b.position + Vector3.RIGHT * 2.19
+				f.check(marks[0].inner == 2.2, "Censer centre")
+			var caught := PackedInt32Array()
+			for i in marks.size():
+				var z: DangerZone = marks[i]
+				var delay := i * 0.25 if move == "skull" else 0.0
+				var dir := Vector3.RIGHT.rotated(Vector3.UP, (i - 1) * 0.54) if move == "spadeful" else Vector3.RIGHT
+				var centre: Vector3 = b.flat(b.position) + dir * (turn[4] + (i * 3 if move == "skull" else 0))
+				f.check(z.danger_center.is_equal_approx(centre) and z.danger_radius == turn[3]
+					and z.danger_time_left >= warn + delay and not z.danger_contains(safe), move + " mark " + str(i))
+				caught.append(sim.add_rat(false, centre if marks.size() > 1 else home))
+			var spared := sim.add_rat(true, safe)
+			b._physics_process(warn - 0.01)
+			f.check(lead.health == lead.max_health and sim.has_rat(caught[0]) and marks[0].is_active(), move + " waits")
+			b._physics_process(b.remaining)
+			f.check(is_equal_approx(lead.max_health - lead.health, 1.0) and b.weak and b.action == move + "_rest"
+				and b.duration == turn[2], move + " contact and recovery")
+			for i in marks.size():
+				if move == "skull" and i > 0:
+					b._physics_process(0.24)
+					f.check(sim.has_rat(caught[i]) and marks[i].is_active(), "Skull waits for bounce " + str(i))
+					b._physics_process(0.01)
+				f.check(not marks[i].is_active() and not sim.has_rat(caught[i]) and sim.has_rat(spared), move + " followers " + str(i))
+			clear_rats()
+		pits_old_tells(b)
+		b.queue_free()
+		await frames(3)
+	reset()
+
+
+func pits_old_tells(b: Node3D) -> void:
+	if b.kind == "fumigator":
+		b.playground_move("fumigate")
+		f.check(b.zone.danger_time_left >= 1.65, "Fumigate tell")
+		b.playground_move("pots")
+		f.check(b.pending_marks.size() == 2 and b.pending_marks[0].zone.danger_time_left >= 1.15, "Pot tell")
+		if b.figure:
+			b._physics_process(0.0)
+			pots_leave(b, 0.69, 2)
+		b.raid.begin(2)
+		f.check(b.pending_marks.size() == 4 and b._ward_mark_left >= 0.95, "Ward pots tell")
+		if b.figure:
+			pots_leave(b, 0.6, 4)
+		b.raid.finish_ward()
+		return
+	b.playground_move("barrage")
+	var waves: Array = b.barrage.waves
+	if b.kind == "gravedigger_captain":
+		f.check(waves.size() == 6 and waves[0].warn >= 1.2 and waves[5].delay >= 1.2, "Spade line tells")
+		b.playground_move("dig")
+		f.check(b.pending_dig.dur >= 1.05, "Dig tell")
+		b.advance(lead)
+		b.enter("walk", 4.0)
+		b._physics_process(3.2)
+		f.check(b.action == "cave" and b.duration >= 1.35 and b.trenches[0].cave_zone.danger_time_left >= 1.35, "Cave-in order")
+		b._physics_process(b.duration)
+		f.check(b.action == "walk" and b.cave_ins == 1, "Order ends with the cave-in")
+		b.ward_begin(2)
+		b.ward_tick(0.2)
+		f.check(b.pending_dig.dur >= 1.05 * 0.85, "Ward dig tell")
+		b.during(0.9, lead)
+		b.ward_tick(0.9)
+		f.check(b.trenches[-1].cave_warn_dur >= 1.35 * 0.85, "Ward II cave-in tell")
+	else:
+		f.check(waves.size() == 2 and waves[0].warn >= 1.35 and waves[1].warn >= 1.5 and waves[1].delay >= 1.0, "Bones from above tells")
+		b.playground_move("hurl")
+		f.check(b.action == "draw_bone" and b.duration >= 0.78, "Draw tell")
+		b.advance(lead)
+		f.check(b.bone_flights[0].zone.danger_time_left >= 1.25, "Hurl tell")
+		b.ward_begin(2)
+		b.ward_tick(1.1)
+		f.check(b.bone_flights.size() == 3 and b.bone_flights[-1].dur >= 1.25, "Ward hurl tell")
+
+
+func pots_leave(b: Node3D, at: float, count: int) -> void:
+	b._physics_process(at - 0.01)
+	var held: bool = b.flights.is_empty()
+	b._physics_process(0.01)
+	var fig: Node3D = b.figure
+	var hand: Vector3 = fig.block.to_global(b.Drawings.POSES["throw"].right)
+	f.check(held and b.flights.size() == count and fig.block.mesh == fig.Foundry.now(fig.drawn, "throw")
+		and b.flights[-1].global_position.distance_to(hand) < 0.01 and is_equal_approx(b.flights[0].scale.x, 1.8), "Pots leave the glove")
+
+
 func run(flow: Node) -> void:
 	f = flow
 	g = f.scene
@@ -399,6 +522,7 @@ func run(flow: Node) -> void:
 		reset()
 		await town_tells()
 		await harbour_tells()
+		await pits_tells()
 	await defend()
 	await inquisitor()
 	if not film:
