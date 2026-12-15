@@ -32,7 +32,14 @@ A figure is a set of baked meshes, one per pose, made by a static function in a 
    ```
    A fold is a wedge in the cloth's own faces, so it can never float: `cut if wave < -bar else cloth`, with `bar` tightening upwards (`_sheet`).
 9. **Rim.** Width in metres at scale one: small foe 0.035-0.06, person or animal 0.05-0.075, great thing 0.085-0.14. Black body, `BONE` rim. Pale body, `INK` rim and `BONE` hull at 2-2.4 times the width (`_bind` in shrouds). Teeth and bones get an ink rim at 0.4-0.65 of the body's. Tongues and cuts get none.
-10. **Poses.** 12 drawings a second. Write them as data (`POSES := {"hold": {"draw": 1.0, "lean": -0.30}}`) and bake each. A strike is at least: gather (body goes the other way), held wind-up, one smear-less hit drawing with everything past its end, overshoot, two drawings of return. The extremes are 1.5 times as far as life; the line of action swings 40 degrees or more between wind-up and hit. Walks need a bob of 0.09 and a lean that changes.
+10. **Poses.** 12 drawings a second. Write them as data (`POSES := {"hold": {"draw": 1.0, "lean": -0.30}}`) and bake each. A strike is at least: gather (body goes the other way), held wind-up, one smear-less hit drawing with everything past its end, overshoot, two drawings of return. The extremes are 1.5 times as far as life; the line of action swings 40 degrees or more between wind-up and hit. Walks need a bob of 0.09 and a lean that changes. An enemy's attack also follows "A boss's attack" in the woodcut animation guidance:
+   - the wind-up grows through a long tell;
+   - the weapon is drawn as big as its reach;
+   - the world answers where the edge bit;
+   - the recovery shows the cost;
+   - moves that belong together are one action;
+   - the marks land in the order of the strikes;
+   - nothing slides.
 11. **In the street.** Pool it, place it, give it its shadow and its weight (dust, hem, things hit). Film beside townsfolk and a loved figure (`review.md`).
 
 ## Seen without the engine

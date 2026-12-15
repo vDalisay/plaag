@@ -76,7 +76,7 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 | Calamities | `calamities.gd`, `blazing_star.gd`, `locusts.gd`, `vitus.gd`, `wild_hunt.gd` | Star: warning 2.6 s of torn rim cuts and hatching that fills in. Hunt: torn lane edges and hoof prints running its way, 1.7 s. Locusts are flat bodies with bone wings and part round the Lead Rat. |
 | Archers | `archers.gd`, `archer_meshes.gd` | Captain's flag up 0.34 s before the marks, string held 0.4 s, loosed on one drawing, each man 0-0.08 s off his neighbour so a rank ripples. Arrows fly larger than life over ground shadows and stand steep in the ground, red flights up. Roof men come over the ridge in 8 steps and fall out over the eaves. |
 | Trebuchet | `siege_engine.gd`, `trebuchet_meshes.gd` | 12 drawings a throw: mallet, slow start, whip past upright, overshoot, two small returns. Wound in nine notches, each slipping back a little; rolled in with a heave of 1.25 s and a rest of 0.25 s. Falls in three heard blows: box 0.5 s, arm 1.05, trestle 1.5 with a short hitstop, and the wheels roll off last. At most 0.5 rad off side-on or the arm stops reading. |
-| Bosses | `boss_dress.gd` | Two signs each: silhouette (tall cloak, broad sack) and where the red sits (thin lining, one big mass). Wind-up held, strike on one frame, then the hit. |
+| Bosses | `boss_dress.gd` | Two signs each: silhouette (tall cloak, broad sack) and where the red sits (thin lining, one big mass). Each attack is built as "A boss's attack" below. |
 | Doors | `crowd*.gd` | A person is inside, on the sill or out, never sliding through a wall. The sill pose is held long enough to read. |
 | The Nest's purchases | `nest_page.gd`, `nest2/src/icons.py` | First rank, 17 drawings (1.4 s): three rats cut the tunnel open from the parent in 8 stepped lengths, the first rat digging, earth flung back (bone over the dark, black over the floor); the earth over the chamber cracks (1), lies split over the bone (1), is thrown and falls in three, and the icon settles at 1.18, 0.94, 1.02, 1.0; then the new tunnels are scratched in 3. A later rank: a run of rats in over 5, a jolt over 3, the new tally cut long. Focus lifts a chamber over two drawings (1.04, 1.08) and shows the way to it from the hub. Reduced motion: the end state at once. |
 
@@ -87,6 +87,63 @@ Read this before adding or changing anything animated in the HUD, the Endless pi
 - Rim it with hulls pushed along normals averaged by *position* (faceted hulls split otherwise): ink first, then bone at twice the width. A bone rim vanishes on cream, so a pale figure needs the ink rim, and black on black needs a bone body.
 - The camera looks down at about 62 degrees. Lean upright figures back to the page (0.38-0.52 rad), and enlarge small ones.
 - Batch everything. No full skeletons: the owner rejected them. The dead are shrouds.
+
+## A boss's attack
+
+The Executioner was redrawn over five rounds of the owner's notes (2026-12-14 to 12-15); he called the last one perfect. What made it so, checked against how fighting-game and cartoon animators work, is the rule for every Exterminator, Journeyman, Elite, Church boss and great thing. Item 10 of the woodcut-art skill's figure notes is the short form.
+
+An attack has three parts: anticipation, action and recovery. Game animators name an enemy attack's phases this way, and Williams calls them anticipation, action, reaction. In an enemy the anticipation is the telegraph and lasts long enough to answer. The action is one drawing. The recovery shows what the attack cost him; it is the player's window and lasts too.
+
+1. **Gather, hold, grow.** Before anything goes forward the body goes the other way (the gather). Then he holds the wind-up while the marks fill. The hold is a moving hold, two or three boil drawings, never a frozen mesh. In a long tell the threat grows in steps: through a 2-second set the Executioner's axe was drawn further back and grew at every beat. The anticipation must be as big as the blow it sells. A small gather before a huge strike reads as a cheat.
+2. **The weapon is as big as its reach.** Marks that reach 17 m need a weapon that could reach them. The Ward's axe grew until its head met the edge of its marks, comically overblown, and that was what the owner wanted. Exaggerate the thing that strikes, not the whole figure. Item 10's 1.5 times life is the floor.
+3. **One strike drawing, then everything past it.** The hit is one drawing. The weapon is already past its end, and the line of action has swung 40 degrees or more from the wind-up. There is no in-between and no blur. The smear is the print the strike leaves: the cut in the stone, the streak, the groove. Then one overshoot (one cushions; several look aimless) and two drawings of return.
+4. **The world answers where the edge bit.** The contact is the picture:
+   - The edge goes in edge first from every quarter and stops there. Nothing follows through solid stone.
+   - Stones heave where it bit, and grit (not smoke) is thrown low and hard and settles.
+   - A print stays.
+   - On the landing drawing comes a jolt, a short hitstop, and a shake that weakens with distance. Fighting games tune their hitstop to each weapon by feel; tune ours to each blow.
+5. **The recovery shows the cost.** After the hit the axe is stuck. He heaves at it, shakes and tears it out: long, readable, and the player's chance. A bite on him does not swap these drawings for a flinch.
+6. **Moves that belong together are one action.** The dash runs into its slash without a stop: the heel digs in, the dragged axe is flung wide and comes round. Overlap the end of one move with the start of the next (follow-through and overlapping action) instead of returning to stand between them. Two attacks with a pause between were rejected.
+7. **The marks follow the drawing.** Strikes are marked in the order they land, and each mark burns as its strike lands. The attacker is seen before his mark: the Executioner hops back into view and only then is the lane marked. A telegraph is animation, effect and sound together. No warning may get shorter than it was.
+8. **Trace the motion.** Secondary action carries the speed:
+   - the dragged axe sparks and cuts a groove that lies;
+   - footfalls thud and shake by distance;
+   - dust runs behind.
+
+   Each trace stops when its cause stops: the groove ends when the axe leaves the stone.
+9. **Be still enough to read.** A boss that jitters cannot be read; a wind-up hidden by noise is no telegraph. He plants before his target and holds a drawing at least half a second. He turns at a capped pace and keeps his side through a turn.
+10. **Nothing slides.** Every move from place to place is a hop, a run or a drag with feet that land. A figure gliding to its mark reads as cheap.
+11. **Repeats change.** A Ward is not a two-pose dance. The Executioner swings three distinct times, each through its own third. A beat that comes again changes size, side or height.
+
+**A pass on one attack** answers each of these in writing before drawing:
+
+- the gather;
+- the hold and its boil;
+- how the threat grows through the tell;
+- the strike drawing;
+- the overshoot and the two returns;
+- what the recovery costs him;
+- what the world does at the hit;
+- what trails the motion;
+- how the marks follow the drawing.
+
+Film the attack before and after at 12 drawings a second, side by side, on contact sheets.
+
+The woodcut does not change for any of this: drawings step at 12 a second, and there are no blurred smears, no alpha, no glow. Where a cartoon would smear, we cut a print.
+
+Sources outside the game:
+
+- [Anatomy of an Enemy Attack in Dark Souls 3](https://www.gamedeveloper.com/game-platforms/anatomy-of-an-enemy-attack-in-dark-souls-3): anticipation, attack and recovery, and the recovery as the window.
+- [Enemy attacks and telegraphing](https://gamedeveloper.com/design/enemy-attacks-and-telegraphing): telegraphs as animation, sound and effect together.
+- [Designing for difficulty: readability in ARPGs](https://gamedeveloper.com/blogs/designing-for-difficulty-readability-in-arpgs): readability as fairness.
+- Mariel Cartwright, [Fluid and Powerful Animation within Frame Restrictions](https://gdcvault.com/play/1020575/Animation-Bootcamp-Fluid-and-Powerful) (GDC 2014). It is summarised in [80.lv](https://80.lv/articles/tips-on-making-fluid-and-powerful-animations) and makes two points:
+  - strong key poses, where even one frame of anticipation is felt;
+  - an enemy's anticipation longer than the player's, traded against damage.
+- Richard Williams, *The Animator's Survival Kit*: anticipation, action, reaction; the take; moving holds.
+- [Anticipation, the 12 basic principles](https://animationmentor.com/blog/anticipation-the-12-basic-principles-of-animation/), and the [twelve principles](https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation): exaggeration, follow-through and overlapping action, secondary action, arcs, staging.
+- [The 12 principles of animation in video games](https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games).
+- [Avowed's hitstop](https://www.pcgamer.com/games/rpg/if-youve-been-worried-about-avowed-not-looking-punchy-enough-obsidians-combat-designer-has-a-hitstop-animation-superpower-that-might-reassure-you): tuned per weapon by eye.
+- [Unreadable attack animations and jitter](https://forum.norestforthewicked.com/t/unreadable-attack-animations-and-jitter/13436): a wind-up hidden by a jitter effect.
 
 ## Late and crowded
 
