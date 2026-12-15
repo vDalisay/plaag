@@ -530,6 +530,7 @@ func run(flow: Node) -> void:
 		await harbour_tells()
 		await pits_tells()
 		church_tells()
+		sealed_turns()
 	await defend()
 	await inquisitor()
 	if not film:
@@ -813,8 +814,9 @@ func sealed_blows() -> bool:
 ## No warning of the three is shorter than it was before their redraw (church.md).
 func sealed_tells() -> bool:
 	var at_least := {
-		"res://scripts/modes/endless/church/cherub_sealed.gd": {"PLOUGH_WARN": 2.3, "ROAR_WARN": 1.55, "LOCK_TIME": 0.55, "STOOP_TIME": 0.35, "SWEEP_WARN": 1.9, "MARK_FOLLOW": 2.8, "MARK_LOCK": 0.55, "SPENT_WARN": 1.7},
-		"res://scripts/modes/endless/church/forsworn_sealed.gd": {"DRAG_WARN": 2.2, "DRAG_AGAIN_WARN": 1.0, "CUT_WARN": 1.7, "CUT_AGAIN_WARN": 1.1, "PLANT_WARN": 2.0, "NOOSE_WARN": 1.7, "CROW_WARN": 1.5, "GAZE_WARN": 1.9, "REACH_WARN": 1.8, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/cherub_sealed.gd": {"DART_WARN": 1.9, "RETURN_WARN": 0.8, "WAYS_WARN": 1.6, "HUNT_TIME": 2.5, "PLOUGH_WARN": 2.3, "ROAR_WARN": 1.55, "LOCK_TIME": 0.55, "STOOP_TIME": 0.35, "SWEEP_WARN": 1.9, "MARK_FOLLOW": 2.8, "MARK_LOCK": 0.55, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/forsworn_sealed.gd": {"ROUND_WARN": 1.8, "HOOKS_WARN": 1.6, "HAUL_AFTER": 0.6, "DRAG_WARN": 2.2, "DRAG_AGAIN_WARN": 1.0, "CUT_WARN": 1.7, "CUT_AGAIN_WARN": 1.1, "PLANT_WARN": 2.0, "NOOSE_WARN": 1.7, "CROW_WARN": 1.5, "GAZE_WARN": 1.9, "REACH_WARN": 1.8, "SPENT_WARN": 1.7},
+		"res://scripts/modes/endless/church/archangel.gd": {"CLOSE_WARN": 2.0, "CLEAVE_WARN": 1.8, "RECALL_WARN": 1.05},
 	}
 	var short: Array[String] = []
 	for path: String in at_least:
@@ -824,6 +826,101 @@ func sealed_tells() -> bool:
 				short.append(key)
 	print("CHURCH_SEALED short ", short)
 	return short.is_empty()
+
+
+## On the review Square, a bare Lead Rat eight metres along +X from each foe.
+## Snap the clock to either side of contact, then follow the return or opening.
+func sealed_turns() -> void:
+	# Boss, move, warning, burn, wound share, first mark size, strike drawing.
+	for turn: Array in [
+		["cherub_end", "dart", 1.9, 0.35, 0.60, Vector2(42, 1.5), "stoop"],
+		["cherub_end", "ways", 1.6, 1.2, 0.46, Vector2(21, 1.3), "roar"],
+		["forsworn", "round", 1.8, 0.3, 0.70, Vector2(6.5, 4), "cut"],
+		["forsworn", "hooks", 1.6, 0.25, 0.60, Vector2(21, 1.5), "reach"],
+		["archangel", "close", 2.0, 0.3, 0.20, Vector2(44, 22.0 / 3.0), "down_hit"],
+		["archangel", "cleave", 1.8, 1.0, 0.20, Vector2(220, 1.5), "down_hit"],
+	]:
+		reset()
+		var move: String = turn[1]
+		var at: Vector3 = home - Vector3.RIGHT * 8.0
+		var b: Node3D = g.church.KINDS[turn[0]].new()
+		g.church.add_child(b)
+		b.setup(g.church, at)
+		b.raid.setup(g, b, turn[0], b.raid_meter(), 1)
+		b.position = at
+		b.ring_at = at
+		var angel: bool = turn[0] == "archangel"
+		if angel:
+			if b.blaze:
+				b.blaze.close()
+			b.phase = 1 if move == "close" else 2
+			b.plan = b.PLANS[b.phase].duplicate()
+			while not b.plan.is_empty() and b.plan.front() != move:
+				b.plan.pop_front()
+			b._next()
+		else:
+			b.state = b.FIGHT
+			b.lift = 0.0
+			match move:
+				"dart":
+					b.ward = 2
+					b._dart()
+					b.tick(2.0)
+				"ways":
+					b.ward = 3
+					b.head_yaw = PI * 0.5
+					b._ways()
+				"round": b._round()
+				"hooks":
+					b.ward = 3
+					b._step_i = 1
+					b._begin_pattern()
+		var blow: RefCounted = b.blows.front()
+		f.check(blow.name == move and blow.warn >= turn[2] and blow.burn == turn[3]
+			and blow.patches[0].size.is_equal_approx(turn[5]) and is_equal_approx(b._wound(blow), lead.max_health * turn[4]), move + " tell and mark")
+		b.tick(blow.warn - 0.01)
+		var held: String = b._drawn()[0] if angel else b._drawn_action()[0]
+		var expected := ("call" if move == "close" else "raise") if angel else move + "_warn"
+		f.check(not blow.live() and lead.health == lead.max_health and held == expected, move + " held " + held)
+		b.tick(0.01001)
+		var pose: String = b._drawn()[0] if angel else b._drawing()[0]
+		if move == "dart":
+			f.check(lead.health == lead.max_health, "Dart has not crossed yet")
+			b.tick(0.25)
+		f.check(pose == turn[6] and is_equal_approx(lead.max_health - lead.health, lead.max_health * turn[4]), move + " strike " + pose)
+		print("CHURCH_SEALED ", move, " ", pose, " wound=", lead.max_health - lead.health)
+		match move:
+			"dart":
+				b.tick(0.11)
+				var back: RefCounted = b.blows.front()
+				f.check(back.warn >= 0.8 and back.lanes[0][1] == -blow.lanes[0][1], "Dart reverses")
+				b.tick(1.16)
+				f.check(b.lowered == "eagle" and b._drawing()[0] == "land1", "Eagle open")
+			"ways":
+				f.check(b.blows.size() == 8 and is_equal_approx(b.blows[4].angle - blow.angle, PI / 4.0), "Four diagonals told")
+				b.tick(1.21)
+				f.check(b.blows.size() == 4 and b._drawn_action()[0] == "ways_warn", "Gather for the diagonals")
+				b.tick(0.4)
+				f.check(b.blows[0].live() and not b.burns(home), "Diagonals spare the first lanes")
+			"round":
+				f.check(not b.burns(at + Vector3.RIGHT * 2.49) and not b.burns(at + Vector3.RIGHT * 10.51), "Round spares centre and edge")
+				b.tick(0.31)
+				f.check(b.task != null and b.left == 1.2 and b._pose() == "wrench", "Round opens a seal")
+			"hooks":
+				b.tick(0.26)
+				f.check(b.blows.size() == 5 and b.blows[0].warn >= 0.6, "Five hauls told")
+				b.tick(0.61)
+				f.check(b._pose() == "haul" and b.burns(home) and b.blows.back().lanes == blow.lanes, "Hooks hauled together")
+			"close":
+				f.check(blow.group == b.strokes and blow.patches.size() == 2 and b.want_wide == "low" and not b.burns(at)
+					and b.burns(at - Vector3.RIGHT * 8.0), "Wings spare middle")
+			"cleave":
+				f.check(not b.burns(home + Vector3.RIGHT * 1.51) and not b.quills.is_empty(), "Cleave quills")
+				b.tick(1.61)
+				f.check(b.blows.back().name == "recall" and b.blows.back().group == blow.group, "Cleave recalled")
+		b.hush()
+		b.free()
+	reset()
 
 
 ## Every body drawing of the three cut whole, under 6000 triangles; and how long the

@@ -90,8 +90,17 @@ const STOOP_FIRE := 1.6
 const STOOPS_MOST := 2             # one the first time, then two, the second risen to at once
 const RERISE := 0.55               # of RISE_TIME, for the second
 const SHADOW_SIZE := 1.15
+const DART_WARN := 1.9
+const RETURN_WARN := 0.8
+const DART_TIME := 0.35
+const DART_HALF := 1.5
+const DART_RECOVERY := 1.2
 
 ## Ward III: the sword that turns every way, and the Man's mark.
+const WAYS_WARN := 1.6
+const WAYS_BURN := 1.2
+const WAYS_HALF := 1.3
+const WAYS_RECOVERY := 1.0
 const SWEEP_WARN := 1.9
 const SWEEP_TIME := 1.5
 const SWEEP_HALF := 0.85          # metres either side of the blade
@@ -120,15 +129,15 @@ const RING_WOUND_EVERY := 1.0      # the seal's flames, to what of the swarm spi
 
 ## Damage & attrition (shares of the Lead Rat's max_health, shielded by church/shield.gd).
 ## Harder than the Inquisitor's (inquisitor_sealed.gd): more, faster and wider.
-const WOUND := {"furrow": 0.48, "roar": 0.46, "stoop": 0.62, "stoop_fire": 0.40, "sweep": 0.60, "mark": 0.64, "spent": 0.42}
-const CEILING := {"stoop": 0.08, "sweep": 0.08, "mark": 0.075, "spent": 0.05}
-const FIRE := ["furrow", "roar", "stoop_fire"]
+const WOUND := {"furrow": 0.48, "roar": 0.46, "ways": 0.46, "dart": 0.60, "stoop": 0.62, "stoop_fire": 0.40, "sweep": 0.60, "mark": 0.64, "spent": 0.42}
+const CEILING := {"stoop": 0.08, "sweep": 0.08, "dart": 0.08, "mark": 0.075, "spent": 0.05}
+const FIRE := ["furrow", "roar", "ways", "stoop_fire"]
 
 enum { ENTER, FIGHT, LOWERED, EXHAUSTED, LULL, DIE }
 
 
 var state := ENTER
-var act := ""                     # "", "fly", "plough", "roar", "rise", "hunt", "stoop", "sweep", "name"
+var act := ""                     # "", "fly", "plough", "roar", "rise", "hunt", "stoop", "dart", "sweep", "ways", "name"
 var act_left := 0.0
 var faces := {}                   # face -> its Soul (the meter the swarm bites)
 var put_out: Array[String] = []
@@ -155,6 +164,11 @@ var _plough_u := Vector3.RIGHT
 var _plough_run := 0.0
 var _stoop_from := Vector3.ZERO
 var _stoop_lift := 0.0
+var _dart_way := Vector3.RIGHT
+var _dart_previous := 0.0
+var _dart_landed := -INF
+var _ways_angle := 0.0
+var _ways_bow := INF
 var _struck_at := Vector3.INF     # where the sword stands after the Man's strike
 var _struck_t := 0.0
 var _out_t := 0.0                 # seconds since a face was put out
@@ -377,6 +391,16 @@ func _move(delta: float) -> void:
 					lift_to = RISE_HEIGHT
 				"stoop":
 					lift_to = -1.0
+				"dart":
+					face_way = atan2(_dart_way.z, _dart_way.x)
+					if _fly_to.is_finite():
+						lift_to = FLY_LIFT
+						position = position.move_toward(_fly_to, FLY * haste() * delta)
+						if position == _fly_to:
+							_fly_to = Vector3.INF
+							_dart_lane(_dart_way, false)
+				"ways":
+					face_way = _ways_angle
 				_:
 					_walk_home(delta)
 		LULL:
@@ -420,6 +444,12 @@ func _look() -> Array:
 					for b in blows:
 						if b.kind == "stoop":
 							a = _lead_angle_to(b.at)
+				"dart":
+					kind = "eagle"
+					a = atan2(_dart_way.z, _dart_way.x)
+				"ways":
+					kind = "man"
+					a = _ways_angle
 				"sweep", "name":
 					kind = "man"
 					for b in blows:
@@ -508,6 +538,9 @@ func _begin_ward(n: int) -> void:
 func _step_fight(delta: float) -> void:
 	act_left -= delta
 	match act:
+		"ways":
+			if clock >= _ways_bow + WAYS_RECOVERY:
+				_name()
 		"rise":
 			if act_left <= 0.0:
 				_hunt()
@@ -807,6 +840,27 @@ func _hunt() -> void:
 	rec["stoops"] = int(rec["stoops"]) + 1
 
 
+## Fly to the nearer end of the diameter through the Lead Rat before the tell.
+## The whole lane is marked, with the hooves just inside the fire at either end.
+func _dart() -> void:
+	act = "dart"
+	_dart_way = _dir(_lead_angle(ring_at))
+	if (position - ring_at).dot(_dart_way) > 0.0:
+		_dart_way = -_dart_way
+	_fly_to = ring_at - _dart_way * (ring_r - PLOUGH_IN)
+
+
+func _dart_lane(u: Vector3, back: bool) -> void:
+	_dart_way = u
+	var b := _new_blow("dart", "dart", RETURN_WARN if back else DART_WARN / haste(), DART_TIME)
+	b.reversed = back
+	b.at = ring_at - u * ring_r
+	b.half = DART_HALF
+	b.lanes.append([b.at, u, ring_r * 2.0])
+	b.patches.append(light.open(Light.LANE, b.at, u, Vector2(ring_r * 2.0, b.half), 3))
+	_dart_previous = 0.0
+
+
 # ------------------------------------------------------------------ Ward III: the Man and the sword
 func _man() -> void:
 	act = "sweep"
@@ -848,6 +902,27 @@ func _sweep(warn: float) -> Blow:
 	b.patches.append(outer)
 	rec["sweeps"] = int(rec["sweeps"]) + 1
 	return b
+
+
+func _ways(diagonal := false) -> void:
+	act = "ways"
+	_ways_bow = INF
+	if not diagonal:
+		_ways_angle = PI * 0.5 - head_yaw
+	var angle := _ways_angle + (PI * 0.25 if diagonal else 0.0)
+	# Keep the full interval on repeats so the first fire clears before the turn.
+	var warn := WAYS_WARN if diagonal else WAYS_WARN / haste()
+	for i in 4:
+		var b := _new_blow("ways", "ways", warn, WAYS_BURN)
+		b.at = _flat(position)
+		b.count = i
+		b.reversed = diagonal
+		b.angle = angle + i * PI * 0.5
+		b.half = WAYS_HALF
+		var u := _dir(b.angle)
+		var span := _to_ring_edge(b.at, u, ring_r)
+		b.lanes.append([b.at, u, span])
+		b.patches.append(light.open(Light.LANE, b.at, u, Vector2(span, b.half), 3))
 
 
 func _name() -> void:
@@ -1139,7 +1214,7 @@ func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
 	var hits_before := int(rec["lead_hits"])
 	var got := 0
 	if FIRE.has(b.kind):
-		_strike_lead(b, inside, rest)
+		_strike_lead(b, inside, ROAR_WOUND_EVERY if b.kind == "ways" else rest)
 	else:
 		got = super._burn(b, inside, rest)
 	if int(rec["lead_hits"]) > hits_before:
@@ -1203,7 +1278,7 @@ func _step_fire(delta: float) -> void:
 		var on_ring := in_fire == null and ring_on and _ring_burns(rp)
 		if in_fire == null and not on_ring:
 			continue
-		var every := FIRE_WOUND_EVERY if in_fire != null and in_fire.kind != "roar" else (ROAR_WOUND_EVERY if in_fire != null else RING_WOUND_EVERY)
+		var every := FIRE_WOUND_EVERY if in_fire != null and in_fire.kind not in ["roar", "ways"] else (ROAR_WOUND_EVERY if in_fire != null else RING_WOUND_EVERY)
 		var dwell := float(_fire_dwell.get(rid, 0.0)) + FIRE_TICK
 		if dwell >= every:
 			dwell -= every
@@ -1232,6 +1307,19 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 	if sealed and _ring_dist(p) > ring_r + 0.8:
 		return false
 	match b.kind:
+		"dart", "ways":
+			if not b.live() and ahead < b.until():
+				return false
+			var u: Vector3 = b.lanes[0][1]
+			var q := _flat(p - b.at)
+			var s := q.dot(u)
+			var span: float = b.lanes[0][2]
+			if s < 0.0 or s > span or absf(q.x * u.z - q.z * u.x) > b.half:
+				return false
+			if b.kind == "ways":
+				return true
+			# Test all the ground covered since the previous tick, even at low FPS.
+			return s >= _dart_previous and s <= span * (b.t - b.warn + ahead) / b.burn
 		"furrow":
 			var lane: Array = b.lanes[0]
 			var from: Vector3 = lane[0]
@@ -1313,7 +1401,15 @@ func _on_blow_strike(b: Blow) -> void:
 				act = "plough"
 				_fly_to = Vector3.INF
 				position = _plough_from
-			shake(0.3)
+				impact(position, 0.3)
+		"dart":
+			_lane_impact(b, 0.6)
+		"ways":
+			if b.count == 0:
+				_lane_impact(b, 0.5, true)
+				# Tell the diagonals as the first breath strikes.
+				if not b.reversed:
+					_ways(true)
 		"roar":
 			# The Lead Rat in its way is driven back once; the swarm all the while.
 			if _hits(b, lead.global_position, 0.0) and not lead.is_dead:
@@ -1324,8 +1420,7 @@ func _on_blow_strike(b: Blow) -> void:
 					if _hits(b, rp, 0.0):
 						n += 1
 			rec["roar_pushed"] = int(rec["roar_pushed"]) + n
-			shake(0.5)
-			GameFeel.hitstop(get_tree(), 0.05, 0.15, 1)
+			impact(b.at, 0.5)
 		"stoop":
 			var missed := position.distance_to(_flat(b.at))
 			rec["stoop_miss"] = snappedf(maxf(float(rec["stoop_miss"]), missed), 0.01)
@@ -1341,12 +1436,11 @@ func _on_blow_strike(b: Blow) -> void:
 			for k in 12:
 				church.bits.toss("cherub_flame%d" % (k % 3), b.at + Vector3(0.0, 0.4, 0.0), _dir(TAU * float(k) / 12.0) * dice.randf_range(4.0, 8.0) + Vector3.UP * 4.0, 0.6, 0.85, 0.0)
 			InkEffects.mark(get_tree(), &"crack", b.at, dice.randf() * TAU, 3.0, 12.0)
-			GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
-			shake(0.7)
+			impact(b.at, 0.7)
 		"sweep":
 			# The band it spares, and where the Lead Rat stood as it began.
 			(rec["sweep_gap"] as Array).append([snappedf(b.r_from, 0.1), snappedf(b.r_to, 0.1), snappedf(_flat(lead.global_position - b.at).length(), 0.1)])
-			shake(0.45)
+			impact(b.at, 0.45)
 		"mark":
 			_struck_at = _flat(b.at)
 			_struck_t = MARK_STUCK + MARK_BURN
@@ -1354,15 +1448,18 @@ func _on_blow_strike(b: Blow) -> void:
 			for k in 8:
 				church.bits.toss("cherub_flame%d" % (k % 3), b.at + Vector3(0.0, 0.4, 0.0), _dir(TAU * float(k) / 8.0) * 5.0 + Vector3.UP * 5.0, 0.55, 0.8, 0.0)
 			InkEffects.mark(get_tree(), &"crack", b.at, dice.randf() * TAU, 2.4, 12.0)
-			GameFeel.hitstop(get_tree(), 0.07, 0.12, 2)
-			shake(0.6)
+			impact(b.at, 0.6)
 		"spent":
 			colony.knockback_rats_in_circle(b.at, SPENT_R, 3.5, false, 0.0)
-			shake(0.4)
+			impact(b.at, 0.4)
 
 
 func _on_blow_live(b: Blow, delta: float, into: float) -> void:
 	match b.kind:
+		"dart":
+			var span := ring_r * 2.0
+			_dart_previous = span * maxf(0.0, into - delta) / b.burn
+			position = b.at + _dart_way * clampf(span * into / b.burn, PLOUGH_IN, span - PLOUGH_IN)
 		"furrow":
 			var lane: Array = b.lanes[0]
 			var from: Vector3 = lane[0]
@@ -1447,13 +1544,30 @@ func _on_blow_end(b: Blow) -> void:
 					# Up again at once from where it struck, for the second.
 					act = "rise"
 					act_left = RISE_TIME * RERISE / haste()
+				elif _again("eagle") > 0:
+					_dart()
 				else:
 					_lower("eagle")
+		"dart":
+			if state == FIGHT and act == "dart":
+				if b.reversed:
+					_dart_landed = clock
+					_lower("eagle")
+				else:
+					_dart_lane(-_dart_way, true)
+		"ways":
+			if b.count == 0 and state == FIGHT and act == "ways":
+				if b.reversed:
+					_ways_bow = clock
+				else:
+					_ways_angle += PI * 0.25
 		"sweep":
 			sweeps -= 1
 			if state == FIGHT and act == "sweep":
 				if sweeps > 0:
 					_sweep(SWEEP_WARN * 0.7 / haste())
+				elif _again("man") > 0:
+					_ways()
 				else:
 					_name()
 		"mark":
@@ -1469,7 +1583,7 @@ func _has_blow_besides(kind: String, not_this: Blow) -> bool:
 
 
 func _blow_sear_gap(b: Blow) -> float:
-	return 0.05 if b.kind == "sweep" else 0.10
+	return 0.0 if b.kind == "dart" else (0.05 if b.kind == "sweep" else 0.10)
 
 
 func _on_hush() -> void:
@@ -1808,7 +1922,7 @@ func _drawn_action() -> Array:
 			return ["land", 0.0, clock - _touch_at] if clock - _touch_at < 0.6 else ["stand", 0.0, 0.0]
 		LOWERED:
 			var low := float(LOWER_TIME[clampi(ward, 1, 3) - 1]) - left
-			if lowered == "eagle" and low < 0.45:
+			if lowered == "eagle" and (low < 0.45 or clock - _dart_landed < DART_RECOVERY):
 				# Still down where it struck, past it, before it bows.
 				return ["land", 0.0, STOOP_BURN + low]
 			return ["lowered", 0.0, low]
@@ -1829,6 +1943,25 @@ func _drawn_action() -> Array:
 			if _mid_furrow != null:
 				return ["plough", 0.0, _mid_furrow.t - _mid_furrow.warn]
 			return ["plough", 0.0, 1.0]
+		"dart":
+			if _fly_to.is_finite():
+				return ["fly", 0.0, 0.0]
+			for b in blows:
+				if b.kind != "dart" or b.done:
+					continue
+				if b.live():
+					return ["dart", 0.0, b.t - b.warn, _yaw_of(_dart_way)]
+				if b.reversed and b.t < 0.2:
+					return ["skid", 0.0, b.t, _yaw_of(-_dart_way)]
+				return ["dart_warn", b.t / b.warn, b.t - 0.2 if b.reversed else b.t]
+		"ways":
+			for b in blows:
+				if b.kind == "ways" and not b.done:
+					if b.live():
+						return ["ways", 0.0, b.t - b.warn]
+					var since := maxf(0.0, b.t - WAYS_BURN) if b.reversed else b.t
+					return ["ways_warn", since / (since + b.until()), since]
+			return ["lowered", 0.0, clock - _ways_bow]
 		"roar":
 			var live: Blow = null
 			var next: Blow = null
@@ -2024,6 +2157,11 @@ func _draw_kit() -> void:
 	var fb := frame(clock, 8.0, 3)
 	for b in blows:
 		match b.kind:
+			"ways":
+				if b.live():
+					var u: Vector3 = b.lanes[0][1]
+					for i in ceili(float(b.lanes[0][2]) / 1.8):
+						_flame_at(b.at + u * (0.8 + 1.8 * i), (fb + i) % 3, 1.05)
 			"furrow":
 				_draw_furrow(b, fb)
 			"stoop":

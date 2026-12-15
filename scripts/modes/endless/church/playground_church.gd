@@ -5,10 +5,10 @@ const MOVES := {
 	"inquisitor": ["raise", "strike", "cast", "haul", "pull", "stagger", "great", "brand", "sentence"],
 	"bell": ["ring", "toll", "great", "run", "knell"],
 	"reliquary": ["bearers", "blaze", "great", "hand", "setdown"],
-	"cherub": ["plough", "roar", "rise", "stoop", "sweep", "name"],
-	"forsworn": ["drag", "cut", "plant", "split", "gaze", "reach"],
+	"cherub": ["plough", "roar", "rise", "stoop", "dart", "sweep", "ways", "name"],
+	"forsworn": ["drag", "cut", "round", "plant", "split", "gaze", "hooks", "reach"],
 	"archangel": ["sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
-		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest"],
+		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave"],
 }
 ## In enum order, for the contact sheet.
 const STREET := {
@@ -93,7 +93,7 @@ func _turn() -> void:
 	var move: String = ground._moves[0]
 	# Some requests name a later moment of a blow already in progress.
 	var phase := _phase()
-	if phase != previous and phase == move and move in ["strike", "haul", "pull", "stoop", "name"]:
+	if phase != previous and phase == move and move in ["strike", "haul", "pull", "stoop", "dart", "ways", "round", "name"]:
 		ground.took_move()
 		return
 	if kind == "inquisitor" and boss.state == boss.HAUL and move == "stagger" and boss.hooked >= 0.5:
@@ -212,6 +212,12 @@ func _cherub(move: String) -> bool:
 			boss.stoops = 1
 			boss._rise()
 			return move == "rise"
+		"dart":
+			boss.ward = 2
+			boss._dart()
+		"ways":
+			boss.ward = 3
+			boss._ways()
 		"sweep":
 			boss.ward = 3
 			boss._man()
@@ -222,13 +228,15 @@ func _cherub(move: String) -> bool:
 
 
 func _forsworn(move: String) -> void:
-	boss.ward = 1 if move in ["drag", "cut", "plant"] else 3
+	boss.ward = 1 if move in ["drag", "cut", "round", "plant"] else 3
 	match move:
 		"drag":
 			boss._drags_left = 1
 			boss._start_drag(boss.DRAG_WARN)
 		"cut": boss._cut(1)
+		"round": boss._round()
 		"plant": boss._plant(false)
 		"split": boss._split()
 		"gaze": boss._gaze(false)
+		"hooks": boss._hooks()
 		"reach": boss._reach(3)
