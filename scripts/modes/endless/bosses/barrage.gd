@@ -20,7 +20,7 @@ const TURNS := {
 	"gravedigger_captain": [13.0, "mark_dig", "recover"],
 	"bone_burner": [19.0, "hurl_bone", "recover"],
 	"field_burner": [16.0, "brands", "brands_rest"],
-	"mother_of_cats": [16.0, "mark_pour", "recover"],
+	"mother_of_cats": [16.0, "rakes", "rakes_rest"],
 	"rat_knotter": [9.5, "mark_swing", "recover"],
 }
 
