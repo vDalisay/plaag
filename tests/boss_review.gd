@@ -206,7 +206,7 @@ func pits_tells() -> void:
 				f.check(marks[0].lane_half_width == 0.8, "Jet width")
 			if move == "censer":
 				safe = b.position + Vector3.RIGHT * 2.19
-				f.check(marks[0].inner == 2.2, "Censer centre")
+				f.check(marks[0].inner == 2.2 and marks[0].patch.size.is_equal_approx(Vector2(3.4, 1.2)), "Censer band")
 			var caught := PackedInt32Array()
 			for i in marks.size():
 				var z: DangerZone = marks[i]
@@ -220,6 +220,8 @@ func pits_tells() -> void:
 			b._physics_process(warn - 0.01)
 			f.check(lead.health == lead.max_health and sim.has_rat(caught[0]) and marks[0].is_active(), move + " waits")
 			b._physics_process(b.remaining)
+			if move == "censer":
+				f.check(marks[0].patch.mode == b.Light.ASH, "Censer leaves the marked edges")
 			f.check(is_equal_approx(lead.max_health - lead.health, 1.0) and b.weak and b.action == move + "_rest"
 				and b.duration == turn[2], move + " contact and recovery")
 			for i in marks.size():
@@ -920,12 +922,25 @@ func gate_tells() -> void:
 	f.check(b.action == "dash" and b.duration >= 0.42 and b.position.is_equal_approx(start) and b.zone.is_active(), "Gate springs in place")
 	b._physics_process(b.remaining)
 	var fires := 0
+	var oil: Array[DangerZone] = []
 	for patch in g.get_tree().get_nodes_in_group("fire_patches"):
 		if patch.name.begins_with("WardenOil_"):
 			if patch.flame_effect == &"enemy_flame" and is_equal_approx(patch.position.distance_to(home), 2.6):
 				fires += 1
-			patch.retire()
+			oil.append(patch)
 	f.check(b.action == "smashed" and b.position.is_equal_approx(home) and fires == 10, "Gate lands in his ring of enemy fire")
+	reset()
+	b.position = start
+	b._swing(lead, "hook")
+	b._physics_process(b.remaining)
+	# Both endpoints are clear, but the lantern's oil cuts across the haul.
+	b._physics_process(0.05)
+	b._physics_process(b.PULL_TIME - 0.05)
+	f.check(lead.health < lead.max_health and lead.position.x < home.x and lead.position.x > home.x - 2.0
+		and not b._pull_to.is_finite(), "Hook stops before burning oil")
+	for patch in oil:
+		patch.retire()
+	b.position = home
 	b._pounce()
 	var crouch := b.duration
 	b._physics_process(b.remaining)
@@ -988,6 +1003,44 @@ func gate_tells() -> void:
 		b._physics_process(z.danger_time_left)
 		f.check(not z.is_active() and sim.rat_count() == i + 1 and is_equal_approx(lead.max_health - lead.health, 0.0 if i == 0 else wound), "Knock lands " + str(i))
 	f.check(b.action == "knock_rest" and b.duration == 0.9 and b.weak and b.infection.gain_cap == b.OPEN_CAP, "Knock opens him")
+	clear_rats()
+	reset()
+	b.position = start
+	b._swing(lead, "hook")
+	lead.position += Vector3.FORWARD * 2.0
+	var move: RefCounted = g.rites.movement
+	var dodged: bool = move.activate(Vector3.BACK)
+	move.step(0.2)
+	var crossing := b.zone.danger_contains(lead.position)
+	b._physics_process(b.remaining)
+	b._physics_process(b.PULL_TIME)
+	move.step(0.2)
+	f.check(dodged and crossing and lead.health == lead.max_health and lead.position.z > home.z + 1.5
+		and is_equal_approx(lead.position.x, home.x), "Burrow through the Hook")
+	move._finish()
+	reset()
+	# Bring the First Night's closed gate to the review Square.
+	var yard := preload("res://scripts/modes/endless/first_night/gate_yard.gd").new()
+	var wall := home + Vector3.FORWARD * 3.5
+	yard.position = wall - Vector3(yard.gate_x(), 0, yard.wall_z())
+	yard.setup(null)
+	g.add_child(yard)
+	b.position = wall + Vector3.FORWARD * 3.5
+	b._swing(lead, "hook")
+	b._physics_process(b.remaining)
+	b._physics_process(b.PULL_TIME)
+	f.check(lead.position.z < home.z and lead.position.z > wall.z + 0.9 and not b._pull_to.is_finite(), "Hook stops at the shut gate")
+	reset()
+	b.position = wall + Vector3.BACK * 1.6 - Vector3.RIGHT * 1.75
+	lead.position = b.position + Vector3.RIGHT * 5.5
+	b._swing(lead, "knock")
+	b._physics_process(0.95)
+	b._physics_process(0.61)
+	lead.move_and_collide(Vector3.LEFT * 2.0)
+	b._physics_process(b.remaining)
+	f.check(is_equal_approx(lead.position.distance_to(b.position), 3.5) and lead.health == lead.max_health,
+		"Step back through a spent Knock beside the gate")
+	yard.free()
 	b.queue_free()
 	clear_rats()
 	reset()
@@ -1027,7 +1080,11 @@ func wrath_blows() -> bool:
 				lead.position += Vector3.BACK * 10.0
 			b._physics_process(b.remaining - 0.001)
 			f.check(lead.health == lead.max_health, kind + " waits")
+			var vfx: Node = b.Vfx.get_vfx(g.get_tree()) if kind == "great_bubo" else null
+			var flames: int = vfx.enemy_flames.n if vfx else 0
 			b._physics_process(b.remaining)
+			if vfx:
+				f.check(vfx.enemy_flames.n > flames, "Wrath bursts in the enemy's ink")
 			if i == 0:
 				match kind:
 					"maw": f.check(b.maw.move == "pounce" and b.maw.drawing == 8, "Pounce lands")
@@ -1426,6 +1483,7 @@ func church_tells() -> void:
 					f.check(b._patch.size == Vector2(3.5, 1.5) and b._patch.at == at, "Set Down band")
 				"hand":
 					f.check(b._patch.size == Vector2(2.4, 0) and b._patch.at == home, "Hand spot")
+					b.heading = Vector3.BACK # Throw across the shrine, towards the locked spot.
 			var caught := sim.add_rat(false, home)
 			var spared := sim.add_rat(true, safe)
 			var release: float = turn[1] * (0.55 if move == "hand" else 1.0)
@@ -1441,6 +1499,8 @@ func church_tells() -> void:
 				b.tick(0.5)
 				f.check(b.position.is_equal_approx(at + Vector3.RIGHT * 12) and church_pose(b, move) == "pull_spent", "Cart stop")
 			elif move == "hand":
+				var hand: Vector3 = b._fling_hand()
+				f.check(hand.x > at.x + 3.5 and hand.x < at.x + 5.5 and hand.y > b.POLE, "Relic leaves the extended palm")
 				b.tick(b.left - 0.01)
 				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "Wait for the bone")
 				b.tick(b.left)
@@ -1454,7 +1514,15 @@ func church_tells() -> void:
 			var rest: float = turn[3] - (0.6 if move == "sentence" else 0.0)
 			f.check(is_equal_approx(lead.max_health - lead.health, turn[2]) and not sim.has_rat(caught)
 				and sim.has_rat(spared) and is_equal_approx(b.left, rest), move + " wound, followers and rest")
+			if move == "knell":
+				var post: Vector3 = b._out(Vector3(0, 0, b.RINGER_AT.z))
+				var rail: Vector3 = b._out(b.BellMeshes.out_at("ringer_drop", b._out_side).origin) - at
+				var dropped: Vector3 = b.ringer.global_position
+				b.tick(0.31)
+				f.check(dropped.is_equal_approx(post + rail) and b.ringer.global_position.is_equal_approx(post), "Bite follows the ringer back to his post")
 			b.raid_pose(true)
+			if move == "run":
+				f.check(b.ringer.global_position.is_equal_approx(b._out(Vector3(0, 0, b.RINGER_AT.z))), "Ward returns the ringer to his post")
 			b.free()
 			clear_rats()
 	reset()

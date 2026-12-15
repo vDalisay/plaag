@@ -232,7 +232,7 @@ func advance(lead: Node3D) -> void:
 			if kind == "maw":
 				position = finish
 			else:
-				Vfx.play(get_tree(), &"endless_rupture", start, Vector3.ZERO, zone.danger_radius)
+				Vfx.play(get_tree(), &"enemy_rupture", start, Vector3.ZERO, zone.danger_radius)
 			Impact.boom(colony, zone.danger_center, zone.danger_radius, zone.danger_radius, 8.0, DAMAGE, -1, true, "impact", self)
 			enter("rest", 1.75, true)
 		"warn":

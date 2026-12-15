@@ -340,7 +340,9 @@ func fly() -> void:
 	var t := clampf(1.0 - landings[0].danger_time_left / span, 0.0, 1.0)
 	var peak := released_at.y + 0.6 if first else 1.25
 	flights[0].global_position = Marks.toss(released_at, landings[0].danger_center, t, peak)
-	flights[0].global_basis = Basis(Vector3.UP.cross(heading), TAU * t).scaled(Vector3.ONE * 2.0)
+	# Roll about the tilted face so the sockets stay in view between bounces.
+	var skull := flights[0] as Marks.Token
+	skull.quaternion = Quaternion(skull.block.basis.z.normalized(), 0.4 * sin(PI * t))
 
 
 ## Dev (playground.gd): `hurl` draws a bone from his pyre and throws it where his

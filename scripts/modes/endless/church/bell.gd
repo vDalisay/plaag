@@ -75,7 +75,7 @@ var rings: Array[Ring] = []
 var gaps: Array = []
 var counter: Array = []
 var swing := 0.0                # angle of the bell
-var _out_side := 1.0            # the side of the cart the ringer is drawn out at (drawn only)
+var _out_side := 1.0            # keep the same rail until he returns to his post
 var rolled := 0.0
 var preview: Light.Patch
 var preview2: Light.Patch
@@ -118,6 +118,8 @@ func raid_meter() -> InfectionComponent:
 
 func raid_pose(warded: bool) -> void:
 	hush()
+	# A Ward can interrupt the drop. Both held poses put him back on the cart.
+	ringer.global_position = _out(Vector3(0, 0, RINGER_AT.z))
 	state = WINDING if warded else HANGING
 	swing = -0.75 if warded else 0.1
 
@@ -232,8 +234,10 @@ func step(delta: float) -> void:
 			continue
 		if s.role == "ringer":
 			if state != CLIMBING or left < 0.3:
-				# He can be bitten where the cart stands; he is drawn up on it.
-				s.global_position = _out(Vector3(0, 0, RINGER_AT.z))
+				var out := _ringer_out(ringer_now()[0])
+				if out == Transform3D.IDENTITY:
+					_out_side = 1.0 if heading.x <= 0.0 else -1.0
+				s.global_position = _out(Vector3(0, 0, RINGER_AT.z) + out.origin)
 			else:
 				walk(s, _out(Vector3(0, 0, RINGER_AT.z)), 6.0, delta)
 			s.yaw = _yaw()
@@ -574,7 +578,9 @@ func bait() -> Vector3:
 				best = g.x
 		if least > 0.12:
 			return position + Vector3(cos(best), 0, sin(best)) * clampf(off.length(), 4.5, 7.0)
-	if state == HANGING or living("pull").is_empty():
+	if state == HANGING:
+		return ringer.global_position
+	if living("pull").is_empty():
 		return _out(Vector3(0, 0, RINGER_AT.z))
 	return nearest(lead.global_position, "pull").global_position
 
@@ -787,6 +793,12 @@ func _bar_end(s: Soul, xf: Transform3D) -> Vector3:
 	return xf * Vector3(s.post.x * 0.9, 1.05, Works.TEAM_AT)
 
 
+func _ringer_out(key: String) -> Transform3D:
+	if bearing() == "" and state in [WINDING, KNELL, HANGING, GREAT]:
+		return BellMeshes.out_at(BellMeshes.STAND_IN.get(key, key), _out_side)
+	return Transform3D.IDENTITY
+
+
 func _draw_ringer(s: Soul, xf: Transform3D, shown: float, how: Array) -> void:
 	if s.dead >= 0.0:
 		put(s, "")
@@ -810,13 +822,7 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float, how: Array) -> void:
 	var key: String = BellMeshes.STAND_IN.get(how[0], how[0])
 	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), float(how[1]), 0)
 	var squash: Vector3 = how[2] if not UiKit.reduce_motion() else Vector3.ONE
-	# Out at the rail on the page's side of the bell while he hauls a tell, not hidden behind it;
-	# at his post (where he is bitten) otherwise. The side is chosen while he is at his post.
-	var out := Transform3D.IDENTITY
-	if bearing() == "" and state in [WINDING, KNELL, HANGING, GREAT]:
-		out = BellMeshes.out_at(key, _out_side)
-	if out == Transform3D.IDENTITY:
-		_out_side = 1.0 if xf.basis.x.z >= 0.0 else -1.0
+	var out := _ringer_out(how[0])
 	# Drawn larger than the Church's people, so that he is found on the cart.
 	var him_xf := xf * Transform3D(Basis.IDENTITY, RINGER_AT + hang) * out * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER) * Basis.from_scale(squash), Vector3.ZERO)
 	cast.place(key, him_xf, s.infection.flashing(Run.now_ms()))

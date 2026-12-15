@@ -212,6 +212,9 @@ func step(delta: float) -> void:
 		_shut()
 	_follow(delta)
 	_sway(delta, held)
+	if state == HAND and not _flung and 1.0 - left / (HEAVE / haste()) >= FLING:
+		_flung = true
+		_fling(delta)
 
 
 func _open(off: Vector3) -> void:
@@ -246,10 +249,6 @@ func _step_heave(delta: float) -> void:
 	_patch.warn(t)
 	if state == HAND:
 		danger(_patch.at, HAND_RADIUS, maxf(0.05, left))
-		if not _flung and t >= FLING:
-			_flung = true
-			if left > 0.0:
-				_fling(delta)
 	else:
 		danger_ring(DROP_BAND, maxf(0.05, left))
 	if left > 0.0:
@@ -272,9 +271,17 @@ func _step_heave(delta: float) -> void:
 	state = SHUT
 
 
+func _fling_hand() -> Vector3:
+	var yaw := atan2(heading.x, heading.z)
+	var arm := _arm_transform(_shrine_transform(yaw, shown_now()), yaw)
+	# The open palm is 0.46 past the last sleeve bend in Meshes.arm().
+	var fling: Array = Meshes.THROWS[Meshes.ARMS["shrine_fling"]]
+	var palm: Vector3 = fling[0][-1] + fling[1].normalized() * 0.46
+	return arm * (palm * Meshes.ARM_SIZE)
+
+
 func _fling(delta: float) -> void:
-	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, atan2(heading.x, heading.z))
-	var hand := position + turn * Vector3(0, 2.05 + 2.6, 0) * BIG
+	var hand := _fling_hand()
 	# Bits applies gravity before moving. Aim for the locked spot on the last tick.
 	var fall := 4.0
 	var velocity := (_patch.at - hand) / left + Vector3.UP * (0.5 * Bits.GRAVITY * fall * (left + delta))
@@ -552,6 +559,23 @@ func shown_now() -> Array:
 	return ["shrine0", 0.0, Vector3.ONE, ""]
 
 
+func _shrine_transform(yaw: float, shown: Array, bob := 0.0, rock := 0.0) -> Transform3D:
+	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
+	var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
+	var squash: Vector3 = shown[2] if not UiKit.reduce_motion() else Vector3.ONE
+	var lifted := POLE + bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag))
+	var lean := Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock)
+	return Transform3D(turn * lean * Basis.from_scale(squash * BIG), position + Vector3.UP * lifted)
+
+
+func _arm_transform(body: Transform3D, yaw: float) -> Transform3D:
+	var aim := 0.0
+	if _patch:
+		var to := _patch.at - position
+		aim = angle_difference(yaw, atan2(to.x, to.z))
+	return body * Transform3D(Basis(Vector3.UP, aim), Meshes.ROOT)
+
+
 func draw() -> void:
 	var yaw := atan2(heading.x, heading.z)
 	var beat := frame(_beat)
@@ -560,8 +584,6 @@ func draw() -> void:
 	if bearing() != "":
 		key = "shrine_" + bearing()
 		shown = [key, 0.0, Vector3.ONE, ""]
-	var base := Vector3(0, POLE, 0)
-	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
 	if over:
 		var t := floorf(minf(_fell, 1.05) * 12.0) / 12.0
 		var down := clampf(t / 0.85, 0.0, 1.0)
@@ -578,17 +600,10 @@ func draw() -> void:
 		var burning_now: bool = state == BLAZING or (state == GREAT and great != null and great.striking())
 		if burning_now and not UiKit.reduce_motion():
 			rock = 0.02 * (1.0 if beat % 2 else -1.0)
-		var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
-		var squash: Vector3 = shown[2] if not UiKit.reduce_motion() else Vector3.ONE
-		var body := Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG) * Basis.from_scale(squash), position + base + Vector3(0, bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag)), 0))
+		var body := _shrine_transform(yaw, shown, bob, rock)
 		cast.place(Meshes.STAND_IN.get(key, key), body)
 		if Meshes.ARMS.has(key):
-			# The saint's arm, turned from the shrine's way to where it throws.
-			var aim := 0.0
-			if _patch:
-				var to := _patch.at - position
-				aim = angle_difference(yaw, atan2(to.x, to.z))
-			cast.place(Meshes.ARMS[key], body * Transform3D(Basis(Vector3.UP, aim), Meshes.ROOT))
+			cast.place(Meshes.ARMS[key], _arm_transform(body, yaw))
 		if burning_now:
 			for k in 3:
 				var a := dice.randf() * TAU

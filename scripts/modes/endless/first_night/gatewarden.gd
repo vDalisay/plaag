@@ -421,10 +421,17 @@ func _haul(lead: Node3D, delta: float) -> void:
 	if left <= 0.0 or (lead.movement and lead.movement.untouchable()):
 		_pull_to = Vector3.INF
 		return
-	var shift := flat(_pull_to - lead.global_position) * minf(delta / left, 1.0)
+	var from := flat(lead.global_position)
+	var shift := flat(_pull_to - from) * minf(delta / left, 1.0)
 	# His line is gone. Stop short of another live warning or lingering oil.
 	for mark in get_tree().get_nodes_in_group(DangerZone.GROUP):
-		if mark is DangerZone and mark.danger_contains(lead.global_position + shift):
+		if not mark is DangerZone:
+			continue
+		var check_at := from + shift
+		if mark is WeaponComponent.FirePatch:
+			# A grazing step can cross the edge even with both ends clear.
+			check_at = Geometry3D.get_closest_point_to_segment(mark.danger_center, from, check_at)
+		if mark.danger_contains(check_at):
 			_pull_to = Vector3.INF
 			return
 	if lead.move_and_collide(shift) or left <= delta:

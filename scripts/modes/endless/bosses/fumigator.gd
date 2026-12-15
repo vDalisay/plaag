@@ -155,16 +155,21 @@ func advance(lead: Node3D) -> void:
 		"jet", "censer":
 			var at := zone.danger_center
 			strike_mark(lead, zone)
-			land(lead, at, 0.3, heading)
 			if action == "jet":
+				land(lead, at, 0.3, heading)
 				for i in 19:
 					Vfx.play(get_tree(), &"herb", at + heading * (i - 9) * 0.5, heading, 0.42)
 				enter("jet_rest", 1.4, true)
 			else:
-				var radius := (zone.danger_radius + (zone as HarbourMark).inner) * 0.5
-				for i in 8:
-					var dir := heading.rotated(Vector3.UP, i * TAU / 8.0)
-					Vfx.play(get_tree(), &"stomp", at + dir * radius, dir)
+				# Retiring a burnt patch leaves both edges of the actual warning.
+				var ring := (zone as HarbourMark).patch
+				ring.burn()
+				# The pot comes down beside him. Put the grit on that spoke.
+				var spoke := heading
+				if figure:
+					var foot: Vector3 = Drawings.POSES.censer_hit.chain[0]
+					spoke = flat(figure.block.global_basis * foot).normalized()
+				land(lead, ring.at + spoke * ring.size.x, 0.3, spoke)
 				enter("censer_rest", 1.3, true)
 
 
