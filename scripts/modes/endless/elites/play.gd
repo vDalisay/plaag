@@ -80,8 +80,8 @@ const PLAY := {
 		"warning": [[0.25, ["gather"], 1.0], [0.55, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],
 		"after": [[0.25, ["loose"], 1.0], [0.8, ["point"], 1.0], [1.6, ["coil0", "coil1"], 4.0]]},
 	"Torchbearer": {
-		"warning:hurl": [[0.2, ["throw_pull"], 1.0], [0.4, ["throw_light"], 1.0], [END, ["throw_hold0", "throw_hold1"], 6.0]],
-		"hazard:hurl": [[0.17, ["throw"], 1.0], [END, ["throw_after"], 1.0]],
+		"warning:hurl": [[0.12, ["throw_pull"], 1.0], [0.24, ["throw_light"], 1.0], [0.40, ["throw_hold0", "throw_hold1"], 12.0], [0.58, ["throw"], 1.0], [END, ["throw_after"], 1.0]],
+		"hazard:hurl": [[0.8, ["throw_after"], 1.0], [END, ["stoke0", "stoke1"], 6.0]],
 		"after:hurl": [[1.0, ["throw_after"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.60, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],
 		"hazard": [[0.17, ["sweep"], 1.0], [0.8, ["run0", "run1"], 6.0], [2.25, ["stoke0", "stoke1"], 6.0], [END, ["sag0"], 1.0]],

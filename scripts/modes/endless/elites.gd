@@ -147,7 +147,13 @@ func _warn(to: Vector3) -> void:
 		"hurl":
 			_hurl_hit = false
 			_circle(goal, 1.5)
-			_brand(origin + Vector3.UP * 3.0)
+			# It leaves his left hand over his head as the throw comes through
+			# (torchbearer_meshes.gd, "throw_hold1" to "throw"), on the page as
+			# elites/stage.gd stands him: turned no further than FAR, leaned back LEAN.
+			var turned := wrapf(person.yaw, -PI, PI)
+			if absf(turned) > 0.7:
+				turned = signf(turned) * remap(absf(turned), 0.7, PI, 0.7, 1.25)
+			_brand(origin + Basis(Vector3.RIGHT, -0.46) * Basis(Vector3.UP, turned) * (Vector3(0.6, 3.9, 0.5) * 1.14))
 		"dogs":
 			goal = rites.crowd.free_spot(origin + dir * 2.4)
 			_circle(goal, 2.35)

@@ -38,6 +38,14 @@ const POSES := {
 	"stoke1": {"bend": [-4, -4, 2, 18], "step": 0.4, "right": Vector3(-1.1, 3.0, 0.7), "axis": Vector3(-0.18, 0.98, 0.0), "left": Vector3(1.6, 2.6, 0.95), "open2": 0.2, "fire": [1.3, 2]},
 	"sag0": {"bend": [22, 36, 52, 52], "sink": 0.14, "right": Vector3(-1.0, 1.35, 1.25), "axis": Vector3(-0.55, 0.65, 0.5), "left": Vector3(0.95, 1.15, 1.15), "fire": [0.65, 1]},
 	"sag1": {"bend": [16, 28, 44, 50], "sink": 0.06, "right": Vector3(-1.1, 1.6, 1.05), "axis": Vector3(-0.38, 0.88, 0.2), "left": Vector3(0.95, 1.3, 1.0), "fire": [0.8, 2]},
+# The hurl, at a Lead Rat that keeps off: a stick pulled out of his bundle, lit at
+	# the basket, drawn back burning over his head, thrown; he watches it land.
+	"throw_pull": {"bend": [2, 6, 12, 30], "twist": 24, "step": 0.3, "right": Vector3(-1.2, 2.2, 0.7), "axis": Vector3(-0.3, 0.95, 0.05), "left": Vector3(0.55, 3.75, -0.55), "fire": [1.0, 1], "stick": [Vector3(0.1, 0.9, -0.4), 0.0, 0]},
+	"throw_light": {"bend": [14, 20, 26, 26], "twist": -10, "step": 0.45, "right": Vector3(-1.1, 1.9, 0.9), "axis": Vector3(0.15, 0.95, 0.25), "left": Vector3(0.1, 2.9, 1.0), "fire": [1.2, 2], "stick": [Vector3(-0.66, 0.66, 0.36), 0.45, 1]},
+	"throw_hold0": {"bend": [-14, -18, -10, 10], "twist": 40, "step": 0.75, "fore": -0.15, "right": Vector3(-1.3, 1.7, 1.0), "axis": Vector3(-0.2, 0.95, 0.15), "left": Vector3(1.2, 3.6, -1.0), "open2": 0.1, "fire": [1.0, 0], "stick": [Vector3(0.25, 0.75, -0.6), 0.8, 0]},
+	"throw_hold1": {"bend": [-18, -22, -12, 8], "twist": 46, "step": 0.75, "fore": -0.2, "right": Vector3(-1.3, 1.65, 1.05), "axis": Vector3(-0.2, 0.95, 0.15), "left": Vector3(1.25, 3.5, -1.2), "open2": 0.0, "fire": [1.0, 1], "stick": [Vector3(0.3, 0.6, -0.74), 0.95, 2]},
+	"throw": {"bend": [32, 42, 48, 20], "twist": -30, "step": 1.05, "fore": 0.35, "right": Vector3(-1.4, 1.5, 0.4), "axis": Vector3(-0.35, 0.92, -0.1), "left": Vector3(-0.2, 2.5, 1.75), "open2": 0.2, "fire": [1.0, 2]},
+	"throw_after": {"bend": [10, 16, 24, 32], "twist": -8, "step": 0.7, "fore": 0.1, "right": Vector3(-1.25, 2.1, 0.7), "axis": Vector3(-0.3, 0.95, 0.0), "left": Vector3(0.75, 1.85, 1.35), "open2": 0.3, "fire": [0.9, 0]},
 	"flinch": {"bend": [-14, -20, -8, 12], "twist": 22, "step": -0.4, "fore": -0.2, "right": Vector3(-1.5, 2.4, 0.4), "axis": Vector3(-0.75, 0.65, 0.0), "left": Vector3(1.6, 2.8, 0.2), "open2": 0.2, "fire": [0.9, 1]},
 	"fall0": {"bend": [-24, -30, -18, 0], "twist": 14, "step": -0.4, "fore": -0.2, "right": Vector3(-1.6, 3.1, -0.2), "left": Vector3(1.6, 3.2, -0.2), "open": 0.1, "dropped": Vector3(-1.9, 1.9, 0.5), "way": Vector3(-0.5, 0.8, 0.1), "fire": [0.8, 0]},
 	# The torch goes over, and he is what it was waiting for.
@@ -68,6 +76,16 @@ static func cut(name: String) -> Knife:
 		torch(k, p.dropped, p.way, 0.9, f)
 	else:
 		torch(k, p.right, p.axis, 1.2, f)
+	if p.has("stick"):
+		# A stick out of his own bundle in his left hand, hewn pale at the end; lit, it
+		# is the brand he throws.
+		var st: Array = p.stick
+		var hand: Vector3 = p.left
+		var way: Vector3 = (st[0] as Vector3).normalized()
+		k.dark.tube([hand - way * 0.35, hand, hand + way * 1.25], [0.09, 0.11, 0.08], INK, 5)
+		k.marks.gem(hand - way * 0.36, -way, 0.09, BONE)
+		if float(st[1]) > 0.0:
+			flame(k, hand + way * 1.3, (way * 0.4 + Vector3.UP * 0.8).normalized(), float(st[1]), int(st[2]))
 	if p.has("wake"):
 		_wake(k, p)
 	if p.has("swept"):
