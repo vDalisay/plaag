@@ -1,0 +1,170 @@
+extends RefCounted
+## Dev only: the Elites of the playground (playground.gd). `--playground=<elite>`
+## puts one in the street through the real wearing (elite_roster.gd wear()) and lets
+## its real fight (elites.gd) run; `<elite>:<second>` makes it Anointed with the
+## second kind's blow, as bring() does. The first one's `--playground-moves=` are
+## taken at its free turns: when its fight is between blows and would strike next.
+
+const Elite := preload("res://scripts/modes/endless/elites.gd")
+## Every Elite: its blow at its next turn, one bite on him, his death.
+const MOVES := ["strike", "bite", "death"]
+## The Houndmaster's three blows by name (elites.gd _warn()).
+const HOUND := ["dogs", "jaws", "fire"]
+## Its heads bite within this far of the Lead Rat, and fire beyond it.
+const JAWS := 4.0
+## A free turn: this close to the end of its rest.
+const TURN := 0.1
+## Most Infection a second the first one takes while it still has moves to show.
+const HELD := 0.4
+
+var ground: Node                    # playground.gd
+var game: Node
+var trophies: Array = []
+## Theirs and their helpers' (the Sexton's pilgrims, the Midwife's carpenters).
+var bands: Array = []
+var first: RefCounted               # the Trophy whose moves are scripted
+var _asked := ""                    # a blow asked for and not begun
+var _cap := 0.0
+## How near the Lead Rat walks to the first one before its turn: in under the
+## heads for the jaws, out of their reach for the fire. Zero: it stands.
+var _reach := Vector2.ZERO
+
+
+func _init(playground: Node, round_node: Node) -> void:
+	ground = playground
+	game = round_node
+
+
+static func kind_of(name: String) -> String:
+	return name.capitalize()
+
+
+## `butcher`, or `butcher:knight` for an Anointed Butcher that has the Knight's blow too.
+static func knows(entry: String) -> bool:
+	var names := entry.split(":")
+	if names.size() > 2 or (names.size() == 2 and names[0] == names[1]):
+		return false
+	for n in names:
+		if n != n.to_lower() or not Elite.KINDS.has(kind_of(n)):
+			return false
+	return true
+
+
+static func moves(entry: String) -> Array:
+	var out: Array = MOVES.duplicate()
+	if kind_of(entry.get_slice(":", 0)) == "Houndmaster":
+		out.append_array(HOUND)
+	return out
+
+
+## The crowd draws and walks them; nobody else comes into the square.
+func wake() -> void:
+	var crowd: Node = game.crowd
+	crowd._opening = false
+	crowd._next_band = INF
+	crowd._patrol_at = INF
+	crowd._next_feast = INF
+	crowd.set_physics_process(true)
+
+
+func spawn(entry: String, at: Vector3, scripted: bool) -> bool:
+	var kind := kind_of(entry.get_slice(":", 0))
+	var rites: Node = game.rites
+	var options: Array = game.shuffled(rites.roster.wearable)
+	var perk: PerkDef = rites.roster._perk_for(options, kind) if not options.is_empty() else game.perks["reach"]
+	var t: RefCounted = rites.wear(null, perk, kind, game.crowd.free_spot(at))
+	if t == null or t.person == null:
+		return false
+	if entry.contains(":"):
+		t.anointed = true
+		t.fight.second = kind_of(entry.get_slice(":", 1))
+		t.person.infection.renew(t.person.infection.gain_multiplier / 3.0, t.person.infection.gain_cap / 3.0)
+		if game.crowd.elite_art:
+			game.crowd.elite_art.anoint(t.fight)
+	trophies.append(t)
+	if scripted:
+		first = t
+		_cap = t.person.infection.gain_cap
+		t.person.infection.gain_cap = HELD
+	return true
+
+
+## Those the playground did not bring.
+func strangers() -> int:
+	var n := 0
+	for p: Node in game.crowd.people:
+		if not bands.has(p.band):
+			n += 1
+	return n
+
+
+func step() -> void:
+	for t: RefCounted in trophies:
+		if t.band and not bands.has(t.band):
+			bands.append(t.band)
+		if t.fight and t.fight.helpers and not bands.has(t.fight.helpers):
+			bands.append(t.fight.helpers)
+	if first == null or first.state != "worn":
+		_walk(0.0)
+		return
+	var fight: RefCounted = first.fight
+	if ground._moves.is_empty():
+		first.person.infection.gain_cap = _cap
+		_walk(0.0)
+		return
+	if _asked != "":
+		if fight.phase == "warning":
+			_walk(0.0)
+			_took(_asked + (" blow=" + fight.hound_move if fight.kind == "Houndmaster" else ""), fight.kind)
+			_asked = ""
+		elif _reach != Vector2.ZERO:
+			var gap: float = first.person.position.distance_to(game._rat.position)
+			var way := -1.0 if gap < _reach.x else 1.0 if gap > _reach.y else 0.0
+			fight.left = TURN if way != 0.0 else 0.0
+			_walk(way)
+		return
+	if fight.phase != "approach" or fight.left > TURN:
+		return
+	var move: String = ground._moves[0]
+	if move.begins_with("walk="):
+		fight.left = float(move.trim_prefix("walk="))
+		_took(move, fight.kind)
+		return
+	match move:
+		"bite":
+			first.person.infection.apply_direct(3.0)
+			fight.left = 0.6
+			_took(move, fight.kind)
+		"death":
+			first.person.infection.gain_cap = _cap
+			first.person.infection._set_value(100.0)
+			_took(move, fight.kind)
+		_:
+			_asked = move
+			if fight.kind == "Houndmaster" and move in HOUND:
+				fight.hound_turn = 2 if move == "dogs" else 0
+			if fight.kind == "Houndmaster" and move in ["jaws", "fire"]:
+				_reach = Vector2(0.0, JAWS * 0.85) if move == "jaws" else Vector2(JAWS * 1.4, INF)
+			fight.left = TURN if _reach != Vector2.ZERO else 0.0
+
+
+func _took(move: String, kind: String) -> void:
+	ground._moves.remove_at(0)
+	var frame := " frame=%d" % ground.recorder._n if ground.recorder else ""
+	print("PLAYGROUND move=%s boss=%s age=%.3f%s" % [move, kind.to_lower(), ground.age, frame])
+
+
+## The Lead Rat walks to the first one (1) or away from it (-1), as a player would; 0 stops it.
+func _walk(way: float) -> void:
+	if way == 0.0 and _reach == Vector2.ZERO:
+		return
+	var wish := Vector3.ZERO
+	if way != 0.0:
+		wish = (first.person.position - game._rat.position).normalized() * way
+	else:
+		_reach = Vector2.ZERO
+	for pair in [["move_right", wish.x], ["move_left", -wish.x], ["move_down", wish.z], ["move_up", -wish.z]]:
+		if pair[1] > 0.0:
+			Input.action_press(pair[0], pair[1])
+		else:
+			Input.action_release(pair[0])
