@@ -37,6 +37,12 @@ var _cuts := {}
 var _lock := Mutex.new()
 var _work := -1
 var _pull := Vector3.ZERO
+## A Wrath's knot (rat_meshes.gd king_keys(true)): what is still to be inked, cut on the
+## workers the first time a Wrath draws it (_foe_knot).
+var _foe_keys := PackedStringArray()
+var _foe_cuts := {}
+var _foe_work := -1
+var _foe_started := false
 var spin_age := 0.0
 var _tooth := -1
 var _bite_seen := -1
@@ -166,6 +172,48 @@ func _finish_cutting() -> void:
 
 func _exit_tree() -> void:
 	_finish_cutting()
+	if _foe_work >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_foe_work)
+		_foe_work = -1
+
+
+## Whether a Wrath's knot is all inked, so that it is drawn whole. Its drawings are cut
+## on the workers the first time it is asked for, and inked as they come, a few
+## milliseconds' worth a frame.
+func _foe_knot() -> bool:
+	if _foe_started and _foe_keys.is_empty():
+		return true
+	if not _foe_started:
+		_foe_started = true
+		for key: String in Rats.king_keys(true):
+			if not arms.figures.pools.has(key):
+				_foe_keys.append(key)
+		if _foe_keys.is_empty():
+			return true
+		var keys := _foe_keys.duplicate()
+		var cuts := _foe_cuts
+		var lock := _lock
+		_foe_work = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			var cut := Rats.cut_king(keys[i])
+			lock.lock()
+			cuts[keys[i]] = cut
+			lock.unlock(), keys.size(), -1, false, "Wrath's knot")
+	var began := Time.get_ticks_usec()
+	while not _foe_keys.is_empty() and Time.get_ticks_usec() - began < 6000:
+		var key := _foe_keys[0]
+		_lock.lock()
+		var cut: Array = _foe_cuts.get(key, [])
+		_foe_cuts.erase(key)
+		_lock.unlock()
+		if cut.is_empty():
+			break
+		Rats.ink_king(arms.figures, key, cut)
+		_foe_keys.remove_at(0)
+	if not _foe_keys.is_empty():
+		return false
+	WorkerThreadPool.wait_for_group_task_completion(_foe_work)
+	_foe_work = -1
+	return true
 
 
 # ------------------------------------------------------------------ giants
@@ -377,7 +425,10 @@ func _rim(k: int) -> Vector3:
 
 
 ## `drawn_in`: how far out its ring stands (a Wrath's knot draws in on itself as it dies).
-func _draw_king(size: float, drawn_in := 1.0) -> void:
+## `foe`: a Wrath's, in its own drawings, drawn once they are all inked (_foe_knot).
+func _draw_king(size: float, drawn_in := 1.0, foe := false) -> void:
+	if foe and not _foe_knot():
+		return
 	var figures: Node = arms.figures
 	var drawing := floori(arms.clock * 12.0)
 	var turn := king_turn
@@ -415,7 +466,7 @@ func _draw_king(size: float, drawn_in := 1.0) -> void:
 			far += size * [0.0, 0.08, 0.16, 0.20, 0.12, 0.05][into]
 			hop = size * [0.0, 0.10, 0.06, 0.0, 0.0, 0.0][into]
 		var yaw := atan2(-face.x, -face.z) + own * 0.08
-		var key := "king%d%d" % [k, pose]
+		var key := ("king_foe%d%d" if foe else "king%d%d") % [k, pose]
 		var at := king_at + out * far + Vector3.UP * hop * motion
 		if figures.pools.has(key):
 			figures.place(key, Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)).scaled(Vector3.ONE * rat), at))
@@ -436,8 +487,9 @@ func _draw_king(size: float, drawn_in := 1.0) -> void:
 		var key := "knot%d" % ((drawing / 2 + k / 2) % 3)
 		if figures.pools.has(key):
 			figures.place(key, Transform3D(Basis(Vector3.UP, -turn - k * 1.3).scaled(Vector3.ONE * size * (0.30 if k else 0.40)), ties[k]))
-	if figures.pools.has("fangs"):
+	var crown := "fangs_foe" if foe else "fangs"
+	if figures.pools.has(crown):
 		# The crown rides round on the greatest knot.
 		var nod: float = [0.0, 0.05, 0.02, -0.04, -0.06, -0.01][drawing / 2 % 6]
 		var stand := Basis(Vector3.RIGHT, -0.62 + nod) * Basis(Vector3.BACK, nod)
-		figures.place("fangs", Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.24), ties[0] + Vector3(0, 0.20 + absf(nod), 0.0) * size))
+		figures.place(crown, Transform3D((stand * Basis(Vector3.UP, 0.2 * sin(turn * 2.0))).scaled(Vector3.ONE * size * 0.24), ties[0] + Vector3(0, 0.20 + absf(nod), 0.0) * size))

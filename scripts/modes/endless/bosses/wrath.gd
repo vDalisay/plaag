@@ -414,7 +414,7 @@ func show_form(delta: float) -> void:
 				drawn_in = [1.0, 1.08, 1.0, 0.82, 0.62, 0.42, 0.24, 0.0][mini(n / 2, 7)]
 				size *= [1.0, 1.08, 1.0, 0.9, 0.78, 0.62, 0.42, 0.0][mini(n / 2, 7)]
 			if size > 0.0:
-				giants._draw_king(size, drawn_in)
+				giants._draw_king(size, drawn_in, true)
 
 
 ## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
