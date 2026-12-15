@@ -474,6 +474,8 @@ func spawn(kind: String) -> void:
 	actor.setup(self, at)
 	var hunt := maxi(1, game.hunts + maxi(0, index) + 1)
 	actor.raid.setup(game, actor, kind, actor.raid_meter(), hunt)
+	if game.playground and game.playground.no_intro:
+		return
 	if game.crowd.abbey != null and kind in ["reliquary", "inquisitor", "bell"]:
 		game.crowd.abbey.procession(index, at)
 	var title: String = TITLES[index] if index >= 0 else ("The Reliquary" if kind == "reliquary_end" else ("The Bell of Saint Roch" if kind == "bell_end" else ("The Inquisitor" if kind == "inquisitor_end" else ("The Cherub" if kind == "cherub_end" else ("The Forsworn" if kind == "forsworn" else kind.capitalize())))))
@@ -491,6 +493,8 @@ func _fallen(kind: String) -> void:
 	active.erase(kind)
 	going.append(actor)
 	log.append([kind, snappedf(game.director.elapsed - float(actor.get_meta(&"since")), 0.1), actor.taken])
+	if game.playground:
+		return # Keep the fall, leave the Trophy and the Telling out of the square.
 	if kind == "forsworn":
 		# Not the Area's end: the Countryside goes on. He gives the Champion's Sword,
 		# which nothing else gives, and no more signets drop this run.
@@ -509,7 +513,7 @@ func _fallen(kind: String) -> void:
 ## An Area's end boss has finished dying: offer End here / Walk on, or only
 ## the win at the end of the road (the Archangel).
 func won(kind := "archangel") -> void:
-	if game.director.has_ended() or page.won:
+	if game.playground or game.director.has_ended() or page.won:
 		return
 	end_boss_beaten = kind
 	var cur_area: String = str(game.get("area_id")) if game != null and game.get("area_id") != null else Areas.first_id()

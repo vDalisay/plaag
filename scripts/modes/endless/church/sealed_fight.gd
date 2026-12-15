@@ -322,6 +322,8 @@ func _process(delta: float) -> void:
 ## From the boss's entrance until the seal falls, the view frames the whole ring, so
 ## every pattern is seen to end at the seal; then the view goes back to the Lead Rat.
 func _frame_ring(delta: float) -> void:
+	if game != null and game.playground and game.playground._frame:
+		return # The film follows the boss instead of holding the whole ring.
 	var framing := (sealed or _entering) and ring_falls < 0.0 and not over
 	if not framing and _least_before < 0.0 and not _framed:
 		return

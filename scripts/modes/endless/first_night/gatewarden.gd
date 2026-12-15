@@ -104,6 +104,7 @@ var _far_for := 0.0
 var _pouncing := false
 ## His leaps at a Lead Rat that kept away (for the checks).
 var pounces := 0
+var playground_turn := Callable()
 ## Beaten, a body to eat (colony.gd reads these as it reads any body's).
 var meals_left := 0
 var max_meals := 0
@@ -193,7 +194,7 @@ func _step(delta: float, lead: Node3D) -> void:
 			return
 		"walk":
 			_far_for = _far_for + delta if d > NEAR else 0.0
-			if _far_for > POUNCE_AFTER:
+			if _far_for > POUNCE_AFTER and not playground_turn.is_valid():
 				_pounce()
 				return
 			if d > NEAR - 1.5:
@@ -201,8 +202,11 @@ func _step(delta: float, lead: Node3D) -> void:
 			else:
 				velocity = Vector3.ZERO
 				aim(lead.global_position)
-			if remaining <= 0.0 and d <= NEAR:
-				_strike(lead)
+			if remaining <= 0.0:
+				if playground_turn.is_valid():
+					playground_turn.call(lead)
+				elif d <= NEAR:
+					_strike(lead)
 			return
 		"dash":
 			var t := smoothstep(0.0, 1.0, 1.0 - remaining / duration)
@@ -238,11 +242,19 @@ func _strike(lead: Node3D) -> void:
 	if _blow >= list.size():
 		_blow = 0
 		_round += 1
-		enter("spent", SPENT, true)
-		infection.gain_cap = OPEN_CAP
+		_spent()
 		return
 	var move: String = list[_blow]
 	_blow += 1
+	_swing(lead, move)
+
+
+func _spent() -> void:
+	enter("spent", SPENT, true)
+	infection.gain_cap = OPEN_CAP
+
+
+func _swing(lead: Node3D, move: String) -> void:
 	aim(lead.global_position)
 	match move:
 		"chop":

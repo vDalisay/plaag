@@ -12,15 +12,21 @@ var _rats := 80
 var _respawn := false
 var _probe := false
 var _circle := false
+var _back_until := 0.0
+var _backing := false
 var _centre := Vector3.ZERO
 var _limit := INF
 var _first: Node3D
 ## The Elites it brings, if any (elites/playground_elites.gd).
 var _elites: RefCounted
+const Church := preload("res://scripts/modes/endless/church/playground_church.gd")
+const Duel := preload("res://scripts/modes/endless/playground_duel.gd")
+var _guest: RefCounted
 ## --playground-frame[=<metres>]: the view holds the first hunter and the Lead Rat
 ## together, at least so many metres high.
 var _frame := false
 var _frame_view := 0.0
+var _framed := false
 ## A forced `ward=<seconds>` is broken after so long, as `exhausted` breaks one at once.
 var _ward_left := INF
 
@@ -124,7 +130,15 @@ func _start() -> void:
 	hud._card.hide()
 	hud.set("_hint_done", true)
 	const Elites := preload("res://scripts/modes/endless/elites/playground_elites.gd")
+	var guests := []
 	for entry in _roster:
+		if Church.MOVES.has(entry) or Duel.knows(entry):
+			var id := entry.get_slice(":", 0)
+			if id in guests:
+				_refuse("Only one %s at a time." % id)
+				return
+			guests.append(id)
+			continue
 		if Elites.knows(entry):
 			if not _elites:
 				_elites = Elites.new(self, game)
@@ -132,11 +146,14 @@ func _start() -> void:
 			continue
 		var kind := entry.get_slice(":", 0)
 		if not game.hunters.SCENES.has(kind) or entry not in [kind, kind + ":journeyman"]:
-			_fail("Unknown playground hunter '%s'. Known hunters: %s; Elites: %s" % [entry, ", ".join(game.hunters.SCENES.keys()), ", ".join(Elites.Elite.KINDS.keys()).to_lower()])
+			_refuse("Unknown playground hunter '%s'. Known hunters: %s; Elites: %s; Church: %s; gatewarden; wrath:<form>: %s" % [entry, ", ".join(game.hunters.SCENES.keys()), ", ".join(Elites.Elite.KINDS.keys()).to_lower(), ", ".join(Church.MOVES.keys()), ", ".join(game.Abominations.forms())])
 			return
 	var first := _roster[0].get_slice(":", 0)
 	var known := ["ward", "bite", "exhausted", "death"]
-	if Elites.knows(_roster[0]):
+	if first in guests:
+		known = ["walk", "bite", "death"]
+		known.append_array(Church.MOVES[first] if Church.MOVES.has(first) else Duel.moves(_roster[0]))
+	elif Elites.knows(_roster[0]):
 		known = Elites.moves(_roster[0])
 	elif first != "fumigator":
 		known.append("barrage")
@@ -144,12 +161,12 @@ func _start() -> void:
 	if _roster[0] == first:
 		known.append_array(MASTER_MOVES.get(first, []))
 	for move_name in _moves:
-		if move_name.begins_with("walk=") or move_name.begins_with("ward="):
+		if move_name.begins_with("walk=") or ("ward" in known and move_name.begins_with("ward=")):
 			var seconds := move_name.get_slice("=", 1)
 			if seconds.is_valid_float() and is_finite(float(seconds)) and float(seconds) > 0.0:
 				continue
 		if move_name not in known:
-			_fail("Unknown playground move '%s' for %s. Known moves: walk=<seconds>, %s" % [move_name, _roster[0], ", ".join(known)])
+			_refuse("Unknown playground move '%s' for %s. Known moves: walk=<seconds>, %s" % [move_name, _roster[0], ", ".join(known)])
 			return
 	_centre = game._rat.position - Vector3.RIGHT * 5.0
 	_stock()
@@ -163,6 +180,13 @@ func _spawn(slot: int) -> void:
 	var entry := _roster[slot]
 	var kind := entry.get_slice(":", 0)
 	var at: Vector3 = game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * slot / _roster.size()) * 12.0
+	if Church.MOVES.has(entry) or Duel.knows(entry):
+		var guest: RefCounted = Church.new() if Church.MOVES.has(entry) else Duel.new()
+		guest.spawn(self, entry, at, slot == 0)
+		if slot == 0:
+			_guest = guest
+		print("PLAYGROUND spawn=%s age=%.3f rats=%d" % [entry, age, game._colony.sim.rat_count()])
+		return
 	if _elites and _elites.knows(entry):
 		if not _elites.spawn(entry, at, slot == 0 and not _moves.is_empty()):
 			_fail("Could not spawn " + entry)
@@ -203,11 +227,27 @@ func _turn(boss: Node3D) -> void:
 		return
 	if timed:
 		_ward_left = float(move_name.trim_prefix("ward="))
-	_moves.remove_at(0)
-	var frame := " frame=%d" % recorder._n if recorder else ""
-	print("PLAYGROUND move=%s boss=%s age=%.3f%s" % [move_name, boss.kind, age, frame])
+	took_move(boss.kind)
 	if _moves.is_empty():
 		boss.playground_turn = Callable()
+
+
+func took_move(kind := "") -> void:
+	var frame := " frame=%d" % recorder._n if recorder else ""
+	print("PLAYGROUND move=%s boss=%s age=%.3f%s" % [_moves[0], kind if kind != "" else _roster[0], age, frame])
+	if _guest and _moves[0].begins_with("walk"):
+		_back_until = age + walk_time()
+	_moves.remove_at(0)
+
+
+func walk_time() -> float:
+	return 2.0 if _moves[0] == "walk" else float(_moves[0].trim_prefix("walk="))
+
+
+## In a stationary probe, give a pursuer room to walk after closing on the
+## Lead Rat. The Inquisitor needs room for the chain before it hits the pyre.
+func make_room(seconds: float) -> void:
+	_back_until = age + seconds
 
 
 func _stock() -> void:
@@ -234,38 +274,61 @@ func _physics_process(delta: float) -> void:
 			_ward_left = INF
 			if is_instance_valid(_first) and _first.raid.active:
 				_first.raid.finish_ward()
-	if _frame and is_instance_valid(_first) and not _first.is_queued_for_deletion():
-		# Halfway between the Lead Rat it follows and the hunter's middle, a
-		# standing figure's height north of his feet as the view sees it.
-		game._camera.hold_at = _first.global_position + Vector3.FORWARD * 2.5
-		game._camera.hold = 0.5
-		game._camera.least_view = _frame_view
-	if recorder and is_instance_valid(_first) and not _first.is_queued_for_deletion():
-		# Where the first hunter stands in the film and what he is doing, so that a
-		# contact sheet can be cut round him (as playground_elites.gd for an Elite).
-		var cam: Camera3D = game.get_viewport().get_camera_3d()
-		var seen: Vector2 = cam.unproject_position(_first.global_position + Vector3.UP * 1.6)
-		print("PLAYGROUND seen frame=%d x=%d y=%d phase=%s" % [recorder._n, seen.x, seen.y, _first.action])
+	if is_instance_valid(_first) and not _first.is_queued_for_deletion():
+		see(_first.global_position, _first.action)
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
+	if _guest:
+		_guest.step(delta)
+		if _probe and not _circle:
+			var away := Vector3.ZERO
+			if age < _back_until and is_instance_valid(_guest.boss):
+				var off: Vector3 = game._rat.position - _guest.boss.position
+				off.y = 0.0
+				if off.length() < 10.0:
+					away = off.normalized() if not off.is_zero_approx() else Vector3.LEFT
+			if _backing or away != Vector3.ZERO:
+				_steer(away)
+				_backing = away != Vector3.ZERO
 	if _elites:
 		_elites.step()
 	if _circle:
 		var target := _centre + Vector3.RIGHT.rotated(Vector3.UP, age * 0.45) * 5.0
-		var wish: Vector3 = (target - game._rat.position).limit_length(1.0)
-		for pair in [["move_right", wish.x], ["move_left", -wish.x], ["move_down", wish.z], ["move_up", -wish.z]]:
-			if pair[1] > 0.0:
-				Input.action_press(pair[0], pair[1])
-			else:
-				Input.action_release(pair[0])
+		_steer((target - game._rat.position).limit_length(1.0))
 	if not recorder and age >= _limit:
 		_finish("limit")
 
 
+## Halfway to the boss's middle. A film also reports where to cut a contact sheet.
+func see(at: Vector3, phase: String, height := 1.6, room := 0.0) -> void:
+	if _frame:
+		game._camera.hold_at = at + Vector3.FORWARD * (height * 2.5 / 1.6)
+		game._camera.hold = 0.5
+		game._camera.least_view = maxf(room, _frame_view)
+		if _guest and not _framed:
+			# Some guests cast on frame one. Start on the two of them without
+			# waiting for the camera to ease away from its Lead Rat close-up.
+			_framed = true
+			game._camera.snap()
+			game._camera._focus = game._camera._flat(game._rat.position.lerp(game._camera.hold_at, 0.5))
+			game._camera._place()
+	if recorder:
+		var cam: Camera3D = game.get_viewport().get_camera_3d()
+		var seen := cam.unproject_position(at + Vector3.UP * height)
+		print("PLAYGROUND seen frame=%d x=%d y=%d phase=%s" % [recorder._n, seen.x, seen.y, phase])
+
+
+func _steer(wish: Vector3) -> void:
+	for pair in [["move_right", wish.x], ["move_left", -wish.x], ["move_down", wish.z], ["move_up", -wish.z]]:
+		if pair[1] > 0.0:
+			Input.action_press(pair[0], pair[1])
+		else:
+			Input.action_release(pair[0])
+
+
 func _exit_tree() -> void:
-	if _circle:
-		for key in ["move_right", "move_left", "move_up", "move_down"]:
-			Input.action_release(key)
+	if _circle or _backing:
+		_steer(Vector3.ZERO)
 
 
 func _finish(reason: String) -> void:
@@ -284,6 +347,13 @@ func _finish(reason: String) -> void:
 	if report_profile.is_valid():
 		report_profile.call()
 	print("PLAYGROUND PASS " + report)
+	get_tree().quit()
+
+
+func _refuse(message: String) -> void:
+	print("PLAYGROUND REFUSED " + message)
+	set_physics_process(false)
+	await get_tree().create_timer(1.0).timeout
 	get_tree().quit()
 
 

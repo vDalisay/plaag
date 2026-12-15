@@ -22,6 +22,9 @@ $env:GODOT_EXE = 'C:/Users/Home/Downloads/Godot_v4.6.3-stable_win64/Godot_v4.6.3
 ./tests/run_tests.ps1 -Check endless -Rendered -TimeoutSeconds 400 -Arguments @('--endless-check', '--first-night=7', '--first-night-check', '--first-night-film', '--seed=43')
 ./tests/run_tests.ps1 -Check shire -Rendered -Resolution 3440x1440 -Arguments @('--shire-film=start,land,plate,bite', '--shire-reached=pits')
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 200 -Arguments @('--endless-check', '--rites-check', '--quest-tour', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 320 -LockWaitSeconds 600 -Arguments @('--endless-check', '--rites-check', '--beasts-check', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 320 -LockWaitSeconds 600 -Arguments @('--endless-check', '--rites-check', '--beasts-town', '--seed=43')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 320 -LockWaitSeconds 600 -Arguments @('--endless-check', '--rites-check', '--wrath-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -Rendered -Resolution 1280x720 -TimeoutSeconds 180 -Arguments @('--endless-check', '--rites-check', '--trade-check', '--film-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -Rendered -FixedFps -TimeoutSeconds 240 -Arguments @('--endless-check', '--rites-check', '--discovery-tour', '--area=abbey', '--film-check', '--seed=43')
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 240 -Arguments @('--endless-check', '--areas-check', '--area=countryside', '--seed=43')
@@ -67,7 +70,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
 | `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
 | `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. `--area=pits` stands on the Plague Pits' square: its trenches, great pyre, gibbet and bell, with no buildings. Any other Area keeps the Town's square. |
-| `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first hunter (an Elite too), so a film keeps both in the picture; with a number, the view is at least that many metres high (13 with no rats, 23.5 with a hundred). |
+| `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first boss, including Elites, the Church, the Gatewarden and Wrath. A number sets the minimum view height in metres. The larger figures also ask for room of their own. |
 
 | Hunter | Moves | Master only |
 |---|---|---|
@@ -90,6 +93,30 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Knight | `thrust` | |
 | Torchbearer | `hurl` | |
 | Houndmaster | `dogs`, `jaws`, `fire` (that blow; the Lead Rat walks within 3.4 m for the jaws and beyond 5.6 m for the fire first) | |
+
+The Church, the Gatewarden and Wrath use the open Town square by default. Omit `--area`. The Cherub, Archangel and Forsworn bring their own seals. The Forsworn uses the centre of his ring in place of the tree. Use the street encounters for the Inquisitor, Bell and Reliquary. These bosses bypass the roster. Give each kind at most once and choose one Wrath form per launch.
+
+| `--playground=` | `--playground-moves=` |
+|---|---|
+| All kinds below | `walk` (two seconds) or `walk=<seconds>`, `bite`, `death` (last). A stationary probe lets the Lead Rat back away during a walk to give the boss room. Flying bosses drift or return home. |
+| `inquisitor` | `raise,strike` (cross), `cast,haul,pull,stagger` (chain, hook, hand-over-hand pull, then snap it to open him), `great` (great cross). The stationary probe also backs out for a close cast. |
+| `bell` | `ring` or `toll` (wind, toll and hang), `great` (great toll). Death takes the last ringer. |
+| `reliquary` | `bearers` (two seconds of carrying), `blaze` (open and sweep the light), `great` (great sweep). The bite goes through a bearer to the shared meter. |
+| `cherub` | `plough` (fly to the furrow first), `roar`, `rise,stoop` (including the hunt), `sweep,name` (sword and mark). Allow the full bow after each pattern. |
+| `archangel` | `sweep`, `fan`, `cross`, `rain`, `wheel`, `eyes`, `judge` (judgement), `eyeline`, `field`, `fan2`, `star`, `sweep2`, `wheel_eyes`, `tempest`. Each uses the first plan containing that cast. |
+| `forsworn` | `drag`, `cut`, `plant`, `split`, `gaze`, `reach` (includes the haul). |
+| `gatewarden` | `chop`, `delayed`, `sweep`, `thrust`, `lantern,dash`, `roar`, `leap` (solo crouch, leap, drop and landing), `spent`. The Watch stays away. |
+| `wrath:great_crow`, `wrath:tide`, `wrath:danse`, `wrath:rat_king` | `warn,rush` |
+| `wrath:great_bubo` | `burst` |
+| `wrath:maw` | `pounce` |
+| `wrath:drowned` | `warn` or `slam` (the warned limb slam) |
+| `wrath:rat_wheel` | `warn,rush` with `spin` at the rush |
+| `wrath:wyrm` | `warn,rush` or `gather,gape,roar` (the roar starts its rest) |
+| `wrath:rider` | `warn,rush` or `rear,ride` |
+
+Ask for a later phase alone to run the whole lead-in, or list successive phases to log each in a single attack. For instance, `dash` starts with the lantern warning. `lantern,dash` prints both starts. Two names for the same Wrath phase can share a frame. A wrong move prints `PLAYGROUND REFUSED` with that boss's list. These kinds ignore `--playground-respawn`. There is no Trophy or victory page. Wrath takes a real bite and disappears on defeat as in the Round. Its forms have no separate flinch or death drawing.
+
+For a clean film use `--endless-probe --god --rats=0 --playground-no-intro --playground-frame --seed=43`. Add e.g. `--playground=cherub --playground-moves=plough,roar,rise,stoop,sweep,name,walk=2,bite,death`. The `PLAYGROUND seen` lines give the projected centre and phase, including during the fall. For a headless rehearsal allow time for warnings and recoveries with `--limit`. The rendered recorder stops at `--frames` even if moves remain.
 
 An Elite is worn through the real `elite_roster.gd` `wear()` and fights with its own `elites.gd`; the Crowd runs for it, but sends nobody else. Its moves are taken at its free turns, when its rest after a blow is over. `strike` asks for the original attack of the kind whose turn it is (Cerberus chooses normally). The Lead Rat walks into range for a named move. An Anointed accepts moves from both kinds and waits for the right turn, letting the other kind attack in between. Try `--playground=knight:butcher --playground-moves=strike,chop,thrust,strike,bite,death`. The `PLAYGROUND move=` line gives the acting kind and adds `blow=` for named attacks. While the first Elite still has moves to show it takes at most 0.4 Infection a second from the rats, so that it lives to show them; `death` and the end of its moves give it back its own. `--playground-respawn` does not bring Elites back. In a film each drawn frame also prints `PLAYGROUND seen frame=<index> x= y= phase=`, where the first Elite stands in the picture and what its fight is doing, so that contact sheets can be cut round it; a first Master or Journeyman prints the same line, its `phase` his action.
 
