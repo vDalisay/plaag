@@ -869,7 +869,7 @@ func country_blows() -> bool:
 	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
-		"gather", "back", "gather", "back", "hold0", "drop", "brace", "sweep", "rake0", "grab", "gather", "brace"]
+		"pitch", "pitch_back", "round0", "round_hit", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
 
 
 ## The Church's street foes on their drawings (docs/work/gods/anim/church.md), every 60th of
