@@ -154,7 +154,8 @@ func advance(lead: Node3D) -> void:
 				for u: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
 					Vfx.play(get_tree(), &"topple", at + heading * zone.danger_radius * u, heading)
 				enter("cordon_rest", 1.4, true)
-				_lay_chain()
+				if _laid_chain == null:
+					_lay_chain()
 
 
 func _gavel(lead: Node3D) -> void:
@@ -181,7 +182,11 @@ func _lay_chain() -> void:
 ## Hauled home hand over fist as he rests (quarantine_master_meshes.gd "cordon_rest"):
 ## shorter, shorter, then in his hand.
 func _haul_chain() -> void:
-	if _laid_chain == null:
+	# Lashed down with the drawing before the strip bites, the last twelfth of a second
+	# (quarantine_master_meshes.gd `_cordon`), the one his chain leaves his fist in.
+	if action == "cordon" and remaining < 0.08 and _laid_chain == null:
+		_lay_chain()
+	if _laid_chain == null or action == "cordon":
 		return
 	var gone := duration - remaining
 	if action != "cordon_rest" or gone >= 0.92:
