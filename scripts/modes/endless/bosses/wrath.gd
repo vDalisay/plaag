@@ -64,6 +64,8 @@ const FLINCH_BACK := {"great_crow": 0.55, "tide": 0.7, "danse": 0.5, "rat_wheel"
 ## Hostile, the Rider and the Great Crow are drawn to the reach of their lanes, not
 ## at the size the player's own walk beside the Lead Rat (beast_figures.gd 1.3).
 const RIDER_SIZE := 1.62
+## The Wyrm as the Rider (1.62 against his 1.3): its fire leaves the larger jaws.
+const WYRM_SIZE := 1.25
 const CROW_SPAN := 7.4
 ## The Wheel rolls by the ground it covers (metres a turn), and winds back in its tell.
 const WHEEL_TURN := 6.1
@@ -566,11 +568,14 @@ func show_form(delta: float) -> void:
 			elif action == "gout":
 				var frame := mini(n, Wyrm.GOUT - 1)
 				facing = heading.rotated(Vector3.UP, Wyrm.ARC * (frame / float(Wyrm.GOUT - 1) - 0.5))
-				Beasts.gout(arms.figures, zone.danger_center, facing, zone.danger_radius, true, frame, Wyrm.GOUT, true)
+				# Its fire leaves the larger jaws (WYRM_SIZE) and ends on the mark's arc.
+				var jaw := at + facing * Wyrm.JAW * WYRM_SIZE
+				var tip := zone.danger_center + facing * zone.danger_radius
+				Beasts.gout(arms.figures, jaw, (tip - jaw).normalized(), jaw.distance_to(tip), true, frame, Wyrm.GOUT, true)
 			elif action == "rush":
-				var jaw := start + heading * Wyrm.JAW
+				var jaw := start + heading * Wyrm.JAW * WYRM_SIZE
 				var frame := clampi(floori(u * Wyrm.GOUT), 0, Wyrm.GOUT - 1)
-				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT, true)
+				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW * WYRM_SIZE), false, frame, Wyrm.GOUT, true)
 			elif dying:
 				# Seen from above a sinking figure only slides: it goes into the street by shrinking.
 				pose = "roar" if n < 3 else "gather"
@@ -578,7 +583,7 @@ func show_form(delta: float) -> void:
 			elif shock > 0.0 and pose.begins_with("crawl"):
 				pose = "gather"
 			if size > 0.0:
-				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, facing, size, age * 3.0, true)
+				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, facing, size * WYRM_SIZE, age * 3.0, true)
 		"rider":
 			var pose := _rider_pose(n, drawing)
 			var fall := 0.0
@@ -606,7 +611,7 @@ func show_form(delta: float) -> void:
 				# It rocks, then goes down into the street, the street cutting it off.
 				wind = [0.0, -0.22, 0.1, -0.05, 0.0][mini(n, 4)]
 				sink = 0.0 if n < 5 else [0.15, 0.4, 0.8, 1.3, 1.9, 2.6][mini(n - 5, 5)]
-			arms.figures.draw_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
+			arms.figures.draw_foe_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
 		"great_crow":
 			var crow := body.god
 			if arms.murder.ensure_pools() and crow._ensure_drawings():
@@ -637,7 +642,7 @@ func show_form(delta: float) -> void:
 			sore.heart_at = at
 			_bubo_beat(n, shock)
 			if sore.up > 0.0:
-				sore._draw()
+				sore._draw(true)
 		"tide":
 			if not dying:
 				_show_tide(u, n, shock, at)
@@ -653,7 +658,7 @@ func show_form(delta: float) -> void:
 				if slam and slam.limb.limb:
 					slam.limb.tick(delta, age)
 			if size > 0.0:
-				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0)
+				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0, 0.0, true)
 				arms.deep.ring(at, 1.2 * size / 2.5, age, 0)
 		"danse":
 			# She rears up over her young in steps as they gather, and settles as they go.
@@ -668,18 +673,18 @@ func show_form(delta: float) -> void:
 			# Bitten, she cringes.
 			tall *= 1.0 - 0.14 * shock
 			if tall > 0.0:
-				body._draw_mother(at, tall, drawing, delta)
+				body._draw_mother(at, tall, drawing, delta, true)
 			if action in ["ring", "close"]:
 				var gathered := action == "ring"
 				var out := minf(1.0, u * 3.0) if gathered else 1.0 - smoothstep(0.1, 0.85, u)
 				var radius := 3.6 if gathered else 1.6
 				for k in 6:
 					var spoke := heading.rotated(Vector3.UP, TAU * k / 6.0 + (u if gathered else 1.0))
-					body._draw_herd(k, start.lerp(finish + spoke * radius, out), age, 1.1, drawing, gathered and out >= 1.0)
+					body._draw_herd(k, start.lerp(finish + spoke * radius, out), age, 1.1, drawing, gathered and out >= 1.0, true)
 			elif action in ["warn", "rush"]:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
-					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn")
+					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn", true)
 		"rat_king":
 			var giants = arms.giants
 			giants.king_at = at
@@ -705,7 +710,7 @@ func show_form(delta: float) -> void:
 				drawn_in = [1.0, 1.08, 1.0, 0.82, 0.62, 0.42, 0.24, 0.0][mini(n / 2, 7)]
 				size *= [1.0, 1.08, 1.0, 0.9, 0.78, 0.62, 0.42, 0.0][mini(n / 2, 7)]
 			if size > 0.0:
-				giants._draw_king(size, drawn_in)
+				giants._draw_king(size, drawn_in, true)
 
 
 func _wheel_height() -> float:
@@ -807,11 +812,11 @@ func _sun(crow: RefCounted, n: int, drawing: int) -> void:
 ## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
 func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 	var page: Node = body.god.page
-	if not page.ready_to_print():
+	if not page.ready_to_print(true):
 		return
 	page.show()
 	var crests: Array[Dictionary] = [_crest(u, n, shock)]
-	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion())
+	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion(), true)
 
 
 func _crest(u: float, n: int, shock: float) -> Dictionary:

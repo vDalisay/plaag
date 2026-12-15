@@ -19,6 +19,7 @@ var limbs: Tentacles
 var _water: MeshInstance3D
 var _sea: ShaderMaterial
 var _eye: ShaderMaterial
+var _eye_foe: ShaderMaterial          # a Wrath's (eye(foe)), made when it first looks
 var _gone: Array[Dictionary] = []
 var _rims: Array[ShaderMaterial] = []
 
@@ -68,6 +69,8 @@ func start(lead: Vector3, clock: float) -> void:
 	var beat := floorf(clock * 12.0) / 12.0
 	_sea.set_shader_parameter("beat", beat)
 	_eye.set_shader_parameter("beat", beat)
+	if _eye_foe:
+		_eye_foe.set_shader_parameter("beat", beat)
 
 
 func stop(delta: float) -> void:
@@ -97,8 +100,20 @@ func ring(at: Vector3, size: float, clock: float, k: int) -> void:
 	place("collar%d" % posmod(drawing, 3), Transform3D(Basis(Vector3.UP, k * 2.1 + 0.4 * posmod(drawing, 3)) * Basis.from_scale(Vector3(size, size * 0.62, size)), Vector3(at.x, 0.08, at.z)))
 
 
-func eye(at: Vector3, size: float, open: float, look: Vector2, seed_value: float, tilt := 0.0) -> void:
-	place("eye", Transform3D(Basis(Vector3.UP, -tilt).scaled(Vector3(size, 1, size)), Vector3(at.x, 0.17, at.z)), Color(open, look.x, look.y, seed_value))
+## `foe`: the Drowned God turned on the Colony (Wrath), none of our red in its eye
+## (ink_deep_eye.gdshader `foe`).
+func eye(at: Vector3, size: float, open: float, look: Vector2, seed_value: float, tilt := 0.0, foe := false) -> void:
+	var key := "eye"
+	if foe:
+		key = "eye_foe"
+		if not pools.has(key):
+			_eye_foe = _eye.duplicate()
+			_eye_foe.set_shader_parameter("foe", true)
+			var leaf := PlaneMesh.new()
+			leaf.size = Vector2(2.0, 1.44)
+			leaf.material = _eye_foe
+			add(key, leaf, 2, false, true)
+	place(key, Transform3D(Basis(Vector3.UP, -tilt).scaled(Vector3(size, 1, size)), Vector3(at.x, 0.17, at.z)), Color(open, look.x, look.y, seed_value))
 
 
 ## Black on black is lost: whoever stands in the water has a bone rim, the Crowd and

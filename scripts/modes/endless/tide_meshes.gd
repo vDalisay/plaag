@@ -10,6 +10,8 @@ const Block := Shrouds.Block
 const BONE := Shrouds.BONE
 const INK := Shrouds.INK
 const RED := Shrouds.RED
+## Turned on the Colony (Wrath): the enemy's ink, for its rats' eyes.
+const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
 const SPAN := 3.7
 ## Its outline in three states: the back from the swarm over the crest to the tip of
 ## the lip, and the hollow from the toe up to the same tip.
@@ -62,29 +64,31 @@ static func place(drawing: int, t: float, q: float) -> Vector3:
 
 
 ## The mass, the rats and the bone of one drawing. Any thread may cut them.
-static func cut(drawing: int, behind := false) -> Array:
+## `foe`: turned on the Colony (Wrath). None of our red: its rats look out with the
+## enemy's ink, and their open throats are black.
+static func cut(drawing: int, behind := false, foe := false) -> Array:
 	var row: Array = DRAWINGS[drawing]
 	var mass := Block.new()
 	var rats := Block.new()
 	var bone := Block.new()
 	var shake := float(row[1])
 	if drawing >= FLAT:
-		_splash(mass, rats, bone, row[0] == "lie", shake)
+		_splash(mass, rats, bone, row[0] == "lie", shake, foe)
 		return [mass, rats, bone]
 	_mass(mass, drawing, shake, behind)
 	if behind:
 		_spine(mass, bone, drawing, shake)
 	else:
 		_flow(bone, drawing, shake)
-	_edge(bone, drawing, shake)
-	_lip(mass, rats, bone, drawing, shake, behind)
-	_run(rats, bone, drawing, shake)
+	_edge(bone, drawing, shake, foe)
+	_lip(mass, rats, bone, drawing, shake, behind, foe)
+	_run(rats, bone, drawing, shake, foe)
 	return [mass, rats, bone]
 
 
 ## It and its mirror.
-static func both(drawing: int, behind := false) -> Array:
-	var all := cut(drawing, behind)
+static func both(drawing: int, behind := false, foe := false) -> Array:
+	var all := cut(drawing, behind, foe)
 	for k in 3:
 		all[k].prepare()
 	for k in 3:
@@ -219,8 +223,9 @@ static func _spine(fur: Block, b: Block, drawing: int, shake: float) -> void:
 		_stroke(b, _horn(at, Vector3(-0.35, -1, 0).normalized(), c[1], -0.9 + 1.6 * shake * 0.3, 10), _thin(0.020, 10, 0.6), 0.02, BONE)
 
 
-## The crest's own edge, let go of and taken up again.
-static func _edge(b: Block, drawing: int, shake: float) -> void:
+## The crest's own edge, let go of and taken up again. `foe`: where it curls over to
+## break, its striking edge, it is cut in the enemy's ink.
+static func _edge(b: Block, drawing: int, shake: float, foe := false) -> void:
 	var path := []
 	var widths := []
 	for k in 49:
@@ -228,12 +233,16 @@ static func _edge(b: Block, drawing: int, shake: float) -> void:
 		var t := lerpf(0.30, 0.985, d)
 		path.append(place(drawing, t, 0.965))
 		widths.append((0.006 + 0.016 * pow(absf(sin(d * 8.0 + 0.5 + 0.35 * shake)), 0.8)) * sin(PI * (0.04 + 0.94 * d)))
-	_stroke(b, path, widths, 0.014, BONE)
+	if not foe:
+		_stroke(b, path, widths, 0.014, BONE)
+		return
+	_stroke(b, path.slice(0, 33), widths.slice(0, 33), 0.014, BONE)
+	_stroke(b, path.slice(32), widths.slice(32), 0.014, FOE)
 
 
 ## The lip breaks up into rats, each a whole one, tumbling over the others on the way
 ## down: a great one, two that shove it, one below. Between them tails, for foam.
-static func _lip(mass: Block, rats: Block, bone: Block, drawing: int, shake: float, behind: bool) -> void:
+static func _lip(mass: Block, rats: Block, bone: Block, drawing: int, shake: float, behind: bool, foe := false) -> void:
 	var st: Array = STATES[DRAWINGS[drawing][0]]
 	var gape := clampf(float(st[0]) * 1.1, 0.25, 1.0)
 	var out := smoothstep(0.1, 0.8, float(st[0]))
@@ -243,14 +252,14 @@ static func _lip(mass: Block, rats: Block, bone: Block, drawing: int, shake: flo
 	for c: Array in [[0.60, 1.0, 0.085, 0.1], [0.71, 0.98, 0.105, 0.2], [0.82, 1.0, 0.125, 0.15]]:
 		var at := place(drawing, float(c[0]) + 0.008 * shake, c[1])
 		var way := (place(drawing, float(c[0]) + 0.02, 1.0) - place(drawing, float(c[0]) - 0.02, 1.0)).normalized().rotated(Vector3(0, 0, 1), c[3])
-		_tumbler(rats, bone, at + Vector3(0, 0, 0.07), way, c[2], 0.5 * gape, shake, behind)
+		_tumbler(rats, bone, at + Vector3(0, 0, 0.07), way, c[2], 0.5 * gape, shake, behind, foe)
 	for c: Array in [[-0.20, -0.10, 0.23, -2.15, 0.16], [0.34, 0.21, 0.27, -0.22, 0.20], [0.17, -0.15, 0.37, -0.80, 0.42], [0.50, -0.30, 0.22, -1.30, 0.30]]:
 		# Before it stands up it has only its first two to throw.
 		if out < 0.5 and float(c[1]) < -0.05:
 			continue
 		var angle := float(c[3]) + 0.14 * (shake - 0.5) * (1.0 if float(c[0]) > 0.0 else -1.0)
 		var at := tip + Vector3(c[0], float(c[1]) - 0.015 * shake, 0) * small + Vector3(0, 0, c[4])
-		_tumbler(rats, bone, at, Vector3(cos(angle), sin(angle), 0.0), float(c[2]) * small, gape, shake, behind)
+		_tumbler(rats, bone, at, Vector3(cos(angle), sin(angle), 0.0), float(c[2]) * small, gape, shake, behind, foe)
 	for c: Array in [[0.80, 1.0, 0.26, 1.9], [0.69, 1.0, 0.22, 2.0], [0.56, 1.0, 0.26, 2.2], [0.46, 1.0, 0.18, 2.0], [0.88, 0.0, 0.18, -1.6]]:
 		var root := place(drawing, c[0], c[1])
 		var along := (place(drawing, float(c[0]) + 0.015, c[1]) - place(drawing, float(c[0]) - 0.015, c[1])).normalized()
@@ -261,16 +270,16 @@ static func _lip(mass: Block, rats: Block, bone: Block, drawing: int, shake: flo
 	if out < 0.8:
 		return
 	for c: Array in [[0.76, 0.02, 0.12, -0.7], [0.64, 0.40, 0.10, -0.2]]:
-		_tumbler(rats, bone, tip + Vector3(c[0], float(c[1]) - 0.05 * shake, 0.16), Vector3(cos(float(c[3])), sin(float(c[3])), 0.0), c[2], 0.9, shake, behind)
+		_tumbler(rats, bone, tip + Vector3(c[0], float(c[1]) - 0.05 * shake, 0.16), Vector3(cos(float(c[3])), sin(float(c[3])), 0.0), c[2], 0.9, shake, behind, foe)
 
 
 ## One of them in profile to the reader, its back a little turned to him.
-static func _tumbler(rats: Block, bone: Block, at: Vector3, way: Vector3, size: float, gape: float, shake: float, behind: bool) -> void:
+static func _tumbler(rats: Block, bone: Block, at: Vector3, way: Vector3, size: float, gape: float, shake: float, behind: bool, foe := false) -> void:
 	var ahead := (way + Vector3(0, 0, -0.35 if behind else 0.12)).normalized()
 	var up := Vector3(-way.y, way.x, 0.42)
 	up = (up - ahead * up.dot(ahead)).normalized()
 	var first := [rats.points.size(), bone.points.size()]
-	_rat(rats, bone, at, ahead, up, size, gape, 0.5, size > 0.14)
+	_rat(rats, bone, at, ahead, up, size, gape, 0.5, size > 0.14, foe)
 	if size > 0.14:
 		# The edge of it against the others and the wave.
 		var spine := []
@@ -294,24 +303,25 @@ static func _tumbler(rats: Block, bone: Block, at: Vector3, way: Vector3, size: 
 	_stroke(rats, tail, _thin(0.07 * size, 8, 0.6), 0.004, INK)
 
 ## Those that are still coming: along its back, up into it, and behind it the swarm.
-static func _run(rats: Block, bone: Block, drawing: int, shake: float) -> void:
+static func _run(rats: Block, bone: Block, drawing: int, shake: float, foe := false) -> void:
 	for c: Array in [[0.06, 0.12], [0.17, 0.10], [0.27, 0.115], [0.37, 0.095], [0.48, 0.11]]:
 		var t: float = float(c[0]) + 0.012 * shake
 		var at := place(drawing, t, 1.0)
 		var way := (place(drawing, t + 0.02, 1.0) - place(drawing, t - 0.02, 1.0)).normalized()
 		var up := Vector3(-way.y, way.x, 0.35)
-		_rat(rats, bone, at + Vector3(0, 0, 0.05) + Vector3(-way.y, way.x, 0) * 0.015, way, (up - way * up.dot(way)).normalized(), c[1], 0.2, 0.5, false)
+		_rat(rats, bone, at + Vector3(0, 0, 0.05) + Vector3(-way.y, way.x, 0) * 0.015, way, (up - way * up.dot(way)).normalized(), c[1], 0.2, 0.5, false, foe)
 	for c: Array in [[-1.50, 0.03, 0.095], [-1.72, 0.10, 0.08], [-1.66, -0.06, 0.085], [-1.95, 0.02, 0.07], [-1.36, 0.17, 0.08], [-1.18, -0.07, 0.095], [-2.15, 0.09, 0.065]]:
 		var at := Vector3(float(c[0]) + 0.03 * shake, c[1], 0.04)
 		var way := Vector3(1, 0.10, 0).normalized()
 		var up := Vector3(-0.1, 0.7, 0.6)
-		_rat(rats, bone, at, way, (up - way * up.dot(way)).normalized(), c[2], 0.2, 0.5, false)
+		_rat(rats, bone, at, way, (up - way * up.dot(way)).normalized(), c[2], 0.2, 0.5, false, foe)
 		_stroke(bone, _horn(at - way * float(c[2]) * 0.5, -way, float(c[2]), 0.7, 6), _thin(0.008, 6, 0.6), 0.0, BONE)
 
 ## A whole rat, `way` ahead and `up` over its hunched back: rump, shoulders, a wedge of
 ## a head. It is 1.8 `size` long and a little under half as high. `full` is the cut for
-## the great ones.
-static func _rat(fur: Block, bone: Block, at: Vector3, way: Vector3, up: Vector3, size: float, gape: float, curl: float, full: bool) -> void:
+## the great ones. `foe`: a Wrath's, its eyes the enemy's ink, and its throat too if it
+## is a great one, black if not.
+static func _rat(fur: Block, bone: Block, at: Vector3, way: Vector3, up: Vector3, size: float, gape: float, curl: float, full: bool, foe := false) -> void:
 	var side := way.cross(up).normalized()
 	var k := size
 	var sides := 9 if full else 5
@@ -332,12 +342,13 @@ static func _rat(fur: Block, bone: Block, at: Vector3, way: Vector3, up: Vector3
 	var drop := 0.12 + 0.30 * gape
 	fur.tube([on.call(0.0, -0.10, 0.18), on.call(0.0, -0.12 - 0.35 * drop, 0.32), on.call(0.0, -0.12 - 0.8 * drop, 0.46), on.call(0.0, -0.12 - drop, 0.54)], [0.11 * k, 0.095 * k, 0.07 * k, 0.02 * k], INK, sides - 2)
 	if gape > 0.3:
+		var throat := ((FOE if full else INK) if foe else RED)
 		for flank: float in [-1.0, 1.0]:
 			var hinge: Vector3 = on.call(flank * 0.115, -0.06, 0.24)
 			var lip: Vector3 = on.call(flank * 0.085, -0.05, 0.52)
 			var chin: Vector3 = on.call(flank * 0.055, -0.08 - drop, 0.52)
-			fur.tri(hinge, lip, chin, RED, on.call(-flank, -0.1, 0.4))
-		fur.tri(on.call(-0.085, -0.05, 0.52), on.call(0.085, -0.05, 0.52), on.call(0.0, -0.06 - drop, 0.50), RED, on.call(0.0, 0.0, -1.0))
+			fur.tri(hinge, lip, chin, throat, on.call(-flank, -0.1, 0.4))
+		fur.tri(on.call(-0.085, -0.05, 0.52), on.call(0.085, -0.05, 0.52), on.call(0.0, -0.06 - drop, 0.50), throat, on.call(0.0, 0.0, -1.0))
 	for flank: float in [-1.0, 1.0]:
 		# Teeth: two above, two below.
 		var long := (0.20 if flank < 0.0 else 0.16) * (1.0 if full else 1.2)
@@ -345,7 +356,7 @@ static func _rat(fur: Block, bone: Block, at: Vector3, way: Vector3, up: Vector3
 		if gape > 0.3:
 			bone.tube([on.call(flank * 0.036, -0.10 - drop, 0.50), on.call(flank * 0.040, -0.04 - drop, 0.57), on.call(flank * 0.036, 0.06 - drop, 0.57)], [0.026 * k, 0.026 * k, 0.006 * k], BONE, 4)
 		# The eye, and a black ear with one pale hollow.
-		fur.gem(on.call(flank * 0.105, 0.165, 0.36), (up + side * flank * 0.5 + way * 0.2).normalized(), (0.050 if full else 0.066) * k, RED)
+		fur.gem(on.call(flank * 0.105, 0.165, 0.36), (up + side * flank * 0.5 + way * 0.2).normalized(), (0.050 if full else 0.066) * k, FOE if foe else RED)
 		var mid: Vector3 = on.call(flank * 0.21, 0.22, 0.12)
 		var face := (up * 0.75 + way * 0.55 + side * flank * 0.2).normalized()
 		var off := (side * flank * 0.8 + up * 0.5 - way * 0.4).normalized()
@@ -387,7 +398,7 @@ static func _rat(fur: Block, bone: Block, at: Vector3, way: Vector3, up: Vector3
 ## Broken: no sheet of it is left, only rats, thrown out low and flat ahead of where it
 ## stood, the greatest in the middle, their tails whipped back over the torn line that
 ## was its foot. The street is seen between them.
-static func _splash(mass: Block, rats: Block, bone: Block, lies: bool, shake: float) -> void:
+static func _splash(mass: Block, rats: Block, bone: Block, lies: bool, shake: float, foe := false) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 17
 	# Across (of half the span), ahead, size, and how far it is turned out.
@@ -405,7 +416,7 @@ static func _splash(mass: Block, rats: Block, bone: Block, lies: bool, shake: fl
 		var ahead := (way + Vector3.UP * (0.06 if lies else 0.24)).normalized()
 		var roll := dice.randf_range(0.25, 0.55) * (1.0 if s > 0.0 else -1.0)
 		var up := (Vector3.UP - ahead * ahead.y).normalized().rotated(ahead, roll)
-		_rat(rats, bone, at, ahead, up, size, 0.35 if lies else 0.9, signf(s) * 0.5, size > 0.26)
+		_rat(rats, bone, at, ahead, up, size, 0.35 if lies else 0.9, signf(s) * 0.5, size > 0.26, foe)
 		var side := way.cross(Vector3.UP)
 		_whip(rats, at - ahead * size * 1.05, -way + side * (0.35 if shake > 0.5 else -0.25) + Vector3.UP * 0.05, size * 1.15, 0.07 * size + 0.010, INK)
 	# The line where it struck: a long bone cut, its back edge torn into tongues.

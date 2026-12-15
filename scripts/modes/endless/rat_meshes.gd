@@ -13,6 +13,8 @@ const OLD_BONE := Shrouds.LINEN
 const GREY := Shrouds.GREY
 const INK := Shrouds.INK
 const RED := Shrouds.RED
+## Turned on the Colony (Wrath): the enemy's ink, for the eyes and the bite.
+const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
 
 ## Length to the next joint, half width, half height; from the tail to the nose.
 const JOINTS := [[0.07, 0.060, 0.055], [0.12, 0.185, 0.165], [0.16, 0.275, 0.245], [0.17, 0.290, 0.270], [0.16, 0.255, 0.250], [0.13, 0.215, 0.215],
@@ -114,7 +116,9 @@ static func rat(figures: Node, pose: Dictionary, coat: Dictionary, great: bool, 
 	return _ink_rat(figures, _cut_rat(pose, coat, great, tail), coat, rim, lift)
 
 
-static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool) -> Array:
+## `foe`: one of a Wrath's knot. None of our red on it: its eyes and the throat of its
+## bite are the enemy's ink; a sore's heart and a pale ear's hollow black, a scar a cut.
+static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool, foe := false) -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
 	var rng := RandomNumberGenerator.new()
@@ -126,13 +130,13 @@ static func _cut_rat(pose: Dictionary, coat: Dictionary, great: bool, tail: bool
 	_body(fur, sp, coat, rng, great, not tail and great)
 	if lead:
 		_ruff(fur, sp, coat, rng)
-	_head(fur, bone, sp, coat, pose, great)
+	_head(fur, bone, sp, coat, pose, great, foe)
 	for flank: float in [-1.0, 1.0]:
 		var k := 0 if flank < 0.0 else 1
 		_fore(fur, bone, sp, coat, flank, pose.fore[k], great)
 		_hind(fur, bone, sp, coat, flank, pose.hind[k], great)
 	if great:
-		_life(fur, sp, coat, rng)
+		_life(fur, sp, coat, rng, foe)
 	if tail:
 		var root := bone.colors.size()
 		_tail(bone, sp, pose.get("tail", [0.2, 0.1]), great)
@@ -332,7 +336,7 @@ static func _leaf(b: Block, sp: Spine, s: float, a: float, long: float, wide: fl
 	b.tri(tip, mid + side, mid - side, ink, mid - n)
 
 
-static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dictionary, great: bool) -> void:
+static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dictionary, great: bool, foe := false) -> void:
 	var f := sp.frame[9]
 	var ahead := -f.z
 	var fur: Color = coat.fur
@@ -374,11 +378,12 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 	if gape > 0.5:
 		# The throat, red between the jaws, seen from over the snout as well.
 		var lip := sp.middle(11.4) - f.y * 0.03
+		var throat := FOE if foe else RED
 		for flank: float in [-1.0, 1.0]:
 			var out := f.x * flank * 0.088
-			b.tri(hinge + out, chin + out * 0.2, lip + out * 0.4, RED, hinge - out * 3.0)
-			b.tri(hinge + out, lip + out * 0.4, sp.middle(9.2) + out, RED, hinge - out * 3.0)
-		b.quad(hinge + f.x * 0.075 + f.y * 0.03, hinge - f.x * 0.075 + f.y * 0.03, chin - f.x * 0.02 + f.y * 0.03, chin + f.x * 0.02 + f.y * 0.03, RED, hinge - f.y)
+			b.tri(hinge + out, chin + out * 0.2, lip + out * 0.4, throat, hinge - out * 3.0)
+			b.tri(hinge + out, lip + out * 0.4, sp.middle(9.2) + out, throat, hinge - out * 3.0)
+		b.quad(hinge + f.x * 0.075 + f.y * 0.03, hinge - f.x * 0.075 + f.y * 0.03, chin - f.x * 0.02 + f.y * 0.03, chin + f.x * 0.02 + f.y * 0.03, throat, hinge - f.y)
 	if lead:
 		_fangs(bone, sp, gape, hinge, chin)
 	else:
@@ -402,8 +407,8 @@ static func _head(b: Block, bone: Block, sp: Spine, coat: Dictionary, pose: Dict
 		elif lead:
 			_glare(b, bone, sp, flank)
 		else:
-			b.gem(eye, look, 0.062 if great else 0.072, RED)
-		_ear(b, sp, coat, flank, great)
+			b.gem(eye, look, 0.062 if great else 0.072, FOE if foe else RED)
+		_ear(b, sp, coat, flank, great, foe)
 		if great:
 			# Whiskers: the Lead Rat's two, swept back along the snout.
 			for k in (1 if lead else 3):
@@ -552,7 +557,7 @@ static func _fangs(bone: Block, sp: Spine, gape: float, hinge: Vector3, chin: Ve
 
 ## An ear: a thick ragged dish, open to the page, black with a pale lip and the
 ## cuts of its veins.
-static func _ear(b: Block, sp: Spine, coat: Dictionary, flank: float, great: bool) -> void:
+static func _ear(b: Block, sp: Spine, coat: Dictionary, flank: float, great: bool, foe := false) -> void:
 	var f := sp.frame[8]
 	var lead: bool = coat.get("lead", false)
 	var root := sp.hide(8.1, PI * 0.5 - flank * 0.80, -0.02)
@@ -576,7 +581,7 @@ static func _ear(b: Block, sp: Spine, coat: Dictionary, flank: float, great: boo
 		b.tri(mid - face * 0.06, rim[k], rim[m], coat.fur, mid + face)
 		b.tri(mid + face * 0.004, rim[k], rim[m], coat.fur, mid - face)
 	b.tube([root - out * 0.04 - face * 0.03, mid - out * r * 0.5 - face * 0.03], [0.06, 0.055], coat.fur, 5)
-	var pale: Color = RED if coat.get("pale", false) else BONE
+	var pale: Color = ((INK if foe else RED) if coat.get("pale", false) else BONE)
 	# The hollow: cuts fanning from the root, longest in the middle.
 	var from := mid - out * r * 0.62 + face * 0.02
 	var cuts := (1 if lead else 5) if great else 1
@@ -630,7 +635,7 @@ static func _foot(b: Block, bone: Block, coat: Dictionary, at: Vector3, ahead: V
 
 
 ## What the knot did to them: ribs, sores, scars.
-static func _life(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator) -> void:
+static func _life(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenerator, foe := false) -> void:
 	if coat.get("ribs", false):
 		for flank: float in [-1.0, 1.0]:
 			for k in 5:
@@ -650,11 +655,11 @@ static func _life(b: Block, sp: Spine, coat: Dictionary, rng: RandomNumberGenera
 			var a := PI * 0.5 + rng.randf_range(-1.2, 1.2)
 			var size := rng.randf_range(0.050, 0.095)
 			b.gem(sp.hide(s, a, -0.01), sp.out(s, a), size, BONE)
-			b.gem(sp.hide(s, a, size * 0.50), sp.out(s, a), size * 0.45, RED)
+			b.gem(sp.hide(s, a, size * 0.50), sp.out(s, a), size * 0.45, INK if foe else RED)
 	if coat.get("scar", false):
 		for k in 3:
 			var s := 4.4 + 0.5 * k
-			_leaf(b, sp, s, PI * 0.5 + 0.5, 0.30, 0.026, RED, -0.9)
+			_leaf(b, sp, s, PI * 0.5 + 0.5, 0.30, 0.026, BONE if foe else RED, -0.9)
 
 
 static func _tail(bone: Block, sp: Spine, pose: Array, great: bool) -> void:
@@ -690,8 +695,9 @@ const SMALL := {"fur": INK, "cut": BONE, "girth": 1.16, "long": 0.94}
 
 ## What reads at forty pixels: one black shape inside one bone rim, one ear, one
 ## red eye, three cuts in the back and a black tail. Only the body carries a rim,
-## so that rats laid over one another read like shingles.
-static func little(figures: Node, pose: Dictionary, flank: float) -> ArrayMesh:
+## so that rats laid over one another read like shingles. `foe`: one of a Wrath's
+## (the Wheel, the mother sore's), its eye in the enemy's ink and a little larger.
+static func little(figures: Node, pose: Dictionary, flank: float, foe := false) -> ArrayMesh:
 	var skin := Block.new()
 	var marks := Block.new()
 	var sp := Spine.new(pose, SMALL)
@@ -736,7 +742,7 @@ static func little(figures: Node, pose: Dictionary, flank: float) -> ArrayMesh:
 			marks.tri(mid, mid + (out * cos(a) * 1.1 + across * sin(a) * 0.85) * r, mid + (out * cos(b) * 1.1 + across * sin(b) * 0.85) * r, BONE if layer else INK, mid - face)
 	# The eye, on the same side.
 	var up := PI * 0.5 - flank * 0.55
-	marks.gem(sp.hide(9.5, up, 0.012), (sp.out(9.5, up) + Vector3.UP * 0.4).normalized(), 0.082, RED)
+	marks.gem(sp.hide(9.5, up, 0.012), (sp.out(9.5, up) + Vector3.UP * 0.4).normalized(), 0.10 if foe else 0.082, FOE if foe else RED)
 	for cut: Array in [[3.6, 0.50], [5.2, -0.30], [2.5, -0.55]]:
 		_leaf(marks, sp, cut[0], PI * 0.5 - flank * float(cut[1]), 0.24, 0.054, BONE, flank * 0.04)
 	# The tail, black and alone.
@@ -796,18 +802,35 @@ static func fill(figures: Node) -> void:
 	figures.pool("carried", _pool_cache["carried"] as ArrayMesh, 10, false)
 
 
+## A Wrath's own rats ("rat_foe0".."rat_foe3": the Wheel's rim, the mother sore's),
+## the four gallops with the enemy's eye, over the Colony's marks as the other turned
+## beasts are. Cut the first time a Wrath draws them; a few hundred triangles each.
+const FOE_SLOTS := 32
+
+static func fill_foe(figures: Node) -> void:
+	for k in RUN.size():
+		var key := "rat_foe%d" % k
+		if not _pool_cache.has(key):
+			var mesh := little(figures, RUN[k], 1.0 if k % 2 else -1.0, true)
+			preload("res://scripts/modes/endless/beast_figures.gd")._above_marks(mesh)
+			_pool_cache[key] = mesh
+		figures.pool(key, _pool_cache[key] as ArrayMesh, FOE_SLOTS, true)
+
+
 ## Heavy enough to part the wheel from a thousand black backs.
 const KING_RIM := 0.15
 
 
-static func king_keys() -> PackedStringArray:
+## `foe`: a Wrath's knot ("king_foe%d%d", "fangs_foe"); its tails and knots have no
+## red and are the Colony's own.
+static func king_keys(foe := false) -> PackedStringArray:
 	var keys := PackedStringArray()
 	for k in 3:
 		keys.append("knot%d" % k)
-	keys.append_array(PackedStringArray(["fangs", "cord"]))
+	keys.append_array(PackedStringArray(["fangs_foe" if foe else "fangs", "cord"]))
 	for coat in COATS.size():
 		for pose in 4:
-			keys.append("king%d%d" % [coat, pose])
+			keys.append(("king_foe%d%d" if foe else "king%d%d") % [coat, pose])
 	return keys
 
 
@@ -816,26 +839,34 @@ static func cut_king(key: String) -> Array:
 	var cut: Array
 	if key.begins_with("knot"):
 		cut = knot(int(key))
-	elif key == "fangs":
-		cut = fangs()
+	elif key == "fangs" or key == "fangs_foe":
+		cut = fangs(key == "fangs_foe")
 	elif key == "cord":
 		cut = cord()
 	else:
-		var pose: Dictionary = [HAUL[0], HAUL[1], LUNGE[1], LUNGE[2]][int(key[5])]
-		cut = _cut_rat(pose, COATS[int(key[4])], true, false)
+		var foe := key.begins_with("king_foe")
+		var numbers := key.trim_prefix("king_foe" if foe else "king")
+		var pose: Dictionary = [HAUL[0], HAUL[1], LUNGE[1], LUNGE[2]][int(numbers[1])]
+		cut = _cut_rat(pose, COATS[int(numbers[0])], true, false, foe)
 	for block: RefCounted in cut:
 		block.prepare()
 	return cut
 
 
-## The blocks inked and given their batch, on the main thread.
+## The blocks inked and given their batch, on the main thread. A Wrath's are inked
+## over the Colony's marks, as the other turned beasts are.
 static func ink_king(figures: Node, key: String, cut: Array) -> void:
 	if figures.pools.has(key):
 		return
+	var mesh: ArrayMesh
 	if key.begins_with("king"):
-		figures.pool(key, _ink_rat(figures, cut, COATS[int(key[4])], KING_RIM, LIFT), 1, true)
+		var numbers := key.trim_prefix("king_foe" if key.begins_with("king_foe") else "king")
+		mesh = _ink_rat(figures, cut, COATS[int(numbers[0])], KING_RIM, LIFT)
 	else:
-		figures.pool(key, _bind(figures, cut[0], cut[1], 0.075 if key == "fangs" else KING_RIM * 0.8, LIFT), 24 if key == "cord" else (4 if key.begins_with("knot") else 1), key.begins_with("knot"))
+		mesh = _bind(figures, cut[0], cut[1], 0.075 if key.begins_with("fangs") else KING_RIM * 0.8, LIFT)
+	if key.contains("_foe"):
+		preload("res://scripts/modes/endless/beast_figures.gd")._above_marks(mesh)
+	figures.pool(key, mesh, 24 if key == "cord" else (4 if key.begins_with("knot") else 1), key.begins_with("king") or key.begins_with("knot"))
 
 
 static func _bind(figures: Node, fur: RefCounted, bone: RefCounted, rim: float, lift: float) -> ArrayMesh:
@@ -889,8 +920,8 @@ static func banded(b: Block, path: Array[Vector3], thick: float, thin: float, ev
 
 
 ## The crown: their longest teeth, driven into a ring of hide that stands on a
-## black pad, so that no tail shows between them.
-static func fangs() -> Array:
+## black pad, so that no tail shows between them. `foe` (Wrath): black at the gums.
+static func fangs(foe := false) -> Array:
 	var fur := Block.new()
 	var bone := Block.new()
 	var n := 7
@@ -909,7 +940,8 @@ static func fangs() -> Array:
 		var from := out * 0.40
 		bone.tube([from + Vector3.DOWN * 0.04, from + out * 0.08 + Vector3.UP * high * 0.45, from + out * 0.02 + Vector3.UP * high], [0.115, 0.100, 0.012], BONE, 6)
 		# Red at the gums.
-		fur.gem(from + out * 0.08, out, 0.050, RED)
+		if not foe:
+			fur.gem(from + out * 0.08, out, 0.050, RED)
 	return [fur, bone]
 
 

@@ -10,6 +10,8 @@ const GREY := Shrouds.GREY
 const FUR := Shrouds.FUR
 const INK := Shrouds.INK
 const RED := Shrouds.RED
+## Turned on the Colony (Wrath): the enemy's ink, a ring round the mother's heart.
+const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
 
 const SORES := 5                # blister, swollen, ripe, split, withered
 const MOTHERS := 3              # drawn in, at rest, swollen
@@ -45,7 +47,9 @@ static func _skin(d: Vector3, high: float, seed_value: float) -> Vector3:
 
 ## The heart that shows through: a torn red patch, a ring of ink and one pale head
 ## in it, off the middle and turned to the page.
-static func _heart(trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, wide: float, head := true) -> void:
+## `foe` (Wrath): none of our red. The heart is its pale head in a thin torn ring
+## of the enemy's ink on the black; a lobe's is only a small pale head.
+static func _heart(trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, wide: float, head := true, foe := false) -> void:
 	var c := Vector3(-0.16 + 0.10 * sin(seed_value * 2.0), 0.80, 0.50).normalized()
 	var x := c.cross(Vector3.FORWARD).normalized()
 	var y := c.cross(x)
@@ -53,6 +57,18 @@ static func _heart(trim: RefCounted, at: Vector3, size: float, high: float, seed
 	for layer in (3 if head else 1):
 		var r: float = [0.62, 0.36, 0.25][layer] * wide
 		var ink: Color = [RED, INK, BONE][layer]
+		if foe:
+			# Its red patch is left out; the ink ring is narrowed to the enemy's.
+			if layer == 0:
+				if head:
+					continue
+				r = 0.20 * wide
+				ink = BONE
+			elif layer == 1:
+				r = 0.31 * wide
+				ink = FOE
+			else:
+				r = 0.21 * wide
 		for k in sides:
 			var last: Array[Vector3] = []
 			for i in 4:
@@ -69,7 +85,7 @@ static func _heart(trim: RefCounted, at: Vector3, size: float, high: float, seed
 
 ## One swelling: black, with a red heart in it, the light of the page on its
 ## shoulder and the skin stretched round its foot.
-static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, heart: float, head := true, stretch := 12) -> void:
+static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, high: float, seed_value: float, heart: float, head := true, stretch := 12, foe := false) -> void:
 	var rows := 15
 	for k in SIDES:
 		var a0 := TAU * k / SIDES
@@ -79,7 +95,7 @@ static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, hig
 			var t1 := (i + 1) / float(rows)
 			b.quad(at + _swell(a0, t0, high, seed_value) * size, at + _swell(a1, t0, high, seed_value) * size, at + _swell(a1, t1, high, seed_value) * size, at + _swell(a0, t1, high, seed_value) * size, INK, at + Vector3.UP * high * size * 0.3)
 	if heart > 0.0:
-		_heart(trim, at, size, high, seed_value, heart, head)
+		_heart(trim, at, size, high, seed_value, heart, head, foe)
 	# A cut of light on the shoulder turned to the page, and two short ones beside it.
 	for cut: Array in [[3.35, 1.25, 0.36, 0.10], [3.9, 0.55, 0.52, 0.06], [2.5, 0.40, 0.30, 0.06], [0.2, 0.55, 0.24, 0.05]]:
 		var last: Array[Vector3] = []
@@ -268,17 +284,24 @@ static func _ball(a: float, down: float, seed_value: float) -> Vector3:
 
 ## The mother sore: cobbles heaved up in a ring, five boils grown into one in the
 ## middle, roots as thick as a man out of it, and rats looking out of the splits.
-static func mother(figures: Node, pose: int) -> ArrayMesh:
+## `foe`: turned on the Colony (Wrath), none of our red in it (_heart), the rats in
+## the splits looking out with the enemy's ink.
+static func mother(figures: Node, pose: int, foe := false) -> ArrayMesh:
+	return mother_ink(figures, mother_cut(pose, foe))
+
+
+## The mother sore's blocks. Any thread may cut them.
+static func mother_cut(pose: int, foe := false) -> Array:
 	var b := Shrouds.Block.new()
 	var trim := Shrouds.Block.new()
 	var stones := Shrouds.Block.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var full: float = [0.90, 1.0, 1.13][pose]
-	_boil(b, trim, Vector3(0, 0.5, -0.1), 1.55 * full, 1.05 * full, 2.2, 1.0, true, 0)
+	_boil(b, trim, Vector3(0, 0.5, -0.1), 1.55 * full, 1.05 * full, 2.2, 1.0, true, 0, foe)
 	for lobe: Array in [[0.35, 1.42, 1.02, 1.4], [1.55, 1.32, 0.94, 0.6], [2.75, 1.46, 1.08, 2.6], [3.95, 1.30, 0.86, 3.3], [5.2, 1.44, 0.98, 1.0], [0.95, 2.05, 0.46, 0.2], [2.15, 2.1, 0.52, 1.9], [4.6, 2.0, 0.44, 2.4]]:
 		var at: Vector3 = Vector3(cos(lobe[0]), 0, sin(lobe[0])) * lobe[1]
-		_boil(b, trim, at, lobe[2] * full, 0.80 * full, lobe[3], 0.62 if lobe[1] > 2.0 else 0.0, false, 0)
+		_boil(b, trim, at, lobe[2] * full, 0.80 * full, lobe[3], 0.62 if lobe[1] > 2.0 else 0.0, false, 0, foe)
 	# Splits between the lobes, and what is in there.
 	for k in 5:
 		var a := 0.95 + TAU * k / 5.0
@@ -293,7 +316,7 @@ static func mother(figures: Node, pose: int) -> ArrayMesh:
 			var edge := across * side * (0.34 + 0.06 * pose)
 			trim.tri(foot + edge + out * 0.12, foot + edge * 1.35 + out * 0.10, top + out * 0.42 + across * side * 0.10 + Vector3.UP * 0.06, BONE, Vector3(0, -2, 0))
 		for side: float in [-1.0, 1.0]:
-			trim.gem(foot.lerp(top, 0.18) + across * side * 0.13 + out * 0.10, (out + Vector3.UP * 1.2).normalized(), 0.10, RED)
+			trim.gem(foot.lerp(top, 0.18) + across * side * 0.13 + out * 0.10, (out + Vector3.UP * 1.2).normalized(), 0.08 if foe else 0.10, FOE if foe else RED)
 	# Roots.
 	for k in 9:
 		var a := TAU * (k + rng.randf_range(0.1, 0.9)) / 9.0
@@ -320,10 +343,15 @@ static func mother(figures: Node, pose: int) -> ArrayMesh:
 		var size := Vector3(rng.randf_range(0.34, 0.60), rng.randf_range(0.28, 0.44), rng.randf_range(0.34, 0.56))
 		var turn := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, rng.randf_range(0.35, 0.95)) * Basis(Vector3.UP, rng.randf_range(-0.6, 0.6))
 		stones.box(out * far + Vector3.UP * (0.28 + 0.30 * (3.2 - far) * full), size, turn, [LINEN, GREY, BONE][k % 3])
+	return [b, trim, stones]
+
+
+## The mother sore's blocks inked, on the main thread.
+static func mother_ink(figures: Node, blocks: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	b.commit(mesh, figures.ink(Color.WHITE, BONE, 0.10))
-	trim.commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
-	stones.commit(mesh, figures.ink(Color.WHITE, INK, 0.06))
+	blocks[0].commit(mesh, figures.ink(Color.WHITE, BONE, 0.10))
+	blocks[1].commit(mesh, figures.ink(Color.WHITE, INK, 0.0))
+	blocks[2].commit(mesh, figures.ink(Color.WHITE, INK, 0.06))
 	return mesh
 
 

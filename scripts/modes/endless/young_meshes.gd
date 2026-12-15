@@ -127,8 +127,8 @@ static func _wave(u: float, a: float, heave: float, seed: float) -> float:
 	return w
 
 
-## One drawing of it.
-static func cut(number: int) -> Knife:
+## One drawing of it. `foe`: one of a Wrath's herd, none of our red in it (_maw).
+static func cut(number: int, foe := false) -> Knife:
 	var p: Dictionary = POSES[number]
 	var k := Knife.new()
 	var sway: float = p["sway"]
@@ -155,15 +155,16 @@ static func cut(number: int) -> Knife:
 	for c: Array in CUTS:
 		k.gouge(h, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])), float(c[4]), BONE, float(c[5]))
 	var open: float = p["open"]
-	_maw(k, h, MOUTH, open, seed)
+	_maw(k, h, MOUTH, open, seed, foe)
 	return k
 
 
 ## The great mouth: hers, cut coarser so that it reads from far off. Fewer, longer
 ## fangs that cross, more red in the gums, the black throat off to one side.
-static func _maw(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) -> void:
+## `foe`: the gums a narrower band of the enemy's ink; shut, a bone seam.
+static func _maw(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float, foe := false) -> void:
 	if open < 0.16:
-		Mother._mouth(k, h, m, open, seed)
+		Mother._mouth(k, h, m, open, seed, Mother.FOE if foe else RED)
 		return
 	var u: float = m[0]
 	var a: float = m[1]
@@ -191,7 +192,8 @@ static func _maw(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) ->
 	for i in n:
 		var c: Vector2 = rim[i]
 		var d: Vector2 = rim[(i + 1) % n]
-		k.marks.quad(on.call(c.x * 0.55, c.y * 0.55, 0.030), on.call(c.x, c.y, 0.042), on.call(d.x, d.y, 0.042), on.call(d.x * 0.55, d.y * 0.55, 0.030), RED, middle - out)
+		var inner := 0.70 if foe else 0.55
+		k.marks.quad(on.call(c.x * inner, c.y * inner, 0.030), on.call(c.x, c.y, 0.042), on.call(d.x, d.y, 0.042), on.call(d.x * inner, d.y * inner, 0.030), Mother.FOE if foe else RED, middle - out)
 		k.marks.tri(on.call(throat.x, throat.y, 0.036), on.call(throat.x + c.x * 0.62, throat.y + c.y * 0.62, 0.036), on.call(throat.x + d.x * 0.62, throat.y + d.y * 0.62, 0.036), INK, middle - out)
 		var s := absf(c.y - float(bow.call(c.x))) / maxf(high, 0.001)
 		if s > 0.25:
@@ -281,6 +283,8 @@ static func _lash(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 
 # ------------------------------------------------------------------ into the engine
 const KEYS := ["young0", "young1", "young2", "young3", "young4", "young5", "young6", "young7"]
+## A Wrath's herd (cut(foe)).
+const FOE_KEYS := ["young_foe0", "young_foe1", "young_foe2", "young_foe3", "young_foe4", "young_foe5", "young_foe6", "young_foe7"]
 
 
 ## How many of one drawing can be in the street at once: the whole herd might be,
@@ -291,7 +295,8 @@ static func slots(_key: String) -> int:
 
 ## One drawing's blocks. Any thread may cut them.
 static func prepared(key: String) -> Knife:
-	var k := cut(int(key.trim_prefix("young")))
+	var foe := key.begins_with("young_foe")
+	var k := cut(int(key.trim_prefix("young_foe" if foe else "young")), foe)
 	k.prepare()
 	return k
 

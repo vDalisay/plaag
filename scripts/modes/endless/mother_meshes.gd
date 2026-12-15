@@ -15,6 +15,8 @@ const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const INK := Knife.INK
 const RED := Knife.RED
+## Turned on the Colony (Wrath): the enemy's ink, for the gums of her great mouth.
+const FOE := Knife.TRIM
 const RIM := 0.07
 ## Where the page looks from, for a figure leaned back as she stands.
 const EYE := Vector3(0.0, 0.55, 0.83)
@@ -141,8 +143,9 @@ static func _wave(u: float, a: float, heave: float, seed: float) -> float:
 	return w
 
 
-## One drawing of her.
-static func cut(number: int) -> Knife:
+## One drawing of her. `foe`: turned on the Colony (Wrath), none of our red in her
+## (_mouth).
+static func cut(number: int, foe := false) -> Knife:
 	var p: Dictionary = POSES[number]
 	var k := Knife.new()
 	var sway: float = p["sway"]
@@ -170,7 +173,7 @@ static func cut(number: int) -> Knife:
 		k.gouge(h, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])), float(c[4]), BONE, float(c[5]))
 	var open: Array = p["open"]
 	for i in MOUTHS.size():
-		_mouth(k, h, MOUTHS[i], float(open[i]), seed + i * 3.0)
+		_mouth(k, h, MOUTHS[i], float(open[i]), seed + i * 3.0, FOE if foe else RED)
 	var young: int = p["young"]
 	if young == 1:
 		# One of her young halfway out of the low slit, head first.
@@ -344,8 +347,11 @@ static func _hook(k: Knife, at: Vector3, out: Vector3, along: Vector3, long: flo
 
 ## A mouth lying on the hide: `m` is [u, a, half width, tilt]. Open, it is red
 ## round a black throat inside a broken bone lip and uneven teeth; shut, a
-## crooked bone seam with a tooth or two over it.
-static func _mouth(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) -> void:
+## crooked bone seam with a tooth or two over it. `gums`: their ink, our red unless
+## she is turned on the Colony (Wrath): then they are the enemy's ink, in a band a little
+## narrower, and a shut one's seam is a bone cut.
+static func _mouth(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float, gums := RED) -> void:
+	var foe := gums != RED
 	var u: float = m[0]
 	var a: float = m[1]
 	var wide: float = m[2]
@@ -359,8 +365,9 @@ static func _mouth(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) 
 	if open < 0.16:
 		# Shut: a crooked red seam with teeth standing out of it both ways.
 		var mid: Vector3 = on.call(0.12 * wide, 0.10 * wide, 0.05)
-		k.sliver(on.call(-wide, -0.06 * wide, 0.045), mid, 0.05 * wide + 0.012, out, RED, out * 0.01)
-		k.sliver(mid, on.call(wide, -0.10 * wide, 0.045), 0.06 * wide + 0.012, out, RED, out * 0.01)
+		var seam := BONE if foe else RED
+		k.sliver(on.call(-wide, -0.06 * wide, 0.045), mid, 0.05 * wide + 0.012, out, seam, out * 0.01)
+		k.sliver(mid, on.call(wide, -0.10 * wide, 0.045), 0.06 * wide + 0.012, out, seam, out * 0.01)
 		for t: Vector2 in [Vector2(-0.55, 1.0), Vector2(-0.10, -1.0), Vector2(0.40, 1.0), Vector2(0.75, -1.0)]:
 			var root: Vector3 = on.call(t.x * wide, 0.03 * wide, 0.055)
 			var step: Vector3 = on.call(t.x * wide + 0.05, 0.03 * wide, 0.055) - root
@@ -385,7 +392,8 @@ static func _mouth(k: Knife, h: Knife.Hide, m: Array, open: float, seed: float) 
 		var d: Vector2 = rim[(i + 1) % n]
 		# Red gums round the edge only: the most of a gaping mouth is its black
 		# throat, a little off the middle, so that it is a hole and not an eye.
-		k.marks.quad(on.call(c.x * 0.66, c.y * 0.66, 0.030), on.call(c.x, c.y, 0.042), on.call(d.x, d.y, 0.042), on.call(d.x * 0.66, d.y * 0.66, 0.030), RED, middle - out)
+		var inner := 0.75 if foe else 0.66
+		k.marks.quad(on.call(c.x * inner, c.y * inner, 0.030), on.call(c.x, c.y, 0.042), on.call(d.x, d.y, 0.042), on.call(d.x * inner, d.y * inner, 0.030), gums, middle - out)
 		k.marks.tri(on.call(throat.x, throat.y, 0.036), on.call(throat.x + c.x * 0.76, throat.y + c.y * 0.76, 0.036), on.call(throat.x + d.x * 0.76, throat.y + d.y * 0.76, 0.036), INK, middle - out)
 		# Teeth along both lips, long enough to cross, none at the corners.
 		var s := absf(c.y - float(bow.call(c.x))) / maxf(high, 0.001)
@@ -524,6 +532,8 @@ static func _wet(k: Knife, a: Vector3, b: Vector3, width: float) -> void:
 
 # ------------------------------------------------------------------ into the engine
 const KEYS := ["blackmother0", "blackmother1", "blackmother2", "blackmother3", "blackmother4", "blackmother5", "blackmother6", "blackmother7", "birth0", "birth1", "birth2"]
+## Her drawings turned on the Colony (Wrath, cut(foe)); her birth has no red and is shared.
+const FOE_KEYS := ["blackmother_foe0", "blackmother_foe1", "blackmother_foe2", "blackmother_foe3", "blackmother_foe4", "blackmother_foe5", "blackmother_foe6", "blackmother_foe7"]
 
 
 ## How many of one drawing can be in the street at once: her one self, or the
@@ -534,7 +544,13 @@ static func slots(key: String) -> int:
 
 ## One drawing's blocks. Any thread may cut them.
 static func prepared(key: String) -> Knife:
-	var k: Knife = birth(int(key.trim_prefix("birth"))) if key.begins_with("birth") else cut(int(key.trim_prefix("blackmother")))
+	var k: Knife
+	if key.begins_with("birth"):
+		k = birth(int(key.trim_prefix("birth")))
+	elif key.begins_with("blackmother_foe"):
+		k = cut(int(key.trim_prefix("blackmother_foe")), true)
+	else:
+		k = cut(int(key.trim_prefix("blackmother")))
 	k.prepare()
 	return k
 

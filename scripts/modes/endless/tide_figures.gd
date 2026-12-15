@@ -29,6 +29,12 @@ var _task := -1
 var _inked := 0
 var _inks: Array[ShaderMaterial] = []
 var _stands: Array[Array] = []          # [transform, drawing] of each crest, for who rides it
+## Turned on the Colony (Wrath, draw(foe)): its own prints, cut on the workers the first
+## time a Wrath asks for them and each inked as it is first drawn (tide_meshes.gd cut(foe)).
+var _foe_waves: Array[MultiMesh] = []
+var _foe_cuts := []
+var _foe_task := -1
+var _foe_inks: Array[ShaderMaterial] = []
 
 
 func setup() -> void:
@@ -49,10 +55,23 @@ func setup() -> void:
 func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_task)
+	if _foe_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_foe_task)
+		_foe_task = -1
 
 
-## Inks one drawing a frame. Says whether all of them are there.
-func ready_to_print() -> bool:
+## Inks one drawing a frame. Says whether all of them are there. `foe` (Wrath): whether
+## its own prints are cut (on the workers, from the first time it asks); each is then
+## inked as it is first drawn.
+func ready_to_print(foe := false) -> bool:
+	if foe:
+		_prepare_foe()
+		if _foe_task >= 0:
+			if not Run.group_done(_foe_task):
+				return false
+			WorkerThreadPool.wait_for_group_task_completion(_foe_task)
+			_foe_task = -1
+		return true
 	if _inked == 2 * PRINTS:
 		return true
 	if _task >= 0:
@@ -70,6 +89,43 @@ func ready_to_print() -> bool:
 	if _inked == 2 * PRINTS:
 		_cuts.clear()
 	return _inked == 2 * PRINTS
+
+
+func _prepare_foe() -> void:
+	if _foe_task >= 0 or not _foe_waves.is_empty():
+		return
+	_foe_waves.resize(2 * PRINTS)
+	var cuts := []
+	cuts.resize(PRINTS)
+	_foe_cuts = cuts
+	_foe_task = WorkerThreadPool.add_group_task(func(k: int) -> void:
+		cuts[k] = Meshes.both(k % Meshes.DRAWINGS.size(), k >= Meshes.DRAWINGS.size(), true), PRINTS, -1, false, "Wrath's tide")
+	# Its own inks, so the player's own Tide's stay as they are: over the Colony's marks,
+	# in the Exterminators' inks, as the other turned beasts (beast_figures.gd).
+	for ink in _inks:
+		_foe_inks.append(_copy(ink))
+
+
+static func _copy(ink: ShaderMaterial) -> ShaderMaterial:
+	var copy := ink.duplicate() as ShaderMaterial
+	if ink.next_pass:
+		copy.next_pass = _copy(ink.next_pass as ShaderMaterial)
+	return copy
+
+
+## Print `i` (as _waves is laid out: the drawings, then their mirrors) of a Wrath's,
+## inked from the workers' cut the first time it is drawn (after ready_to_print(true)).
+func _foe_print(i: int) -> MultiMesh:
+	if _foe_waves[i]:
+		return _foe_waves[i]
+	var cut: Array = _foe_cuts[i % PRINTS]
+	var side := 0 if i < PRINTS else 3
+	var mesh := ArrayMesh.new()
+	for k in 3:
+		cut[side + k].commit(mesh, _foe_inks[k])
+	preload("res://scripts/modes/endless/beast_figures.gd")._above_marks(mesh)
+	_foe_waves[i] = _batch(mesh, CRESTS)
+	return _foe_waves[i]
 
 
 func _batch(mesh: Mesh, capacity: int) -> MultiMesh:
@@ -129,9 +185,13 @@ func _drawing(c: Dictionary, shake: int) -> int:
 	return 3 + 2 * clampi(floori((float(c.curl) - 0.42) / 0.14), 0, 2) + shake
 
 
-func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float, tall: float, share: Vector2, clock: float, calm: bool) -> void:
+## `foe`: a Wrath's, in its own prints (_foe_print).
+func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float, tall: float, share: Vector2, clock: float, calm: bool, foe := false) -> void:
 	for mm in _waves:
 		mm.visible_instance_count = 0
+	for mm in _foe_waves:
+		if mm:
+			mm.visible_instance_count = 0
 	_stands.clear()
 	_along = absf(heading.x) > (0.4 if _along else 0.6)
 	_behind = not _along and heading.z < 0.0
@@ -151,7 +211,8 @@ func draw(at: Vector3, heading: Vector3, crests: Array[Dictionary], wide: float,
 		if c.m < 0.12:
 			continue
 		var n := _drawing(c, shake)
-		var mm := _waves[n + (Meshes.DRAWINGS.size() if _behind and n < Meshes.FLAT else 0) + (0 if _hand > 0.0 else PRINTS)]
+		var print_at := n + (Meshes.DRAWINGS.size() if _behind and n < Meshes.FLAT else 0) + (0 if _hand > 0.0 else PRINTS)
+		var mm := _foe_print(print_at) if foe else _waves[print_at]
 		# It rises out of the street, and runs out into it again.
 		var full := lerpf(0.45, 1.0, smoothstep(0.1, 0.9, c.m))
 		var swell := 1.0

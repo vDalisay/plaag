@@ -76,7 +76,8 @@ func _ready() -> void:
 	add_child(bones)
 	var mesh := ArrayMesh.new()
 	for k in 2:
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays())
+		# Turned on the Colony (Wrath), in his foe colours: none of our red (king_meshes.gd cut()).
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (_cut[k] as Meshes.Flesh).arrays(lead is Exterminator))
 	_body = _skin(mesh)
 	_body.set_surface_override_material(0, _ink(Figures.BONE, 0.034))
 	_body.set_surface_override_material(1, _ink(Figures.INK, 0.009))
