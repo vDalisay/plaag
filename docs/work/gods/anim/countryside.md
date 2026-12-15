@@ -129,8 +129,10 @@ opening on its first wind-up drawing.
   in long torn strips blown down the wind, a torch of bound straw in his right fist and a hayfork
   in his left. His fire is his own: black tongues with the enemy's ink up their middles and a
   bone heart, streaming down the wind. The line: the torch drawn back low behind his hip (a
-  jolt), up into the wind over his shoulder, further and on his toes with the fire as big as he
-  is (each step a jolt), held shaking; on the drawing the line catches, the whole of him thrown
+  jolt), swung out and back at the end of his arm, turned from the line as a mower from the corn,
+  further and on his toes with the fire as big as he is (each step a jolt), held shaking (out to
+  his side, not overhead: the first after film showed a torch raised straight up lost under the
+  HUD and behind his own brim from the camera); on the drawing the line catches, the whole of him thrown
   over after the torch and the fire laid flat along the stubble at the end of his reach, the
   brim flying up; past; back; the cost bent coughing over the planted fork with the brim knocked
   askew; up at the last. The Barrage: the torch thrust straight up and the brands flung off it
@@ -259,34 +261,34 @@ drawn (pre-wired) so nothing breaks before its own drawings are cut.
 Every drawing is cut by the meshes' own `cut()` (none on `work_clothes.gd` now). Triangles and
 cut times are the game's `cut_<kind>` lines (checks below).
 
-### The Field-Burner (`field_burner_meshes.gd`, 27 drawings, most 2928 triangles, worst cut 7.2 ms; was 17 on `work_clothes.gd`)
+### The Field-Burner (`field_burner_meshes.gd`, 27 drawings, most 2928 triangles, worst cut 7.3 ms; was 17 on `work_clothes.gd`)
 
 | Drawing | What it is | Drawn on |
 |---|---|---|
 | `walk0`-`walk3` | a long stride into the wind, the torch at his shoulder streaming fire, the fork a staff; the heel lands on `walk0`, `walk2` | walk, walk_in |
 | `stand`, `hold0`, `hold1` | standing; the torch held up and the wind taking the fire (1.45, 1.7) | entrance, taunt |
 | `gather` | the torch drawn back low behind his right hip, turned away | `mark_line`, `ward_line`, `sheaf`, `round` (first drawing) |
-| `raise0`, `raise1` | up into the wind over his shoulder (fire 1.5), further on his toes (2.0), held shaking | `mark_line`, `ward_line`, rage; `sheaf`, `round` until cut |
+| `raise0`, `raise1` | swung out and back at the end of his arm, turned from the line (fire 1.5); further on his toes (2.1), held shaking | `mark_line`, `ward_line`, rage; `sheaf`, `round` until cut |
 | `sweep`, `past`, `back` | thrown over after the torch, the fire laid flat (2.3) along the stubble at his reach, the brim flying; past; back | `ignite`, `ward_lit`; `recover`'s first |
 | `cough0`, `cough1` | bent over the planted fork, coughing, the brim knocked askew | `recover`, `brands_rest`, `sheaf_rest`, `round_rest` |
 | `fling`, `watch0`, `watch1` | the torch thrust up, brands flung off it; held high watching them fall | `brands` |
 | `ward0`, `ward1` | by his stacks, the fork driven in, the torch held out | Ward |
 | `spent0`, `spent1`, `flinch`, `fall0`, `kneel`, `collapse`, `fallen` | on one knee, the torch guttering; struck back; down, the brim rolled off | exhausted, bitten, death |
 
-### The Mother of Cats (`mother_of_cats_meshes.gd`, 28 drawings, most 2981 triangles, worst cut 7.1 ms; was 17)
+### The Mother of Cats (`mother_of_cats_meshes.gd`, 28 drawings, most 2981 triangles, worst cut 7.3 ms; was 17)
 
 | Drawing | What it is | Drawn on |
 |---|---|---|
 | `walk0`-`walk3` | a shuffle, the skirts rocking and the cats under them moving, two pairs of eyes, tails flicking | walk, walk_in |
 | `stand`, `call0`, `call1` | standing; the long hands spread, calling them, every eye open | entrance, taunt |
-| `gather`, `hold0`, `hold1` | sunk with the hem in her fists; drawn up, four pairs; on her toes, six, the tom arched, held shaking | `mark_pour`, `ward_pour`, rage; `tom` until cut |
+| `gather`, `hold0`, `hold1` | sunk with the hem in her fists; drawn up, four pairs; on her toes, six, the tom arched, held shaking | `mark_pour`, `ward_pour`, rage; `tom`, and `claw` (`gather`, `hold0`) until cut |
 | `spring`, `settle`, `drop` | the hem flung up, the cats leaping out of it; down past her heels; bent | `recover`'s first, `ward_poured`; `rest`'s first |
 | `bow0`, `bow1` | bent double, heaving, the skirts empty | `recover`, `rest`, `rakes_rest`, `claw_rest`, `tom_rest` |
 | `cock0`, `rake0`, `cock1`, `rake1` | a claw drawn back over her shoulder; raked down across with its trail; the other | `rakes`, `rakes_rest`'s first; `claw`, `claw_rest` |
 | `ward0`, `ward1` | the hands raised over her skirts, the skirts heaving | Ward |
 | `spent0`, `spent1`, `flinch`, `fall0`, `kneel`, `collapse`, `fallen` | sunk in her skirts; struck back, the tom gone; down | exhausted, bitten, death |
 
-### The Rat-Knotter (`rat_knotter_meshes.gd`, 32 drawings, most 2415 triangles, worst cut 5.9 ms; was 19)
+### The Rat-Knotter (`rat_knotter_meshes.gd`, 32 drawings, most 2415 triangles, worst cut 6.0 ms; was 19)
 
 | Drawing | What it is | Drawn on |
 |---|---|---|
@@ -297,9 +299,55 @@ cut times are the game's `cut_<kind>` lines (checks below).
 | `tie0`, `tie1`, `miss` | tying them into the knot; staring at the empty hand | `tie`, `miss` |
 | `brace`, `wind0`, `wind1` | braced; the fist back over his left shoulder; further, on his toes, held shaking | `mark_swing`, `ward_swing`, rage, the Barrage; `flail`, `whirl` until cut |
 | `sweep`, `drag`, `haul0`, `haul1`, `back` | flung across to his right; dragged past; hauling the knot in; up | `recover`, `great_rest`, `ward_swung`, the Barrage's first swing; `whirl_rest` |
-| `whirl0`, `whirl1` | the knot whirled over his cap | the Barrage, Ward |
+| `whirl0`, `whirl1` | the knot whirled over his cap | the Barrage, Ward; `flail` until cut |
 | `spent0`, `spent1`, `flinch`, `fall0`, `kneel`, `collapse`, `fallen` | on his hunkers, the fist in the dirt; struck back; down | exhausted, bitten, death |
 
 Still to cut (step 4, poses named in the new attacks above): `sheaf*`, `pitch*`, `round*`, `beat*`
 and the `sheaf` token (Field-Burner); `tom*`, `fling_tom` and her drawings without the tom, the
 `tom` token (Mother); `flail_hit`, `flail_past`, `spin*`, `dizzy*` (Knotter).
+
+## Handover (steps 1, 2, 3 and 5; step 4, cutting the new attacks' poses, is next)
+
+### Commits on `gods-country` (from gods `2cddd621`)
+- `db2c2821` Playground: the Countryside's ground and its three bosses' moves (`--area=countryside`; moves `line`, `pincer`; `pour`; `snatch`, `swing`; `barrage` refused by whoever has none).
+- `d1153c68` Countryside notes: the pass sheet, the new attacks and Astra's spec.
+- `20ee902b` Field-Burner redrawn as his own (`field_burner_meshes.gd`; `field_burner.gd` `pose_action`/`pose_phase` key read; `barrage.gd` his Barrage's pose names).
+- `f8fbb00e` Mother of Cats redrawn as her own (`mother_of_cats_meshes.gd`; `mother_of_cats.gd` key read; `barrage.gd`).
+- `b53a207c` Rat-Knotter redrawn as his own (`rat_knotter_meshes.gd`; `rat_knotter.gd` key read and the knot's wind and sweep; `barrage.gd`), and the "Countryside blows on their drawings" check (`tests/boss_review.gd`).
+- the last: this handover.
+
+### What changed, per boss
+- **Field-Burner** (27 drawings, was 17 on the shared `work_clothes.gd`). His own body: a long scarecrow farmhand under a great torn straw brim (the read from over him), rag mask, rope belt, smock blown down the wind, a straw torch with his own fire (black, the enemy's ink up the tongues, a bone heart), a hayfork. Every blow from its own start, opening on its wind-up. Line and pincer: `gather` (torch back low), `raise0`/`raise1` (swung out and back at the end of his arm, then further on his toes, fire 1.5 → 2.1, held shaking), `sweep` on the drawing the line catches (fire laid flat at his reach, the brim flying), `past`, `back`, the cost coughing over the fork. Barrage (`brands`): brands flung off the torch, a jolt as each row lands; `brands_rest` coughing. Ward: `ward_line`/`ward_lit` read from `field_burner.gd`. Entrance/taunt `hold0`/`hold1`; rage `raise0`/`raise1`; walk three drawings a step with heel squash; death with landings and the brim rolled off.
+  Fixed after the first after film: the wind-up held the torch straight up, which from the camera put the fire under the HUD and behind his brim; now it swings out to his side (refilmed).
+- **Mother of Cats** (28 drawings, was 17). Her own body: a stooped crone whose skirts are a haystack of cats (lumps moving between drawings), eyes in the enemy's ink (two pairs walking, six at the pour), tails under the hem, a hood with a long bone nose, a great tom on her shoulder, long arms with long nails (she had no arms). Pour: `gather`, `hold0`, `hold1` held shaking; `spring` (the hem flung up, cats leaping out of it at the hem) on the drawing the cats come; `settle`, `drop`, `bow0`/`bow1` heaving; up. `rest` (six alive) heaves instead of one still bow. Barrage (`rakes`): the right claw cocked and raked down as the first prints land, the left as the second. Ward: `ward_pour`/`ward_poured`.
+- **Rat-Knotter** (32 drawings, was 19). His own body: a stooped rat-catcher, flat cap with a band in the enemy's ink, sharp face, dead rats at his belt, a hank of cord, the knot's cord wound round his left forearm to the fist (`knot_hand`), a great grab hand. Snatch: `crouch`, `reach0`, `reach1` held shaking, `grab` (thrown flat out, the hand slammed down) on the landing (it used to land 0.25 s early), `pull`, then `tie0`/`tie1` or `miss` (staring at the empty hand). Swing: `brace`, `wind0`, `wind1`, `sweep` as the arc bites, `drag`, `haul0`/`haul1`, `back`. The knot's own drawing now winds on his fist's side and sweeps to his right (it wound one side and swept from the other every other swing). Barrage (`great_swing`): whirled over the cap, wound, flung at each bite. Ward: `ward_swing`/`ward_swung`, the Ward and rage whirl the knot. Entrance/taunt: a dead rat shown by its tail.
+- All three: `barrage.gd TURNS` pose names (`brands`/`brands_rest`, `rakes`/`rakes_rest`, `great_swing`/`great_rest`); the six new attacks' keys pre-wired on existing drawings (`claw` on `gather`/`hold0`/`cock0`, `claw_rest` on `rake0`; `flail` on `brace`/`whirl`/`wind1`, `flail_rest` on `grab`; `sheaf`, `round`, `tom`, `whirl` on the masters' tells). Journeymen wear their master's drawings at 0.8 as before.
+
+### Telegraphs, before and after
+Unchanged. No timing, damage, reach or mark was touched; the new code is key reads for the drawings (`pose_action`/`pose_phase`) and the Knotter's knot drawing. Field-Burner line/pincer 1.10 s, Barrage 1.5 s (+0.95 s), Ward 0.90 s; Mother pour 1.05 s, Barrage 1.25 s (+0.95 s), Ward 1.00 s; Knotter snatch 0.95 s, swing 1.15 s + 0.02 s a rat, Barrage 1.35 s (+1.2 s), Ward 1.30 s (1.12 s in Ward II). The six new attacks (not built) are specified at or above each master's floor: Sheaf 1.6 s, Round 1.5 s, Claw 1.35 s, Tom 1.5 s, Flail 1.35 s + 0.02 s a rat, Whirl 1.5 s.
+
+### Checks (headless, seed 43, in this worktree after the last drawing change)
+- `run_tests.ps1` (quick): `PASS run_checks`, `CHECKS_QUICK checks=138 failures=0`.
+- `--endless-check`: `PASS endless 68,51s`, `ENDLESS_FLOW checks=357 failed=0`.
+- `--endless-check --boss-review`: `PASS endless 48,76s`, `BOSS_REVIEW checks=153 failed=0`, with "Countryside blows on their drawings" (27 blows: the 23 attacks and the four pre-wired `claw`, `claw_rest`, `flail`, `flail_rest`) all on their drawings.
+- `--endless-check --areas-check --area=countryside`: `PASS endless 57,88s`, `ENDLESS_AREAS checks=54 failed=0`.
+- `--endless-check --area=countryside --field-hunt-check`: **`FAIL`, `ENDLESS_FIELD_HUNT checks=32 failed=1`**: "Mother of Cats: the swarm can kill her feral cats (killed=0->0)" (`check_field_hunt.gd:381`). **Not this lane's**: it fails the same with every file this lane changed put back to gods `2cddd621` (`fieldhunt_base_all`: FAIL, 32 checks, 1 failed, the same line), and the swarm's bites are the Colony's (`colony*.gd`, `native/`), the performance lanes' files. It passed in earlier handovers (32 checks, 0 failed), so something merged into gods since stopped the swarm biting a paused cat. For whoever owns the Colony.
+- Playground, headless, 20 rats, every forced move: masters `walk=2,line,pincer,barrage,ward=6,bite,exhausted,death` (`PASS endless 23,87s`), `walk=2,pour,pour,barrage,ward=4,…` (`PASS 24,06s`), `walk=2,snatch,swing,snatch,barrage,ward=6,…` (`PASS 23,66s`); Journeymen (`kind:journeyman`, no Barrage) `walk=2,line,pincer,ward=2,bite,death`, `walk=2,pour,pour,…`, `walk=2,snatch,swing,…` (`PASS 22,55s`, `64,64s`, `93,05s`, the last two slow from load on the machine); each `PLAYGROUND PASS reason=limit … rats=20`. `--playground=fumigator --playground-moves=barrage` refuses: "Unknown playground move 'barrage' for fumigator".
+- `--endless-probe --journeymen-film` (cuts): `PASS endless 66,12s`, `JOURNEYMEN_FILM ok=true`, `cut_field_burner:drawings=27,ms=180.4,worst_ms=7.3,most_tris=2928`, `cut_mother_of_cats:drawings=28,ms=163.3,worst_ms=7.3,most_tris=2981`, `cut_rat_knotter:drawings=32,ms=184.3,worst_ms=6.0,most_tris=2415` (under 20 ms and 6000 triangles each).
+
+### Films (1280×720, 30 fps, framed, Countryside stubble, 8 rats, seed 43; `builds/anim/pass/`, contact sheets `builds/pv/<kind>_<before|after>_NN_<move>.jpg`)
+Before and after share their move frames (only the drawings changed):
+- `field_burner_before.mp4` / `field_burner_after.mp4`: walk=4 87, line 207, pincer 339, barrage 470, ward=3 618, walk=3 876, bite 967, death 982. The after was filmed again after the wind-up fix.
+- `mother_of_cats_before.mp4` / `mother_of_cats_after.mp4`: walk=4 87, pour 207, pour 328, barrage 449, ward=3 590, walk=3 848, bite 938, death 954.
+- `rat_knotter_before.mp4` / `rat_knotter_after.mp4`: walk=4 87, snatch 207, swing 302, snatch 422, swing 517, barrage 638, ward=3 789, walk=3 1047, bite 1138, death 1153.
+Watch for: the line's wind-up and the fire laid at 230-245 (Field-Burner), the hem flung and a cat leaping out of it at 240-242 (Mother), the snatch thrown flat at 236-238 and the swing's sweep at 339-341 (Knotter).
+
+### What is left
+- **Astra lane** (spec above, "Behaviour spec for the Astra lane"): the Field-Burner's fire in the world in his inks (the lanes' FirePatch tongues, the red embers of the shared `flame` effect, the Barrage's red-tipped brands) as the Pits lane does for an enemy's fire on the ground; his fire laid from his torch; his brands flung up off the torch instead of falling from the sky; the Mother's cats spawned at the hem's edge (r 2.4) so the drawing's cats and the world's are one; the Knotter's knot following his Barrage and drawn bigger (rats 1.25×, cord 1.6×); the six new attacks and their playground moves; optionally a flinch in `recover`. `vfx.gd` and `effects.gd` untouched here.
+- **Opus, step 4**: cut the new attacks' drawings named in the art table's "Still to cut" (until then they are pre-wired on the old ones and the boss review holds them).
+- The failing field-hunt check above (not this lane's).
+
+### The owner's eye (on the after films)
+- **Mother of Cats** is the strongest of the three: the black bell lumped with cats, eyes in the enemy's ink and tails under the hem reads as a haystack of cats from above, and the pour has its moment (on her toes, every eye open, then the hem flung and a cat out of it). What still lets her down is the world: her cats appear 1.65 m off as she springs, not out of the hem (Astra). Her Barrage rakes read as an arm across her, small against prints 2.9 m apart.
+- **Rat-Knotter**: the snatch, thrown flat along the ground with the hand slammed down on the landing, is the best single drawing in the lane, and it lands on time now (it was 0.25 s early). The swing winds and sweeps the same way as his knot. The knot is still small for arcs of 8-10 m and does not follow his Barrage (Astra).
+- **Field-Burner**: the great torn brim is the read, a scarecrow and no longer the shared workman, and the fire laid flat at the end of his reach carries the line. From over him the brim hides most of his body, so the cough is mostly a rocking hat. In the Barrage he stands at the frame's edge while red-tipped brands fall from the sky, not his torch: the biggest gap left, and it is behaviour (Astra). The first after film raised the torch straight up, lost under the HUD and behind the brim; fixed to swing out to his side and refilmed.
