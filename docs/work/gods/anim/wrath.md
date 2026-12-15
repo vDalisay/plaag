@@ -734,3 +734,132 @@ a `share` line for the measurements. It was reverted and none of it is committed
     `Marks.Tokens` has it, so they print nothing, red or otherwise.
   - When it is cut, it needs a foe cut of its own (no red).
 - **Whoever owns `builds/sheet.py`.** Its regex could accept `boss=wrath:<form>`.
+
+## Handover (2026-12-15, Opus, step 4: the drawings Astra's new attacks borrowed)
+
+Every key in Astra's "Art needed" is cut, foe-only, and no new turn falls back. The player's
+own forms are untouched: the crow's six drawings (`Cut.COUNT`), the plain wheel, the Rider's
+own poses and the Bubo's own sores are as they were. Marks, damage, reach and every warning
+are Astra's, unchanged; no behaviour timing was changed. This settles the foe-cut handover's
+"white four-point star" and its "Opus, the poses lane" items above: the token `sore` is now
+drawn, with a foe cut of its own and no red.
+
+### Commits on `gods-wrath4` (cut from gods `1c25672b`)
+| Commit | What |
+|---|---|
+| `f3622ed2` | Pale Rider: `strike_in` and `ride_in0`-`3`, his hook round the inside of his ring (`rider_meshes.gd`) |
+| `9cd1b414` | Great Crow: `mantle0` and `mantle1`, mantled over its spot after the Stoop (`great_crow_meshes.gd`, `great_crow.gd`, `wrath.gd _sun_pose`, `_sun`) |
+| `12985513` | Rat Wheel: `wheel_squash` and `wheel_up` in the Bound (`street_figures.gd draw_foe_wheel`, `wrath.gd _wheel_pose`) |
+| `7b299288` | Great Bubo: the token `sore`, flung in its Spatter (`pox_meshes.gd thrown_sore`, `token_meshes.gd`, `wrath.gd _spit`, `playground_duel.gd` cuts) |
+| `52e30efb` | Boss glint: the four-point star prints bone, not white (`bosses/figure.gd _star`) |
+| `d3b0b313` | Boss review: `wrath_blows()` on the new drawings (`tests/boss_review.gd`) |
+| this one | This handover |
+
+### What each pose reads as at contact
+- **Pale Rider, the Reaping Ring.** `strike_in`: horse and rider banked 0.1 rad into the ring,
+  the rider leant 0.45 over the inside; the sickle is thrown forward over the horse's head,
+  1.2 m of blade turned over so its edge curls to his right, into the ring. `ride_in0`-`3`: the
+  same hook carried forward and inward at the gallop (1.05 m), the hand bobbing with the
+  stride, round the whole ring. A first try that trailed the blade behind him was hidden by
+  the horse and shroud on screen; the forward hook reads in every place on the ring.
+- **Great Crow, the Stoop from the Sun.** FLARE on the bite, talons in the street; then it
+  throws its wings down over the spot and holds it. `mantle1`: hunched, wings tented at their
+  widest, head down, beak open, a mane of hackles up its nape with one bone cut down it.
+  `mantle0`: settled, the wings drooped. It shakes between them (the `MANTLE` row, slower as it
+  tires), tail fanned down at -0.80, until its slow beats take it up. The old rest (GLIDE
+  tipped back 0.2) is gone.
+- **Rat Wheel, the Bound.** The turned wheel no longer sinks 0.25 m into the street. A quarter
+  second as it was, then `wheel_squash` on its tell (1.32 along the street, 0.6 up its face,
+  the rats bulging out), shivering; `wheel_up` stretched tall (0.82 by 1.26) through every
+  leap; squashed flat on each landing, the last held two drawings, thrown up tall once and
+  rolling on. Same rats and bones as `StreetPoseBuffer.wheel`, put through one matrix about
+  the foot it stands on; the bones keep their thickness. `native/` is untouched.
+- **Great Bubo, the Spatter.** Three sores, each a black lump about 0.8 m at life, flown at
+  1.8 times. A lobe swells on its back, a torn lip and four black root tongues trail from the
+  tear, and the raw skin is cut pale at the tear. Its heart is the foe's: a pale head in a
+  thin torn ring of the enemy's ink, with a black point. The page's light is on its shoulder,
+  and black drops fly off behind. Each sore tumbles half over about its own face, so the heart
+  stays turned to the page. A turn about the street's Z axis showed it edge-on, as a black
+  slab. Each sore comes down whole on its mark, 0.55 m up, where before it sank into the
+  street and was cut by it. The middle sore turns one way and the outer two the other.
+- **The four-point star** (every boss's glint, Wrath's badge). It is drawn after the page, so
+  the page never prints it. It is now cut in the page's own black and bone (`pal_black`,
+  `pal_cream`), with its heart in `EnemyInkStyle.printed()`, and its vertex colours are read
+  as sRGB. It is a bone star in an ink line, the same bone as the figure's slivers, never
+  white. I checked it at full size on:
+  - the Doctor (his gape, the glint on his beak, frames 271-273)
+  - the Fumigator (his pot, the glint at his mask, frames 107-110)
+  - the Wrath Pale Rider's glint and badge in his film
+
+### Films and sheets (600 frames, rats 0; frames deleted)
+| Form | Film | Take, move frames | Run |
+|---|---|---|---|
+| rider | `builds/anim/pass/wrath_rider_new.mp4` | warn, rear 72; rush, ride 113; reap 198; ring 244; walk=2 337; bite 398; death 413 | `20261215-222049-42660-0a450b46` |
+| great_crow | `builds/anim/pass/wrath_great_crow_new.mp4` | warn 72; rush 113; stoop_sun 202; drop 245; walk=2 314; bite 374; death 390 | `20261215-222049-39780-3166bde7` |
+| rat_wheel | `builds/anim/pass/wrath_rat_wheel_new.mp4` | warn 72; rush, spin 113; bound 206; leap 238; walk=2 329; bite 390; death 405 | `20261215-222444-42180-dfdc982c` |
+| great_bubo | `builds/anim/pass/wrath_great_bubo_new.mp4` (480 frames) | burst 116; spatter 221; walk=2 330; bite 390; death 406 | `20261215-223713-50096-33ad8fd9` |
+
+- Sheets are in `builds/pv/wrath/wrath_<form>_new_NN_<move>.jpg`: rider 9, crow 7, wheel 8 and
+  Bubo 5.
+- The befores, for the crow and the Rider, are `builds/anim/pass/wrath_great_crow_was.mp4` and
+  `wrath_rider_was.mp4`.
+- The star takes, for the Doctor and the Fumigator, were for review only. Their films and
+  sheets are in the session scratchpad, not in `builds/`.
+
+### Cut budget (`--playground-cuts`, best of three, on the main thread)
+| Form | New drawings | Triangles | Worst cut | Form's worst / most | Run |
+|---|---|---|---|---|---|
+| rider | `strike_in`, `ride_in0`-`3`, each plain and foe (10) | 2004 each | 5.69 ms (`ride_in2_foe`) | 5.85 ms (`ride3`), 2009 tris (`rear`), within | `20261215-221715-46116-3d905177` |
+| great_crow | `gcrow_foe6`, `gcrow_foe7` | 1396 each | 3.08 ms | 4.34 ms (`gcrow_foe3`, an old drawing), 1522 tris (`gcrow_foe3`), within | `20261215-225009-47116-150153d9` |
+| great_bubo | `token_sore` | 322 | 0.81 ms | the same, within | `20261215-223836-51844-c39b99d1` |
+| rat_wheel | none: a transform of the native wheel's own rats and bars | as the wheel | none | none | `20261215-223816-52440-19337832` |
+
+The Rider's rerun on the committed code (`224639`) cut with a beasts check running beside it,
+so its times are noisier: worst 11.46 ms (`rear1`, an old drawing), the new poses 5.3-10.2 ms.
+The triangles are the same. Both runs are within budget.
+
+### Checks (final code)
+- `run_checks`: `CHECKS_QUICK checks=138 failures=0` (`20261215-224321-41952-bb5091ce`).
+- `--endless-check --seed=43`: `ENDLESS_FLOW checks=357 failed=0`
+  (`20261215-224235-41952-64d11102`).
+- `--endless-check --boss-review --seed=43`: `BOSS_REVIEW checks=512 failed=0`
+  (`20261215-223932-39780-6d0304f3`). WRATH blow lines: stoop_sun 1.6, spatter 1.5 and so on,
+  warnings as Astra's.
+- `--endless-check --rites-check --wrath-check --seed=43`: `RITES_FLOW checks=72 failed=0`
+  (`20261215-224038-41952-059f4184`).
+- `--endless-check --seed=43 --rites-check --beasts-check`: `RITES_FLOW checks=19 failed=0`
+  (`20261215-224334-51056-49c85f32`).
+- `--endless-check --seed=43 --rites-check --beasts-town`: `RITES_FLOW checks=2 failed=0`
+  (`20261215-224703-51056-be6e213c`).
+- Playground, headless, with `--playground-cuts`: `PLAYGROUND PASS reason=limit` and no script
+  errors for every changed form, with every move, old and new.
+  - rider: warn, rear, rush, ride, reap, ring, walk=2, bite, death
+    (`20261215-224639-51784-e1f6c2b5`, on the committed code).
+  - great_crow: warn, rush, stoop_sun, drop, walk=2, bite, death
+    (`20261215-225009-47116-150153d9`).
+  - rat_wheel: warn, rush, spin, bound, leap, walk=2, bite, death, `--limit=30`
+    (`20261215-223816-52440-19337832`).
+  - great_bubo: burst, spatter, walk=2, bite, death (`20261215-223836-51844-c39b99d1`).
+  - The four rendered films above also PASS.
+
+### Review against review.md, beside the loved sheet
+I reviewed each new pose at full size beside `hand_against_hand.jpg`. Its foes are black
+masses cut with bone, and carry colour only on the danger.
+- No new drawing has white, amber or the player's red.
+- The enemy's ink is on the danger only: the Rider's blade edge, the sore's heart ring, and
+  the crow's and wheel's existing eyes and rims.
+- The mantled crow and the squashed wheel stay black masses, with bone cut into them in the
+  existing manner.
+- The sore reads at take scale as a black lump with a pale-headed teal heart.
+
+### Left for Astra or the owner
+- **The Reaping Ring's mark** (Astra's) prints its ring in near-white bone at take scale.
+- **The Rider's hook reaches a little past the mark.** Drawn, it reaches about 1.3-1.4 m
+  inside his path; the mark's inner edge is 1.2 m inside it (ORBIT 3.2 against the 2.0 m
+  inner edge). This is exaggerated to the reach as asked, so it reads as covering the band.
+  Shorten `blade` in `_death` (1.2 strike, 1.05 ride) if the owner wants it exact.
+- **No timing changes are proposed.** Every new pose fits Astra's timing as built.
+- **Not this lane's files.** The Bubo's red `endless_rupture` and `_ext_beaten`'s red blobs are
+  still as the foe-cut handover above lists them (`vfx_recipes.gd`).
+- **Scratch tools.** `builds/sheet.py` still makes no sheets for `boss=wrath:<form>`. The sheets
+  were made with a scratch tool, as before.
