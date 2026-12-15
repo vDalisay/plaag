@@ -420,7 +420,7 @@ func show_form(delta: float) -> void:
 ## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
 func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 	var page: Node = body.god.page
-	if not page.ready_to_print():
+	if not page.ready_to_print(true):
 		return
 	page.show()
 	var crest := {"phase": "roll", "size": 1.0, "m": 1.0, "front": 0.0, "up": 1.0, "curl": 0.55, "flat": 0.0}
@@ -447,7 +447,7 @@ func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
 		crest.phase = "gather"
 		crest.up = 1.0 - 0.45 * shock
 	var crests: Array[Dictionary] = [crest]
-	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion())
+	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion(), true)
 
 
 ## The Wheel's and the knot's turn in a warned rush (radians): back a quarter in the
