@@ -41,8 +41,15 @@ const POSES := {
 	"over0": {"bend": [44, 66, 82, 78], "sink": 0.45, "wide": 0.2, "step": 0.45, "sack": Vector3(0, 0.72, 1.95), "lie": [1.4, 0.1], "flat": 0.45, "right": Vector3(-1.05, 0.9, 1.75), "left": Vector3(1.05, 0.9, 1.75), "open": 0.2, "flour": 0.7},
 	"over1": {"bend": [20, 34, 50, 56], "sink": 0.2, "step": 0.35, "sack": Vector3(-0.6, 1.75, 1.25), "lie": [0.7, 0.3], "right": Vector3(-1.35, 1.7, 1.1), "left": Vector3(0.6, 1.4, 1.5), "open": 0.4},
 	"flinch": {"bend": [-12, -16, -6, 12], "sway": [12, 10, 0, 0], "step": -0.4, "sack": Vector3(-1.0, 3.5, -0.4), "lie": [1.7, 0.2], "right": Vector3(-1.75, 3.0, 0.4), "left": Vector3(1.8, 2.7, 0.3), "open": 0.2},
-	# It gets him in the end.
-	"fall0": {"bend": [-18, -24, -16, 0], "step": -0.3, "fore": -0.2, "sack": Vector3(-0.15, 4.5, -0.9), "lie": [1.9, -0.5], "right": Vector3(-1.7, 3.6, -0.3), "left": Vector3(1.8, 3.7, -0.3), "open": 0.0},
+# The bowl, every other turn: swung back between his legs, let go down the street
+	# like a millstone (the sack rolls on without him), hauled back on its rope.
+	"bowl_back": {"bend": [40, 62, 74, 42], "sink": 0.4, "wide": 0.3, "step": 0.3, "sack": Vector3(0, 1.0, 0.5), "lie": [0.1, 0.4], "right": Vector3(-0.65, 1.1, 0.7), "left": Vector3(0.65, 1.1, 0.7), "open": 0.3},
+	"bowl_hold0": {"bend": [50, 70, 80, 40], "sink": 0.48, "wide": 0.32, "step": 0.6, "sack": Vector3(0, 1.55, -1.45), "lie": [0.2, 0.9], "right": Vector3(-0.55, 1.45, -0.85), "left": Vector3(0.55, 1.45, -0.85), "open": 0.2, "grow": 1.1},
+	"bowl_hold1": {"bend": [56, 76, 84, 38], "sink": 0.52, "wide": 0.32, "step": 0.6, "sack": Vector3(0, 2.05, -1.75), "lie": [0.25, 1.1], "right": Vector3(-0.55, 1.85, -1.15), "left": Vector3(0.55, 1.85, -1.15), "open": 0.1, "grow": 1.18},
+	"bowl": {"bend": [60, 80, 90, 42], "sink": 0.3, "wide": 0.25, "step": 1.05, "fore": 0.6, "sack": Vector3(0, 0.6, 2.4), "gone": true, "rope": Vector3(0.1, 0.12, 6.2), "right": Vector3(-0.5, 1.25, 2.25), "left": Vector3(0.5, 1.3, 2.15), "open": 0.0, "flour": 0.6},
+	"bowl_haul0": {"bend": [-10, -6, 4, 30], "wide": 0.3, "step": 0.95, "fore": -0.2, "sack": Vector3(0, 0.75, 4.4), "lie": [1.57, 0.3], "rope": Vector3(0, 0.9, 3.6), "right": Vector3(-0.3, 1.95, 1.3), "left": Vector3(0.35, 1.75, 1.85), "open": 0.3},
+	"bowl_haul1": {"bend": [10, 18, 28, 32], "wide": 0.28, "step": 0.8, "sack": Vector3(0, 0.75, 3.1), "lie": [1.2, 0.6], "rope": Vector3(0, 0.9, 2.35), "right": Vector3(-0.35, 1.6, 1.95), "left": Vector3(0.3, 2.05, 1.2), "open": 0.4},
+	# It gets him in the end.	"fall0": {"bend": [-18, -24, -16, 0], "step": -0.3, "fore": -0.2, "sack": Vector3(-0.15, 4.5, -0.9), "lie": [1.9, -0.5], "right": Vector3(-1.7, 3.6, -0.3), "left": Vector3(1.8, 3.7, -0.3), "open": 0.0},
 	"fall1": {"bend": [36, 60, 80, 70], "kneel": true, "sack": Vector3(0, 2.25, 0.35), "lie": [1.4, 0.5], "right": Vector3(-1.6, 0.7, 1.2), "left": Vector3(1.6, 0.7, 1.2), "open": 0.1},
 	"fall2": {"bend": [76, 94, 100, 92], "kneel": true, "sink": 0.32, "sack": Vector3(0.1, 1.25, 0.65), "lie": [1.5, 0.2], "flat": 0.35, "right": Vector3(-1.7, 0.22, 1.9), "left": Vector3(1.7, 0.22, 2.0), "open": 0.0, "flour": 0.8},
 	"fall3": {"bend": [84, 98, 102, 96], "kneel": true, "sink": 0.46, "sack": Vector3(0.15, 1.0, 0.7), "lie": [1.57, 0.2], "flat": 0.5, "right": Vector3(-1.75, 0.16, 2.0), "left": Vector3(1.75, 0.16, 2.1), "open": 0.0, "spilt": true},
@@ -60,7 +67,14 @@ static func cut(name: String) -> Knife:
 	_apron(k, h, body)
 	_head(k, body)
 	Parts.arms(k, p, BUILD, body)
-	_sack(k, p)
+	if not p.get("gone", false):
+		_sack(k, p)
+	if p.has("rope"):
+		# The sack's rope, out of his fists and along the stones to it.
+		var hand: Vector3 = (p.right as Vector3).lerp(p.left, 0.5)
+		var end: Vector3 = p.rope
+		var sag := Vector3(0, -0.55 * hand.y, 0)
+		k.whip(k.pale, [hand, hand.lerp(end, 0.3) + sag * 0.7 + Vector3(0.08, 0, 0), hand.lerp(end, 0.62) + sag * 0.95 + Vector3(-0.06, 0, 0), end], 0.09, 0.07, LINEN, 4)
 	if p.has("heave"):
 		var foot := (p.sack as Vector3) * Vector3(1, 0, 1)
 		Parts.heave(k, foot, 1.5 * float(p.heave), 1.2 * float(p.heave), 0.6 + 0.35 * float(p.heave))
