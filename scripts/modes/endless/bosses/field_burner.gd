@@ -50,6 +50,9 @@ var _fire_tick_left := 0.0
 var _vfx_tick_left := 0.0
 var _ward_phase_active := 0
 var _ward_line_left := 0.0
+## When the Ward's last lines caught, and how long his torch is drawn laying them.
+var _ward_lit_at := -9.0
+const WARD_LIT := 0.45
 
 
 func _ready() -> void:
@@ -66,6 +69,25 @@ func runs_during_ward() -> bool:
 
 func ward_goal(phase_num: int) -> int:
 	return 3 if phase_num >= 2 else 2
+
+
+## His Ward's lines are drawn as his own (field_burner_meshes.gd): the torch raised while they
+## are marked (`ward_line`), and laid along the stubble as they catch (`ward_lit`).
+func pose_action() -> String:
+	if action == "ward" and not pending_lines.is_empty():
+		return "ward_line"
+	if action == "ward" and age - _ward_lit_at < WARD_LIT:
+		return "ward_lit"
+	return super()
+
+
+func pose_phase() -> float:
+	if action == "ward" and not pending_lines.is_empty():
+		var m: Dictionary = pending_lines[0]
+		return clampf(float(m["t"]) / maxf(0.05, float(m["dur"])), 0.0, 1.0)
+	if action == "ward" and age - _ward_lit_at < WARD_LIT:
+		return (age - _ward_lit_at) / WARD_LIT
+	return super()
 
 
 ## Turns the wind to a noticeably different heading (used between Wards).
@@ -775,6 +797,7 @@ func ward_tick(delta: float) -> bool:
 				break
 		if ready_all:
 			_ignite_pending_lines()
+			_ward_lit_at = age
 		return false
 	_ward_line_left -= delta
 	if _ward_line_left <= 0.0:
