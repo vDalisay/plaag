@@ -509,7 +509,12 @@ func _spit(u: float) -> void:
 	for i in landings.size():
 		if i >= flights.size():
 			flights.append(Marks.thrown(self, "sore", 1.8))
-		flights[i].global_position = Marks.toss(start + Vector3.UP * 1.6, landings[i].danger_center, u, 3.8)
+		# It comes down whole on its mark, its lowest lobe at the street, not sunk into it.
+		flights[i].global_position = Marks.toss(start + Vector3.UP * 1.6, landings[i].danger_center + Vector3.UP * 0.55, u, 3.8)
+		# Each tumbles half over as it flies, the middle one one way and the outer two the
+		# other, turning about its own face so that its heart stays turned to the page.
+		var lean := float(Marks.Tokens.LEANS["sore"])
+		flights[i].global_basis = Basis(Vector3(0.0, sin(lean), cos(lean)), PI * u * (1.0 if i == 0 else -1.0)).scaled(Vector3.ONE * 1.8)
 
 
 ## Only the angle crossed this tick bites. The locked mark owns the inner and
