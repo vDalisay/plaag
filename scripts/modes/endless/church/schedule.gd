@@ -185,10 +185,13 @@ func holds_page() -> bool:
 			return true
 		match kind:
 			"bell":
-				if foe.state in [foe.WINDING, foe.HANGING]:
+				if foe.state in [foe.WINDING, foe.HANGING, foe.RUNNING, foe.KNELL]:
+					return true
+			"reliquary":
+				if foe.state in [foe.HAND, foe.SETDOWN]:
 					return true
 			"inquisitor":
-				if foe.state in [foe.CASTING, foe.HAUL, foe.OPEN]:
+				if foe.state in [foe.CASTING, foe.HAUL, foe.OPEN, foe.BRAND, foe.SENTENCE]:
 					return true
 			"reliquary_end":
 				if foe.state in [foe.WARD1_OPENING, foe.WARD1_BLAZING, foe.WARD1_EXHAUSTED, foe.WARD2_INTRO_STATE, foe.WARD2_BLAZE]:
@@ -225,9 +228,11 @@ func _held(kind: String, e: Encounter) -> bool:
 	var foe: Node = e
 	match kind:
 		"bell":
-			return foe.state not in [foe.WINDING, foe.HANGING]
+			return foe.state not in [foe.WINDING, foe.HANGING, foe.RUNNING, foe.KNELL]
+		"reliquary":
+			return foe.state not in [foe.HAND, foe.SETDOWN]
 		"inquisitor":
-			return foe.state not in [foe.CASTING, foe.HAUL, foe.OPEN]
+			return foe.state not in [foe.CASTING, foe.HAUL, foe.OPEN, foe.BRAND, foe.SENTENCE]
 	return true
 
 

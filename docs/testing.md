@@ -102,9 +102,9 @@ The Church, the Gatewarden and Wrath use the open Town square by default. Omit `
 | `--playground=` | `--playground-moves=` |
 |---|---|
 | All kinds below | `walk` (two seconds) or `walk=<seconds>`, `bite`, `death` (last). A stationary probe lets the Lead Rat back away during a walk to give the boss room. Flying bosses drift or return home. |
-| `inquisitor` | `raise,strike` (cross), `cast,haul,pull,stagger` (chain, hook, hand-over-hand pull, then snap it to open him), `great` (great cross). The stationary probe also backs out for a close cast. |
-| `bell` | `ring` or `toll` (wind, toll and hang), `great` (great toll). Death takes the last ringer. |
-| `reliquary` | `bearers` (two seconds of carrying), `blaze` (open and sweep the light), `great` (great sweep). The bite goes through a bearer to the shared meter. |
+| `inquisitor` | `raise,strike` (cross), `cast,haul,pull,stagger` (chain, hook, hand-over-hand pull, then snap it to open him), `brand` (7 m cross at his boots), `sentence` (three crosses at 6, 10 and 14 m, 0.3 s apart), `great` (great cross). The stationary probe also backs out for a close cast. |
+| `bell` | `ring` or `toll` (wind, toll and hang), `run` (cart rolls 12 m in 0.8 s along a 13 m lane, 2.4 m either side), `knell` (2.2–6.5 m ring), `great` (great toll). Death takes the last ringer. |
+| `reliquary` | `bearers` (two seconds of carrying), `blaze` (open and sweep the light), `hand` (the saint throws a bone at a 2.4 m spot that burns for two seconds), `setdown` (drop the shrine, 2–5 m ring), `great` (great sweep). The bite goes through a bearer to the shared meter. |
 | `cherub` | `plough` (fly to the furrow first), `roar`, `rise,stoop` (including the hunt), `sweep,name` (sword and mark). Allow the full bow after each pattern. |
 | `archangel` | `sweep`, `fan`, `cross`, `rain`, `wheel`, `eyes`, `judge` (judgement), `eyeline`, `field`, `fan2`, `star`, `sweep2`, `wheel_eyes`, `tempest`. Each uses the first plan containing that cast. |
 | `forsworn` | `drag`, `cut`, `plant`, `split`, `gaze`, `reach` (includes the haul). |

@@ -2,9 +2,9 @@ extends RefCounted
 ## Opt-in probe film. Take the first readable exposure of each action, including
 ## modal pages whose clock keeps running while the Round clock is stopped.
 const STATES := {
-	"reliquary": ["procession", "doors", "blaze", "shut", "great"],
-	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel", "great"],
-	"bell": ["cart", "warning", "toll", "replacement", "great"],
+	"reliquary": ["procession", "doors", "blaze", "shut", "great", "hand", "setdown"],
+	"inquisitor": ["stalk", "cross", "cast", "haul", "broken-chain", "prayer", "reel", "great", "brand", "sentence"],
+	"bell": ["cart", "warning", "toll", "replacement", "great", "run", "knell"],
 	"archangel": ["descent", "hover", "sword-warning", "sword", "raise", "strike", "feathers", "recall", "wheel-warning", "wheel", "judgement-warning", "judgement", "opening", "halo-breaks", "death", "lull", "last-light"],
 }
 var seen := {}

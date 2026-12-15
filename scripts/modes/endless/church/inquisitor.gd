@@ -12,6 +12,9 @@ const ARM := 9.5                # of a burning cross
 const HALF := 1.15
 const BURN := 4.2
 const CROSS_WARN := 1.25
+const VERDICT_WARN := 1.4
+const BRAND_SIZE := Vector2(7.0, HALF)
+const SENTENCE_SIZE := Vector2(4.5, 1.0)
 const TAKES := 0.10             # of the Colony, by one cross
 const CAST_AIM := 0.75
 const CAST_LOCK := 0.42
@@ -26,7 +29,7 @@ const LEAD_DAMAGE := 1.0        # usual cross strike hit on the Lead Rat
 const GREAT_HALF := 1.45        # half-width of each arm of the great cross
 const GREAT_BURN := 2.6         # seconds the great cross burns across the street
 
-enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT }
+enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT, BRAND, SENTENCE }
 
 ## What his Infection may climb by, in a second.
 
@@ -35,6 +38,8 @@ class Cross extends RefCounted:
 	var patch: Light.Patch
 	var at := Vector3.ZERO
 	var dir := Vector3.RIGHT
+	var size := Vector2(ARM, HALF)
+	var duration := BURN
 	var t := 0.0
 	var wait := 0.0
 	var lit := false
@@ -45,13 +50,15 @@ class Cross extends RefCounted:
 		var z := p.z - at.z
 		var u := absf(x * dir.x + z * dir.z)
 		var v := absf(z * dir.x - x * dir.z)
-		return u < ARM and v < HALF or v < ARM and u < HALF
+		return u < size.x and v < size.y or v < size.x and u < size.y
 
 
 var state := STALK
 var left := 2.2
 var him: Soul
 var turns := 0                  # attacks so far
+var _brand_ready := 0.0
+var _driven := false
 var crosses: Array[Cross] = []
 var aim := Vector3.BACK
 var chained := false
@@ -99,7 +106,8 @@ func step(delta: float) -> void:
 		_come_down(delta)
 		return
 	_hit = maxf(0.0, _hit - delta)
-	keep_up()
+	if state not in [BRAND, SENTENCE]:
+		keep_up()
 	_step_crosses(delta)
 	var off := to_lead() if state == HAUL else attack_point() - position
 	var face := atan2(off.x, off.z)
@@ -117,16 +125,16 @@ func step(delta: float) -> void:
 				him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
 			if great != null and great.ready():
 				_begin_great()
-			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < attack_reach():
-				turns += 1
-				if turns % 3 == 0:
-					_aim_chain()
-				else:
-					_raise()
-		RAISE:
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0:
+				_turn(off.length())
+		RAISE, BRAND, SENTENCE:
 			him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
 			if left <= 0.0:
-				_reel(1.5, "brand")
+				_driven = state == BRAND
+				if state == SENTENCE:
+					_reel(1.3, "sentence")
+				else:
+					_reel(1.5, "brand")
 		CASTING:
 			if left > CAST_LOCK / haste():
 				aim = aim.lerp(off.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
@@ -167,6 +175,41 @@ func step(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ crosses
+func _turn(distance: float) -> void:
+	# Keep every third chain. Only the second cross can reach out to 20 m.
+	var far := to_lead().length()
+	if turns % 3 == 1 and far > 12.0 and far <= 20.0 and crosses.size() <= 2:
+		_sentence()
+	elif distance >= attack_reach():
+		return
+	elif turns % 3 == 2:
+		_aim_chain()
+	elif far <= 6.0 and clock >= _brand_ready:
+		_brand()
+	else:
+		_raise()
+	turns += 1
+
+
+func _brand() -> void:
+	state = BRAND
+	left = VERDICT_WARN / haste()
+	_brand_ready = clock + 8.0
+	cross_at(position, 0.0, left, Vector3.INF, BRAND_SIZE, 2.0)
+
+
+func _sentence() -> void:
+	state = SENTENCE
+	left = VERDICT_WARN / haste()
+	var dir := to_lead().normalized()
+	if dir.is_zero_approx():
+		dir = heading
+	# Leave each later centre clear of the arms that light before it.
+	var angle := atan2(dir.z, dir.x) + PI * 0.25
+	for i in 3:
+		cross_at(position + dir * (6.0 + 4.0 * i), angle, left + 0.3 * i, Vector3.INF, SENTENCE_SIZE, 2.0)
+
+
 func _raise() -> void:
 	state = RAISE
 	left = CROSS_WARN / haste()
@@ -178,18 +221,20 @@ func _raise() -> void:
 		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k, refuge)
 
 
-func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3) -> void:
+func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3, size := Vector2(ARM, HALF), duration := BURN) -> void:
 	if crosses.size() >= 5:
 		return
 	var c := Cross.new()
 	c.at = Vector3(at.x, 0, at.z)
 	c.dir = Vector3(cos(turn), 0, sin(turn))
-	if c.inside(refuge):
+	c.size = size
+	c.duration = duration
+	if refuge.is_finite() and c.inside(refuge):
 		var side := c.dir.cross(Vector3.UP)
-		c.at = refuge + (c.dir + side) * (HALF + 0.8)
+		c.at = refuge + (c.dir + side) * (size.y + 0.8)
 	c.wait = when
 	c.t = when
-	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, Vector2(ARM, HALF))
+	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, size)
 	crosses.append(c)
 
 
@@ -206,7 +251,7 @@ func _step_crosses(delta: float) -> void:
 			_cross_zones(c, maxf(0.05, c.t))
 			if c.t <= 0.0:
 				c.lit = true
-				c.t = BURN
+				c.t = c.duration
 				c.quota = float(share(TAKES, 3))
 				c.patch.burn()
 				_struck = clock
@@ -214,7 +259,7 @@ func _step_crosses(delta: float) -> void:
 				c.quota -= sear(c.inside, ceili(c.quota * 0.6), LEAD_DAMAGE)
 				for k in 4:
 					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
-				shake(0.4)
+				impact(c.at, 0.4)
 		else:
 			_cross_zones(c, -1.0)
 			if now:
@@ -227,10 +272,13 @@ func _step_crosses(delta: float) -> void:
 
 func _cross_zones(c: Cross, when: float) -> void:
 	var side := Vector3(-c.dir.z, 0, c.dir.x)
-	danger(c.at, HALF * 1.2, when)
+	var radius := c.size.y * 1.2
+	danger(c.at, radius, when)
 	for d: Vector3 in [c.dir, -c.dir, side, -side]:
 		for r: float in [2.6, 5.0, 7.6]:
-			danger(c.at + d * r, HALF * 1.2, when)
+			danger(c.at + d * minf(r, c.size.x - radius), radius, when)
+			if r >= c.size.x - radius:
+				break
 
 
 func _begin_great() -> void:
@@ -339,7 +387,7 @@ func _throw() -> void:
 	var held: bool = _in_lane(lead.global_position) and not lead.is_dead and not lead.is_hidden and not lead.movement.untouchable()
 	# It takes whatever it goes through, a few rats and no more.
 	sear(_in_lane, share(0.04, 2))
-	shake(0.3)
+	impact(position, 0.3)
 	if not held:
 		end = position + aim * LENGTH
 		thrown = 1.0
@@ -351,7 +399,6 @@ func _throw() -> void:
 	left = 6.0
 	end = lead.global_position
 	lead.hit(0.5, global_position, "chain")
-	GameFeel.hitstop(get_tree(), 0.08, 0.1, 2)
 	pyre = PrintedMark.new(self, Light.ROUND, _pyre_at(), Vector3.RIGHT, Vector2(PYRE, 0))
 	for k in LINKS:
 		var s := Soul.new("link", 42.0 / haste())
@@ -415,8 +462,7 @@ func snap() -> void:
 	_drop_links(14)
 	state = OPEN
 	left = 4.6 / (1.0 + 0.08 * pilgrimage)
-	GameFeel.hitstop(get_tree(), 0.09, 0.1, 2)
-	shake(0.5)
+	impact(position, 0.5)
 	lead.knockback(position, 0.6)
 
 
@@ -533,7 +579,7 @@ func lost(s: Soul) -> void:
 		fall()
 
 
-## On his knees, the cross planted; it takes light from the foot, he burns white
+## On his knees, the cross planted; it takes light from the foot, he burns
 ## and falls to pieces under it.
 func _come_down(delta: float) -> void:
 	_fell += delta
@@ -554,6 +600,8 @@ func _doing() -> Array:
 	if bearing() != "":
 		return [bearing(), 0.0, 1.0]
 	match state:
+		BRAND, SENTENCE:
+			return ["drive" if state == BRAND else "read", VERDICT_WARN / haste() - left, VERDICT_WARN / haste()]
 		RAISE, CASTING, OPEN:
 			return [{RAISE: "raise", CASTING: "cast", OPEN: "open"}[state], _in, _in + left]
 		HAUL:
@@ -584,7 +632,22 @@ func pose_now() -> Array:
 	if doing[0] == "brand_end":
 		doing[0] = "brand"
 		struck = INF
-	return Meshes.drawing(doing[0], doing[1], doing[2], clock, struck, more, _strides)
+	if doing[0] == "sentence":
+		if struck < 1.0 / 6.0:
+			return ["inq_sentence", 1.0, Meshes.HIT if struck < 1.0 / 12.0 else Meshes.ONE]
+		return ["inq_book0", 1.0, Meshes.ONE]
+	var pose := Meshes.drawing(doing[0], doing[1], doing[2], clock, struck, more, _strides)
+	if doing[0] == "drive":
+		match pose[0]:
+			"inq_gather": pose[0] = "inq_drive0"
+			"inq_lift", "inq_high": pose = ["inq_drive1", 1.3, pose[2]]
+			"inq_hold": pose = ["inq_drive_hold", 1.6, pose[2]]
+	elif doing[0] == "brand" and _driven:
+		if pose[0] == "inq_brand":
+			pose = ["inq_driven", 1.6, pose[2]]
+		elif pose[0] == "inq_brand_past":
+			pose[0] = "inq_driven_past"
+	return pose
 
 
 func draw() -> void:

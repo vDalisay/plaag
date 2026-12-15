@@ -526,6 +526,7 @@ func run(flow: Node) -> void:
 		await town_tells()
 		await harbour_tells()
 		await pits_tells()
+		church_tells()
 	await defend()
 	await inquisitor()
 	if not film:
@@ -765,6 +766,104 @@ func church_blows() -> bool:
 	return seen == ["raise:inq_gather:false:inq_brand", "great:inq_gather:false:inq_brand", "cast:inq_coil:false:inq_fling",
 		"toll:ringer_reach:true:false:true:ringer_drop:true", "toll:ringer_reach:true:false:true:ringer_drop:true",
 		"blaze:shrine0:true:false:shrine_burst"]
+
+
+## Ordinary street turns on the Square. Check the requested keys before STAND_IN.
+func church_tells() -> void:
+	const Inq := preload("res://scripts/modes/endless/church/inquisitor.gd")
+	const Bell := preload("res://scripts/modes/endless/church/bell.gd")
+	const Rel := preload("res://scripts/modes/endless/church/reliquary.gd")
+	f.check(Inq.CROSS_WARN >= 1.25 and Inq.CAST_AIM >= 0.75 and Inq.CAST_LOCK >= 0.42
+		and Bell.WIND >= 1.7 and Bell.COUNTER_WAIT >= 1.15 and Rel.WARN >= 1.3
+		and Rel.GreatBlow.CHARGE_TIME >= 2.2, "Church warning floors")
+	# Distance, warning, damage, recovery, first drawing and blow.
+	const TURNS := {
+		"inquisitor": {"brand": [4, 1.4, 1.0, 1.5, "inq_drive0", "inq_driven"],
+			"sentence": [14, 1.4, 1.0, 1.3, "inq_read0", "inq_sentence"]},
+		"bell": {"knell": [4, 1.8, 1.25, 2.8, "ringer_over", "ringer_drop"],
+			"run": [10, 1.8, 1.25, 2.8, "pull_brace", "pull_run0"]},
+		"reliquary": {"setdown": [4, 1.4, 0.75, 1.5, "bearer_brace0", "bearer_drop"],
+			"hand": [14, 1.4, 0.75, 0.8, "shrine_cock", "shrine_fling"]},
+	}
+	var sim: ColonySim = g._colony.sim
+	for kind: String in TURNS:
+		for move: String in TURNS[kind]:
+			reset()
+			var turn: Array = TURNS[kind][move]
+			var at: Vector3 = home - Vector3.RIGHT * turn[0]
+			var b: Node3D = g.church.KINDS[kind].new()
+			g.church.add_child(b)
+			b.setup(g.church, at)
+			b.raid.setup(g, b, kind, b.raid_meter(), 1)
+			if kind == "inquisitor":
+				b.turns = 1 if move == "sentence" else 0
+			else:
+				b._turns = 2
+			b.left = 0.0
+			b.tick(0.0)
+			var first := church_pose(b, move)
+			f.check(b.left >= turn[1] and first == turn[4], move + " tell " + first)
+			var safe: Vector3 = at
+			match move:
+				"brand", "sentence":
+					var single := move == "brand"
+					safe = at + Vector3(1.2, 0, 1.2)
+					f.check(b.crosses.size() == (1 if single else 3), move + " cross count")
+					for i in b.crosses.size():
+						var c: RefCounted = b.crosses[i]
+						var centre: Vector3 = at if single else at + Vector3.RIGHT * (6 + i * 4)
+						f.check(c.patch.at.is_equal_approx(centre) and c.wait >= 1.4 + i * 0.3
+							and c.patch.size == (Vector2(7, 1.15) if single else Vector2(4.5, 1)), move + " mark")
+				"run":
+					safe = home + Vector3.BACK * 2.41
+					f.check(b.preview.size == Vector2(13, 2.4) and b.preview.at.is_equal_approx(at + Vector3.RIGHT * b.FRONT), "Run lane")
+				"knell":
+					f.check(b.preview.size == Vector2(4.35, 2.15) and b.preview.at == at, "Knell band")
+				"setdown":
+					f.check(b._patch.size == Vector2(3.5, 1.5) and b._patch.at == at, "Set Down band")
+				"hand":
+					f.check(b._patch.size == Vector2(2.4, 0) and b._patch.at == home, "Hand spot")
+			var caught := sim.add_rat(false, home)
+			var spared := sim.add_rat(true, safe)
+			var release: float = turn[1] * (0.55 if move == "hand" else 1.0)
+			b.tick(release - 0.01)
+			f.check(church_pose(b, move) != turn[5] and lead.health == lead.max_health and sim.has_rat(caught), move + " held")
+			b.tick(0.01001)
+			var strike := church_pose(b, move)
+			print("CHURCH ", move, " ", first, " -> ", strike)
+			f.check(strike == turn[5], move + " strike")
+			if move == "run":
+				b.tick(0.3)
+				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "Cart hits only as it crosses")
+				b.tick(0.5)
+				f.check(b.position.is_equal_approx(at + Vector3.RIGHT * 12) and church_pose(b, move) == "pull_spent", "Cart stop")
+			elif move == "hand":
+				b.tick(b.left - 0.01)
+				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "Wait for the bone")
+				b.tick(b.left)
+				f.check(b._burn_left == 2.0, "Hand burn")
+			elif move == "sentence":
+				for i in [1, 2]:
+					b.tick(0.29)
+					f.check(not b.crosses[i].lit and sim.has_rat(caught), "Sentence waits")
+					b.tick(0.01)
+					f.check(b.crosses[i].lit and church_pose(b, move) == "inq_sentence", "Sentence pound")
+			var rest: float = turn[3] - (0.6 if move == "sentence" else 0.0)
+			f.check(is_equal_approx(lead.max_health - lead.health, turn[2]) and not sim.has_rat(caught)
+				and sim.has_rat(spared) and is_equal_approx(b.left, rest), move + " wound, followers and rest")
+			b.raid_pose(true)
+			b.free()
+			clear_rats()
+	reset()
+
+
+func church_pose(b: Node3D, move: String) -> String:
+	match move:
+		"brand", "sentence": return b.pose_now()[0]
+		"run": return b.pull_now(b.living("pull")[0])
+		"knell": return b.ringer_now()[0]
+		"setdown": return b.shown_now()[3]
+	return b.shown_now()[0]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock

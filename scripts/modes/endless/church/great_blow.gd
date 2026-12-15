@@ -283,7 +283,10 @@ func burn(inside: Callable, lead_knockback := 0.0, knock_from := Vector3.ZERO) -
 		hit_lead = true
 		foe.set("_lead_rest", LEAD_REST)
 		var from_pos: Vector3 = knock_from if knock_from != Vector3.ZERO else foe.global_position
+		var health: float = lead_node.health
 		lead_node.call("hit", usual_lead_damage * LEAD_MULT, from_pos, "Church light", foe)
+		if lead_node.health < health:
+			GameFeel.hitstop(foe.get_tree(), HITSTOP_TIME, HITSTOP_SCALE, 2, GameFeel.Stop.WOUND)
 		if lead_knockback > 0.0:
 			lead_node.call("knockback", from_pos, lead_knockback)
 	var col: Node = foe.get("colony") as Node
@@ -301,16 +304,14 @@ func burn(inside: Callable, lead_knockback := 0.0, knock_from := Vector3.ZERO) -
 	return result.y
 
 
-## Camera shake and hitstop matching Exterminator._on_warded().
+## The blow lands even on a miss. A moving ring can wound much later.
 func impact_cue() -> void:
 	if foe == null or not is_instance_valid(foe):
 		return
 	var tree: SceneTree = foe.get_tree()
 	if tree == null:
 		return
-	GameFeel.hitstop(tree, HITSTOP_TIME, HITSTOP_SCALE, 2)
-	if not UiKit.reduce_motion():
-		GameFeel.shake_camera(tree, SHAKE)
+	foe.impact(origin, SHAKE)
 	InkEffects.disturb_at(tree, origin, DISTURB_RADIUS)
 
 

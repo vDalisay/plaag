@@ -2,9 +2,9 @@ extends RefCounted
 ## Only the choice of the next turn belongs here. The Church still runs its
 ## encounter, the people, danger marks, blows, openings and fall.
 const MOVES := {
-	"inquisitor": ["raise", "strike", "cast", "haul", "pull", "stagger", "great"],
-	"bell": ["ring", "toll", "great"],
-	"reliquary": ["bearers", "blaze", "great"],
+	"inquisitor": ["raise", "strike", "cast", "haul", "pull", "stagger", "great", "brand", "sentence"],
+	"bell": ["ring", "toll", "great", "run", "knell"],
+	"reliquary": ["bearers", "blaze", "great", "hand", "setdown"],
 	"cherub": ["plough", "roar", "rise", "stoop", "sweep", "name"],
 	"forsworn": ["drag", "cut", "plant", "split", "gaze", "reach"],
 	"archangel": ["sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
@@ -12,9 +12,9 @@ const MOVES := {
 }
 ## In enum order, for the contact sheet.
 const STREET := {
-	"inquisitor": ["stalk", "raise", "cast", "haul", "open", "pray", "reel", "great"],
-	"bell": ["roll", "winding", "hanging", "climbing", "great"],
-	"reliquary": ["walk", "opening", "blazing", "shut", "great"],
+	"inquisitor": ["stalk", "raise", "cast", "haul", "open", "pray", "reel", "great", "brand", "sentence"],
+	"bell": ["roll", "winding", "hanging", "climbing", "great", "run", "knell"],
+	"reliquary": ["walk", "opening", "blazing", "shut", "great", "hand", "setdown"],
 }
 
 var ground: Node
@@ -51,7 +51,7 @@ func _phase() -> String:
 	if not STREET.has(kind):
 		return boss.act if boss.act != "" else boss._pose()
 	if kind == "inquisitor":
-		if boss.state == boss.RAISE and boss.left <= 0.1:
+		if boss.state == boss.REEL and previous == "raise":
 			return "strike"
 		if boss.state == boss.HAUL and boss.hooked >= 0.2:
 			return "pull"
@@ -100,9 +100,6 @@ func _turn() -> void:
 		boss.snap()
 		ground.took_move()
 		return
-	if kind == "reliquary" and boss.state == boss.OPENING and move == "blaze":
-		ground.took_move()
-		return
 	if not _free() or wait > 0.0:
 		return
 	if move.begins_with("walk") or move == "bearers":
@@ -137,11 +134,34 @@ func _turn() -> void:
 	elif kind == "forsworn":
 		_forsworn(move)
 	elif kind == "bell":
-		boss._wind()
+		if move == "run":
+			if boss.to_lead().length() < 7.0 and ground._probe and not ground._circle:
+				ground.make_room(0.2)
+				return
+			boss._run()
+		elif move == "knell":
+			boss._knell()
+		else:
+			boss._wind()
 	elif kind == "reliquary":
-		# The shrine opens in step() only with two bearers in place and in range.
-		boss.left = 0.0
-		return
+		if boss.carried() < 2:
+			return
+		if move == "hand":
+			boss._hand()
+		elif move == "setdown":
+			boss._set_down()
+		elif boss.to_lead().length() < boss.attack_reach():
+			boss._open(boss.attack_point() - boss.position)
+		else:
+			return
+	elif move == "brand":
+		boss._brand()
+	elif move == "sentence":
+		# A second forced reading can catch the tail of the first burn.
+		# Leave room for all three prints under the five-cross limit.
+		if boss.crosses.size() > 2:
+			return
+		boss._sentence()
 	elif move in ["raise", "strike"]:
 		boss._raise()
 		if move == "strike":

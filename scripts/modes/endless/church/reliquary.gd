@@ -14,6 +14,13 @@ const REACH := 16.0
 const ARMS := 3
 const HALF := 0.36
 const WARN := 1.3
+const HEAVE := 1.4
+const FLING := 0.55
+const HAND_RADIUS := 2.4
+const DROP_BAND := Vector2(3.5, 1.5)
+const DROP_REST := 1.5
+const HAND_REST := 0.8
+const Bits := preload("res://scripts/modes/endless/church/bits.gd")
 const BLAZE := 5.0
 const REST := 3.6
 const BEARER_CAP := 17.0
@@ -25,7 +32,7 @@ const GREAT_HOLE := 1.8         # inner dark ring under the shrine
 const GREAT_BURN := 4.4         # seconds to sweep a third of a turn
 const GREAT_TURN := TAU / 3.0   # one third of a turn
 
-enum { WALK, OPENING, BLAZING, SHUT, GREAT }
+enum { WALK, OPENING, BLAZING, SHUT, GREAT, HAND, SETDOWN }
 
 var relic := InfectionComponent.new()
 var state := WALK
@@ -33,6 +40,13 @@ var left := 2.0
 var spin := 1.0
 var at_angle := 0.0
 var blazes := 0
+var _turns := 0
+var _drop_ready := 0.0
+var _flung := false
+var _bone: Bits.Bit
+var _pool: Light.Patch
+var _burn_left := 0.0
+var _recovering := OPENING
 var poles: Array = [null, null, null, null]
 var tilt := Vector2.ZERO        # pitch, roll, of what they still hold up
 var _quota := 0.0
@@ -109,7 +123,10 @@ func step(delta: float) -> void:
 	if over:
 		_come_down(delta)
 		return
-	keep_up()
+	if state not in [HAND, SETDOWN]:
+		keep_up()
+	if _pool:
+		_step_pool(delta)
 	_beat += delta
 	var held := carried()
 	# An empty pole is taken up by whoever swings a censer or carries a candle.
@@ -143,15 +160,18 @@ func step(delta: float) -> void:
 				_stepped += pace * push * delta
 			if great != null and great.ready() and held >= 2:
 				_begin_great()
-			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and off.length() < REACH - 4.0 and held >= 2:
-				state = OPENING
-				left = WARN / haste()
-				spin = 1.0 if dice.randf() < 0.5 else -1.0
-				# The Lead Rat stands in a dark between two arms when it opens.
-				at_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
-				_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF)).cut()
-				_patch.gaps(ARMS, [])
-				shake(0.15)
+			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and held >= 2:
+				var far := to_lead().length()
+				if far <= 5.0 and clock >= _drop_ready:
+					_set_down()
+				elif _turns % 3 == 2 and far >= 8.0 and far <= 16.0:
+					_hand()
+				elif off.length() < attack_reach():
+					_open(off)
+				if state != WALK:
+					_turns += 1
+		HAND, SETDOWN:
+			_step_heave(delta)
 		OPENING:
 			left -= delta
 			_patch.put(position, _dir())
@@ -163,7 +183,7 @@ func step(delta: float) -> void:
 				blazes += 1
 				_quota = float(share(TAKES, 3))
 				_patch.burn()
-				shake(0.45)
+				impact(position, 0.45)
 		BLAZING:
 			left -= delta
 			at_angle += spin * TURN * haste() * delta
@@ -179,8 +199,12 @@ func step(delta: float) -> void:
 				_shut()
 		SHUT:
 			left -= delta
+			if _patch and left <= DROP_REST - 0.16:
+				_patch.close()
+				_patch = null
 			if left <= 0.0:
 				state = WALK
+				_recovering = OPENING
 				left = REST / haste()
 		GREAT:
 			_step_great(delta, held)
@@ -188,6 +212,96 @@ func step(delta: float) -> void:
 		_shut()
 	_follow(delta)
 	_sway(delta, held)
+
+
+func _open(off: Vector3) -> void:
+	state = OPENING
+	left = WARN / haste()
+	spin = 1.0 if dice.randf() < 0.5 else -1.0
+	# The Lead Rat stands in a dark between two arms when it opens.
+	at_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
+	_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF)).cut()
+	_patch.gaps(ARMS, [])
+	shake(0.15)
+
+
+func _hand() -> void:
+	state = HAND
+	left = HEAVE / haste()
+	_flung = false
+	_patch = light.open(Light.ROUND, lead.global_position, Vector3.RIGHT, Vector2(HAND_RADIUS, 0)).cut()
+
+
+func _set_down() -> void:
+	state = SETDOWN
+	left = HEAVE / haste()
+	_drop_ready = clock + 8.0
+	_patch = light.open(Light.RING, position, Vector3.RIGHT, DROP_BAND).cut()
+	_patch.gaps(0, [])
+
+
+func _step_heave(delta: float) -> void:
+	left -= delta
+	var t := 1.0 - left / (HEAVE / haste())
+	_patch.warn(t)
+	if state == HAND:
+		danger(_patch.at, HAND_RADIUS, maxf(0.05, left))
+		if not _flung and t >= FLING:
+			_flung = true
+			if left > 0.0:
+				_fling(delta)
+	else:
+		danger_ring(DROP_BAND, maxf(0.05, left))
+	if left > 0.0:
+		return
+	_patch.burn()
+	impact(_patch.at, 0.45)
+	_recovering = state
+	if state == HAND:
+		_bone = null
+		_pool = _patch
+		_patch = null
+		_burn_left = 2.0
+		_sear_t = 0.0
+		_step_pool(0.0)
+		left = HAND_REST
+	else:
+		sear(_in_drop, -1, LEAD_DAMAGE, 0.9, 1.0)
+		InkEffects.play(get_tree(), &"stomp", position)
+		left = DROP_REST
+	state = SHUT
+
+
+func _fling(delta: float) -> void:
+	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, atan2(heading.x, heading.z))
+	var hand := position + turn * Vector3(0, 2.05 + 2.6, 0) * BIG
+	# Bits applies gravity before moving. Aim for the locked spot on the last tick.
+	var fall := 4.0
+	var velocity := (_patch.at - hand) / left + Vector3.UP * (0.5 * Bits.GRAVITY * fall * (left + delta))
+	_bone = church.bits.toss("relic", hand, velocity, left, 1.8, 12.0, fall)
+
+
+func _in_drop(p: Vector3) -> bool:
+	return absf(Vector2(p.x - position.x, p.z - position.z).length() - DROP_BAND.x) <= DROP_BAND.y
+
+
+func _in_pool(p: Vector3) -> bool:
+	var off := p - _pool.at
+	return off.x * off.x + off.z * off.z <= HAND_RADIUS * HAND_RADIUS
+
+
+func _step_pool(delta: float) -> void:
+	_burn_left -= delta
+	if _burn_left <= 0.0:
+		_pool.close()
+		_pool = null
+		return
+	danger(_pool.at, HAND_RADIUS, -1.0)
+	_sear_t -= delta
+	if _sear_t <= 0.0:
+		_sear_t = 0.2
+		sear(_in_pool, -1, LEAD_DAMAGE)
+		bless(_in_pool, 14.0)
 
 
 func _shut() -> void:
@@ -297,6 +411,12 @@ func _zones_of(when: float) -> void:
 
 
 func burns(p: Vector3) -> bool:
+	if state == SETDOWN:
+		return _in_drop(p)
+	if state == HAND and _patch:
+		return Vector2(p.x - _patch.at.x, p.z - _patch.at.z).length() <= HAND_RADIUS
+	if _pool:
+		return _in_pool(p)
 	if state == GREAT and great != null and great.striking():
 		return great_contains(p)
 	var x := p.x - position.x
@@ -351,6 +471,13 @@ func _sway(delta: float, held: int) -> void:
 
 func hush() -> void:
 	super.hush()
+	_recovering = OPENING
+	if _bone:
+		church.bits.all.erase(_bone)
+		_bone = null
+	if _pool:
+		_pool.close()
+		_pool = null
 	if _patch:
 		_patch.close()
 		_patch = null
@@ -382,11 +509,35 @@ func _come_down(delta: float) -> void:
 ## key], the key "" while it walks.
 func shown_now() -> Array:
 	match state:
+		HAND:
+			var t := 1.0 - left / (HEAVE / haste())
+			if _flung:
+				var fling := Meshes.blaze((t - FLING) * HEAVE / haste(), clock)
+				fling[0] = "shrine_fling"
+				return fling
+			var cock := Meshes.tell(t / FLING, clock)
+			cock[0] = "shrine_cock"
+			return cock
+		SETDOWN:
+			var lift := Meshes.tell(1.0 - left / (HEAVE / haste()), clock)
+			lift[1] *= 1.35
+			return lift
 		OPENING:
 			return Meshes.tell(1.0 - left / (WARN / haste()), clock)
 		BLAZING:
 			return Meshes.blaze(BLAZE - left, clock)
 		SHUT:
+			if _recovering == HAND:
+				return Meshes.shut(HAND_REST - left)
+			if _recovering == SETDOWN:
+				var since := DROP_REST - left
+				if since < 1.0 / 12.0:
+					return ["shrine0", -POLE, Meshes.HIT, "bearer_drop"]
+				if since < 1.0 / 6.0:
+					return ["shrine0", -POLE + 0.35, Meshes.ONE, "bearer_drop"]
+				if left > 0.5:
+					return ["shrine0", -POLE, Meshes.ONE, "bearer_drop"]
+				return ["shrine0", -POLE * 0.5 if left > 0.25 else 0.0, Meshes.ONE, "bearer_up"]
 			return Meshes.shut(0.5 - left)
 		GREAT:
 			if great != null and great.charging():
