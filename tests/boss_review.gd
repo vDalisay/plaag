@@ -1094,22 +1094,23 @@ func wrath_blows() -> bool:
 			f.check(b.body.body.beat_left == 0.0 and b.body.body.pulse() == 0.0, "Sores away, Bubo drawn in")
 		b._physics_process(b.remaining)
 		match move:
-			"stoop_sun": seen.append(b._sun_pose(0) == b.body.god.Cut.FLARE)
+			"stoop_sun": seen.append(b._sun_pose(0) == b.body.god.Cut.FLARE and b._sun_pose(2) == b.body.god.Cut.MANTLE1 and b._sun_pose(4) == b.body.god.Cut.MANTLE0)
 			"undertow": seen.append(b.action == "drag" and b._crest(0, 0, 0).phase == "back")
-			"spatter": seen.append(b.landings.is_empty() and b.flights.is_empty())
+			"spatter": seen.append(b.landings.is_empty() and b.flights.is_empty() and b.Marks.Tokens.POSES.has("sore") and b.Marks.Tokens.ASKED.has("sore"))
 			"ring": seen.append(b.action == "close")
 			"bellow": seen.append(b.maw.move == "bellow" and b.maw.drawing == 7)
 			"sweep": seen.append(b.action == "swept" and b.slam.limb.drawing == 5)
 			"bound":
 				for i in 3:
-					seen.append(b.position.is_equal_approx(marks[i].danger_center) and is_zero_approx(b._wheel_height()) and not marks[i].is_active())
+					seen.append(b.position.is_equal_approx(marks[i].danger_center) and is_zero_approx(b._wheel_height()) and not marks[i].is_active()
+						and b._wheel_pose(0) == "wheel_squash")
 					if i < 2:
 						b._physics_process(0.15)
-						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3, "Wheel in the air")
+						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3 and b._wheel_pose(1) == "wheel_up", "Wheel in the air")
 						b._physics_process(b.remaining)
 			"crush": seen.append(b.position.is_equal_approx(home) and b.action == "rest")
 			"wide": seen.append(b._wyrm_pose(0, 0) == "gape")
-			"reap": seen.append(b._rider_pose(0, 0) == "strike" and b.duration == 1.0)
+			"reap": seen.append(b._rider_pose(0, 0) == "strike_in" and b._rider_pose(3, 0) == "ride_in1" and b.duration == 1.0)
 		if move in ["undertow", "wide", "reap"]:
 			b._physics_process(b.remaining * 0.35)
 			f.check(lead.health == lead.max_health and sim.has_rat(caught), move + " waits for front")
