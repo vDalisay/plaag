@@ -101,7 +101,7 @@ The Net-Caster:
 - Marks: a ring round him, r 3.4, filled in from the outside in.
 - Damage 1.0 to the Lead Rat in the ring, followers in it killed as a Barrage circle kills. **Warning 1.45 s** (floor 1.35).
 - Recovery: 1.3 s open, leaning on the staff, shaking his hand.
-- Poses: `gavel0`, `gavel1`, `gavel2` (hold, growing), `gavel_hit`, `gavel_past`, `gavel_back`.
+- Drawings to cut in step 4 (until then the action is drawn on the pen's or the Barrage's): `gavel0`, `gavel1`, `gavel2` (hold, growing), `gavel_hit`, `gavel_past`, `gavel_back`.
 
 ### The Master: "The Cordon" (the chain laid)
 - **He swings his chain of office off his shoulders and lashes it down across the quay in a line.**
@@ -110,7 +110,7 @@ The Net-Caster:
 - Marks: a lane 9 m long, 0.9 m wide, across the line from him to the swarm's middle, as a pen side is marked.
 - Damage 1.0 to the Lead Rat in the lane; it leaves no wall. **Warning 1.5 s.**
 - Recovery: 1.4 s open, putting the chain back over his head.
-- Poses: `cordon0`, `cordon1`, `cordon2`, `cordon_hit`, `cordon_past`, `cordon_back`.
+- Drawings to cut in step 4 (until then the action is drawn on the pen's or the Barrage's): `cordon0`, `cordon1`, `cordon2`, `cordon_hit`, `cordon_past`, `cordon_back`.
 
 ### The Net-Caster: "The Bolas" (the weighted rope end)
 - **He whirls the leaded end of his haul rope round his head and lets it fly round him in a ring.**
@@ -119,7 +119,7 @@ The Net-Caster:
 - Marks: a ring round him r 5.0, 1.6 wide (inner 3.4), so standing close is safe.
 - Damage 1.0. **Warning 1.3 s** (floor 1.15).
 - Recovery: 1.2 s open, coiling the rope.
-- Poses: `whirl0`, `whirl1`, `whirl2`, `lash`, `lash_past`, `coil0`, `coil1`.
+- Drawings to cut in step 4 (until then the action is drawn on the pen's or the Barrage's): `whirl0`, `whirl1`, `whirl2`, `lash`, `lash_past`, `coil0`, `coil1`.
 
 ### The Net-Caster: "The Trawl" (the net dragged home)
 - **He throws the net long down the quay and drags it back to his boots through everything in its way.**
@@ -128,7 +128,7 @@ The Net-Caster:
 - Marks: a lane 8 m from him toward the swarm, 2.2 wide; rats in it are dragged to his feet (a net's lure, never drowned).
 - Damage 1.0 to the Lead Rat in the lane. **Warning 1.3 s.**
 - Recovery: 1.4 s open, the net in a heap at his feet.
-- Poses: `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back`, plus `blown0/1`.
+- Drawings to cut in step 4 (until then the action is drawn on the pen's or the Barrage's): `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back`, plus `blown0/1`.
 
 ## Behaviour spec for the Astra lane
 
