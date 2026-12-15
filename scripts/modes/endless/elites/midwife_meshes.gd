@@ -33,6 +33,13 @@ const POSES := {
 	"call0": {"bend": [6, 2, -2, -4], "twist": -10, "right": Vector3(-1.75, 2.0, 1.1), "left": Vector3(1.75, 3.0, 0.8), "open2": 0.0, "wings": 0.55, "bell": Vector3(-0.8, -0.4, 0.2), "cry": 1.4, "toll": 0.8, "big": 1.4, "peal": 0.7},
 	"call1": {"bend": [2, -4, -8, -8], "twist": 8, "right": Vector3(-1.6, 1.8, 1.3), "left": Vector3(1.85, 2.7, 1.0), "open2": 0.0, "wings": 0.35, "bell": Vector3(0.5, -0.8, 0.2), "cry": 1.0, "big": 1.2, "peal": 0.45},
 	"lower": {"bend": [8, 14, 24, 28], "right": Vector3(-1.35, 1.4, 1.1), "left": Vector3(1.3, 1.6, 1.2), "open2": 0.4, "wings": -0.15, "bell": Vector3(0.2, -1, 0.2)},
+# The cup, for a Lead Rat that comes near: the bell up in both hands, its mouth
+	# turned on it and growing; clapped down over it; lifted off.
+	"cup_lift": {"bend": [-4, -6, 0, 14], "twist": -8, "bob": 0.06, "right": Vector3(-0.55, 3.2, 0.6), "left": Vector3(0.35, 3.3, 0.55), "open2": 0.2, "wings": 0.3, "bell": Vector3(0.0, -1.0, 0.25), "big": 1.4, "cry": 0.4},
+	"cup_hold0": {"bend": [-14, -18, -12, 4], "bob": 0.16, "right": Vector3(-0.35, 4.5, 0.35), "left": Vector3(0.3, 4.4, 0.4), "open2": 0.1, "wings": 0.8, "bell": Vector3(0.0, -0.5, 0.87), "big": 1.6, "cry": 0.7},
+	"cup_hold1": {"bend": [-18, -22, -15, 2], "bob": 0.2, "right": Vector3(-0.35, 4.7, 0.15), "left": Vector3(0.3, 4.6, 0.2), "open2": 0.0, "wings": 0.95, "bell": Vector3(0.0, -0.42, 0.9), "big": 1.9, "cry": 0.9},
+	"cup": {"bend": [40, 56, 64, 26], "sink": 0.28, "fore": 0.3, "right": Vector3(-0.2, 2.4, 1.6), "left": Vector3(0.3, 2.5, 1.5), "open2": 0.1, "wings": -0.7, "bell": Vector3(0.0, -0.95, 0.3), "big": 2.4, "cry": 1.2, "toll": 0.7, "peal": 0.55},
+	"cup_after": {"bend": [18, 28, 38, 28], "sink": 0.1, "right": Vector3(-0.3, 3.1, 1.15), "left": Vector3(0.35, 3.15, 1.1), "open2": 0.3, "wings": 0.1, "bell": Vector3(0.0, -0.9, 0.42), "big": 1.8, "cry": 0.4, "peal": 0.3},
 	"flinch": {"bend": [-14, -20, -10, 6], "twist": 22, "right": Vector3(-1.7, 2.5, 0.5), "left": Vector3(1.6, 2.7, 0.2), "open2": 0.2, "wings": 0.6, "bell": Vector3(-0.6, -0.6, 0.2), "cry": 0.6},
 	"fall0": {"bend": [-22, -30, -20, -4], "twist": 14, "right": Vector3(-1.6, 3.0, -0.1), "left": Vector3(1.7, 3.2, 0.0), "open": 0.1, "wings": 0.95, "dropped": Vector3(-2.1, 1.9, 0.6), "cry": 1.2},
 	"fall1": {"bend": [20, 44, 66, 60], "sink": 0.5, "right": Vector3(-1.3, 0.9, 1.2), "left": Vector3(1.3, 0.9, 1.1), "open": 0.3, "wings": 0.2, "dropped": Vector3(-2.2, 0.6, 0.9)},

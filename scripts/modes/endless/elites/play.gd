@@ -56,7 +56,7 @@ const PLAY := {
 		"warning": [[0.20, ["gather"], 1.0], [0.51, ["hold0", "hold1"], 4.0], [0.82, ["hold2", "hold3"], 4.0], [0.94, ["plant"], 1.0], [END, ["dig0", "dig1"], 6.0]],
 		"after": [[0.17, ["raise"], 1.0], [0.5, ["raise1"], 1.0], [1.1, ["beckon"], 1.0], [1.9, ["lean0", "lean1"], 3.0]]},
 	"Midwife": {
-		"warning:cup": [[0.2, ["cup_lift"], 1.0], [END, ["cup_hold0", "cup_hold1"], 6.0]],
+		"warning:cup": [[0.2, ["cup_lift"], 1.0], [0.5, ["cup_hold0"], 1.0], [END, ["cup_hold1"], 1.0]],
 		"after:cup": [[0.2, ["cup"], 1.0], [1.2, ["cup_after"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.42, ["beckon"], 1.0], [0.57, ["hold0"], 1.0], [END, ["hold1"], 1.0]],
 		"after": [[0.20, ["ring"], 1.0], [0.9, ["call0", "call1"], 6.0], [1.5, ["lower"], 1.0]]},
