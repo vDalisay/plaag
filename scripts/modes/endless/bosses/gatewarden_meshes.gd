@@ -20,8 +20,10 @@ const RED := Knife.RED
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.135
+## How far figure.gd leans him back to the page (its LEAN).
+const LEAN := 0.46
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"cock": false, "lift": false, "hold": false, "hold1": false, "hold2": false, "feint": true, "over0": false, "over1": false, "smite": true, "bury": true, "chop": true, "tug": true, "tug2": true, "wind": true, "gather": true, "gather2": true, "gather3": true, "swept": true, "swept2": true, "draw": false, "coil": false, "coil2": false, "coil3": false, "lunge": true, "lunge2": true, "recoil": false, "hoist2": false, "hoist3": false, "spring": true, "fly": true, "fly2": true, "smash": true, "smash2": true, "plunged": true, "plunged2": true, "plunged3": true}
+const AIMED := {"cock": false, "lift": false, "hold": false, "hold1": false, "hold2": false, "feint": true, "over0": false, "over1": false, "smite": true, "bury": true, "chop": true, "tug": true, "tug2": true, "wind": true, "gather": true, "gather2": true, "gather3": true, "swept": true, "swept2": true, "draw": false, "coil": false, "coil2": false, "coil3": false, "lunge": true, "lunge2": true, "recoil": false, "hoist2": false, "hoist3": false, "spring": true, "fly": true, "fly2": true, "smash": true, "smash2": true, "plunged": true, "plunged2": true, "plunged3": true, "hook0": true, "hook1": true, "hook2": true, "hooked": true, "hooked2": true, "haul": true}
 ## His actions drawn from their own start (figure.gd), so that every blow opens on
 ## its gather and lands on the tick it lands.
 const BLOWS := ["entrance", "chop", "delayed", "stuck", "sweep", "swept", "thrust", "lunged", "lantern", "dash", "smashed", "roar", "spent", "crouch", "leap", "drop", "landed", "death", "hook", "hooked", "knock", "knock_rest"]
@@ -34,9 +36,11 @@ const HEAD := 2.35
 ## ring stops following the Lead Rat, gatewarden.gd DROP_TRACK).
 const DROP_HIGH := 14.0
 const DROP_SEEN := 0.5
-## The Knock's three blows (gatewarden.md, a new attack), seconds into it; until it is
-## built and cut, drawn on his roar and his plant.
+## The Knock's three blows (gatewarden.md), seconds into it: gatewarden.gd lands its
+## rings and starts each knock's drawing on these; change both together.
 const KNOCKS := [0.95, 1.55, 2.15]
+## How far off the stones he is on the third knock; its butt reaches down so far under him.
+const AIRBORNE := 0.9
 ## A landing's jolt through him: the squash of the drawing a blow lands on.
 const JOLT := Vector3(1.1, 0.9, 1.1)
 ## His fire's tongues: across, how tall, how wide, how they bow (field_burner_meshes.gd `flame`).
@@ -96,17 +100,40 @@ const POSES := {
 	"spent1": {"bend": [22, 40, 58, 98], "twist": -8, "step": 0.35, "sink": 0.27, "wide": 0.3, "grip": Vector3(-0.35, 2.60, 1.45), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.32, "butt": 2.6},
 	# The breath in: shoulders and hat heave up off his hands.
 	"spent2": {"bend": [14, 28, 44, 76], "twist": -4, "step": 0.35, "sink": 0.12, "wide": 0.3, "grip": Vector3(-0.35, 2.85, 1.40), "axis": Vector3(0.03, 1, 0.04), "edge": Vector3(-1, 0, 0), "off": 0.34, "butt": 2.85},
-	# The thrust: drawn back level at the hip, further and further, then the spike
-	# out to the end of its mark, nine metres, as far as he can lean and further.
-	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.20, 2.0, -1.20), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.1, "long": 1.1},
-	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.25, 1.95, -1.55), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.22, "long": 1.2},
-	"coil2": {"bend": [2, 10, 22, 40], "twist": -52, "step": -0.82, "sink": 0.44, "wide": 0.46, "grip": Vector3(-1.28, 1.92, -1.85), "axis": Vector3(0.08, 0.04, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.36, "long": 1.32},
-	"coil3": {"bend": [1, 8, 20, 38], "twist": -55, "step": -0.84, "sink": 0.47, "wide": 0.48, "grip": Vector3(-1.30, 1.88, -1.95), "axis": Vector3(0.08, 0.03, 1), "edge": Vector3(0, 1, 0), "off": 1.2, "butt": 0.8, "blow": 1.4, "long": 1.36},
+	# The thrust: drawn back over his right shoulder, the butt climbing behind his
+	# hat and the spike low before him (seen from ahead it is a long slant, not a
+	# dot), further and further, then out to the end of its mark, nine metres.
+	"draw": {"bend": [6, 14, 26, 44], "twist": -36, "step": -0.55, "sink": 0.3, "wide": 0.4, "grip": Vector3(-1.45, 3.25, -1.0), "axis": Vector3(-0.17, -0.59, 0.79), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 0.9, "blow": 1.1, "long": 1.1},
+	"coil": {"bend": [4, 12, 24, 42], "twist": -44, "step": -0.7, "sink": 0.38, "wide": 0.42, "grip": Vector3(-1.50, 3.60, -1.35), "axis": Vector3(-0.20, -0.62, 0.76), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.0, "blow": 1.22, "long": 1.2},
+	"coil2": {"bend": [2, 10, 22, 40], "twist": -52, "step": -0.82, "sink": 0.44, "wide": 0.46, "grip": Vector3(-1.55, 3.90, -1.65), "axis": Vector3(-0.22, -0.62, 0.75), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.1, "blow": 1.36, "long": 1.32},
+	"coil3": {"bend": [1, 8, 20, 38], "twist": -55, "step": -0.84, "sink": 0.47, "wide": 0.48, "grip": Vector3(-1.57, 4.00, -1.75), "axis": Vector3(-0.23, -0.62, 0.75), "edge": Vector3(0, 1, 0), "off": 1.15, "butt": 1.15, "blow": 1.4, "long": 1.36},
 	"lunge": {"bend": [20, 32, 42, 56], "twist": 14, "step": 1.2, "sink": 0.6, "fore": 0.45, "wide": 0.52, "grip": Vector3(-0.55, 1.95, 1.65), "axis": Vector3(0.04, -0.05, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.5, "long": 2.0},
 	# Past where it struck, all his weight on his front foot; then he draws it back.
 	"lunge2": {"bend": [26, 38, 48, 60], "twist": 18, "step": 1.3, "sink": 0.7, "fore": 0.6, "wide": 0.56, "grip": Vector3(-0.50, 1.85, 1.95), "axis": Vector3(0.04, -0.07, 1), "edge": Vector3(0, 1, 0), "off": 1.1, "butt": 0.8, "blow": 1.45, "long": 2.05},
 	"recoil": {"bend": [10, 20, 30, 48], "twist": -12, "step": 0.6, "sink": 0.3, "wide": 0.4, "grip": Vector3(-0.95, 2.0, 0.45), "axis": Vector3(0.10, 0.12, 1), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.8, "blow": 1.2, "long": 1.4},
 	"recoil2": {"bend": [8, 18, 30, 50], "twist": -14, "step": 0.55, "sink": 0.22, "wide": 0.35, "grip": Vector3(-1.10, 2.0, 0.25), "axis": Vector3(0.16, 0.30, 0.94), "edge": Vector3(0, 1, 0), "off": 1.0, "butt": 0.85, "blow": 1.05, "long": 1.1},
+	# The Hook: the halberd thrown out flat along the stones past you, the hook turned
+	# in toward him, run out further each beat and his whole body after it ...
+	"hook0": {"bend": [18, 32, 44, 60], "twist": -12, "step": 0.75, "sink": 0.42, "fore": 0.2, "wide": 0.42, "grip": Vector3(-0.75, 1.30, 1.45), "far": Vector3(-0.45, 0.2, 5.6), "edge": Vector3(1, 0, 0), "flat": true, "off": 0.95, "butt": 1.0, "blow": 1.2, "fluke": 0.95},
+	"hook1": {"bend": [24, 40, 54, 70], "twist": -8, "step": 0.95, "sink": 0.55, "fore": 0.35, "wide": 0.5, "grip": Vector3(-0.70, 1.05, 1.75), "far": Vector3(-0.5, 0.17, 7.2), "edge": Vector3(1, 0, 0), "flat": true, "off": 1.0, "butt": 1.05, "blow": 1.32, "fluke": 1.0},
+	"hook2": {"bend": [28, 46, 60, 78], "twist": -6, "step": 1.1, "sink": 0.62, "fore": 0.45, "wide": 0.55, "grip": Vector3(-0.66, 0.90, 1.95), "far": Vector3(-0.55, 0.15, 8.3), "edge": Vector3(1, 0, 0), "flat": true, "off": 1.05, "butt": 1.1, "blow": 1.42, "fluke": 1.05},
+	# ... then the yank, on one drawing: thrown back on his heels, the haft run back
+	# through his hands, the hook at his knees and its groove in the stones behind it.
+	"hooked": {"bend": [-34, -26, -10, 14], "twist": 10, "step": 0.8, "sink": 0.36, "fore": -0.6, "wide": 0.55, "grip": Vector3(-0.85, 2.45, -0.55), "far": Vector3(-0.35, 0.55, 1.55), "edge": Vector3(1, 0.8, 0), "off": 0.95, "butt": 1.9, "blow": 1.38, "fluke": 1.12, "streak": "drag"},
+	"hooked2": {"bend": [-40, -32, -14, 10], "twist": 14, "step": 0.9, "sink": 0.44, "fore": -0.75, "wide": 0.6, "grip": Vector3(-0.95, 2.60, -0.95), "far": Vector3(-0.42, 0.5, 1.05), "edge": Vector3(1, 0.8, 0), "off": 0.9, "butt": 2.1, "blow": 1.3, "fluke": 1.06},
+	# Hauling the iron up off the stones, his weight still back.
+	"haul": {"bend": [-10, -2, 14, 36], "twist": 6, "step": 0.65, "sink": 0.34, "fore": -0.3, "wide": 0.5, "grip": Vector3(-1.0, 2.35, -0.35), "far": Vector3(-0.38, 0.85, 1.6), "edge": Vector3(1, 0.8, 0), "off": 0.95, "butt": 1.5, "blow": 1.2, "fluke": 1.0},
+	# The Knock, calling the hour: the halberd upended and raised in both hands, the
+	# lantern at his belt, then the butt rammed down on the stones three times, each
+	# harder than the last, the third with both his feet off them.
+	"knock_lift0": {"bend": [16, 28, 42, 60], "twist": -20, "step": 0.3, "sink": 0.45, "wide": 0.5, "grip": Vector3(-1.30, 1.95, 1.15), "axis": Vector3(-0.06, 1, 0.02), "edge": Vector3(-1, 0, 0), "off": 1.0, "butt": 1.65, "shoe": 1.25},
+	"knock_lift1": {"bend": [-16, -10, 2, 24], "twist": -24, "step": 0.2, "sink": -0.16, "wide": 0.32, "grip": Vector3(-1.40, 4.15, 1.05), "axis": Vector3(-0.08, 1, 0.03), "edge": Vector3(-1, 0, 0), "off": 1.05, "butt": 2.35, "shoe": 1.4},
+	"knock1": {"bend": [20, 34, 48, 66], "twist": -14, "step": 0.35, "sink": 0.48, "wide": 0.5, "grip": Vector3(-0.98, 1.62, 1.80), "axis": Vector3(-0.12, 1, -0.30), "edge": Vector3(-1, 0, 0), "off": 0.92, "butt": 1.72, "long": 1.2, "shoe": 1.4, "shards": 1.0},
+	"knock2": {"bend": [26, 42, 58, 78], "twist": -16, "step": 0.42, "sink": 0.66, "wide": 0.6, "grip": Vector3(-0.98, 1.36, 1.90), "axis": Vector3(-0.12, 1, -0.30), "edge": Vector3(-1, 0, 0), "off": 0.88, "butt": 1.45, "long": 1.3, "shoe": 1.5, "shards": 1.3},
+	"knock3": {"bend": [12, 24, 38, 60], "twist": -18, "step": 0.45, "sink": -0.2, "air": 1.0, "tuck": true, "wide": 0.5, "grip": Vector3(-0.95, 2.40, 1.85), "axis": Vector3(-0.08, 1, -0.20), "edge": Vector3(-1, 0, 0), "off": 0.62, "butt": 3.38, "long": 1.4, "shoe": 1.65, "shards": 1.65},
+	# Then he leans on it over the broken stones, and breathes.
+	"knock_rest0": {"bend": [22, 40, 58, 90], "twist": -16, "step": 0.4, "sink": 0.4, "wide": 0.52, "grip": Vector3(-0.98, 2.25, 1.72), "axis": Vector3(-0.10, 1, -0.22), "edge": Vector3(-1, 0, 0), "off": 0.3, "butt": 2.31, "shoe": 1.65, "shards": 1.65, "broken": true},
+	"knock_rest1": {"bend": [14, 30, 46, 74], "twist": -14, "step": 0.4, "sink": 0.26, "wide": 0.52, "grip": Vector3(-0.98, 2.42, 1.70), "axis": Vector3(-0.10, 1, -0.22), "edge": Vector3(-1, 0, 0), "off": 0.32, "butt": 2.49, "shoe": 1.65, "shards": 1.65, "broken": true},
 	# The lantern: held up to see you by, the fire climbing out of its cage; up over
 	# his hat as he coils to run; leapt with; broken on the stones where you stood.
 	"hoist": {"bend": [-6, 0, 12, 30], "twist": 10, "step": 0.2, "grip": Vector3(-1.55, 2.5, 0.45), "axis": Vector3(-0.06, 1, 0.10), "edge": Vector3(-1, 0, 0), "butt": 2.25, "lamp": "hand", "left": Vector3(1.95, 5.75, 1.05), "open": 0.1, "fire": 1.8},
@@ -120,8 +147,8 @@ const POSES := {
 	"smash": {"bend": [30, 48, 62, 84], "twist": -10, "step": 0.9, "sink": 0.7, "wide": 0.6, "grip": Vector3(-1.70, 2.05, 0.20), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.95, "lamp": "hand", "left": Vector3(0.70, 1.45, 2.40), "open": 0.1, "fire": 1.9, "spill": 2.6},
 	"smash2": {"bend": [36, 54, 68, 90], "twist": -12, "step": 0.95, "sink": 0.82, "wide": 0.65, "grip": Vector3(-1.72, 1.95, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 1.85, "lamp": "hand", "left": Vector3(0.65, 1.42, 2.55), "open": 0.1, "fire": 1.5, "spill": 2.2},
 	"rise1": {"bend": [16, 30, 44, 64], "twist": -6, "step": 0.6, "sink": 0.38, "wide": 0.45, "grip": Vector3(-1.65, 2.15, 0.25), "axis": Vector3(-0.10, 1, 0.12), "edge": Vector3(-1, 0, 0), "butt": 2.0, "lamp": "hand", "left": Vector3(1.25, 1.55, 1.30), "open": 0.1, "fire": 1.2},
-	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.1, 6.0, 0.8), "open": 0.1, "fire": 2.2},
-	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.2, 6.4, 0.6), "open": 0.1, "fire": 2.6},
+	"roar": {"bend": [-16, -12, 0, 24], "twist": -6, "step": 0.35, "wide": 0.35, "grip": Vector3(-1.60, 3.6, 0.1), "axis": Vector3(-0.2, 0.96, 0.1), "edge": Vector3(-1, 0, 0), "butt": 1.6, "lamp": "hand", "left": Vector3(2.55, 6.0, -0.35), "open": 0.1, "fire": 2.2},
+	"roar2": {"bend": [-20, -15, -2, 20], "twist": -2, "step": 0.35, "wide": 0.4, "grip": Vector3(-1.65, 3.85, 0.0), "axis": Vector3(-0.24, 0.95, 0.05), "edge": Vector3(-1, 0, 0), "butt": 1.5, "lamp": "hand", "left": Vector3(2.7, 6.35, -0.55), "open": 0.1, "fire": 2.6},
 	# Who goes there: the butt of it rammed down on the stones, the lantern still up.
 	"plant": {"bend": [-4, 4, 18, 40], "twist": -4, "step": 0.3, "wide": 0.35, "sink": 0.18, "grip": Vector3(-1.6, 3.05, 0.6), "axis": Vector3(-0.05, 1, 0.08), "edge": Vector3(-1, 0, 0), "butt": 2.85, "lamp": "hand", "left": Vector3(1.85, 5.3, 1.2), "open": 0.1, "fire": 1.6},
 	"flinch": {"bend": [-14, -18, -6, 16], "twist": 22, "step": -0.55, "fore": -0.2, "grip": Vector3(-1.70, 2.2, 0.3), "axis": Vector3(-0.4, 0.6, -0.7), "edge": Vector3(0, 1, 0), "butt": 0.8, "left": Vector3(1.90, 2.8, -0.2), "open": 0.3},
@@ -327,32 +354,78 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if f < 14:
 				return ["fall2", 0.0, 0.45, 0.0, 0.0, JOLT if f == 8 else Vector3.ONE]
 			return ["fall3", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.92, 1.08) if f == 14 else Vector3.ONE]
-		# The new attacks (gatewarden.md), pre-wired on drawings that exist until their
-		# own are cut: the Hook on the thrust's, the Knock on the roar's and the plant.
 		"hook":
-			if f < 2:
-				return ["draw", 0.0, 1.0]
-			if f < 5:
-				return ["coil", 0.0, 1.0]
-			return ["coil3" if f < 7 else "coil2", 0.0, 1.0, 0.0, 0.0, shake]
-		"hooked":
-			if f < 1:
-				return ["recoil", 0.0, 1.0, -0.15, 0.0, JOLT]
+			# Thrown out flat along the stones past you, the hook turned in, run out
+			# further at each beat with all of him after it, held shaking.
 			if f < 4:
-				return ["recoil2", 0.0, 1.0]
-			return ["guard", 0.0, 1.0]
+				return ["hook0", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if f == 0 else Vector3.ONE]
+			if f < 8:
+				return ["hook1", 0.0, 1.0]
+			return ["hook2", 0.0, 1.0, 0.04, 0.0, shake]
+		"hooked":
+			# The yank on one drawing, back on his heels with the hook at his knees; over
+			# it; then the iron hauled up off the stones, heavily.
+			if f < 1:
+				return ["hooked", 0.0, 1.0, -0.18, 0.0, JOLT]
+			if f < 3:
+				return ["hooked2", 0.0, 1.0, -0.1]
+			return ["haul", 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.96, 1.03) if f == 5 or f == 8 else Vector3.ONE]
 		"knock":
+			# Up in both hands, and down: three times, each harder, the third off his feet.
+			# figure.gd's clock starts each knock's drawing on its contact (gatewarden.gd
+			# knock_clock), so `since` is never inside a knock early.
+			var n := 0
 			for at: float in KNOCKS:
-				if since >= at and since < at + 0.17:
-					return ["plant", 0.0, 1.0, -0.1, 0.0, JOLT if since < at + 0.084 else Vector3.ONE]
-			return ["roar2" if f % 4 < 2 else "roar", 0.0, 1.0]
+				if since >= at:
+					n += 1
+			if n > 0 and since < KNOCKS[n - 1] + 0.17:
+				var first: bool = since < KNOCKS[n - 1] + 0.084
+				# The third lands off his feet: he is drawn up off the stones, the butt down on them.
+				return [["knock1", "knock2", "knock3"][n - 1], AIRBORNE if n == 3 else 0.0, 1.0, -0.1 - 0.04 * n if first else -0.06, 0.0,
+					[Vector3(1.1, 0.9, 1.1), Vector3(1.14, 0.86, 1.14), Vector3(0.95, 1.06, 0.95)][n - 1] if first else Vector3.ONE]
+			# Drawings since the last knock (or the start), to the next.
+			var g := floori((since - (KNOCKS[n - 1] + 0.17 if n > 0 else 0.0)) * 12.0)
+			match n:
+				0:
+					if g < 3:
+						return ["knock_lift0", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.95, 1.04) if g == 0 else Vector3.ONE]
+					return ["knock_lift1", 0.0, 1.0, 0.0, 0.0, shake if g >= 7 else Vector3.ONE]
+				1:
+					# Higher the second time.
+					if g < 1:
+						return ["knock_lift0", 0.0, 1.0]
+					return ["knock_lift1", 0.0, 1.0, 0.0, 0.0, Vector3(0.95, 1.07, 0.95) * (shake if g >= 3 else Vector3.ONE)]
+			# The third: down for the spring, then up off the stones with it.
+			if g < 1:
+				return ["knock_lift0", 0.0, 1.0, 0.0, 0.0, Vector3(1.07, 0.9, 1.07)]
+			return ["knock_lift1", [0.45, 0.8, 1.05, 1.15][mini(g - 1, 3)], 1.0, 0.0, 0.0, Vector3(0.94, 1.08, 0.94)]
 		"knock_rest":
-			return drawing("spent", t, since, clock, stride)
+			# Down off it on his feet (a jolt), leaning on the haft over the broken stones, breathing.
+			if f < 1:
+				return ["knock_rest0", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06)]
+			return ["knock_rest1" if (f - 1) % 6 >= 3 else "knock_rest0", 0.0, 1.0]
 	return ["guard", 0.0, 1.0]
+
+
+## A place on the stones (x across, y up, z ahead along his mark) as the drawing must
+## put it in this quarter: figure.gd leans him back LEAN to the page, which lifts what
+## lies ahead of him and prints it at two thirds of its reach when his mark runs up
+## or down the page. Laid back down by the lean, it reaches its mark from every side.
+static func _ground(v: Vector3, quarter: int) -> Vector3:
+	var s: float = [1.0, 0.0, -1.0, 0.0][posmod(quarter, 4)]
+	if s == 0.0:
+		return v
+	return Vector3(v.x, cos(LEAN) * v.y - s * sin(LEAN) * v.z, s * sin(LEAN) * v.y + cos(LEAN) * v.z)
 
 
 static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	if p.has("far"):
+		# The halberd laid on the stones: its head where it lies, whichever way he faces.
+		p = p.duplicate()
+		var head := _ground(p.far, quarter)
+		p.axis = head - (p.grip as Vector3)
+		p.long = (p.axis as Vector3).length() / HEAD
 	var eye := Vector3(0, 0.59, 0.81).rotated(Vector3.UP, -PI * 0.5 * quarter)
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
@@ -406,7 +479,10 @@ static func cut(name: String, quarter := 0) -> Knife:
 	if p.has("spill"):
 		_spill(k, Vector3((p.left as Vector3).x, 0.0, (p.left as Vector3).z + 0.2), float(p.spill), eye)
 	if p.has("streak"):
-		_streak(k, p, eye)
+		_streak(k, p, eye, quarter)
+	if p.has("shards"):
+		var axis := (p.axis as Vector3).normalized()
+		_shards(k, (p.grip as Vector3) - axis * float(p.butt), float(p.shards), p.get("broken", false), eye)
 	return k
 
 
@@ -423,6 +499,9 @@ static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool, wide: floa
 		if float(p.get("air", 0.0)) > 0.0:
 			# Off the ground: the legs drawn up under the cloak, one before the other.
 			foot = Vector3(s * (0.62 + wide), hip.y - 1.10 + (0.35 if s > 0.0 else 0.0), hip.z - 0.40 + 0.75 * s * step)
+			if p.get("tuck", false):
+				# Both boots up off the stones before him, the soles to be seen.
+				foot = Vector3(s * (0.55 + wide), hip.y - 1.55 + (0.14 if s > 0.0 else 0.0), hip.z + 0.62 + 0.12 * s)
 		var knee := Knife.joint(top, foot, 0.88, 0.88, Vector3(s * 0.2, 0, 1))
 		k.dark.tube([top, top.lerp(knee, 0.5), knee, knee.lerp(foot, 0.4), foot], [0.44, 0.42, 0.32, 0.33, 0.24], INK, 8)
 		# A boot with a turned-down top.
@@ -533,8 +612,8 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 	var left: Vector3 = p.get("left", Vector3.ZERO)
 	var axis: Vector3 = (p.get("axis", Vector3.UP) as Vector3).normalized()
 	var edge: Vector3 = p.get("edge", Vector3.RIGHT)
-	if absf(edge.y) < 0.85:
-		# The flat of the blade is turned to the page.
+	if absf(edge.y) < 0.85 and not p.get("flat", false):
+		# The flat of the blade is turned to the page (laid on the stones, it lies flat).
 		var flat := axis.cross(eye).normalized()
 		edge = flat * (1.0 if flat.dot(edge) >= 0.0 else -1.0)
 	var both := p.has("off")
@@ -564,7 +643,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 			if s == 1 and lamp:
 				lantern(k, to + Vector3.DOWN * 0.14, eye, float(p.get("fire", 1.0)))
 	if has_pole:
-		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false), float(p.get("blow", 1.0)), float(p.get("long", 1.0)), eye)
+		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false), float(p.get("blow", 1.0)), float(p.get("long", 1.0)), eye, float(p.get("fluke", 0.0)), float(p.get("shoe", 0.0)))
 	elif stood:
 		# Where he let go of it: on its butt in the mud, until it too goes over.
 		var tip: float = p.get("tip", 0.0)
@@ -574,14 +653,20 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 ## The halberd: an ash haft longer than he is tall, an axe on one side of its
 ## head and a hook on the other and a spike on its end. Its edge is the enemy's.
 ## On a blow the iron grows (`blow`) and the haft is drawn out (`long`) to the
-## length of the blow's mark; his grip stays put.
-static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, blow := 1.0, long := 1.0, eye := Vector3(0, 0.59, 0.81)) -> void:
+## length of the blow's mark; his grip stays put. `fluke` above 0 turns the hook on
+## its back in toward him, that much larger, its inside the enemy's (the Hook);
+## `shoe` above 0 is the iron shod on its butt, that much larger (the Knock).
+static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, blow := 1.0, long := 1.0, eye := Vector3(0, 0.59, 0.81), fluke := 0.0, shoe := 0.0) -> void:
 	axis = axis.normalized()
 	var head := grip + axis * HEAD * long
 	var at := Knife.set_to(head, axis, edge)
 	at.basis = Basis(at.basis.x * blow, at.basis.y * blow, at.basis.z)
 	var g := sqrt(blow)
-	k.dark.tube([grip - axis * butt, grip - axis * (butt - 0.10), grip, grip + axis * 1.3 * long, head + axis * 0.55 * blow], [0.13, 0.10, 0.10, 0.10 * g, 0.11 * g], INK, 7)
+	# A haft drawn out long thickens a little, or it is a hair across the yard.
+	var stout := 1.0 + 0.16 * maxf(0.0, long - 1.4)
+	k.dark.tube([grip - axis * butt, grip - axis * (butt - 0.10), grip, grip + axis * 1.3 * long, head + axis * 0.55 * blow], [0.13, 0.10, 0.10 * stout, 0.10 * g * stout, 0.11 * g], INK, 7)
+	if shoe > 0.0:
+		_shoe(k, grip - axis * butt, axis, shoe, eye)
 	# The iron straps down the haft from the head, and the spike.
 	k.dark.tube([head - axis * 0.80 * blow, head - axis * 0.10 * blow, head + axis * 0.10 * blow], [0.12 * g, 0.13 * g, 0.15 * g], INK, 6)
 	k.dark.tube([head + axis * 0.50 * blow, head + axis * 0.95 * blow, head + axis * 1.45 * blow], [0.13 * g, 0.08 * g, 0.0], INK, 6)
@@ -594,7 +679,10 @@ static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt:
 	var line: Array[Vector2] = [Vector2(0.06, 0.46), Vector2(0.40, 0.56), Vector2(0.78, 0.76), Vector2(0.98, 0.62), Vector2(1.04, 0.22), Vector2(1.02, -0.22),
 		Vector2(0.96, -0.62), Vector2(0.80, -1.00), Vector2(0.66, -0.74), Vector2(0.44, -0.38), Vector2(0.20, -0.24), Vector2(0.06, -0.18)]
 	k.plate(k.dark, line, at, 0.12, INK)
-	k.plate(k.dark, [Vector2(-0.06, 0.26), Vector2(-0.34, 0.30), Vector2(-0.70, 0.46), Vector2(-0.94, 0.66), Vector2(-0.72, 0.22), Vector2(-0.40, 0.02), Vector2(-0.06, -0.06)], at, 0.11, INK)
+	if fluke > 0.0:
+		_fluke(k, at, fluke)
+	else:
+		k.plate(k.dark, [Vector2(-0.06, 0.26), Vector2(-0.34, 0.30), Vector2(-0.70, 0.46), Vector2(-0.94, 0.66), Vector2(-0.72, 0.22), Vector2(-0.40, 0.02), Vector2(-0.06, -0.06)], at, 0.11, INK)
 	# From far off the whole face of the blade is the enemy's.
 	k.plate(k.marks, [Vector2(0.18, 0.42), Vector2(0.44, 0.52), Vector2(0.76, 0.68), Vector2(0.92, 0.56), Vector2(0.96, 0.20), Vector2(0.94, -0.22), Vector2(0.88, -0.58), Vector2(0.76, -0.86), Vector2(0.62, -0.66), Vector2(0.42, -0.34), Vector2(0.18, -0.20)], at, 0.20, INK_FAR, INK_FAR)
 	for side: float in [1.0, -1.0]:
@@ -617,6 +705,82 @@ static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt:
 			var dir := Vector3(cos(c[0]), 0, sin(c[0]))
 			var across := Vector3(-dir.z, 0, dir.x) * float(c[2]) * g
 			k.marks.tri(foot + dir * 0.25 - across + Vector3.UP * 0.05, foot + dir * 0.25 + across + Vector3.UP * 0.05, foot + dir * (0.5 + float(c[1])) * g + Vector3.UP * 0.05, INK, foot + Vector3.DOWN)
+
+
+## The hook on the halberd's back turned in toward him, to catch and haul: thick at
+## its root, round, its point back down the haft. Its inside is the enemy's.
+static func _fluke(k: Knife, at: Transform3D, size: float) -> void:
+	var outer: Array[Vector2] = [Vector2(-0.05, 0.34), Vector2(-0.46, 0.37), Vector2(-0.86, 0.22), Vector2(-1.10, -0.08), Vector2(-1.16, -0.46), Vector2(-1.03, -0.90)]
+	var inner: Array[Vector2] = [Vector2(-0.90, -0.52), Vector2(-0.80, -0.22), Vector2(-0.58, -0.04), Vector2(-0.28, 0.0), Vector2(-0.05, -0.10)]
+	var line: Array[Vector2] = []
+	for v: Vector2 in outer:
+		line.append(v * size)
+	for v: Vector2 in inner:
+		line.append(v * size)
+	k.plate(k.dark, line, at, 0.13, INK)
+	# Its inside, from the point back to the haft, fattest round the bend.
+	var edge: Array[Vector2] = [outer[-1]]
+	for v: Vector2 in inner:
+		edge.append(v)
+	for side: float in [1.0, -1.0]:
+		var z := 0.13 * side
+		var face := at.basis.z.normalized() * side
+		for i in edge.size() - 1:
+			var a: Vector2 = edge[i] * size
+			var b: Vector2 = edge[i + 1] * size
+			var na := (edge[mini(i + 1, edge.size() - 1)] - edge[maxi(i - 1, 0)]).orthogonal().normalized() * -1.0
+			var nb := (edge[mini(i + 2, edge.size() - 1)] - edge[i]).orthogonal().normalized() * -1.0
+			var wa: float = [0.0, 0.13, 0.17, 0.12, 0.07, 0.0][i] * size
+			var wb: float = [0.0, 0.13, 0.17, 0.12, 0.07, 0.0][i + 1] * size
+			k.marks.quad(at * Vector3(a.x, a.y, z), at * Vector3(b.x, b.y, z), at * Vector3(b.x + nb.x * wb, b.y + nb.y * wb, z), at * Vector3(a.x + na.x * wa, a.y + na.y * wa, z), TRIM, at.origin - face * 9.0)
+		# The knife's light round the back of it.
+		k.sliver(at * Vector3(-0.40 * size, 0.30 * size, z), at * Vector3(-1.08 * size, -0.30 * size, z), 0.07 * size, face, BONE, at.basis.y * 0.12 * size)
+
+
+## The iron shod on the halberd's butt, for the Knock: as big as the blow it rings.
+static func _shoe(k: Knife, foot: Vector3, axis: Vector3, size: float, eye: Vector3) -> void:
+	k.dark.tube([foot + axis * 0.70 * size, foot + axis * 0.52 * size, foot + axis * 0.16 * size, foot], [0.11, 0.17 * size, 0.20 * size, 0.13 * size], INK, 7)
+	var lit := (eye - axis * eye.dot(axis)).normalized()
+	k.sliver(foot + axis * 0.08 * size + lit * 0.19 * size, foot + axis * 0.60 * size + lit * 0.15 * size, 0.045 * size, lit, TRIM)
+	k.sliver(foot + axis * 0.58 * size + lit * 0.17 * size, foot + axis * 0.20 * size + lit * 0.21 * size, 0.04 * size, (lit + Vector3.UP * 0.3).normalized(), BONE, lit.cross(axis).normalized() * 0.05)
+
+
+## Where the butt went into the stones: stones thrown up and out round it, as big as
+## the knock; after the third they lie broken round it, cracks run out from it.
+static func _shards(k: Knife, at: Vector3, size: float, broken: bool, eye: Vector3) -> void:
+	at.y = minf(at.y, 0.0)
+	var spin := 0.35 * size
+	for c: Array in [[0.30, 0.95, 0.16], [1.15, 0.50, 0.11], [1.95, 1.25, 0.21], [2.85, 0.68, 0.13], [3.70, 1.05, 0.18], [4.55, 0.46, 0.10], [5.45, 0.88, 0.15]]:
+		var a: float = c[0] + spin
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var across := Vector3(-dir.z, 0.0, dir.x) * float(c[2]) * size * 1.5
+		var long: float = c[1] * size * (0.5 if broken else 0.8)
+		var root := at + dir * (0.30 + 0.06 * size)
+		var tip := root + dir * long * (1.05 if broken else 0.6) + Vector3.UP * (0.05 if broken else long * 0.6)
+		k.marks.tri(root - across + Vector3.UP * 0.04, root + across + Vector3.UP * 0.04, tip, INK, root + Vector3.DOWN - dir * 0.5)
+	if broken:
+		# The cracks it left, out to the first ring, uneven.
+		for c: Array in [[0.70, 2.4, 0.15], [1.80, 1.5, 0.11], [2.55, 2.9, 0.17], [3.40, 1.8, 0.12], [4.35, 2.6, 0.16], [5.25, 1.3, 0.10], [6.00, 2.1, 0.13]]:
+			var a: float = c[0]
+			var dir := Vector3(cos(a), 0.0, sin(a))
+			var side := Vector3(-dir.z, 0.0, dir.x)
+			var pts := [at + dir * 0.35, at + dir * float(c[1]) * 0.4 + side * 0.18, at + dir * float(c[1]) * 0.75 - side * 0.12, at + dir * float(c[1])]
+			var last := []
+			for i in pts.size():
+				var w := float(c[2]) * (1.0 - i / float(pts.size() - 1)) + 0.004
+				var p: Vector3 = pts[i] + Vector3.UP * 0.03
+				var now := [p - side * w, p + side * w]
+				if i:
+					k.marks.quad(last[0], now[0], now[1], last[1], INK, p + Vector3.DOWN)
+				last = now
+		return
+	# Chips of the stone in the air, lit.
+	if size > 1.2:
+		for c: Array in [[0.9, 1.3, 0.85], [3.3, 1.7, 1.1], [5.0, 1.0, 0.7]]:
+			var a: float = c[0] + spin
+			var dir := Vector3(cos(a), 0.0, sin(a))
+			var from: Vector3 = at + dir * float(c[1]) * size * 0.55 + Vector3.UP * float(c[2]) * size
+			k.sliver(from, from + (dir + Vector3.UP * 0.6).normalized() * 0.32 * size, 0.07 * size, eye, BONE)
 
 
 ## A watchman's lantern hung from `hang`: an iron cage, a roof, and in it his fire,
@@ -678,7 +842,7 @@ static func _spill(k: Knife, at: Vector3, size: float, eye: Vector3) -> void:
 
 ## The print a blow leaves behind it, as the Executioner's does: a black stroke
 ## from where the blow began to its iron, two bone channels cut along it.
-static func _streak(k: Knife, p: Dictionary, eye: Vector3) -> void:
+static func _streak(k: Knife, p: Dictionary, eye: Vector3, quarter := 0) -> void:
 	var axis := (p.axis as Vector3).normalized()
 	var head: Vector3 = (p.grip as Vector3) + axis * HEAD * float(p.get("long", 1.0))
 	var pts := []
@@ -689,6 +853,13 @@ static func _streak(k: Knife, p: Dictionary, eye: Vector3) -> void:
 		# mark: kept to his right and narrow, so that seen from ahead it is not over him.
 		pts = [Vector3(-1.3, 5.2, -2.9), Vector3(-1.25, 7.0, -0.2), Vector3(-1.05, 6.2, 3.0), Vector3(-0.75, 3.8, 5.1), head + Vector3(0, 0.7, -0.25)]
 		most = 0.58
+	elif p.streak == "drag":
+		# The groove the hook cut in the stones, from the end of its mark to his feet,
+		# freshest where the hook is now.
+		for g: Vector3 in [Vector3(-0.30, 0.05, 9.3), Vector3(-0.12, 0.05, 7.4), Vector3(-0.46, 0.05, 5.4), Vector3(-0.36, 0.05, 3.6), Vector3(-0.55, 0.05, 2.3)]:
+			pts.append(_ground(g, quarter))
+		most = 0.62
+		face = _ground(Vector3.UP, quarter).normalized()
 	else:
 		# Round from behind his right side, low, to past his left.
 		var c := Vector3(0.0, head.y + 0.1, 0.3)
@@ -701,7 +872,9 @@ static func _streak(k: Knife, p: Dictionary, eye: Vector3) -> void:
 	var path := Knife.curve(pts, 2)
 	var widths := []
 	for i in path.size():
-		widths.append(0.01 + most * pow(i / float(path.size() - 1), 1.3))
+		var u := i / float(path.size() - 1)
+		# A groove is cut all along; a blow's print grows out of nothing.
+		widths.append(0.08 + (most - 0.08) * pow(u, 1.1) if p.streak == "drag" else 0.01 + most * pow(u, 1.3))
 	widths[-1] = most * 0.55
 	k.strap(k.dark, path, widths, 0.09, face, INK)
 	for cut: Array in [[1, -0.41, 0.129, 1], [3, 0.48, 0.078, 0]]:

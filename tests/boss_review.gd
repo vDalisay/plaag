@@ -883,21 +883,24 @@ func country_blows() -> bool:
 
 func gate_blows() -> bool:
 	const TELLS := {"chop": [1.05, "cock"], "delayed": [1.85, "cock"], "sweep": [0.95, "wind"],
-		"thrust": [0.85, "draw"], "hook": [1.1, "draw"], "lantern": [1.15, "hoist"],
-		"dash": [0.42, "spring"], "drop": [1.75, "drop_hang"]}
+		"thrust": [0.85, "draw"], "hook": [1.1, "hook0"], "lantern": [1.15, "hoist"],
+		"dash": [0.42, "spring"], "drop": [1.75, "drop_hang"], "knock": [0.95, "knock_lift0"]}
 	const HITS := {"stuck": "smite", "swept": "swept", "lunged": "lunge", "smashed": "smash",
-		"landed": "plunged", "hooked": "recoil"}
+		"landed": "plunged", "hooked": "hooked"}
+	const KNOCKED := ["knock1", "knock2", "knock3"]
 	for move: String in TELLS:
 		var length: float = TELLS[move][0]
 		for i in ceili(length * 12.0):
 			var key := struck_at("gatewarden", move, length, i / 12.0 + 0.01)
-			if (i == 0 and key != TELLS[move][1]) or key in HITS.values() or key in ["bury", "plant"]:
+			if (i == 0 and key != TELLS[move][1]) or key in HITS.values() or key in KNOCKED or key in ["bury", "plant", "hooked2"]:
 				return false
 	for move: String in HITS:
 		if struck_at("gatewarden", move, 0.6, 0.01) != HITS[move]:
 			return false
-	for at: float in [0.95, 1.55, 2.15]:
-		if struck_at("gatewarden", "knock", 2.15, at) == "plant" or struck_at("gatewarden", "knock", 2.15, at + 0.01) != "plant":
+	# Each knock on its own drawing, on its contact and not a drawing before it.
+	for i in 3:
+		var at: float = [0.95, 1.55, 2.15][i]
+		if struck_at("gatewarden", "knock", 2.15, at) in KNOCKED or struck_at("gatewarden", "knock", 2.15, at + 0.01) != KNOCKED[i]:
 			return false
 	return true
 

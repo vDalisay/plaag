@@ -243,16 +243,21 @@ again for each quarter. Triangles and times are the engine's (`--playground-cuts
 | `tug2`, `tug`, `free` | the heave out, the iron where it bit | stuck 3+ |
 | `wind`, `gather`-`gather3` | round to his right, out low, 1.1 → 1.48 | sweep |
 | `swept`, `swept2`, `unwind` | the sweep's strike with its groove, over it, back | swept |
-| `draw`, `coil`-`coil3` | drawn back level at the hip, 1.1 → 1.4 | thrust; hook (pre-wired) |
+| `draw`, `coil`-`coil3` | drawn back over his right shoulder, the spike low before him, 1.1 → 1.4 | thrust |
 | `lunge`, `lunge2` | the spike 8.5 m out, over it | lunged |
-| `recoil`, `recoil2` | back, the point coming up | lunged; hooked (pre-wired) |
-| `spent0`-`spent2` | leaning on it, breathing | spent; knock_rest (pre-wired) |
+| `recoil`, `recoil2` | back, the point coming up | lunged |
+| `hook0`, `hook1`, `hook2` | the halberd thrown out flat along the stones to 5.6, 7.2, 8.3 m, the hook turned in | hook |
+| `hooked`, `hooked2`, `haul` | the yank with its groove from 9 m, the hook at his knees; over it; hauled up | hooked |
+| `spent0`-`spent2` | leaning on it, breathing | spent |
 | `hoist`, `hoist1` | the lantern up beside his hat, fire 1.8 / 2.3 | lantern, entrance |
 | `hoist2`, `hoist3` | up over his hat as he coils to run, fire 2.7 / 3.0 | lantern |
 | `spring`, `fly`, `fly2` | the dash's leap, the lantern over his hat | dash |
 | `smash`, `smash2`, `rise1` | the lantern broken on the stones, its oil burning; over; up | smashed |
-| `roar`, `roar2` | arms up, the lantern high, fire 2.2 / 2.6 | roar; knock (pre-wired) |
-| `plant` | the butt rammed down, the lantern up | entrance; knock (pre-wired) |
+| `roar`, `roar2` | arms up, the lantern high beside his hat, fire 2.2 / 2.6 | roar |
+| `plant` | the butt rammed down, the lantern up | entrance |
+| `knock_lift0`, `knock_lift1` | the halberd upended at his side, the iron shoe on its butt; raised over his hat | knock |
+| `knock1`, `knock2`, `knock3` | the butt rammed down before his feet, the stones thrown up 1.0 / 1.3 / 1.65; the third 0.9 m off the stones | knock |
+| `knock_rest0`, `knock_rest1` | leaning on the haft over the broken stones, breathing | knock_rest |
 | `flinch` | bitten | walk |
 | `crouch`, `crouch2` | down on his heels, deeper | roar, crouch |
 | `leap`, `leap2` | up off the stones | leap |
@@ -310,3 +315,70 @@ Budget: 66 drawings, 132 with the aimed quarters; the most 4361 triangles (`smas
 - The chop's print over his hat is as large as the Executioner's; it reads at the playground's distance. Too much on the First Night's street?
 - No white on him for a glancing bite now; the deflection mark shows why it did nothing. A bite on an opening still flashes him.
 - His fire is black, the enemy's ink and bone, never red; the dash's ring on the ground (not mine) still has red in it.
+
+## Handover (step 4: the Hook and the Knock drawn)
+
+### Commits on `gods-gate4` (from gods `0650ae97`)
+| Commit | What |
+|---|---|
+| `6a25a975` | The thrust's tell drawn out to his side (`draw`, `coil`-`coil3`): the butt climbs behind his right shoulder, the spike low before him, so its growth is a long slant from ahead too. The roar's lantern held out beside his hat (`roar`, `roar2`), not behind it. |
+| `c9030a23` | The Hook: `hook0`, `hook1`, `hook2`, `hooked`, `hooked2`, `haul` (all aimed, cut for each quarter), its timetable in `drawing()`, the hook turned in (`_fluke`), the groove (`_streak` "drag"), the haft laid on the stones by where its head lies (`far`, `_ground`). |
+| `b73dd524` | The Knock: `knock_lift0`, `knock_lift1`, `knock1`, `knock2`, `knock3`, `knock_rest0`, `knock_rest1`, its timetable, the iron shoe on the butt (`_shoe`), the stones thrown up and broken round it (`_shards`), `AIRBORNE`. |
+| `9bcbb8ba` | `tests/boss_review.gd` `gate_blows()` on the new keys. |
+| this one | this handover. |
+
+Nothing in behaviour was touched: no warning, mark, damage, reach or recovery. No timing change is needed for these drawings.
+
+### How each reads at contact (frames in `gatewarden_new.mp4`)
+- **The Hook** (from frame 383, struck at 416). `hook0`-`hook2`: bent low over his front foot, the halberd thrown out flat along the stones to 5.6, 7.2 and 8.3 m, the hook on its back turned in toward him with its inside in the enemy's ink, the last held shaking (404-415). It lies along the mark to its end and past the Lead Rat; from ahead it is laid back against the figure's lean (`_ground`), so it reaches as far from ahead as from the side (previewed at all four quarters). `hooked` (416-417, one drawing): thrown back on his heels, the hook at his knees, its groove cut in the stones from 9 m to his feet; the Lead Rat comes in after it (418-421). `hooked2`: further back, over it. `haul`: the iron hauled up off the stones, his weight still back, two heavy breaths (squash on drawings 5 and 8). Line of action from `hook2` to `hooked`: 62-64 degrees of bend, 16 of twist.
+- **The Knock** (from frame 451; knocks at 480, 498, 516). `knock_lift0`: down with the halberd upended at his side, the iron shoe on its butt. `knock_lift1`: raised in both hands over his hat, shaking before the first knock, higher (stretched) before the second, and before the third he springs off the stones with it (lifted 0.45, 0.8, 1.05, 1.15 m). `knock1`, `knock2`: the butt rammed down before his feet on one drawing each, bent over it (36-42 and 42-54 degrees of bend from the lift), squash 1.10 then 1.14, stones thrown up round the shoe (1.0, then 1.3). `knock3`: still 0.9 m off the stones, boots tucked, the haft planted under him, the stones thrown up largest (1.65). `knock_rest0` lands him on his feet with a jolt, leaning on the haft over broken stones and cracks run out round the shoe; `knock_rest1` breathes. The shoe and the stones sit before his feet, clear of his coat, from every side he can face (they were hidden under his coat in the first take, so the halberd was moved in front for the knocks).
+
+### The dash's ring of fire
+No red or amber left in his fire. In the film I counted warm pixels (r > 140, r-g and r-b > 60) in a box round the ring over frames 603-800: the only ones are the Lead Rat's own number badge and its hit stars. The ring prints black tongues with the enemy's ink up their middles (`weapon_component.gd` FirePatch `_tongues`, the `enemy_flame` path), its light in the enemy's ink. Nothing for the Astra lane there.
+
+### Films (1280×720, 30 fps, framed, 8 rats, seed 43)
+- `builds/anim/pass/gatewarden_new.mp4` (run `20261215-222803-9848-958f37f4`), every move old and new, with `--playground-cuts`; its PLAYGROUND lines in `gatewarden_new.txt`. Moves at frames: chop 129, delayed 190, sweep 275, thrust 328, hook 383, knock 451, lantern 554, dash 589, roar 635, leap 713, spent 839, walk=2 924, bite 985, death 1003.
+- Sheets `builds/pv/gatewarden_new_NN_<move>.jpg`, 40 drawings a move at 12 a second. Frames deleted after the sheets.
+
+### Checks (in this worktree, on `9bcbb8ba`)
+| Check | Run | Result |
+|---|---|---|
+| `-Check run_checks` | `20261215-221947-39196-57040ed5` | `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `20261215-221950-39196-b4cf5fdb` | `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --boss-review --seed=43` | `20261215-222034-39196-4c0eac0b` | `BOSS_REVIEW checks=512 failed=0` |
+| `--endless-check --first-night=0 --first-night-check --seed=43` (headless) | `20261215-222057-39196-ca4bacca` | `FIRST_NIGHT_CHECK checks=61 failed=0` |
+| the same, `-Rendered` | `20261215-222216-48364-9a15e797` | `FIRST_NIGHT_CHECK checks=61 failed=0` |
+| `--endless-check --first-night=7 --first-night-check --seed=43` (headless) | `20261215-222118-39196-95697dd2` | `FIRST_NIGHT_CHECK checks=26 failed=0` |
+| playground, every move old and new, `--playground-cuts` (headless) | `20261215-222135-39196-79cf8c20` | `PLAYGROUND PASS reason=limit age=45.02 clock=0.00 rats=8 crowd=0 finds=0`; `PLAYGROUND cuts gatewarden drawings=163 worst_ms=13.22 (plunged3@1) most_tris=4361 (smash) within` |
+
+`gate_blows()` now asks: the Hook opens on `hook0` and strikes on `hooked`; the Knock opens on `knock_lift0` and lands `knock1`, `knock2`, `knock3` on their own contacts (0.95, 1.55, 2.15 s), none a drawing early; no strike drawing (`hooked`, `hooked2`, `knock1`-`knock3` among them) inside any tell.
+
+### Budgets
+163 drawings with the aimed quarters (132 before: the Hook's six are aimed, 24 cuts; the Knock's seven are not). The new drawings are 3501-3587 triangles (`hooked` the most, its groove) and cut in at most 10.5 ms headless (9.9 on average). The most triangles are still `smash`'s 4361, the worst cut an old drawing (`plunged3@1`, 13.2 ms), the median 9.7 ms. Cut times in a rendered take run higher and wander, because the renderer shares the machine: in the final film the new drawings cut in at most 10.2 ms but old ones reached 22.1 ms (`smash@2`, unchanged since step 1; `worst_ms=22.07 ... OVER`); in the first take `haul@3` read 21.8 ms and `walk1` 18.5 ms. The same drawings cut in 9.5-12.8 ms headless.
+
+### Against review.md
+- **Before the film.** Every new drawing was previewed at several headings (-90, -45, -30, 0, 30, 90 degrees) beside the old ones, at 22-38 px/m. That found the Hook's head printing at two thirds of its reach from ahead (the lean); it is now laid back to the end of its mark. It found the thrust's iron hidden behind him from ahead; it is now swung out to his side. It found the roar's lantern behind his hat at -90 and -45 degrees; now beside it. The first take found the Knock's butt and stones under his coat; the halberd is now before his feet for the knocks.
+- **Ink shares**, on the preview at 38 px/m, over everything not paper (the rim included), at -45 degrees:
+
+  | Drawings | Black | Bone | Enemy ink | Red | Grey |
+  |---|---|---|---|---|---|
+  | old (`walk0`, `guard`, `coil3`, `lunge`, `smite`) | 57-62 % | 36-42 % | 1-2 % | 0 % | 0 % |
+  | the Hook (`hook0`-`hook2`, `hooked`, `hooked2`, `haul`) | 59-65 % | 31-38 % | 3-4 % | 0 % | 0 % |
+  | the Knock (`knock_lift0`-`knock_rest1`) | 61-66 % | 33-38 % | 1 % | 0 % | 0 % |
+
+  The enemy's ink is on the striking edge only: the axe, the inside of the hook, the spike and the shoe's lit side.
+- **Wind-up to hit**: the Hook 62-64 degrees of bend from `hook2` to `hooked`; the Knock 36-54 from `knock_lift1` to each knock, with the halberd brought down from over his hat at his side to the stones before his feet. Both read without their marks.
+- **Beside the loved figures.** Beside the Executioner's loved sheet (`look_executioner_boss.jpg`, each at 100 %; that sheet is shot nearer, so its figure is about twice the pixels) he prints in the same hand: one black mass, bone cuts that taper, the enemy's ink on the edge and as his rim. His cuts are finer than the Executioner's at the playground's distance; that is his body from step 1, which these drawings keep.
+- **Reject list.** Nothing on it applies.
+
+### For the Astra lane
+- Nothing these drawings need. Each knock's drawing starts on its contact from `knock_clock`; `knock3` shows for one drawing because `gatewarden.gd` keeps the `knock` pose for two ticks into `knock_rest`, which is right.
+
+### Left for a later drawing pass (Opus)
+- From ahead, his aimed strikes print at about two thirds of their marks (the lunge's 8.5 m, the chop's 5.9 m), because figure.gd leans him back to the page. Only the Hook is laid back against it (`_ground`); the same could be done for `lunge` and `smite`.
+- `AIRBORNE` and `knock3`'s `butt` go together: lift him higher and its butt must reach the stones again ((grip y + AIRBORNE) / axis y).
+
+### For the owner's eye
+- The third knock is a vault on the haft, 0.9 m off the stones. From the playground's distance the gap under his boots is small; it could go higher.
+- The Hook's groove on its one strike drawing is a long black-and-bone streak from 9 m to his feet. It shows where the hook dragged; does it read as a groove or as speed lines?
+- The first knock's stones are small on purpose, so the three grow.
