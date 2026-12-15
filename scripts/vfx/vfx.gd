@@ -110,10 +110,10 @@ static func get_vfx(tree: SceneTree) -> Node:
 	return v
 
 
-static func play(tree: SceneTree, kind: StringName, pos: Vector3, dir := Vector3.ZERO, scale := 1.0, extra := 0.0) -> void:
+static func play(tree: SceneTree, kind: StringName, pos: Vector3, dir := Vector3.ZERO, scale := 1.0, extra := 0.0, half_arc := 0.0) -> void:
 	var v := get_vfx(tree)
 	if v != null:
-		v.call("burst", kind, pos, dir, scale, extra)
+		v.call("burst", kind, pos, dir, scale, extra, half_arc)
 
 
 static func mark(tree: SceneTree, kind: StringName, pos: Vector3, rot: float, size: float, life: float) -> void:
@@ -239,8 +239,8 @@ func ground_y(p: Vector3) -> float:
 
 
 # ---------------------------------------------------------------------- API
-func burst(kind: StringName, pos: Vector3, dir := Vector3.ZERO, scale := 1.0, extra := 0.0) -> void:
-	recipes.play(kind, pos, dir, scale, extra)
+func burst(kind: StringName, pos: Vector3, dir := Vector3.ZERO, scale := 1.0, extra := 0.0, half_arc := 0.0) -> void:
+	recipes.play(kind, pos, dir, scale, extra, half_arc)
 
 
 ## A small run-dust puff behind a running animal at `pos` heading `dir`;

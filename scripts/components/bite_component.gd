@@ -1,12 +1,6 @@
-## Automatic Bite: every `cooldown` seconds, bites the nearest living
-## townsperson within `bite_range` (measured on the ground plane from this
-## node). A Bite adds a chunk of Infection and raises the rate it climbs.
-## Reused by every Adult rat (M2). While `house` is set (the rat is hidden
-## inside it: Hide, Raid) it Bites a random living occupant instead.
-## While nothing is in range it only looks again every SCAN_INTERVAL seconds
-## (performance: many Adults scanning every townsperson every frame).
-## Each street Bite sprays the Vfx "bite" burst (red droplets away from the
-## biter and an ink snap tick); a Bite inside a house shows on the house.
+## Adults Bite the nearest living person in reach, or a random occupant
+## indoors. The Lead Rat steps its own Swipe after moving. Every beat cuts
+## along its heading, even in an empty street. Only a hit emits bit, once.
 class_name BiteComponent
 extends Node3D
 
@@ -14,29 +8,36 @@ signal bit(target: Node3D)
 
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
-## Seconds between scans while no target is in range (~10 Hz).
+## Seconds between Adult scans while no target is in range (~10 Hz).
 const SCAN_INTERVAL := 0.1
+## The Swipe's full width in degrees: the claw cut as the player has always seen it drawn.
+const SWIPE_ARC := 144.0
 
 @export var bite_range := 1.6
 @export var cooldown := 1.2
 @export var chunk := 3.0
 @export var rate_bonus := 0.5
-## Max targets struck per Bite (1 by default; Ravenous Maw keystone raises for Lead Rat).
-@export var cleave_targets := 1
-## Lead Rat bites play bolder VFX and expose ready-state cleanly.
-@export var is_lead := false
-## When false it stops Biting (a dead rat).
 @export var enabled := true
 ## The house this rat is inside, or null when it is out in the street.
 var house: House
 
-## True while the Lead Rat's own Bite lands, for whoever prints its number.
+var is_lead := false
+var swipe_arc := SWIPE_ARC
+## Today's reach (the owner's call of 2026-12-15): the cut is drawn exactly as far as it hits.
+var swipe_front: float:
+	get: return bite_range
+var swipe_rear: float:
+	get: return bite_range - 0.5 if bite_range > 2.6 else 0.0
+var swipe_half: float:
+	get: return deg_to_rad(swipe_arc * 0.5)
+
+## True during each Swipe victim's Infection call, for whoever prints its number.
 static var lead_biting := false
 var _cooldown_left := 0.0
 var _scan_left := randf() * SCAN_INTERVAL
 
 
-## 0.0 right after a Bite, 1.0 when ready to Bite again.
+## 0.0 after a Bite or Swipe (even a miss), 1.0 when ready again.
 func cooldown_progress() -> float:
 	if cooldown <= 0.0:
 		return 1.0
@@ -47,6 +48,71 @@ func is_ready() -> bool:
 	return _cooldown_left <= 0.0
 
 
+## The Lead Rat pauses this clock while dead, hidden or stunned. Carry
+## the fraction of a physics tick past the beat into the next interval.
+func step_swipe(delta: float, heading: Vector3) -> bool:
+	if not enabled or house:
+		return false
+	if _cooldown_left > 0.0:
+		_cooldown_left -= delta
+	if _cooldown_left > 0.000001:
+		return false
+	_cooldown_left += cooldown
+	var front := swipe_front
+	var rear := swipe_rear
+	var half_arc := swipe_half
+	var origin := global_position
+	var primary: Node3D
+	for target in swipe_targets(heading):
+		# A death can retire other members of the same encounter.
+		if not is_instance_valid(target) or not target.is_in_group("townsfolk"):
+			continue
+		var infection := target.get_node("Infection") as InfectionComponent
+		if infection.is_dead():
+			continue
+		var at := target.global_position
+		if primary == null:
+			primary = target
+		lead_biting = true
+		infection.bite(chunk, rate_bonus)
+		lead_biting = false
+		Vfx.play(get_tree(), &"lead_bite", at, at - origin, chunk / 3.0, bite_range)
+		Vfx.play(get_tree(), &"bitten", at + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
+	# Print last so a packed street's bite marks cannot recycle the Swipe.
+	Vfx.play(get_tree(), &"swipe", origin, heading, front, clampf(cooldown * 0.6, 0.26, 0.34), half_arc)
+	if rear > 0.0:
+		Vfx.play(get_tree(), &"swipe", origin, -heading, rear, 0.28, half_arc)
+	if primary != null:
+		bit.emit(primary)
+	return true
+
+
+## Both cuts share one ground-plane test. Crowd members, Prey and hunters
+## enter townsfolk while exposed, just like ordinary residents.
+func swipe_targets(heading: Vector3) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var here := global_position
+	var front := swipe_front
+	var rear := swipe_rear
+	var half_arc := swipe_half
+	for n in get_tree().get_nodes_in_group("townsfolk"):
+		var target := n as Node3D
+		if target == null:
+			continue
+		var at := target.global_position
+		if not DangerZone.arc_contains(here, heading, front, half_arc, 0.0, at) \
+				and not (rear > 0.0 and DangerZone.arc_contains(here, -heading, rear, half_arc, 0.0, at)):
+			continue
+		var inf := target.get_node_or_null("Infection") as InfectionComponent
+		if inf == null or inf.is_dead() or is_inf(inf.ward_left):
+			continue
+		if inf.shared_meter and (inf.shared_meter.is_dead() or is_inf(inf.shared_meter.ward_left)):
+			continue
+		out.append(target)
+	return out
+
+
+## Adults wait for a target before spending their cooldown.
 func _physics_process(delta: float) -> void:
 	if not enabled:
 		return
@@ -56,46 +122,32 @@ func _physics_process(delta: float) -> void:
 	_scan_left -= delta
 	if _scan_left > 0.0:
 		return
-	var targets := find_targets(maxi(1, cleave_targets))
-	if targets.is_empty():
+	var target := find_target()
+	if target == null:
 		_scan_left = SCAN_INTERVAL
 		return
 	_scan_left = 0.0
 	_cooldown_left = cooldown
-	var primary := targets[0]
-	for target in targets:
-		lead_biting = is_lead
-		(target.get_node("Infection") as InfectionComponent).bite(chunk, rate_bonus)
-		lead_biting = false
-		if house:
-			house.show_bite()
-		else:
-			var away := target.global_position - global_position
-			var fx_kind := &"lead_bite" if is_lead else &"bite"
-			Vfx.play(get_tree(), fx_kind, target.global_position, away, chunk / 3.0, bite_range)
-	bit.emit(primary)
+	(target.get_node("Infection") as InfectionComponent).bite(chunk, rate_bonus)
+	if house:
+		house.show_bite()
+	else:
+		var away := target.global_position - global_position
+		Vfx.play(get_tree(), &"bite", target.global_position, away, chunk / 3.0, bite_range)
+	bit.emit(target)
 
 
 ## The nearest townsperson in range whose Infection is not dead, or null.
 func find_target() -> Node3D:
-	var list := find_targets(1)
-	return list[0] if not list.is_empty() else null
-
-
-## Up to `limit` nearest living townsfolk within `bite_range` (or house occupants).
-func find_targets(limit := 1) -> Array[Node3D]:
-	var out: Array[Node3D] = []
 	if house:
 		if not is_instance_valid(house):
 			house = null
-			return out
+			return null
 		var living := house.living_occupants()
-		if not living.is_empty():
-			out.append(living[randi() % living.size()])
-		return out
+		return living[randi() % living.size()] if not living.is_empty() else null
 	var best_d2 := bite_range * bite_range
 	var here := global_position
-	var candidates: Array = []
+	var nearest: Node3D
 	for n in get_tree().get_nodes_in_group("townsfolk"):
 		var t := n as Node3D
 		if t == null:
@@ -105,20 +157,7 @@ func find_targets(limit := 1) -> Array[Node3D]:
 			continue
 		var d := t.global_position - here
 		var d2 := d.x * d.x + d.z * d.z
-		if d2 <= best_d2:
-			# A Surging Lead Rat can aim a Bite into a boss or its Ward objective through a packed Crowd.
-			var quarry := is_lead and t.is_in_group("raid_quarry") and not is_inf(inf.ward_left) and (not inf.shared_meter or not is_inf(inf.shared_meter.ward_left)) and Input.is_action_pressed("surge")
-			candidates.append([d2 - best_d2 if quarry else d2, t])
-	if candidates.is_empty():
-		return out
-	if limit == 1:
-		var best_i := 0
-		for i in range(1, candidates.size()):
-			if float(candidates[i][0]) < float(candidates[best_i][0]):
-				best_i = i
-		out.append(candidates[best_i][1] as Node3D)
-		return out
-	candidates.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-	for i in mini(limit, candidates.size()):
-		out.append(candidates[i][1] as Node3D)
-	return out
+		if d2 < best_d2 or (nearest == null and d2 == best_d2):
+			best_d2 = d2
+			nearest = t
+	return nearest

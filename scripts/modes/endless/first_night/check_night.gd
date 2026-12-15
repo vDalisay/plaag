@@ -123,13 +123,13 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 		_put(scene, drunk.global_position + Vector3(-3.9, 0.0, 1.3))
 		await flow.wait_seconds(1.0)
 		await _shot(scene, "asleep")
-	# A Lead Rat recoils after each swipe: it is put back beside him, as a hand would hold it there.
-	for k in 40:
-		if drunk.dead:
-			break
-		_put(scene, drunk.global_position + Vector3(0.6, 0.0, 0.0))
-		await flow.wait_seconds(0.5)
-	flow.check(drunk.dead, "Drunkard: dies to the Lead Rat's swipes (%d)" % drunk._bites)
+	# Approach on foot, then hold the last heading for all four Swipes.
+	_put(scene, drunk.global_position + Vector3.LEFT * 3.2)
+	Input.action_press("move_right")
+	await flow.wait_seconds(0.25)
+	Input.action_release("move_right")
+	await _until(flow, func() -> bool: return drunk.dead, 8.0)
+	flow.check(drunk.dead and drunk._bites == drunk.SWIPES, "Drunkard: dies to the Lead Rat's Swipes (%d)" % drunk._bites)
 	_put(scene, drunk.corpse.global_position if drunk.corpse else drunk.global_position)
 	flow.check(await _until(flow, func() -> bool: return drunk.meals_left() <= 0, 40.0), "Drunkard: gorged on")
 	flow.check(int(scene._colony.pup_count) + int(scene._colony.adult_count) >= 7, "Drunkard: a litter born (%d pups, %d adults)" % [int(scene._colony.pup_count), int(scene._colony.adult_count)])
@@ -152,7 +152,7 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 	# 6. The Movement hand and the charging dog.
 	await _hand(flow, scene, FirstNight.MOVES, "Move")
 	# The dog waits ahead on the road until approached. Move within its
-	# notice, trigger Scurry on the warning and take the opening to Bite.
+	# notice, trigger Scurry on the warning and take the opening to Swipe.
 	for attempt in 3:
 		if night.lesson != FirstNight.MOVE:
 			break
@@ -280,7 +280,7 @@ static func _farm(flow: Node, scene: Node, night: Node) -> void:
 			if person != null and (best == null or person.position.distance_to(scene._rat.position) < best.position.distance_to(scene._rat.position)):
 				best = person
 		if best != null:
-			_put(scene, best.position + Vector3(0.6, 0.0, 0.0))
+			_put(scene, best.position - scene._rat.heading * 0.6)
 			scene._rat.aim_override = best.position
 			Input.action_press("surge")
 		await flow.wait_seconds(0.5)
@@ -320,7 +320,7 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 				if person != null and (near == null or person.position.distance_to(lead.position) < near.position.distance_to(lead.position)):
 					near = person
 			if near != null:
-				_put(scene, near.position + Vector3(0.8, 0.0, 0.4))
+				_put(scene, near.position - lead.heading * 0.9)
 				lead.aim_override = near.position
 				Input.action_press("surge")
 			else:
@@ -333,7 +333,8 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 			if lead.global_position.distance_to(warden.focus) < float(warden.DROP_RING) + 1.5:
 				_put(scene, warden.focus + Vector3(float(warden.DROP_RING) + 3.0, 0.0, 1.0))
 		elif bool(warden.weak):
-			_put(scene, warden.global_position + Vector3(0.9, 0.0, 0.6))
+			# Put his opening in front of the teeth. Surge only aims the Adults.
+			_put(scene, warden.global_position - lead.heading * 1.5)
 			lead.aim_override = warden.global_position
 			Input.action_press("surge")
 		else:

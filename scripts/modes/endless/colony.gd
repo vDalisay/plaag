@@ -321,9 +321,8 @@ func gnaws() -> Node3D:
 		_gnaws.setup(self)
 	return _gnaws
 
-## The Lead Rat's Bite over the Adults' (the user's call of 2026-12-11): about five of
-## its Bites kill the opening ratters (Infection
-## gain 1.05), where sixteen did; the Adults' Bites are left as they were.
+## Extra Infection per person in the Lead Rat's Swipe. About five Swipes
+## kill the opening ratters (Infection gain 1.05).
 const LEAD_EXTRA := 15.0
 
 func configure_bite(bite: BiteComponent) -> void:
@@ -334,7 +333,8 @@ func configure_bite(bite: BiteComponent) -> void:
 		# in his Wrath and burns when he is renounced (ADR 0016).
 		var fed: float = lead.swallowed if lead.get("glutton") != null else 0.0
 		bite.chunk += LEAD_EXTRA + 2.8 * sqrt(fed) + 4.0 * (lead.bulk - 1.0)
-		bite.cleave_targets = 2 + floori(1.5 * (lead.bulk - 1.0))
+		# Each point of extra bulk opens both cuts another 20 degrees, up to a full circle.
+		bite.swipe_arc = minf(360.0, BiteComponent.SWIPE_ARC + 20.0 * (lead.bulk - 1.0))
 
 func _refresh_surge_targets() -> void:
 	preload("res://scripts/modes/endless/bosses/ward.gd").aim_surge(self)

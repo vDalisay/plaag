@@ -11,6 +11,7 @@ static func exercise(flow: Node) -> void:
 	game.next_hand = INF
 	game.quiet_until = INF
 	game._chosen("cannibal")
+	_swipe(flow, rat)
 	var g: RefCounted = rat.glutton
 	while sim.rat_count() < 10:
 		colony.spawn_pup(rat.position)
@@ -41,6 +42,7 @@ static func exercise(flow: Node) -> void:
 	game._chosen("cannibal")
 	game._chosen("cannibal")
 	game._chosen("belly")
+	game._chosen("upgrade_cannibal")  # Bottomless Gullet is its own Ring 3 Perk.
 	rat.set_bulk(5.8)
 	g._swallow_left = 0.0
 	var band := Crowd.Band.new()
@@ -74,6 +76,37 @@ static func exercise(flow: Node) -> void:
 		escaped.append(snappedf((rat.position - was).dot(h.door_normal), 0.01))
 	flow.check(rat.bulk == 5.8 and escaped.size() == 3 and escaped.min() > 1.0, "Full-size Lead Rat can steer away from each door")
 	print("GLUTTON full bulk=", rat.bulk, " lane=", lane, " door exits=", escaped)
+
+
+## Sample consecutive beats before the Band can move or any Adults join.
+static func _swipe(flow: Node, rat: LeadRat) -> void:
+	var game: Node = flow.scene
+	var teeth := rat._bite
+	var band := Crowd.Band.new()
+	band.kind = "market"
+	band.roles = ["baker"]
+	var people := []
+	var hits := []
+	for spot: Vector2 in [Vector2(180, 0.5), Vector2(80, 1.0), Vector2(0, 1.65), Vector2(0, 1.58), Vector2(70, 1.2), Vector2(-70, 1.2)]:
+		var offset := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(spot.x)) * spot.y
+		var p: Node3D = game.crowd.recruit(band, rat.position + offset, Vector2.ZERO)
+		p.infection.bitten.connect(func(_amount: float): hits.append(BiteComponent.lead_biting), CONNECT_ONE_SHOT)
+		people.append(p)
+	var before: int = game.rage._lead_bites
+	teeth._cooldown_left = 0.0
+	var missed := teeth.step_swipe(0.0, Vector3.BACK)
+	var early := teeth.step_swipe(0.6, Vector3.RIGHT)
+	flow.check(missed and not early and hits.is_empty() and game.rage._lead_bites == before
+		and is_equal_approx(rat.eye_charge(), 0.5), "An empty Swipe spends the beat without Rage and the eyes refill")
+	teeth.step_swipe(0.6, Vector3.RIGHT)
+	flow.check(hits == [true, true, true] and not BiteComponent.lead_biting and game.rage._lead_bites == before + 1
+		and people.slice(0, 3).all(func(p): return p.infection.value == 0.0), "Swipe reaches three, misses the nearer rear, 80 degrees and 1.65 m")
+	rat.set_bulk(3.0)
+	teeth.step_swipe(teeth.cooldown, Vector3.RIGHT)
+	flow.check(people.all(func(p): return p.infection.value > 0.0) and game.rage._lead_bites == before + 2, "Bulk opens the arc and the rear cut")
+	rat.set_bulk(1.0)
+	for p in people:
+		game.crowd.leave(p)
 
 
 static func _walk(flow: Node, dir: Vector3, seconds: float) -> void:

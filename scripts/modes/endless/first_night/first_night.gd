@@ -76,7 +76,7 @@ const WARDEN_PURSE := 100
 const MAULED_X := 232.0
 ## The Drunkard's meals, and the Pups each of them births.
 const DRUNK_MEALS := 4
-## The Lead Rat's Bites that kill one of the farm's folk, and one of its pitchforks.
+## The Lead Rat's Swipes that kill one of the farm's folk, and one of its pitchforks.
 const FOLK_SWIPES := 3.0
 const FORK_SWIPES := 5.0
 const DRUNK_LITTER := 2
@@ -292,7 +292,7 @@ func _hen_lesson() -> bool:
 		return false
 	var cats: int = int(game.prey.kinds_eaten.get("cat", 0))
 	game.prey.flock("cat", _ahead(11.0, 0.0), 1)
-	line.say("A cat hunts you. Bite it before it bites you")
+	line.say("A cat hunts you. Face it to Swipe")
 	while int(game.prey.kinds_eaten.get("cat", 0)) <= cats:
 		if not await _wait(0.4) or run != _run:
 			return false
@@ -327,7 +327,7 @@ func _drunkard_lesson() -> bool:
 	drunkard = Drunkard.new()
 	game.add_child(drunkard)
 	drunkard.setup(game, Vector3(maxf(96.0, rat.global_position.x + 12.0), 0.0, ROAD_Z + 0.75), DRUNK_MEALS)
-	line.say("A drunkard, asleep. Bite him")
+	line.say("Stand close and face the drunkard. You Swipe on every beat")
 	if not await _until(func() -> bool: return drunkard.dead):
 		return false
 	rat.no_litters = false
@@ -412,7 +412,7 @@ func _move_lesson() -> bool:
 				dodged += 1
 				print("FIRST_NIGHT dodged=%d" % dodged)
 				if dodged == 1:
-					line.say("Dodged. Now bite it")
+					line.say("Dodged. Turn to Swipe")
 		was = state
 	if dog != null and dog in game.prey.creatures and dog.has_meta("kennel"):
 		dog.remove_meta("kennel")   # it runs from the Colony now
@@ -427,7 +427,7 @@ func _farm_lesson() -> bool:
 	var at := Vector3(maxf(198.0, rat.global_position.x + 16.0), 0.0, ROAD_Z)
 	var folk: RefCounted = crowd.place_band("peasants", at + Vector3(2.0, 0.0, -1.0), 7, Vector3.LEFT)
 	var forks: RefCounted = crowd.place_band("pitchfork_levy", at + Vector3(6.0, 0.0, 1.0), 2, Vector3.LEFT)
-	# The night's folk are weaker than a Run's: so many of the Lead Rat's Bites each.
+	# The night's folk are weaker than a Run's: so many of the Lead Rat's Swipes each.
 	var chunk: float = maxf(1.0, float(rat._bite.chunk)) if rat.get("_bite") != null else 20.0
 	folk.set("gain", 100.0 / (FOLK_SWIPES * chunk))
 	forks.set("gain", 100.0 / (FORK_SWIPES * chunk))

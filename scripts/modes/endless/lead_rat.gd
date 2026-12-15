@@ -38,40 +38,21 @@ var armour := 0.0
 ## The Nest's Revival: deaths it rises from this Run, at half its wounds.
 var revivals := 0
 
-## In Endless the Lead Rat's own teeth do the work of one follower's, on two at once.
-const CLEAVE := 2
-const SWIPE_ARC := 78.0
-
-
 func _ready() -> void:
 	var teeth := BiteComponent.new()
 	teeth.name = "BiteComponent"
-	teeth.cleave_targets = CLEAVE
 	add_child(teeth)
 	_bite = teeth
 	super()
 
 
-## Four claws in front of the rat as wide as the Bite reaches, as long as it takes; the
-## next one comes from the other side. Perks that widen or hasten the Bite show here.
+## Once per successful Swipe, however many people were in either cut.
 func _on_bit(target: Node3D) -> void:
 	combat()
-	var to := target.global_position - global_position
-	to.y = 0.0
-	if to.length_squared() < 0.0001:
-		to = _visual.global_basis.z
-	_swiped = not _swiped
-	Vfx.play(get_tree(), &"swipe", global_position, to, _bite.bite_range + 0.9, clampf(_bite.cooldown * 0.6, 0.26, 0.34))
-	if _bite.bite_range > 2.6:
-		Vfx.play(get_tree(), &"swipe", global_position, -to, _bite.bite_range + 0.4, 0.28)
-	for other in _bite.find_targets(_bite.cleave_targets):
-		Vfx.play(get_tree(), &"bitten", other.global_position + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
 	if glutton:
 		glutton.bite()
-	elif _bite.cooldown > 0.5 and _recoil == INF:
-		_lunge_t = 0.0
-
-var _swiped := false
+	else:
+		super(target)
 
 
 ## How much of a Lead Rat it is yet, 0..1.
@@ -183,6 +164,13 @@ func _bleed(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_move_lead(delta)
+	if not is_dead and not is_hidden and stun_left <= 0.0 and _bite.step_swipe(delta, heading):
+		# The cooldown resets inside the same tick, even on a miss.
+		_eye_flare = 0.28
+
+
+func _move_lead(delta: float) -> void:
 	_bleed(delta)
 	stun_rest = maxf(0.0, stun_rest - delta)
 	if not is_dead and (stun_left > 0.0 or gnawing):
@@ -205,12 +193,14 @@ func _physics_process(delta: float) -> void:
 	quiet_time = 0.0 if surging or Input.is_action_pressed("surge") else minf(2.0, quiet_time + delta)
 	burst_left = maxf(0.0, burst_left - delta)
 	if movement and movement.step(delta):
+		heading = movement.direction
 		return
 	var multiplier := pace * street_pace()
 	max_speed *= multiplier
-	super(delta)
+	super._physics_process(delta)
 	max_speed /= multiplier
 	if leap_left > 0.0 and not is_dead and not is_hidden:
+		heading = leap_velocity.normalized()
 		move_and_collide(leap_velocity * minf(delta, leap_left))
 		leap_left -= delta
 
