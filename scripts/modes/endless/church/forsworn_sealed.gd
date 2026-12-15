@@ -171,6 +171,10 @@ var _hit := 0.0
 var _lull_wave := -1.0
 var _trace := "--church-trace" in OS.get_cmdline_user_args()
 var _trace_t := 0.0
+# Only for the drawing: what last struck, and when.
+var _struck_kind := ""
+var _struck_clock := -9.0
+var _struck_angle := 0.0
 
 
 func begin() -> void:
@@ -1261,6 +1265,9 @@ func _on_blow_strike(b: Blow) -> void:
 	# their marks stay in the enemy's ink while they burn, never Church light.
 	for p: Light.Patch in b.patches:
 		p.warn(1.0)
+	_struck_kind = b.kind
+	_struck_clock = clock
+	_struck_angle = b.angle
 	match b.kind:
 		"drag":
 			shake(0.3)
@@ -1661,7 +1668,9 @@ func _view_height(_pitch: float) -> float:
 # ------------------------------------------------------------------ drawn
 ## Poses that face what they strike; the rest turn no further from the page than his
 ## shoulder (SHOWN_FAR), so his hook crown and the dragged blade never go edge-on.
-const SHOWN_AIMED := {"plant": true, "kneel": true, "cut": true, "heave": true, "gaze": true, "reach": true, "bow": true}
+const SHOWN_AIMED := {"plant": true, "kneel": true, "cut": true, "heave": true, "gaze": true, "reach": true, "bow": true,
+	"lift": true, "heave2": true, "chop": true, "cut2": true, "wrench": true, "raise0": true, "raise1": true,
+	"glare0": true, "glare1": true, "clench0": true, "clench1": true, "haul": true}
 const SHOWN_FAR := 1.0
 ## Hoisted, he is drawn up the way he leans (encounter.gd stand), as the tree is
 ## (hanged_tree.gd), so his feet hang clear of the street under the bough.
@@ -1672,8 +1681,18 @@ const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
 const IRIS_ROOM := Vector2(0.3, 0.09)
 
 
+## The cut is never drawn end on: turned at least this far off the page's line, so
+## the blade over his shoulder and the swing down read as he turns by the seal.
+const SHOWN_TURNED := {"lift": true, "heave": true, "heave2": true, "chop": true, "cut": true, "cut2": true, "wrench": true}
+const TURNED_LEAST := 0.6
+
+
 func _shown_yaw(pose: String) -> float:
 	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	if SHOWN_TURNED.has(pose):
+		yaw = wrapf(yaw, -PI, PI)
+		var off := clampf(absf(yaw), TURNED_LEAST, PI - TURNED_LEAST)
+		return off if yaw >= 0.0 else -off
 	if SHOWN_AIMED.has(pose):
 		return yaw
 	yaw = wrapf(yaw, -PI, PI)
@@ -1701,42 +1720,80 @@ func _hung_out() -> Vector3:
 
 
 func _pose() -> String:
+	return _drawing()[0]
+
+
+## What is drawn (forsworn_meshes.gd drawing): [drawing, squash].
+func _drawing() -> Array:
+	if state == FIGHT and ward == 2:
+		return ["stand0" if act == "drop" and lift < 0.5 else "hang%d" % frame(_sway, 1.2, 2), Vector3.ONE]
+	var got := _drawn_action()
+	return Meshes.drawing(String(got[0]), float(got[1]), float(got[2]), clock, _strides)
+
+
+## The action drawn, how much of it has gone and how long since it began: each blow
+## from its warning, its strike from the moment it lands.
+func _drawn_action() -> Array:
+	var hit := clock - _struck_clock
 	match state:
 		ENTER:
-			return "climb" if lift < -0.6 else "stand0"
+			return ["climb", 0.0, 0.0] if lift < -0.6 else ["stand", 0.0, 0.0]
 		LOWERED:
-			return "kneel" if ward == 1 else "bow"
+			if ward == 1:
+				return ["kneel", 0.0, 0.0]
+			if _struck_kind == "haul" and hit < 0.4:
+				return ["haul", 0.0, hit]
+			return ["lowered", 0.0, 0.0]
 		EXHAUSTED:
-			return "spent%d" % frame(clock, 2.0, 2)
+			return ["spent", 0.0, 0.0]
 		DIE:
-			return "fall%d" % clampi(int(_fell / 0.55), 0, 3)
+			return ["fall", 0.0, _fell]
 		LULL:
-			return "stand%d" % frame(clock, 2.0, 2)
-	if ward == 2:
-		return "stand0" if act == "drop" and lift < 0.5 else "hang%d" % frame(_sway, 1.2, 2)
+			return ["stand", 0.0, 0.0]
 	match act:
 		"drag":
 			if _drag != null and _drag.live():
-				return "drag"
-			return "heave"
+				return ["drag", 0.0, _drag.t - _drag.warn]
+			if _drag != null:
+				return ["set", _drag.t / maxf(0.01, _drag.warn), _drag.t]
 		"cut":
+			if _struck_kind == "cut" and hit < 0.5:
+				return ["cut", 0.0, hit]
 			for b in blows:
-				if b.kind == "cut" and (b.live() or b.until() < 0.3):
-					return "cut"
-			return "heave"
+				if b.kind == "cut" and not b.done and not b.live():
+					# A cut told as the last one landed takes up after its wrench.
+					var since := b.t - 0.5 if _struck_kind == "cut" and hit <= b.t + 0.01 else b.t
+					since = maxf(0.0, since)
+					return ["cut_warn", since / maxf(0.01, since + b.until()), since]
+			if _struck_kind == "cut":
+				return ["cut", 0.0, hit]
 		"plant":
-			return "plant"
+			for b in blows:
+				if b.name == "cross" and not b.done and not b.live():
+					return ["raise", b.t / maxf(0.01, b.warn), b.t]
+			return ["plant", 0.0, hit if _struck_kind == "cross" else 1.0]
 		"split":
-			return "split"
+			return ["split", 0.0, SPLIT_TIME - act_left]
 		"gaze":
-			return "gaze"
+			for b in blows:
+				if b.kind == "gaze" and b.live():
+					return ["gaze", 0.0, b.t - b.warn]
+			for b in blows:
+				if b.kind == "gaze" and not b.done:
+					return ["glare", b.t / maxf(0.01, b.warn), b.t]
+			return ["gaze", 0.0, 1.0]
 		"reach":
-			return "reach"
+			if _struck_kind in ["reach", "haul"] and hit < 1.2:
+				return [_struck_kind, 0.0, hit]
+			for b in blows:
+				if b.kind == "reach" and not b.done:
+					return ["clench", b.t / maxf(0.01, b.warn), b.t]
+			return ["reach", 0.0, 1.0]
 	if ward == 3:
-		return "split"
+		return ["torn", 0.0, 0.0]
 	if position.distance_to(_home()) > 0.4:
-		return "walk%d" % frame(_strides, 0.6, 2)
-	return "stand%d" % frame(clock, 2.0, 2)
+		return ["walk", 0.0, 0.0]
+	return ["stand", 0.0, 0.0]
 
 
 func _draw_ring_kit() -> void:
@@ -1767,8 +1824,10 @@ func _draw_ring_kit() -> void:
 
 func _draw_boss() -> void:
 	_draw_kit()
-	var pose := _pose()
+	var drawn := _drawing()
+	var pose: String = drawn[0]
 	var body := _body_xf(pose)
+	body.basis = body.basis * Basis.from_scale(drawn[1])
 	var now := Run.now_ms()
 	var flash := heart.infection.flashing(now) if heart != null and is_instance_valid(heart) else false
 	if over or state == DIE:
@@ -1838,21 +1897,42 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 	var left := Vector3(cos(yaw), 0.0, -sin(yaw))
 	# Dragged out behind his sword side, so the page sees it however he faces.
 	var tip := _flat(hand) - (ahead * 4.6 + left * 3.0) * BIG + Vector3.UP * 0.1
+	var p: Dictionary = Meshes.POSES.get(pose, {})
+	var long := 1.0
 	if over or state == DIE or state == EXHAUSTED:
 		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5 * BIG
 		hand = _flat(hand) + Vector3.UP * 0.3 * BIG
+	elif pose.begins_with("set"):
+		# Dug in at his sword side and behind, out where the page sees it past him.
+		tip = _flat(hand) - (ahead * 2.4 + left * 5.4) * BIG + Vector3.UP * 0.1
+	elif p.has("hilt"):
+		# Lifted before him, point down, in both fists, to be driven in.
+		hand = body * (p["hilt"] as Vector3)
+		tip = body * (p["tip"] as Vector3)
 	elif _plant_at.is_finite() and (act == "plant" or state == LOWERED and ward == 1):
 		# Stood in the street before him as a cross, his fists on its grip: straight
 		# down his drawing, as he leans to the page.
 		hand = body * Vector3(0.0, 6.2, 2.4)
 		tip = body * Vector3(0.0, -0.6, 2.4)
-	elif pose == "heave":
-		tip = hand + (Vector3.UP * 5.5 - ahead * 3.2) * BIG
-	elif pose == "cut":
-		for b in blows:
-			if b.kind == "cut":
-				tip = _flat(hand) + _dir(b.angle) * 6.8 * BIG
-				break
+	elif p.has("blade"):
+		# Up over him, out past his right shoulder, so it reads whichever way he cuts.
+		tip = hand + (body.basis * (p["blade"] as Vector3)).normalized() * 6.8 * BIG
+	elif pose in ["chop", "cut", "cut2", "wrench"]:
+		var a := _struck_angle
+		if pose == "chop":
+			for b in blows:
+				if b.kind == "cut" and not b.done and not b.live():
+					a = b.angle
+					break
+		var u := _dir(a)
+		if pose == "chop":
+			# Coming over and down: up before him along the lane.
+			tip = hand + (u * 0.55 + Vector3.UP * 0.84).normalized() * 6.8 * BIG
+		else:
+			tip = _flat(hand) + u * 6.8 * BIG
+		if pose == "cut":
+			# As it lands it is drawn longer than it is, out along all it cuts.
+			long = 1.25
 	elif ward == 2 and state == FIGHT and lift > 1.0:
 		# Let fall as he was hoisted: it lies in the street under his feet, so the
 		# page sees how far over the street he hangs (held down his side, it stood
@@ -1861,14 +1941,14 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 		tip = hand + Vector3(0.88, 0.0, 0.47) * 6.8 * BIG
 	elif ward == 2 and state == FIGHT:
 		tip = hand + Vector3.DOWN * 6.8 * BIG
-	_place_sword(hand, tip)
+	_place_sword(hand, tip, long)
 
 
-func _place_sword(hilt: Vector3, tip: Vector3) -> void:
+func _place_sword(hilt: Vector3, tip: Vector3, long := 1.0) -> void:
 	if (tip - hilt).length() < 0.1:
 		return
 	# Its flat turned to the page, so the blade reads its whole length; as large as he is.
-	cast.place("forsworn_sword", Meshes.sword_xf(hilt, tip).scaled_local(Vector3.ONE * BIG))
+	cast.place("forsworn_sword", Meshes.sword_xf(hilt, tip).scaled_local(Vector3(BIG, BIG * long, BIG)))
 
 
 ## Ward II: his rope over the bough, and the ropes from it down to the stakes.

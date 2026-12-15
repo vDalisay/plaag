@@ -32,10 +32,13 @@ const LOW_GROW := 1.3
 const LENS := [0.85, 0.95, 0.75, 0.75]
 ## The upper wings, from the shoulders: wrist, tip and the way the feathers fall at
 ## the root (left side; the right is mirrored).
-const WING := [Vector3(2.11, 1.24, -0.73), Vector3(1.78, 3.31, -0.29), Vector3(0.84, -0.53, 0.26)]
+const WING := [Vector3(1.75, 1.35, -0.75), Vector3(1.25, 3.35, -0.35), Vector3(0.85, -0.45, -0.25)]
 ## The lower wings, in the frame of the body: they cross over its front.
 const CLOAK := [Vector3(1.25, -1.10, 0.55), Vector3(-0.20, -3.45, 0.85), Vector3(-0.25, -1.0, 0.30)]
-const BODY := ["stand0", "stand1", "plough0", "plough1", "bow", "roar", "rise0", "rise1", "stoop", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
+## until Opus cuts their own.
+const FALLBACK := {"dart0": "tuck0", "dart1": "tuck1", "dash": "stoop", "skid": "land1", "ways0": "inhale0", "ways1": "inhale1", "ways_hit": "roar"}
 
 ## hip: its height; bend: loin, chest, shoulders and neck, degrees ahead; step;
 ## kneel; air: the legs hang; wing, cloak: as WING and CLOAK; right, left: the
@@ -43,17 +46,53 @@ const BODY := ["stand0", "stand1", "plough0", "plough1", "bow", "roar", "rise0",
 const POSES := {
 	"stand0": {"hip": 2.05, "bend": [0, 3, 5, 8], "step": 0.15, "right": Vector3(-1.30, 3.70, 1.05), "left": Vector3(1.30, 3.75, 1.0), "open": 0.85, "sword": true},
 	"stand1": {"hip": 2.10, "bend": [0, 2, 3, 5], "step": 0.15, "wing": [Vector3(1.85, 1.50, -0.80), Vector3(1.40, 3.50, -0.40), Vector3(0.85, -0.40, -0.25)], "right": Vector3(-1.35, 3.90, 1.0), "left": Vector3(1.35, 3.85, 1.05), "open": 0.8, "sword": true},
+	# It walks on its calves' hooves, the wings rising and falling with the stride.
+	"walk0": {"hip": 1.98, "bend": [6, 9, 11, 12], "step": 0.62, "wing": [Vector3(1.85, 1.15, -0.85), Vector3(1.45, 3.05, -0.55), Vector3(0.85, -0.45, -0.25)], "right": Vector3(-1.35, 3.50, 1.25), "left": Vector3(1.30, 3.85, 0.75), "open": 0.8},
+	"walk1": {"hip": 2.16, "bend": [2, 4, 6, 8], "step": -0.62, "wing": [Vector3(1.70, 1.55, -0.70), Vector3(1.15, 3.65, -0.30), Vector3(0.85, -0.40, -0.25)], "right": Vector3(-1.30, 3.85, 0.80), "left": Vector3(1.35, 3.55, 1.25), "open": 0.8},
+	# Down on the street (the end of its descent, the end of a stoop): the sword driven
+	# in before it, crouched under the blow, the wings flung up; then deeper, the wings
+	# out flat, the faces at the stones.
+	"land0": {"hip": 1.25, "bend": [34, 48, 60, 72], "step": 0.75, "wing": [Vector3(2.25, 1.65, -0.40), Vector3(3.05, 3.70, 0.15), Vector3(0.80, -0.20, -0.30)], "cloak": [Vector3(1.95, -0.60, 0.55), Vector3(2.75, -1.85, 0.85), Vector3(0.50, -1.0, 0.20)], "right": Vector3(-0.65, 1.55, 2.65), "left": Vector3(2.0, 1.05, 1.55), "open": 0.3, "blade": Vector3(0.0, -1.0, 0.25)},
+	"land1": {"hip": 0.98, "bend": [50, 66, 80, 100], "step": 0.85, "wing": [Vector3(2.55, 0.55, -0.15), Vector3(3.85, 1.05, 0.55), Vector3(0.70, -0.50, -0.20)], "cloak": [Vector3(2.05, -0.30, 0.60), Vector3(3.05, -1.25, 1.0), Vector3(0.50, -1.0, 0.30)], "right": Vector3(-0.55, 0.95, 2.75), "left": Vector3(2.15, 0.25, 1.70), "open": 0.2, "blade": Vector3(0.0, -1.0, 0.12)},
+	# The yoke: before the plough it sets the sword's point in the furrow and lowers its
+	# horns, the wings swept back; held, sinking, straining at it.
+	"yoke0": {"hip": 1.55, "bend": [50, 70, 92, 118], "step": 1.0, "wing": [Vector3(1.60, 0.90, -1.40), Vector3(1.20, 2.20, -2.90), Vector3(0.50, -0.60, -0.70)], "cloak": [Vector3(1.40, -0.60, -0.30), Vector3(0.60, -2.40, -0.90), Vector3(0.30, -1.0, -0.40)], "right": Vector3(-1.10, 1.05, 2.20), "left": Vector3(1.40, 1.55, 0.55), "open": 0.3, "blade": Vector3(0.0, -0.75, 0.66)},
+	"yoke1": {"hip": 1.38, "bend": [57, 77, 99, 127], "step": 1.18, "wing": [Vector3(1.50, 0.75, -1.55), Vector3(1.05, 1.85, -3.25), Vector3(0.45, -0.65, -0.75)], "cloak": [Vector3(1.35, -0.60, -0.35), Vector3(0.55, -2.30, -1.0), Vector3(0.30, -1.0, -0.45)], "right": Vector3(-1.05, 0.85, 2.40), "left": Vector3(1.45, 1.40, 0.45), "open": 0.25, "blade": Vector3(0.0, -0.70, 0.71)},
 	# The Ox at the plough: low, the neck down before it, the horns in the ground.
 	"plough0": {"hip": 1.65, "bend": [58, 78, 100, 128], "step": 0.85, "wing": [Vector3(1.55, 1.05, -1.25), Vector3(1.25, 2.55, -2.55), Vector3(0.55, -0.55, -0.65)], "cloak": [Vector3(1.35, -0.55, -0.25), Vector3(0.55, -2.35, -0.85), Vector3(0.30, -1.0, -0.40)], "right": Vector3(-1.25, 2.55, -0.55), "left": Vector3(1.25, 2.40, -0.40), "open": 0.4, "turn": -PI * 0.5},
 	"plough1": {"hip": 1.75, "bend": [56, 76, 98, 124], "step": -0.85, "wing": [Vector3(1.65, 1.25, -1.15), Vector3(1.40, 2.85, -2.35), Vector3(0.60, -0.50, -0.60)], "cloak": [Vector3(1.40, -0.50, -0.20), Vector3(0.65, -2.25, -0.80), Vector3(0.35, -1.0, -0.35)], "right": Vector3(-1.30, 2.70, -0.45), "left": Vector3(1.30, 2.55, -0.55), "open": 0.4, "turn": -PI * 0.5},
 	# A face set down on the stones to be bitten; the wings open, as if asking.
 	"bow": {"hip": 0.85, "kneel": true, "bend": [62, 92, 118, 152], "wing": [Vector3(1.95, 0.55, -0.45), Vector3(2.65, 1.85, 0.55), Vector3(0.75, -0.60, -0.10)], "cloak": [Vector3(1.55, -0.20, 0.45), Vector3(1.95, -1.70, 0.95), Vector3(0.45, -1.0, 0.20)], "right": Vector3(-1.25, 0.18, 2.35), "left": Vector3(1.25, 0.18, 2.40), "open": 0.9, "turn": -PI * 0.5, "low": "ox"},
-	# The Lion roars: it rears, the wings thrown wide.
-	"roar": {"hip": 2.15, "bend": [-6, -12, -16, -20], "step": 0.45, "wing": [Vector3(2.42, 1.38, -0.50), Vector3(3.61, 2.54, -0.20), Vector3(0.65, -0.79, 0.42)], "cloak": [Vector3(2.31, -0.43, 0.26), Vector3(3.07, -1.9, 0.41), Vector3(0.72, -0.9, 0.52)], "right": Vector3(-2.05, 3.30, 0.85), "left": Vector3(2.05, 3.30, 0.80), "open": 1.0, "turn": PI * 0.5, "roar": true},
+	# The Lion draws its breath: it rears, the wings swept up and in, the hands drawn
+	# back to the shoulders; held, further back, swelling.
+	"inhale0": {"hip": 2.25, "bend": [-8, -16, -22, -26], "step": 0.3, "wing": [Vector3(1.50, 1.90, -0.90), Vector3(0.90, 4.05, -0.90), Vector3(0.70, -0.30, -0.40)], "cloak": [Vector3(1.40, -0.90, 0.30), Vector3(0.90, -2.90, 0.50), Vector3(0.0, -1.0, 0.20)], "right": Vector3(-1.60, 4.30, -0.30), "left": Vector3(1.60, 4.30, -0.30), "open": 0.9, "turn": PI * 0.5, "blade": Vector3(0.25, 0.80, -0.55)},
+	"inhale1": {"hip": 2.38, "bend": [-13, -23, -30, -34], "step": 0.3, "wing": [Vector3(1.40, 2.10, -1.0), Vector3(0.75, 4.40, -1.15), Vector3(0.70, -0.25, -0.45)], "cloak": [Vector3(1.30, -0.95, 0.25), Vector3(0.80, -3.0, 0.45), Vector3(0.0, -1.0, 0.20)], "right": Vector3(-1.55, 4.55, -0.60), "left": Vector3(1.55, 4.55, -0.60), "open": 1.0, "turn": PI * 0.5, "blade": Vector3(0.30, 0.70, -0.65)},
+	# The Lion roars: thrown forward after its breath, the wings flung back wide, the
+	# hands out before it with every claw open; and shuddering with it.
+	"roar": {"hip": 2.0, "bend": [14, 24, 32, 40], "step": 0.8, "wing": [Vector3(2.40, 0.90, -1.0), Vector3(3.65, 2.10, -1.45), Vector3(0.90, -0.30, -0.60)], "cloak": [Vector3(1.90, -0.50, 0.10), Vector3(2.55, -2.20, -0.30), Vector3(0.60, -1.0, -0.20)], "right": Vector3(-1.75, 3.45, 2.05), "left": Vector3(1.75, 3.45, 2.0), "open": 1.0, "turn": PI * 0.5, "roar": true},
+	"roar1": {"hip": 2.06, "bend": [9, 19, 27, 34], "step": 0.7, "wing": [Vector3(2.50, 1.25, -0.80), Vector3(3.85, 2.65, -1.0), Vector3(0.90, -0.30, -0.50)], "cloak": [Vector3(1.90, -0.60, 0.20), Vector3(2.45, -2.40, -0.10), Vector3(0.60, -1.0, -0.10)], "right": Vector3(-1.90, 3.70, 1.80), "left": Vector3(1.90, 3.65, 1.85), "open": 0.9, "turn": PI * 0.5, "roar": true},
 	# The Eagle lifts it: all four wings beat.
-	"rise0": {"hip": 2.05, "bend": [8, 10, 12, 18], "air": 1.0, "wing": [Vector3(2.55, 1.85, -0.35), Vector3(4.65, 2.75, 0.05), Vector3(0.27, -0.81, 0.42)], "cloak": [Vector3(2.15, -0.20, 0.05), Vector3(3.75, -0.85, -0.10), Vector3(0.45, -0.84, 0.12)], "right": Vector3(-1.05, 2.95, 0.65), "left": Vector3(1.05, 2.95, 0.60), "open": 0.3, "turn": -PI},
-	"rise1": {"hip": 2.05, "bend": [10, 12, 14, 20], "air": 1.0, "wing": [Vector3(2.75, 0.85, -0.15), Vector3(5.05, 0.45, 0.35), Vector3(0.28, -0.74, 0.66)], "cloak": [Vector3(2.05, -0.95, 0.25), Vector3(3.55, -2.15, 0.30), Vector3(0.16, -0.86, 0.41)], "right": Vector3(-1.10, 2.80, 0.70), "left": Vector3(1.10, 2.80, 0.70), "open": 0.3, "turn": -PI},
+	"rise0": {"hip": 2.05, "bend": [8, 10, 12, 18], "air": 1.0, "wing": [Vector3(2.55, 1.85, -0.35), Vector3(4.65, 2.75, 0.05), Vector3(0.35, -0.40, -0.85)], "cloak": [Vector3(2.15, -0.20, 0.05), Vector3(3.75, -0.85, -0.10), Vector3(0.30, -0.45, -0.85)], "right": Vector3(-1.05, 2.95, 0.65), "left": Vector3(1.05, 2.95, 0.60), "open": 0.3, "turn": -PI},
+	"rise1": {"hip": 2.05, "bend": [10, 12, 14, 20], "air": 1.0, "wing": [Vector3(2.75, 0.85, -0.15), Vector3(5.05, 0.45, 0.35), Vector3(0.25, -0.35, -0.90)], "cloak": [Vector3(2.05, -0.95, 0.25), Vector3(3.55, -2.15, 0.30), Vector3(0.25, -0.40, -0.88)], "right": Vector3(-1.10, 2.80, 0.70), "left": Vector3(1.10, 2.80, 0.70), "open": 0.3, "turn": -PI},
+	# Locked on its shadow: the wings snapped up over its back, the legs drawn up, the
+	# sword's point turned down at the street; held, the wings higher.
+	"tuck0": {"hip": 2.05, "bend": [12, 20, 28, 40], "air": 1.0, "wing": [Vector3(1.20, 2.0, -0.90), Vector3(0.60, 4.60, -0.90), Vector3(0.50, -0.20, -0.60)], "cloak": [Vector3(1.10, -0.80, -0.20), Vector3(0.50, -2.80, -0.60), Vector3(0.10, -1.0, -0.30)], "right": Vector3(-0.70, 2.90, 1.30), "left": Vector3(0.90, 3.30, 0.90), "open": 0.15, "turn": -PI, "blade": Vector3(0.0, -1.0, 0.30)},
+	"tuck1": {"hip": 2.05, "bend": [17, 25, 33, 47], "air": 1.0, "wing": [Vector3(1.10, 2.20, -1.0), Vector3(0.45, 4.95, -1.10), Vector3(0.50, -0.15, -0.65)], "cloak": [Vector3(1.05, -0.85, -0.25), Vector3(0.45, -2.90, -0.70), Vector3(0.10, -1.0, -0.35)], "right": Vector3(-0.65, 2.75, 1.45), "left": Vector3(0.85, 3.20, 1.0), "open": 0.15, "turn": -PI, "blade": Vector3(0.0, -1.0, 0.30)},
 	"stoop": {"hip": 2.05, "bend": [30, 45, 60, 80], "air": 1.0, "wing": [Vector3(1.50, 0.80, -1.40), Vector3(1.20, 1.40, -3.20), Vector3(0.40, -0.20, -1.0)], "cloak": [Vector3(1.20, -0.80, -0.60), Vector3(1.00, -2.60, -1.40), Vector3(0.30, -0.60, -1.0)], "right": Vector3(-0.75, 2.70, 2.10), "left": Vector3(0.75, 2.70, 2.10), "open": 0.15, "turn": -PI},
+	# The Man's sweep: the sword taken back low round behind it, still, the other hand
+	# out before it; held, further round and lower. Then the arm thrown straight out
+	# after the blade, the wings streaming, the whole figure turning with it.
+	"wind0": {"hip": 1.92, "bend": [10, 14, 18, 14], "step": -0.5, "wing": [Vector3(2.0, 1.20, -1.0), Vector3(2.30, 3.0, -1.20), Vector3(0.80, -0.40, -0.40)], "cloak": [Vector3(1.50, -0.90, 0.50), Vector3(1.20, -2.90, 0.60), Vector3(-0.10, -1.0, 0.30)], "right": Vector3(-2.30, 2.60, -1.60), "left": Vector3(1.60, 3.40, 1.45), "open": 0.6, "blade": Vector3(-0.50, -0.25, -0.83)},
+	"wind1": {"hip": 1.76, "bend": [15, 19, 23, 18], "step": -0.62, "wing": [Vector3(2.10, 1.0, -1.20), Vector3(2.50, 2.70, -1.60), Vector3(0.80, -0.45, -0.45)], "cloak": [Vector3(1.55, -0.90, 0.50), Vector3(1.30, -2.80, 0.55), Vector3(-0.10, -1.0, 0.30)], "right": Vector3(-2.50, 2.25, -2.0), "left": Vector3(1.80, 3.20, 1.60), "open": 0.5, "blade": Vector3(-0.60, -0.30, -0.74)},
+	"swing0": {"hip": 1.95, "bend": [6, 10, 14, 16], "step": 0.4, "wing": [Vector3(2.20, 1.0, -1.30), Vector3(2.40, 2.40, -2.40), Vector3(0.80, -0.40, -0.70)], "cloak": [Vector3(1.70, -0.70, -0.20), Vector3(1.80, -2.60, -0.90), Vector3(0.40, -1.0, -0.40)], "right": Vector3(-3.30, 3.40, 0.20), "left": Vector3(1.70, 3.10, -0.80), "open": 0.2},
+	"swing1": {"hip": 2.02, "bend": [4, 8, 12, 14], "step": -0.4, "wing": [Vector3(2.30, 1.20, -1.10), Vector3(2.60, 2.70, -2.10), Vector3(0.80, -0.35, -0.65)], "cloak": [Vector3(1.80, -0.60, -0.10), Vector3(2.0, -2.50, -0.70), Vector3(0.40, -1.0, -0.35)], "right": Vector3(-3.35, 3.50, 0.0), "left": Vector3(1.80, 3.30, -0.60), "open": 0.2},
+	# The Man names the Lead Rat: its left hand points, the sword is taken back over its
+	# shoulder; held, further back. Then thrown: the arm whipped over and forward as the
+	# sword leaves it, and through, pointing down at where it will stand.
+	"aim0": {"hip": 2.10, "bend": [-4, -6, -6, -2], "step": -0.4, "wing": [Vector3(1.90, 1.60, -0.80), Vector3(1.60, 3.70, -0.60), Vector3(0.85, -0.40, -0.30)], "right": Vector3(-1.20, 5.20, -1.40), "left": Vector3(1.0, 4.20, 3.20), "open": 0.9, "blade": Vector3(0.15, 0.55, -0.82)},
+	"aim1": {"hip": 2.16, "bend": [-9, -11, -11, -4], "step": -0.5, "wing": [Vector3(1.95, 1.70, -0.85), Vector3(1.70, 3.90, -0.70), Vector3(0.85, -0.40, -0.30)], "right": Vector3(-1.10, 5.40, -1.85), "left": Vector3(1.0, 4.30, 3.35), "open": 0.9, "blade": Vector3(0.20, 0.42, -0.88)},
+	"throw0": {"hip": 2.0, "bend": [16, 26, 32, 30], "step": 0.8, "wing": [Vector3(2.10, 1.10, -1.20), Vector3(2.20, 2.80, -1.80), Vector3(0.80, -0.40, -0.60)], "right": Vector3(-0.60, 4.40, 3.30), "left": Vector3(1.60, 3.0, -0.60), "open": 1.0},
+	"throw1": {"hip": 1.86, "bend": [24, 36, 44, 40], "step": 0.9, "wing": [Vector3(2.20, 1.0, -1.30), Vector3(2.40, 2.60, -2.0), Vector3(0.80, -0.40, -0.65)], "right": Vector3(0.60, 2.40, 2.80), "left": Vector3(1.80, 3.20, -0.90), "open": 1.0},
 	# The Man names the Lead Rat.
 	"name": {"hip": 2.05, "bend": [0, 4, 8, 10], "step": 0.3, "right": Vector3(-0.55, 4.55, 2.95), "left": Vector3(1.25, 3.60, 0.90), "open": 0.15},
 	# Spent, every face on the ground.
@@ -79,6 +118,101 @@ const POSES := {
 	"k_shadow": {"show": "shadow"},
 	"k_furrow": {"show": "furrow"},
 }
+
+
+## Which drawing, and how it is squashed, `since` seconds into `action` (`t` of it
+## gone; church/cherub_sealed.gd `_drawing` names the action). Every blow opens on
+## its gather and holds it, shaking; the strike drawing comes as the blow lands,
+## jolted, and never before it.
+static func drawing(action: String, t: float, since: float, clock: float, stride: float) -> Array:
+	var f := maxi(0, floori(since * 12.0 + 0.0001))
+	var still := UiKit.reduce_motion()
+	var shiver := Vector3.ONE if still or f % 2 == 0 else Vector3(1.025, 0.975, 1.025)
+	var jolt := Vector3.ONE if still else Vector3(1.12, 0.88, 1.12)
+	match action:
+		"walk":
+			return _shown("walk%d" % posmod(floori(stride * 0.6), 2))
+		"fly", "enter":
+			return _shown("rise%d" % posmod(floori(clock * 8.0), 2))
+		"rise":
+			return _shown("rise%d" % posmod(floori(clock * 6.0), 2))
+		"hunt":
+			return _shown("rise%d" % posmod(floori(clock * 4.0), 2))
+		"land":
+			# The street struck: squashed under it, then deeper, past it.
+			if f < 2:
+				return _shown("land0", Vector3(1.16, 0.84, 1.16) if f == 0 and not still else Vector3(1.05, 0.95, 1.05))
+			return _shown("land1")
+		"yoke":
+			# Down at the furrow's end, the point set in it, then held and straining.
+			if f < 2:
+				return _shown("land0", jolt if f == 0 else Vector3.ONE)
+			if f < 5:
+				return _shown("yoke0")
+			return _shown("yoke1", shiver)
+		"plough":
+			if f < 2:
+				return _shown("plough0", jolt if f == 0 else Vector3(1.05, 0.95, 1.05))
+			return _shown("plough%d" % posmod(floori(stride * 0.45), 2))
+		"roar_warn":
+			if f < 3:
+				return _shown("inhale0")
+			# Held, swelling as the breath comes.
+			var swell := 1.0 + 0.06 * clampf(t, 0.0, 1.0)
+			return _shown("inhale1", Vector3(swell, swell, swell) * shiver)
+		"roar_gap":
+			return _shown("inhale1", shiver)
+		"roar":
+			if f < 2:
+				return _shown("roar", jolt if f == 0 else Vector3(1.05, 0.95, 1.05))
+			return _shown("roar" if (f / 3) % 2 == 0 else "roar1")
+		"tuck":
+			if f < 2:
+				return _shown("tuck0")
+			return _shown("tuck1", shiver)
+		"stoop":
+			return _shown("stoop", Vector3.ONE if still else Vector3(0.9, 1.14, 0.9))
+		"wind":
+			if f < 3:
+				return _shown("wind0")
+			return _shown("wind1", shiver)
+		"sweep":
+			if f < 1:
+				return _shown("swing0", jolt)
+			return _shown("swing%d" % ((f / 2) % 2))
+		"aim":
+			if f < 3:
+				return _shown("aim0")
+			return _shown("aim1", shiver)
+		"throw":
+			if f < 2:
+				return _shown("throw0", jolt if f == 0 else Vector3.ONE)
+			return _shown("throw1")
+		"name":
+			return _shown("throw1" if f < 2 else "name")
+		"lowered":
+			return _shown("bow")
+		"spent":
+			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
+		"fall":
+			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
+		# The new attacks (church.md), on their fallbacks until they are cut.
+		"dart_warn":
+			return _shown("dart0" if f < 3 else "dart1", Vector3.ONE if f < 3 else shiver)
+		"dart":
+			return _shown("dash", Vector3.ONE if still else Vector3(0.9, 1.14, 0.9))
+		"skid":
+			return _shown("skid", jolt if f == 0 else Vector3.ONE)
+		"ways_warn":
+			return _shown("ways0" if f < 3 else "ways1", Vector3.ONE if f < 3 else shiver)
+		"ways":
+			return _shown("ways_hit", jolt if f == 0 else Vector3.ONE)
+	return _shown("stand%d" % posmod(floori(clock * 2.0), 2))
+
+
+## A drawing by name, or the one it falls back to until it is cut.
+static func _shown(name: String, squash := Vector3.ONE) -> Array:
+	return [name if POSES.has(name) else String(FALLBACK.get(name, "stand0")), squash]
 
 
 # ------------------------------------------------------------------ frames
@@ -215,11 +349,11 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		var cw: Vector3 = cloak[0]
 		var ct: Vector3 = cloak[1]
 		var ctr: Vector3 = cloak[2]
-		_wing(k, sh + tf * Vector3(s * 0.72, -0.28, 0.22), sh + tf * (cw * m), sh + tf * (ct * m + Vector3(0, 0, 0.07 * s)), (tf * (ctr * m)).normalized(), 1.73, 6, 0.4)
+		_wing(k, sh + tf * Vector3(s * 0.72, -0.28, 0.22), sh + tf * (cw * m), sh + tf * (ct * m + Vector3(0, 0, 0.07 * s)), (tf * (ctr * m)).normalized(), 1.55, 8, 0.4)
 		var w1: Vector3 = wing[0]
 		var w2: Vector3 = wing[1]
 		var wtr: Vector3 = wing[2]
-		_wing(k, sh + Vector3(s * 0.52, -0.05, -0.42), sh + w1 * m, sh + w2 * m, (wtr * m).normalized(), 2.21, 7, 1.0)
+		_wing(k, sh + Vector3(s * 0.52, -0.05, -0.42), sh + w1 * m, sh + w2 * m, (wtr * m).normalized(), 2.0, 9, 1.0)
 
 
 static func _legs(k: Knife, p: Dictionary, hip: Vector3) -> void:
@@ -291,7 +425,7 @@ static func _wing(k: Knife, root: Vector3, wrist: Vector3, tip: Vector3, trail: 
 	for i in 13:
 		var t := float(i) / 12.0
 		var at := _along(arm, t)
-		var way := trail.lerp(beyond, pow(t, 2.42)).normalized()
+		var way := trail.lerp(beyond, pow(t, 1.7)).normalized()
 		var reach := long * (0.48 + 0.52 * t) * 0.72 * (1.0 - 0.6 * smoothstep(0.86, 1.0, t))
 		var out_at := at + way * reach
 		if i > 0:
@@ -300,24 +434,24 @@ static func _wing(k: Knife, root: Vector3, wrist: Vector3, tip: Vector3, trail: 
 		last_a = at
 		last_b = out_at
 	for row in 2:
-		var count := n if row == 0 else 3
+		var count := n if row == 0 else n - 2
 		for i in count:
 			var t := (float(i) + 0.35 + 0.5 * float(row)) / float(count)
 			t = minf(t, 0.98)
 			var at := _along(arm, t)
-			var way := trail.lerp(beyond, pow(t, 2.42)).normalized()
+			var way := trail.lerp(beyond, pow(t, 1.7)).normalized()
 			var across := plane.cross(way)
 			if across.length_squared() < 0.01:
 				across = _along(arm, minf(1.0, t + 0.05)) - _along(arm, maxf(0.0, t - 0.05))
 			var length := long * (0.48 + 0.52 * t) * (1.0 - 0.12 * float((i * 5) % 3)) * (1.0 if row == 0 else 0.55)
-			var width := (0.49 if row == 0 else 0.43) * (0.8 + 0.4 * t)
-			var shine := (row == 0 and (i % 2 == 0 or t > 0.8) and lit > 0.5) or (row == 1 and i == 1)
+			var width := (0.40 if row == 0 else 0.36) * (0.8 + 0.4 * t)
+			var shine := (row == 0 and (i % 2 == 0 or t > 0.8) and lit > 0.5) or (row == 1 and i % 3 == 1)
 			_feather(k, at + plane * (0.05 * float(row)), way, across.normalized(), length, width, shine)
 	# The leading edge catches the light: a long cut of bone along the arm, broken at the
 	# wrist, fat where it turns and gone at the tip, so the wing holds its edge in the swarm.
 	var face := (plane * signf(plane.y + plane.z + 0.001) + Vector3(0, 0.6, 0.6)).normalized()
 	var top := Vector3(0, 0.10, 0.04)
-	k.sliver(_along(arm, 0.06) + top, _along(arm, 0.50) + top, 0.14 + 0.05 * lit, face)
+	k.sliver(_along(arm, 0.06) + top, _along(arm, 0.50) + top, 0.11 + 0.05 * lit, face)
 	k.sliver(_along(arm, 0.54) + top, _along(arm, 0.97) + top * 0.6, 0.08 + 0.05 * lit, face)
 
 

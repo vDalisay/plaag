@@ -183,6 +183,15 @@ var _announced := false
 var _stood := false
 var _sunk := 0.0
 var _held := 0.0
+## Only for the drawing (seraph.gd drawing): what the stroke draws (its first `body`, or
+## a name a cast gives it), when it was cast, when it last struck, what is drawn.
+var _cast_body := ""
+var _cast_clock := 0.0
+var _hit_stroke := -1
+var _hit_clock := 0.0
+var _hit_back := false
+var _key := "hover0"
+var _jolt := Vector2.ZERO
 
 
 func begin() -> void:
@@ -191,6 +200,8 @@ func begin() -> void:
 	heart.infection.cleanse_rate = 0.4
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
+	# Its light is never whiter than bone: the page's palest (light.gd white).
+	light.white = Seraph.BONE
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(position.x, position.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
@@ -390,6 +401,8 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	super._exit_tree()
+	if light != null and is_instance_valid(light):
+		light.white = Color.WHITE
 	if sealed:
 		RenderingServer.global_shader_parameter_set(&"endless_ring", Vector4.ZERO)
 		if ring_falls < 0.0:
@@ -466,6 +479,8 @@ func _next() -> void:
 	strokes += 1
 	var what := String(plan.pop_front())
 	_then_open = false
+	_cast_body = ""
+	_cast_clock = clock
 	match what:
 		"sweep":
 			_cast_sweep(false)
@@ -495,6 +510,36 @@ func _next() -> void:
 			_cast_eyeline(3 if phase < 2 else 5)
 		"field":
 			_cast_field()
+	if _cast_body == "":
+		_cast_body = body
+
+
+## What is drawn this drawing (seraph.gd drawing): [drawing, how far the page of it is
+## thrown]. A cast gathers, holds and strikes; the rest is its `body`.
+func _drawn() -> Array:
+	if not state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE] or _cast_body == "":
+		return [body, Vector2.ZERO]
+	var until := INF
+	var into := INF
+	var back := false
+	for b in blows:
+		if b.group != strokes or b.name == "recall":
+			continue
+		if b.live():
+			if b.t - b.warn < into:
+				into = b.t - b.warn
+				back = b.kind == "sweep" and (b.flank > 0.0) != (_cast_body == "right")
+		else:
+			until = minf(until, b.until())
+	if into < INF:
+		_hit_stroke = strokes
+		_hit_clock = clock - into
+		_hit_back = back
+	if _hit_stroke == strokes:
+		return Seraph.drawing(_cast_body + ("_back" if _hit_back else "_hit"), 1.0, clock - _hit_clock, clock, 0.0)
+	var since := clock - _cast_clock
+	var whole := since + (until if until < INF else 0.0)
+	return Seraph.drawing(_cast_body + "_warn", since / maxf(0.01, whole), since, clock, 0.0)
 
 
 func _cast_done() -> void:
@@ -2096,7 +2141,9 @@ func draw() -> void:
 	# Small on a small page and large on a large one, but never less than huge.
 	var size := clampf(cam.size / 56.0, 0.3, 1.5)
 	_sink_to_page(cam, size, b)
-	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * (hover - _sunk) + b.z * 0.6)
+	# Thrown down as a blow lands, shaking as it holds (seraph.gd drawing): all of it.
+	var thrown := (b.x * _jolt.x + b.y * _jolt.y) * size
+	var flat := Transform3D(b.scaled_local(Vector3.ONE * size), position + b.y * (hover - _sunk) + b.z * 0.6 + thrown)
 	plane.global_transform = flat
 	plane.lead_at(lead.global_position)
 	light.behind(plane, 0.0 if _stood else 200.0)
@@ -2104,6 +2151,9 @@ func draw() -> void:
 		return
 	_tick = clock
 	_ticks += 1
+	var drawn := _drawn()
+	_key = drawn[0]
+	_jolt = drawn[1]
 	plane.start()
 	_pose_wings(cam, size)
 	_pose_body(flat)
@@ -2213,12 +2263,27 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 	_sunk = lerpf(_sunk, want, 0.18) if absf(want - _sunk) > 0.05 else want
 
 
+## While an arm strikes its wings are drawn up and back out of the arm's way; a cast's
+## gather draws them in (a breath before they open again).
+const ARM_KEYS := ["right_g", "left_g", "right", "left", "swing_r", "swing_l", "raise", "down_hit", "curse", "curse_hit"]
+const GATHER_KEYS := ["raise_g", "call_g", "curse_g"]
+
+
 func _pose_wings(cam: Camera3D, size: float) -> void:
 	var quick := 0.5 if state in [SWEEP, STRIKE, SHIFT] or state == DESCEND and _announced else 0.24
-	wide = Wings.towards(wide, Wings.WIDE[want_wide], quick)
-	wide_left = Wings.towards(wide_left, Wings.WIDE.get(want_wide + "_l", Wings.WIDE[want_wide]), quick)
+	var to := want_wide
+	var low_to := want_lower
+	if _cast_body != "" and state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE]:
+		if _key in ARM_KEYS:
+			# Out of the arm's way: the great wings hauled up, the low ones behind him.
+			to = "lift"
+			low_to = "open"
+		elif _key in GATHER_KEYS:
+			to = "fold"
+	wide = Wings.towards(wide, Wings.WIDE[to], quick)
+	wide_left = Wings.towards(wide_left, Wings.WIDE.get(to + "_l", Wings.WIDE[to]), quick)
 	upper = Wings.towards(upper, Wings.UPPER[want_upper], 0.3)
-	lower = Wings.towards(lower, Wings.LOWER[want_lower], 0.3)
+	lower = Wings.towards(lower, Wings.LOWER[low_to], 0.3)
 	if _stood:
 		return
 	var shoulder := Vector2(0.62, _shoulder())
@@ -2229,7 +2294,7 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		var arm: Array = wide if f > 0.0 else wide_left
 		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, arm, -2.5, _ticks, shed, n)
 		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, _ticks, shed, n + 8, true)
-		var under := want_lower == "veil"
+		var under := low_to == "veil"
 		Wings.mass(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.6, lower, 1.3 if under else -1.95, _ticks, shed, n + 18, true)
 		_eyes_of(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, arm, _ticks, n), -2.0, n)
 
@@ -2264,7 +2329,7 @@ func _pose_body(flat: Transform3D) -> void:
 	if _stood:
 		_draw_relics(flat)
 		return
-	var key := body
+	var key := _key
 	if state == OPEN:
 		key = "kneel0" if frame(clock, 1.5, 2) else "kneel1"
 		if _struck > 0.0 and _ticks % 5 < 2 and not UiKit.reduce_motion():
@@ -2303,8 +2368,9 @@ func _draw_mask(key: String) -> void:
 	var at := Seraph.head_at(key)
 	if kind == 2:
 		askew = 0.14 if _ticks % 4 < 2 else 0.22
-	elif key == "left" or key == "right":
-		askew = -0.14 if key == "left" else 0.14
+	elif Seraph.POSES.has(key) and absf(float(Seraph.POSES[key].get("lean", 0.0))) > 0.18:
+		# Its face goes with the lean.
+		askew = -0.14 if float(Seraph.POSES[key]["lean"]) > 0.0 else 0.14
 	if state == DIE:
 		# It comes off, and falls.
 		var t := floorf(clampf(DYING - left - 1.2, 0.0, 2.0) * 12.0) / 12.0
@@ -2360,16 +2426,16 @@ func _draw_sword(_flat: Transform3D) -> void:
 		# It hangs over its head by itself.
 		plane.place(key, Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(0.78, 0.62, 1)), Vector3(0, y + 7.0 + 0.08 * (_ticks % 3), -0.9)))
 		return
-	var hand := Seraph.sword_hand(body) + Vector3.BACK * 0.55
+	var hand := Seraph.sword_hand(_key) + Vector3.BACK * 0.55
 	var angle := PI            # point down before it
 	var long := 0.62
 	if b:
 		long = 1.0
 		if b.live():
 			angle = _page_angle(b.angle + b.flank * b.half * (2.0 * b.swept - 1.0)) - PI * 0.5
-			for k in [1, 2]:
-				var was := _page_angle(b.angle + b.flank * b.half * (2.0 * clampf(b.swept - 0.12 * k, 0.0, 1.0) - 1.0)) - PI * 0.5
-				plane.place(key, Transform3D(Basis(Vector3.BACK, was) * Basis.from_scale(Vector3(0.7 / k, 1.05, 1.0)), hand - Vector3(0, 0, 0.1 * k)))
+			# One blade, no trail: drawn longer on the drawing it strikes on.
+			if clock - _hit_clock < 2.0 / 12.0:
+				long = 1.2
 		else:
 			angle = _page_angle(b.angle - b.flank * b.half * (1.25 + 0.1 * (_ticks % 2))) - PI * 0.5
 	elif state == STRIKE_WARN:

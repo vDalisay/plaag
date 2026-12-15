@@ -10,6 +10,9 @@ const WIDE := {
 	"high": [32.0, 15.0, -4.0, -88.0, 17.0],
 	"spread": [26.0, 5.0, -9.0, -100.0, -16.0],
 	"half": [29.0, 12.0, -16.0, -88.0, -21.0],
+	# Hauled up and back for an arm's blow: the bones climb, the blades swing out off
+	# the shoulders, and the page under and beside them is left for the arms.
+	"lift": [60.0, 36.0, 10.0, -46.0, 26.0],
 	"low": [12.0, -24.0, -48.0, -122.0, -56.0],
 	"ward": [28.0, -64.0, -128.0, -112.0, -146.0],
 	"slack": [-12.0, -40.0, -30.0, -112.0, -50.0],
@@ -39,13 +42,13 @@ const SMALL := [[0.30, 0.62, false], [0.66, 0.86, true], [0.98, 1.0, false]]
 const ROWS := [["feather4", 15, 0.400, 1.05, 2.0, 0.0], ["feather2", 14, 0.262, 1.12, 6.0, 0.15], ["feather2", 18, 0.150, 1.36, 11.0, 0.30]]
 const SMALL_ROWS := [["feather4", 6, 0.48, 1.25, 4.0, 0.0], ["feather2", 5, 0.30, 1.45, 8.0, 0.15]]
 ## The wing as it is cut now: great black dagged blades, few, one mass over their
-## roots; a single cut below each eye leaves the black tips clear.
-const MASS := [[0.27, 0.68], [0.53, 0.90], [0.74, 0.94], [0.99, 1.13]]
-const MASS_LEFT := [[0.24, 0.63], [0.47, 0.81], [0.74, 1.07], [0.98, 0.88]]
+## roots; the three bones of the arm carry its only cuts.
+const MASS := [[0.30, 0.60], [0.55, 0.84], [0.78, 1.0], [0.99, 1.10]]
+const MASS_LEFT := [[0.26, 0.70], [0.50, 0.76], [0.76, 1.04], [0.98, 0.94]]
 const SMALL_MASS := [[0.52, 0.78], [0.98, 1.0]]
 ## Its eyes on a great wing: two, unequal.
-const MASS_EYES := [[0.40, 0.50, 1.58], [0.74, 0.36, 1.09]]
-const MASS_EYES_LEFT := [[0.47, 0.44, 1.34], [0.82, 0.42, 0.95]]
+const MASS_EYES := [[0.40, 0.50, 1.40], [0.74, 0.36, 1.00]]
+const MASS_EYES_LEFT := [[0.47, 0.44, 1.20], [0.82, 0.42, 0.90]]
 ## Where the eyes stand: along the arm, down the feathers (of the first row), size.
 const EYES := [[0.09, 0.40, 0.80], [0.20, 0.74, 1.15], [0.29, 0.34, 0.74], [0.40, 0.66, 0.95], [0.53, 0.40, 1.40], [0.64, 0.80, 0.80], [0.76, 0.42, 1.0], [0.87, 0.74, 0.74], [0.96, 0.38, 0.66]]
 const EYES_LEFT := [[0.12, 0.66, 1.05], [0.22, 0.34, 0.72], [0.33, 0.74, 0.86], [0.45, 0.40, 1.25], [0.56, 0.78, 0.78], [0.67, 0.36, 1.10], [0.81, 0.68, 0.88], [0.92, 0.40, 0.68]]

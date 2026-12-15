@@ -53,18 +53,18 @@ static func _cut(s: Cut, from: Vector2, to: Vector2, width: float, z: float, ink
 ## One feather, unit long up the page. 0 a great scythe, its trailing half black; 1 one
 ## that falls: bone, an ink edge; 2 a covert, broad and round; 3 a great one cut down
 ## its shaft; 4 a flight feather, barbs torn out of it; 5 a black scythe; 6 a great
-## black blade of a wing, dagged, its shaft cut short; 7 the black mass over a wing's roots;
+## black blade of a wing, dagged, no cut in it; 7 the black mass over a wing's roots;
 ## 8 one shed from the black wings: black, dagged, one bone cut down its shaft.
 ## `way` -1 is the mirror of it.
 static func feather(kind: int, way := 1.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := 9
-	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.117, 0.20, 0.17][kind]
-	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.19, 0.04, 0.14][kind]
+	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22, 0.17][kind]
+	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04, 0.14][kind]
 	var tear: Array = [[0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
 		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0],
-		[0.0, 0.0, 0.10, 0.0, 0.74, 0.0, 0.08, 0.87, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0],
+		[0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0],
 		[0.0, 0.0, 0.0, 0.22, 0.0, 0.55, 0.0, 0.18, 0.62, 0.0]][kind]
 	var left := []
 	var right := []
@@ -105,10 +105,6 @@ static func feather(kind: int, way := 1.0) -> Cut:
 				_cut(s, right[c[0]], shaft[c[1]].lerp(right[c[1]], 0.10), c[2], z, INK)
 		5:
 			_cut(s, shaft[8].lerp(left[8], 0.4), shaft[2].lerp(left[2], 0.6), 0.10, z)
-		6:
-			# One hooked cut on the leading edge, well clear of the eyes.
-			# Stop it early so the tips still print in solid ink.
-			_cut(s, left[3].lerp(shaft[3], 0.31), left[8].lerp(shaft[8], 0.18), 0.024, z, BONE, Vector2(-0.02 * way, 0.005))
 		8:
 			# The light along its shaft, fat near the root, gone before the tip; one
 			# short one on the leading edge's turn.
@@ -146,8 +142,6 @@ static func eye(open: int) -> Cut:
 	if open == 0:
 		# A heavy lid, and its lashes.
 		_cut(s, Vector2(-1.0, 0.10), Vector2(1.0, 0.04), 0.26, 0.09, INK, Vector2(0, -0.34))
-		# The black lid used to vanish inside the black wings.
-		_cut(s, Vector2(-0.97, 0.12), Vector2(0.94, 0.10), 0.17, 0.12, BONE, Vector2(0, -0.29))
 		for k in 4:
 			var x: float = [-0.62, -0.2, 0.28, 0.66][k]
 			_cut(s, Vector2(x, -0.16), Vector2(x * 1.35, -0.52 - 0.07 * (k % 2)), 0.10, 0.09, INK)
@@ -480,28 +474,28 @@ static func mask(kind: int) -> Cut:
 	for side: float in [-1.0, 1.0]:
 		if kind == 2 and side > 0.0:
 			continue
-		var c := Vector2(side * 0.35, 0.14 - side * 0.021)
+		var c := Vector2(side * 0.34, 0.14)
 		# The brow runs down into the nose: one bow on each side.
 		_cut(s, Vector2(side * 0.10, 0.36), Vector2(side * 0.64, 0.36), 0.075, z, INK, Vector2(0, 0.15))
 		if kind == 1:
 			var lens := []
 			for k in 12:
 				var a := TAU * k / 12
-				lens.append(c + Vector2(cos(a) * 0.27, sin(a) * 0.17 * (1.0 if sin(a) > 0.0 else 0.7)))
+				lens.append(c + Vector2(cos(a) * 0.24, sin(a) * 0.125 * (1.0 if sin(a) > 0.0 else 0.7)))
 			_plate(s.trim, lens, c, 0.0, INK, z)
 			var iris_dots := []
 			for k in 8:
 				var a := TAU * k / 8
-				iris_dots.append(c + Vector2(cos(a) * 0.125, sin(a) * 0.135))
+				iris_dots.append(c + Vector2(cos(a) * 0.115, sin(a) * 0.11))
 			_plate(s.trim, iris_dots, c, 0.0, BONE, z + 0.03)
-			_cut(s, c + Vector2(-0.016, -0.12), c + Vector2(0.0, 0.13), 0.10, z + 0.05, INK)
+			_cut(s, c + Vector2(0.0, -0.09), c + Vector2(0.0, 0.10), 0.07, z + 0.05, INK)
 			_cut(s, c + Vector2(-0.28, 0.06), c + Vector2(0.28, 0.06), 0.08, z + 0.05, INK, Vector2(0, 0.13))
 		else:
 			# A full lid let down, its lash black.
 			_cut(s, c + Vector2(-0.26, 0.04), c + Vector2(0.26, 0.04), 0.10, z, INK, Vector2(0, -0.14))
 			_cut(s, c + Vector2(-0.20, 0.12), c + Vector2(0.20, 0.12), 0.045, z, INK, Vector2(0, 0.08))
 		# What it has wept since it was made.
-		_cut(s, c + Vector2(side * 0.02, -0.12), c + Vector2(side * 0.05, -0.72 + 0.16 * side), 0.118 if side < 0.0 else 0.075, z - 0.02, INK, Vector2(side * 0.03, 0))
+		_cut(s, c + Vector2(side * 0.02, -0.12), c + Vector2(side * 0.05, -0.72 + 0.16 * side), 0.075 if side < 0.0 else 0.06, z - 0.02, INK, Vector2(side * 0.03, 0))
 	# No nose and no mouth are drawn on it: the face is bone and the dark of its eyes.
 	if whole:
 		# The cheek turned from the light, hatched by hand.
@@ -512,7 +506,7 @@ static func mask(kind: int) -> Cut:
 		for c: Array in [[0.0, 0.70, -0.34, 0.92, 0.09], [0.08, 0.20, -0.10, 0.06, 0.08], [0.22, -0.34, -0.10, -0.46, 0.08]]:
 			_cut(s, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], z - 0.04, INK)
 		# In the hole: things that look.
-		for e: Array in [[0.41, 0.69, 0.19], [0.54, 0.18, 0.32], [0.74, -0.31, 0.17]]:
+		for e: Array in [[0.44, 0.60, 0.15], [0.60, 0.22, 0.19], [0.50, -0.14, 0.12], [0.68, -0.40, 0.14]]:
 			for ring: Array in [[1.0, BONE, 0.14], [0.62, INK, 0.16], [0.26, BONE, 0.18]]:
 				var dots := []
 				for k in 9:
@@ -526,7 +520,7 @@ static func mask(kind: int) -> Cut:
 static func maw(wide: int) -> Cut:
 	var s := Cut.new()
 	s.throws = false
-	var drop: float = [1.01, 1.47][wide]
+	var drop: float = [0.95, 1.35][wide]
 	var rim := []
 	for k in 16:
 		var a := TAU * k / 16
@@ -536,9 +530,9 @@ static func maw(wide: int) -> Cut:
 		for k in 8:
 			var u := lerpf(-0.84, 0.84, k / 7.0)
 			var edge := -0.25 * drop + row * sqrt(1.0 - u * u) * drop * (0.72 if row < 0.0 else 0.36)
-			var long: float = [0.30, 0.53, 0.45, 0.25, 0.24, 0.43, 0.56, 0.32][(k + (3 if row < 0.0 else 0)) % 8] * (0.75 + 0.35 * wide)
+			var long: float = [0.36, 0.52, 0.40, 0.60, 0.44, 0.62, 0.38, 0.46][(k + (3 if row < 0.0 else 0)) % 8] * (0.75 + 0.35 * wide)
 			s.pale.tri(Vector3(u - 0.11, edge, 0.14), Vector3(u + 0.11, edge + 0.03, 0.14), Vector3(u * 0.86 + 0.02, edge - row * long, 0.20), BONE, Vector3(u, edge, -9))
-	for ring: Array in [[0.34, BONE, 0.21], [0.23, INK, 0.24], [0.095, BONE, 0.26]]:
+	for ring: Array in [[0.30, BONE, 0.15], [0.20, INK, 0.17], [0.08, BONE, 0.19]]:
 		var dots := []
 		for k in 10:
 			var a := TAU * k / 10
@@ -552,8 +546,10 @@ const POSES := {
 	"hover0": {"right": Vector3(0.45, -0.95, 0.75), "left": Vector3(-0.45, -0.95, 0.75), "flare": 0.10},
 	"hover1": {"right": Vector3(0.45, -0.90, 0.75), "left": Vector3(-0.45, -0.90, 0.75), "flare": -0.10},
 	"raise": {"right": Vector3(0.55, 1.50, 0.6), "left": Vector3(-0.95, 1.75, 0.6), "lean": 0.12, "flare": 0.5},
-	"right": {"right": Vector3(-1.95, 0.25, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.34, "flare": -0.9},
-	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, 0.25, 0.4), "lean": 0.34, "flare": 0.9},
+	# The sword arm thrown out and down to its side, under the line of its wings, so it
+	# reads against the street and not against them.
+	"right": {"right": Vector3(-1.95, -0.45, 0.4), "left": Vector3(0.9, -0.95, 0.4), "lean": -0.34, "flare": -0.9},
+	"left": {"right": Vector3(-0.9, -0.95, 0.4), "left": Vector3(1.95, -0.45, 0.4), "lean": 0.34, "flare": 0.9},
 	"down": {"right": Vector3(0.45, -1.35, 0.95), "left": Vector3(-0.35, -1.25, 0.95), "bow": 0.36},
 	"call": {"right": Vector3(-1.55, 1.15, 0.3), "left": Vector3(1.55, 1.15, 0.3), "flare": 0.0},
 	"curse": {"right": Vector3(-1.2, -0.2, 0.9), "left": Vector3(0.5, 1.75, 0.3), "lean": 0.16, "flare": 0.4},
@@ -566,13 +562,71 @@ const POSES := {
 	"ward": {"right": Vector3(1.15, -0.15, 1.1), "left": Vector3(-1.15, -0.05, 1.15), "bow": 0.10, "flare": 0.0},
 	# Spent: on its knees, one hand in the street.
 	"exhausted": {"right": Vector3(-0.75, -1.75, 0.8), "left": Vector3(0.45, -1.35, 0.9), "kneel": 1.0, "bow": 0.95, "lean": -0.20},
+	# Every cast gathers (`_g`), holds its own drawing, and strikes on one of these.
+	# The sword arm drawn up across its breast, the hand at the far shoulder, bowed
+	# into it; thrown out to its side to hold (`right`, `left`); swung right across
+	# and down after the blade, the other arm flung back.
+	"right_g": {"right": Vector3(1.25, 1.05, 1.1), "left": Vector3(0.85, -1.0, 0.5), "lean": 0.2, "bow": 0.22, "flare": 0.7},
+	"left_g": {"right": Vector3(-0.85, -1.0, 0.5), "left": Vector3(-1.25, 1.05, 1.1), "lean": -0.2, "bow": 0.22, "flare": -0.7},
+	"swing_r": {"right": Vector3(2.1, -0.65, 0.9), "left": Vector3(1.5, 1.1, 0.1), "lean": 0.42, "bow": 0.12, "flare": 1.15},
+	"swing_l": {"right": Vector3(-1.5, 1.1, 0.1), "left": Vector3(-2.1, -0.65, 0.9), "lean": -0.42, "bow": 0.12, "flare": -1.15},
+	# Hunched over its fists before it lifts them (`raise`); then both flung down at
+	# the street.
+	"raise_g": {"right": Vector3(0.7, -0.75, 1.15), "left": Vector3(-0.7, -0.7, 1.15), "bow": 0.5, "flare": 0.15},
+	"down_hit": {"right": Vector3(-1.0, -1.7, 1.0), "left": Vector3(1.0, -1.65, 1.0), "bow": 0.7, "flare": 0.0},
+	# Its hands drawn in to its breast before they open (`call`); then thrown up and
+	# wide, leaning back into it.
+	"call_g": {"right": Vector3(0.8, 0.45, 1.15), "left": Vector3(-0.8, 0.5, 1.15), "bow": 0.32, "flare": -0.2},
+	"call_hit": {"right": Vector3(-1.3, 2.15, 0.2), "left": Vector3(1.3, 2.2, 0.2), "bow": -0.3, "flare": 0.3},
+	# The raised hand drawn down across it before it curses (`curse`); then thrust out
+	# at the street, the other arm flung back.
+	"curse_g": {"right": Vector3(-0.85, -0.95, 0.5), "left": Vector3(-0.65, 0.35, 1.1), "lean": -0.14, "bow": 0.28, "flare": -0.35},
+	"curse_hit": {"right": Vector3(-1.6, -0.55, 0.3), "left": Vector3(2.0, 0.95, 1.0), "lean": 0.32, "bow": -0.06, "flare": 0.65},
 }
+
+
+## Each cast's gather, the drawing it holds (its own name, unless here) and its
+## strike. `close` and `cleave` are the new attacks (church.md), drawn on these.
+const GATHER := {"right": "right_g", "left": "left_g", "raise": "raise_g", "call": "call_g", "curse": "curse_g", "close": "call_g", "cleave": "raise_g"}
+const HELD := {"close": "call", "cleave": "raise"}
+const HIT := {"right": "swing_r", "left": "swing_l", "raise": "down_hit", "call": "call_hit", "curse": "curse_hit", "close": "down_hit", "cleave": "down_hit"}
+## How long a strike drawing is held before the cast's own comes back.
+const HIT_HELD := 11
+
+
+## Which drawing, and how far the whole page of it is thrown (X, Y on the page),
+## `since` seconds into `action` (`t` of it gone; archangel.gd `_drawn` names it):
+## `<cast>_warn` gathers for three drawings, then holds the cast's drawing, shaking
+## harder as the strike comes; `<cast>_hit` strikes on its own drawing, thrown down
+## on the first, and holds it; `<cast>_back` is a blow back the way it came (the
+## second sweep), on the cast's own drawing.
+static func drawing(action: String, t: float, since: float, clock: float, _stride: float) -> Array:
+	var f := maxi(0, floori(since * 12.0 + 0.0001))
+	var still := UiKit.reduce_motion()
+	var jolt := Vector2.ZERO if still or f > 0 else Vector2(0.0, -0.45)
+	for end: String in ["_warn", "_hit", "_back"]:
+		if not action.ends_with(end):
+			continue
+		var cast := action.trim_suffix(end)
+		var held := String(HELD.get(cast, cast if POSES.has(cast) else "hover0"))
+		match end:
+			"_warn":
+				if f < 3:
+					return [String(GATHER.get(cast, held)), Vector2.ZERO]
+				var shake := 0.0 if still or f % 2 == 0 else 0.08 + 0.2 * clampf(t, 0.0, 1.0)
+				return [held, Vector2(shake, 0.0)]
+			"_hit":
+				return [String(HIT.get(cast, held)) if f < HIT_HELD else held, jolt]
+			"_back":
+				return [held, jolt]
+	return ["hover0" if posmod(floori(clock * 2.0), 2) == 0 else "hover1", Vector2.ZERO]
 
 
 ## Position of the grip in the baked drawing, in the same frame as the robe.
 static func sword_hand(key: String) -> Vector3:
 	var pose: Dictionary = POSES[key if POSES.has(key) else "hover0"]
-	var side := 1.0 if key == "left" else -1.0
+	# Which hand holds it: the left in a left-handed cast.
+	var side := 1.0 if key in ["left", "left_g", "swing_l"] else -1.0
 	var t := 5.45 / 5.8
 	var chest := Vector3(float(pose.get("lean", 0.0)) * t * t * 2.2, 5.45 - float(pose.get("bow", 0.0)) * t * t * 0.9, 0.2)
 	return chest + Vector3(side * 0.78, 0.12, 0.05) + Vector3(pose["left" if side > 0 else "right"]) * ARM
