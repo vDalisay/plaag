@@ -191,13 +191,13 @@ func pits_tells() -> void:
 			f.check(b.action == move and b.duration >= warn and marks.size() == (3 if move in ["skull", "spadeful"] else 1), move + " tell")
 			if marks.is_empty():
 				continue
-			# Require each strike as soon as its drawing exists. Until then
-			# the pose table routes these actions through older drawings.
+			# Each strike on its own drawing (step 4 cut them all): the earth
+			# and the skull as they leave the blade and the hand, the rest as
+			# the mark bites.
 			var release := warn * 0.45 if move == "spadeful" else warn * 0.55 if move == "skull" else warn
 			var key: String = {"spadeful": "heave_hit", "skull": "bowl"}.get(move, move + "_hit")
 			var seen := struck_at(kind, move, warn, release)
-			var fallback: String = {"jet": "prime3", "censer": "throw", "tamp": "drive", "spadeful": "raise0", "club": "hurl", "skull": "hurl"}[move]
-			f.check(seen == (key if b.Drawings.POSES.has(key) else fallback), move + " strike drawing " + seen)
+			f.check(seen == key and b.Drawings.POSES.has(key), move + " strike drawing " + seen)
 			var safe: Vector3 = b.position - Vector3.RIGHT
 			if move == "jet":
 				safe = home + Vector3.BACK * 0.81
@@ -648,7 +648,9 @@ func harbour_blows() -> bool:
 ## The Plague Pits' blows land on the drawings that strike (docs/work/gods/anim/pits.md):
 ## the pot thrown as it leaves his glove, the burst as the cloud is let out, the spade in
 ## as the trench opens (and as the Barrage's first circle bites, and in his Ward), the
-## bone hurled as it leaves his hand; and none of them on its blow in its first drawing.
+## bone hurled as it leaves his hand, the spade brought down at the trench as it caves in
+## on his order; and none of them, nor the six new attacks (their strikes are in
+## pits_tells), on its blow in its first drawing.
 func pits_blows() -> bool:
 	var seen := [
 		struck_at("fumigator", "flask", 1.15, 0.6 * 1.15),
@@ -659,12 +661,21 @@ func pits_blows() -> bool:
 		struck_at("gravedigger_captain", "ward_dig", 1.05 * 0.85, 1.05 * 0.85),
 		struck_at("bone_burner", "hurl_bone", 0.65, 0.01),
 		struck_at("bone_burner", "ward_hurl", 1.4, 0.9),
+		struck_at("gravedigger_captain", "cave", 1.35, 1.35),
 		struck_at("fumigator", "flask", 1.15, 0.01),
 		struck_at("gravedigger_captain", "mark_dig", 1.05, 0.01),
 		struck_at("bone_burner", "draw_bone", 0.78, 0.01),
+		struck_at("fumigator", "jet", 1.65, 0.01),
+		struck_at("fumigator", "censer", 1.65, 0.01),
+		struck_at("gravedigger_captain", "tamp", 1.35, 0.01),
+		struck_at("gravedigger_captain", "spadeful", 1.4, 0.01),
+		struck_at("gravedigger_captain", "cave", 1.35, 0.01),
+		struck_at("bone_burner", "club", 1.4, 0.01),
+		struck_at("bone_burner", "skull", 1.4, 0.01),
 	]
 	print("PITS blows ", seen)
-	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "swing", "raise0", "rake"]
+	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "order_hit", "swing", "raise0", "rake",
+		"jet0", "censer0", "tamp0", "load0", "order0", "club0", "skull0"]
 
 
 ## The Countryside's blows land on the drawings that strike (docs/work/gods/anim/countryside.md):

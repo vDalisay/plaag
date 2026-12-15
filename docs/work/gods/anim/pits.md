@@ -230,7 +230,7 @@ Every drawing is cut by the meshes' own `cut()` (no `work_clothes.gd` any more f
 
 His fire (`flame()`): black tongues with the enemy's ink up their middles and a bone heart; never red.
 
-Still to cut (step 4, poses named in the new attacks above): `jet*`, `censer*` (Fumigator); `tamp*`, `load*`, `heave_*`, `order_hit` and the `clod` token (Captain); `club*`, `skull*`, `bowl*` and the `skull` and `bone` tokens (Bone-Burner).
+Cut in step 4 (below): `jet*`, `censer*` (Fumigator); `tamp*`, `load*`, `heave_*`, `order_hit` and the `clod` token (Captain); `club*`, `skull*`, `bowl*` and the `skull` and `bone` tokens (Bone-Burner). The "until cut" entries in the tables above are history.
 
 ## Handover (steps 1, 2, 3 and 5; step 4, cutting the new attacks' poses, is next)
 
@@ -296,3 +296,194 @@ Sheets beside them in `builds/pv/<kind>_<before|after>_NN_<move>.jpg`; the frame
 - The Bone-Burner's wind-up reads at once (the burning bone high over his hump), but from behind he is a black dome; his grate shows only when he faces the page. The world's red fire round him spoils his ink more than anything drawn.
 - The Fumigator's pot now goes on a drawing, but it still appears on the street with no flight until Astra flies it; for those 0.46 s it is in neither place. His tank's swelling is behind him and reads mostly as his crouch and the jolts; the burst reads well.
 - God mode's crowd bites them all through the films, so much of each sheet flashes white; the drawings show between.
+
+## Step 4: the new attacks' own drawings (15 December 2026)
+
+The six attacks Astra built, and the cave-in's order, now play their own drawings. No move falls back to the pot's, the dig's or the hurl's. The tokens `clod`, `skull` and `bone` are cut, so nothing they fly falls back to the shared splinter or the Torchbearer's brand. Timing was set by eye in the playground. No warning, mark, damage, reach or recovery length changed, and no behaviour file was touched.
+
+The owner's two eye fixes are drawn:
+- **The Fumigator's tank** now rises out beside him as it swells (over his shoulder when his glove is on the valve), instead of swelling behind his back.
+- **The Bone-Burner's grate.** His aimed strokes are now cut for each quarter (`AIMED`), the hood turned over his shoulder to the page that sees him. From the side his grate now shows under the hood's lip through the whole throw. From straight behind it only peeks out past the hump over his left shoulder: a neck turns no further.
+
+### Commits on `gods-pits4` (from gods `443094fb`)
+
+- `35fda7f9` Fumigator: The Jet and The Censer cut, the tank swelling beside him. Both attacks live in one file, so they share one commit. It also teaches the skill's previewer four `Vector2` methods.
+- `23227c56` Gravedigger Captain: Tamp It Down cut.
+- `b0906d3e` Gravedigger Captain: The Spadeful cut, with its clod.
+- `66406af9` Gravedigger Captain: the cave-in's order drawn on its own.
+- `e756e203` Bone-Burner: his grate turned to the page on his aimed strokes.
+- `04c739ab` Bone-Burner: The Thighbone cut.
+- `b3b10763` Bone-Burner: Bowl the Skull cut, with its skull.
+- `c1a0de93` Bone-Burner: his own burning bone in flight.
+- `07e9e15b` Boss review: the Pits' new blows on their own drawings, none on its first.
+  - `pits_tells` now requires `jet_hit`, `censer_hit`, `tamp_hit`, `heave_hit`, `club_hit` and `bowl` outright; there are no fallbacks left.
+  - `pits_blows` adds two things. The order brought down as the trench falls (`order_hit`). And the first drawing of each new attack and of the order is a wind-up: `jet0`, `censer0`, `tamp0`, `load0`, `order0`, `club0`, `skull0`.
+- `3a789797` Pits: each wind-up step's jolt on its own first drawing.
+  - A blow's drawing is asked at its middle, (n + 0.5) / 12 (`figure.gd`). So a step starting at x seconds first shows on drawing ceil(12x - 0.5), not floor(12x).
+  - Five jolts were landing on the drawing before their step: the dig's `raise1`, Tamp It Down's `tamp1`, The Jet's `jet3`, The Censer's big swing and The Thighbone's `club1`. They now land on the step itself.
+- (this commit) These notes.
+
+### The timetables as drawn (drawings at 12 a second)
+
+- **"The Jet"** (`jet`, 1.65 s).
+  - Wind-up: `jet0` 3 (the hose off his shoulder), `jet1` 5, `jet2` 6, `jet3` 4 held shaking. The hose is levelled like a lance while the tank swells beside him; each step lands with a jolt.
+  - Strike: `jet_hit` 2, squashed as the lane bites.
+  - `jet_rest` (1.4 s): `jet_hit` squashed, `jet_past` 2 (the hose bucks up), `jet_back` 1 (a last gout), then `jet_rest0/1` every 2 with a jolt (wrestling the whipping hose). `stand` for the last 0.17 s.
+- **"The Censer"** (`censer`, 1.65 s).
+  - Wind-up: `censer0` 3 (the pot let down on its chain). Then `censer1/1b` at his hip in pairs for 8, and `censer2/2b` over his hood for the last 0.75 s (7, held shaking), the chain longer and the pot bigger.
+  - Strike: `censer_hit` 2, squashed as the ring bites.
+  - `censer_rest` (1.3 s): `censer_hit` squashed, `censer_past` 2, `censer_back` 1, then `censer_rest0/1` every 2, hand over hand with a jolt each haul. `stand` at the last.
+- **"Tamp It Down"** (`tamp`, 1.35 s).
+  - Wind-up: `tamp0` 7, `tamp1` 4, `tamp2` 4 held shaking. Swung back low, aloft, then over his helmet, the blade 1.4, 1.9 and 2.4 times.
+  - Strike: `tamp_hit` 1-2, squashed as the circle bites.
+  - `tamp_rest` (1.3 s): `tamp_hit` squashed, `tamp_past` 2, `tamp_back` 2 (jolt), then `tamp_rest0/1` every 3, leaning on the spade wiping his moustache. `stand` at the last.
+- **"The Spadeful"** (`spadeful`, 1.4 s).
+  - Wind-up: `load0` 3 (driven in), `load1` 2 (levered up loaded), `load2` 2 (over his shoulder, held shaking). Each lands with a jolt.
+  - Strike: `heave_hit` 1, at 0.63 s. The earth leaves the blade there (`HEAVE_AT` 0.45).
+  - After: `heave_past` 2, then `heave_back` to the end.
+  - `spadeful_rest` (1.3 s): `heave_back` 3, `back` 3 (jolt), then `lean0/1`.
+- **The cave-in's order** (`cave`, the trench's warning, 1.35 s or 1.15 s in Ward II).
+  - `order0` 3 (jolt), then `order1`/`order0` by threes, `order1` shaking for the last 0.5 s.
+  - `order_hit` on the last 1-2 drawings, squashed as the trench falls.
+- **"The Thighbone"** (`club`, 1.4 s).
+  - Wind-up: `club0` 7, `club1` 4, `club2` 4 held shaking, each with a jolt. The femur grows 1.5, 2.0 and 2.4 times, its fire 0.8, 1.2 and 1.4.
+  - Strike: `club_hit` 2, squashed as the circle bites.
+  - `club_rest` (1.3 s): `club_hit` squashed, `club_past` 2, `club_back` 3 (jolt), then `club_rest0/1` every 3. `back` at the last.
+- **"Bowl the Skull"** (`skull`, 1.4 s).
+  - Wind-up: `skull0` 3, `skull1` 3, `skull2` 3 held shaking, each with a jolt.
+  - Strike: `bowl` 2, squashed on drawing 9 (0.75-0.83 s). The skull leaves his hand at 0.77 s (`BOWL_AT` 0.55).
+  - After: `bowl_past` to the end.
+  - `skull_rest` (1.2 s): `bowl_past`, with `bowl_back` (a fist shaken up, with a jolt) at drawings 3-4 and 6-7, as the skull bounces 0.25 s and 0.5 s after its first landing. `back` at the last.
+- The Bone-Burner's hurl keeps its timetable. Its `lift`, `cock`, `cock1`, `hurl` and `follow` are now cut for each quarter.
+
+### What each pose reads as at contact (in the films, at full size)
+
+- **`jet_hit`.** Thrown back on his heels, both fists on the nozzle. A billowing green column runs the length of the lane, black flecks in it. The slack tank hangs at his hip.
+  - The wind-up reads as a lance levelled, the tank swelling out beside him at each jolt.
+  - After it, the hose bucks up with a last gout, then he wrestles it.
+- **`censer_hit`.** The pot slammed down at full reach on the ring, the smoke bursting out round it.
+  - Before it, the pot reads swung at his hip, then whirled over his hood with smoke trailing, bigger each turn.
+  - After it, he reels the chain in hand over hand.
+- **`tamp_hit`.** Squatting, the blade slapped flat on the street before him with a black splash star of earth and the helmet jumped.
+  - The blade swells overhead before it.
+  - After it, he leans on the spade wiping his moustache.
+- **`heave_hit`.** The blade forward and empty, the heap gone over the swarm as big black clods.
+  - Before it, the heap is levered up and over his shoulder as a black cartload with a pale bone in it.
+  - After it, he shades his eyes.
+- **`order_hit`.** The spade, levelled at the trench like a sword through `order0/1`, is brought down pointing at it as it falls in.
+- **`club_hit`.** Bent double over the bone, its far end broken on the street 3 m ahead in a black star of splinters and enemy-ink coals, his black fire thrown up off it.
+  - Before it, the femur goes up beside his hood, the grate turned to the page and the free hand marking the circle, the bone and its fire bigger at each jolt.
+  - After it, the far half lies broken and burning; the stump goes onto his shoulder, smoking, out beside his hood.
+- **`bowl`.** The arm thrown out low along the line, the hand open, sparks flying on.
+  - Before it, the burning skull is held up beside his grate: pale bone, glaring enemy-ink sockets, black fire at the crown. Then it is swung back low behind him.
+  - After it, he is down on one knee, a fist shaken up at the bounces.
+- **The aimed hurl (the owner's fix).** On `cock`/`cock1` from the side, the grate's bars now show under the hood's lip beside the raised burning bone.
+- **The tokens in flight.**
+  - `skull` tumbles. Face on, it is the pale skull with lit sockets; edge on, it is mostly his black fire.
+  - `bone` is a pale femur, its knuckle alight.
+  - `clod` flies as a big black lump lit along its top. Tumbling, it reads somewhat boxy.
+
+### Films and sheets
+
+All 1280×720 at 30 fps with `-FixedFps`, seed 43, `--area=pits`, `--playground-frame=20`, 8 biting rats. The `.txt` beside each film holds its `PLAYGROUND` lines.
+- **`builds/anim/pass/fumigator_new.mp4`.** `jet,walk=1,censer,walk=1,jet,censer`. The moves start at frames 87, 226, 256, 392, 467 and 606.
+- **`builds/anim/pass/gravedigger_captain_new.mp4`.** `tamp,walk=1,spadeful,walk=1,dig,walk=3,tamp`. The moves start at frames 122, 242, 349, 470, 500, 616 and 709; the ordered cave-in falls at about 667.
+  - This film was made before `3a789797`, so `tamp1`'s jolt is missing from it.
+- **`builds/anim/pass/bone_burner_new.mp4`.** `club,walk=1,skull,walk=1,hurl,club,skull`. The moves start at frames 101, 197, 227, 321, 351, 447 and 543.
+- **Sheets.** In `builds/pv/<kind>_new_NN_<move>.jpg`, 40 drawings one in 2 frames from each move's start.
+- **Full-size crops.** Also in `builds/pv/`:
+  - `fumigator_new_jet_full.png` (frames 92-186)
+  - `fumigator_new_censer_full.png` (258-340)
+  - `gravedigger_captain_new_tamp_full.png` (130-190)
+  - `gravedigger_captain_new_spadeful_full.png` (352-400)
+  - `gravedigger_captain_new_cave_full.png` (640-690)
+  - `bone_burner_new_club_full.png` (104-186)
+  - `bone_burner_new_skull_full.png` (229-300)
+  - `bone_burner_new_hurl_full.png` (352-384)
+- The frames are deleted.
+
+### Review (woodcut-art `review.md`)
+
+- **Before the film.** Every new drawing was previewed at four quarters and beside the accepted drawings at 40 px/m.
+  - That found the Thighbone's raised femur hidden behind the hood from the front. It is now swung up beside the hood one-handed.
+  - It found the rest's stump hidden behind the hood. It is now carried out beside it.
+  - It found the plucked skull hidden behind him in one side view. It is now held before him.
+- **Ink shares.** Measured on the preview at 38 px/m, over everything that is not paper (the rim included), against the accepted drawings:
+
+  | Drawings | Black | Bone | Red | Grey and colour |
+  |---|---|---|---|---|
+  | Fumigator, accepted (`walk0`, `prime3`, `throw`, `burst`) | 38-59 % | 29-42 % | 0 % | 1-34 % |
+  | Fumigator, new (`jet*`, `censer*`) | 36-60 % | 28-45 % | 0 % | 2-36 % |
+  | Captain, accepted (`walk0`, `raise2`, `drive`, `lever1`) | 58-62 % | 36-40 % | 0 % | 1-3 % |
+  | Captain, new (`tamp*`, `load*`, `heave_*`, `order_hit`) | 58-66 % | 33-41 % | 0 % | 0-6 % |
+  | Bone-Burner, accepted (`walk0`, `cock`, `hurl`, `raise0`) | 65-69 % | 30-33 % | 0 % | 0-3 % |
+  | Bone-Burner, new (`club*`, `skull*`, `bowl*`) | 62-70 % | 29-37 % | 0 % | 0-3 % |
+
+  - The Fumigator's high colour shares are his green gas: `jet_hit` 27 %, `censer_past` 36 %, as his accepted `burst` 34 %.
+  - His black share sits under the table's 60 %, as his accepted drawings' does (56-59 % without gas). The new drawings match them rather than the table.
+  - No new drawing carries red. His fire stays black with enemy-ink cores and a bone heart.
+- **Wind-up to hit**, from the held step to the strike's drawing:
+  - The Jet turns least: 8-10 degrees more arch and 12 of twist, from the braced lance to thrown back on his heels. Its strike is the recoil and the column, not a swing of the body.
+  - The Censer: 26-36 degrees of bend and 14 of twist, from upright under the whirling pot to bent over the slammed one.
+  - Tamp It Down: 26-54 of bend, from arched back to squatting over.
+  - The Spadeful: 64 of twist, from wound back to swung through.
+  - The Thighbone: 50-72 of bend, from arched back to bent double.
+  - Bowl the Skull: 60 of twist, from swung back to bowled through.
+  - Each wind-up reads without its mark.
+- **Beside the loved figures.** The new drawings print in the same hand as the accepted ones and as the black swarm round them in the films: one black page, pale cuts that taper, the enemy ink only in sockets, coals and fire cores.
+- **Reject list.** Nothing on it applies.
+
+### Triangles
+
+Counted from the preview cut, against a budget of 6000 per drawing. Each count covers every drawing, the quarters of the aimed strokes included:
+- **The Fumigator:** 68 drawings (37 new), at most 5635 (`censer_rest0`). The new ones are 4109-5635.
+- **The Gravedigger Captain:** 65 drawings (36 new), at most 3165 (`load1`). The new ones are 2950-3165.
+- **The Bone-Burner:** 92 drawings (50 new, and his 5 hurl strokes now cut 4 times each), at most 3508 (`club_past`). The new ones are 2226-3508.
+- **Tokens:**
+  - `clod` 150
+  - `skull` 626
+  - `bone` 390
+
+Cut times, from `--endless-probe --seed=43 --journeymen-film` (PASS, 21,71 s):
+- `cut_fumigator:drawings=68,ms=828.0,worst_ms=17.4,most_tris=5635`
+- `cut_gravedigger_captain:drawings=65,ms=504.4,worst_ms=8.8,most_tris=3165`
+- `cut_bone_burner:drawings=92,ms=601.6,worst_ms=8.5,most_tris=3508`
+
+Before step 4 they were 31, 29 and 27 drawings, 382.5, 220.6 and 170.3 ms, and worst 13.7, 8.0 and 7.2 ms.
+- Every worst single cut is under the 20 ms the review allows for the frame a drawing starts on. The drawings are warmed on the worker threads when he is set up (figure.gd `Foundry.warm`).
+- The Fumigator's 17.4 ms is the nearest. His gas banks are his heaviest cuts, so any further drawing of his should be cut lighter.
+- The Bone-Burner has the most drawings because his strokes are cut for each quarter, but each of them is light.
+
+### Checks
+
+All headless through `tests/run_tests.ps1`, on `3a789797`, one at a time:
+
+| Check | Result line |
+|---|---|
+| quick suite | `PASS run_checks 1,34s`, `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `PASS endless 32,06s`, `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --seed=43 --boss-review` | `PASS endless 19,16s`, `PITS blows ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "order_hit", "swing", "raise0", "rake", "jet0", "censer0", "tamp0", "load0", "order0", "club0", "skull0"]`, `BOSS_REVIEW checks=214 failed=0` |
+| `--endless-check --area=pits --pits-hunt-check --seed=43` | `PASS endless 12,97s`, `ENDLESS_PITS_HUNT checks=30 failed=0` |
+| playground `fumigator`, pits, 20 rats, `walk=2,jet,censer,pot,fumigate,pots,jet,censer,ward=2,bite,exhausted,death` | `PASS endless 13,17s`, `PLAYGROUND PASS reason=limit age=100.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `gravedigger_captain`, pits, 20 rats, `walk=2,tamp,spadeful,dig,walk=3,barrage,tamp,spadeful,ward=3,bite,exhausted,death` | `PASS endless 13,42s`, `PLAYGROUND PASS reason=limit age=100.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `bone_burner`, pits, 20 rats, `walk=2,club,skull,hurl,barrage,club,skull,ward=3,bite,exhausted,death` | `PASS endless 25,15s`, `PLAYGROUND PASS reason=limit age=100.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `fumigator:journeyman`, pits, 20 rats, `walk=2,pot,fumigate,pots,ward=2,bite,death` | `PASS endless 39,42s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `gravedigger_captain:journeyman`, pits, 20 rats, `walk=2,dig,barrage,dig,ward=2,bite,death` | `PASS endless 90,79s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `bone_burner:journeyman`, pits, 20 rats, `walk=2,hurl,barrage,hurl,ward=2,bite,death` | `PASS endless 37,53s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| `--endless-probe --seed=43 --journeymen-film` | `PASS endless 21,71s`, `JOURNEYMEN_FILM ok=true`, the cut lines above |
+
+The Journeymen cannot be given the new moves. The playground refuses them, as it did in step 3. So their runs use the moves they know.
+
+### Left for Astra or the owner
+
+- **For the owner.**
+  - From straight behind, the Bone-Burner's grate only peeks out past his hump over his left shoulder.
+    - From the side it reads through the whole throw.
+    - Turned further, the head would sit backwards on his body. That view comes only when he strikes straight up the screen, away from the page.
+  - The skull turns over once in its flight, as `bone_burner.gd` `fly` turns it. Edge on, it shows mostly its black fire.
+  - The clods tumble boxy at their largest.
+  - Both read in motion. If the owner wants them steadier, the spins are Astra's to change.
+- **For Astra (behaviour, not changed here).**
+  - The ground effects round the new strikes are Astra's and a performance lane's, as step 3 noted. This covers the Bone-Burner's FirePatch burns on the street after the hurl and the Thighbone, which print white and teal in these films, and the burst rings round the Censer.
+  - The skull is released from the hand of the drawing on the page as it leaves (`bone_burner.gd` `fly`, `POSES[pose_key].right`): `bowl`'s `(-0.3, 0.7, 2.1)`, low before him. If that drawing changes, the release point moves with it.
+- **Disk.** C: is at 9.0 GB free, under the brief's 10 GB. The fall came from other lanes' build output while this lane ran. This lane's films' frames are all deleted; its films, sheets and crops in `builds/` come to about 150 MB.

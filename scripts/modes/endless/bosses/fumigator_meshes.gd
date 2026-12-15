@@ -13,10 +13,12 @@ const INK := Knife.INK
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.13
-## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"swing": false, "swing1": false, "heave": false, "throw": false, "after": false, "follow": false}
+## Strokes that go where their mark is; the true are cut again for each quarter ("The Jet":
+## the hose levelled down the lane is tipped down for a page that sees him from in front, up
+## for one that sees his back, so that it is never a dot).
+const AIMED := {"swing": false, "swing1": false, "heave": false, "throw": false, "after": false, "follow": false, "jet1": true, "jet2": true, "jet3": true, "jet_hit": true, "jet_past": true, "jet_back": true}
 ## The drawings in which his lens glints (figure.gd).
-const GLINT := ["lift", "lift1", "heave", "prime3", "burst"]
+const GLINT := ["lift", "lift1", "heave", "prime3", "burst", "jet3", "censer2"]
 const SHOWN := ["lift", "walk0", "throw", "walk2", "spent0", "ward0", "bow1", "heave"]
 ## Timed from their own start (figure.gd), so the pot leaves his glove and the cloud
 ## bursts on the drawings they do; "The Jet" and "The Censer" (pits.md) too.
@@ -32,6 +34,18 @@ const POT := 0.85
 ## A puff of his smoke as his page cuts it: three billows, the greatest behind, each
 ## [middle, size, seed] in the puff's frame.
 const LOBES := [[Vector2(0.0, 0.2), 0.78, 0.31], [Vector2(-0.5, -0.24), 0.52, 0.77], [Vector2(0.48, -0.3), 0.46, 0.12]]
+## The page shortens what lies ahead on the street and he is drawn leaned back (figure.gd
+## LEAN, the camera's 62 degrees: 0.883 / 0.583): what he lays on it facing the page is cut
+## this much longer ahead, so that it lies on his ring.
+const SPREAD := 1.515
+## Where the page sees him from, in his own frame before he is turned (figure.gd LEAN).
+const EYE := Vector3(0, 0.583, 0.812)
+const LEAN := 0.46
+## The far end of the Jet's lane, metres before his boots (fumigator.gd: 9 m from 1 m).
+const LANE := 10.0
+## The hose pitched further down for a page that sees "The Jet" from before him, up for one
+## that sees his back, so that it is a lance from every quarter (degrees, by quarter).
+const PITCH := [-12.0, 0.0, 24.0, 0.0]
 
 ## bend: waist, chest, shoulder, neck. rf, lf: his ankles. right: the glove with the
 ## pot; drop: the way the pot hangs from it (fling: out along his arm). left: the
@@ -79,6 +93,41 @@ const POSES := {
 	"spent0": {"kneel": true, "bare": true, "bend": [22, 38, 54, 62], "hem": 1.3, "rf": Vector3(-0.36, 0.12, -0.9), "lf": Vector3(0.42, 0.22, 0.55), "right": Vector3(-0.98, 0.22, 0.85), "left": Vector3(0.62, 1.3, 0.95), "pot_at": Vector3(-1.5, 0.0, 0.5), "tip": 62, "look": -12, "open": 0.2, "puff": 0},
 	"spent1": {"kneel": true, "bare": true, "bend": [26, 44, 60, 70], "hem": 1.3, "rf": Vector3(-0.36, 0.12, -0.9), "lf": Vector3(0.42, 0.22, 0.55), "right": Vector3(-1.0, 0.22, 0.9), "left": Vector3(0.6, 1.25, 0.98), "pot_at": Vector3(-1.5, 0.0, 0.5), "tip": 72, "look": -4, "open": 0.2, "puff": 2},
 	"flinch": {"bend": [-12, -20, -18, -14], "twist": 20, "hip": 2.3, "rf": Vector3(-0.4, 0.22, 0.36), "lf": Vector3(0.4, 0.32, -0.32), "trail": 0.24, "right": Vector3(-1.65, 3.3, 0.45), "drop": Vector3(-0.45, -1, 0.1), "left": Vector3(1.6, 3.6, 0.35), "tip": -22, "look": 14, "puff": 3},
+	# "The Jet": the pot hooked on his belt (slung) and the hose taken off his shoulder in both
+	# fists, its nozzle swinging; then levelled down the lane like a lance while the tank swells
+	# out beside him in three steps, its hoops straining, braced further back at each; the jet
+	# on the drawing the lane bites, the column of it as long as the lane, and he is thrown back
+	# on his heels; the hose bucks up; down; then the tank hangs slack and he wrestles the hose.
+	# hold: where the right and left gloves have the hose, the nozzle and the way it hangs.
+	# lance: the right glove's hold, the hose's pitch (degrees up), its reach past that glove to
+	# the nozzle and its turn (degrees to his left). jet: what comes out (1 the column down the
+	# lane, 2 bucking up off it, 3 the last gout, 4 a wisp); spit: the hiss at the nozzle.
+	"jet0": {"bend": [6, 8, 12, 14], "twist": 12, "hip": 2.3, "rf": Vector3(-0.46, 0.22, 0.06), "lf": Vector3(0.46, 0.22, 0.34), "slung": true, "hold": [Vector3(0.0, 3.95, 1.05), Vector3(0.72, 4.5, 0.6), Vector3(-0.3, -1.0, 0.35)], "tip": -6, "look": 24, "swell": 1.0},
+	"jet1": {"bend": [4, 0, 6, 12], "twist": -18, "hip": 2.2, "rf": Vector3(-0.56, 0.22, -0.46), "lf": Vector3(0.50, 0.22, 0.62), "trail": -0.06, "slung": true, "aim": true, "lance": [Vector3(-0.30, 2.62, 0.62), -10.0, 1.8, 6.0], "tip": 12, "look": 4, "swell": 1.32, "hiss": 0.6},
+	"jet2": {"bend": [-4, -10, -4, 6], "twist": -22, "hip": 2.06, "rf": Vector3(-0.64, 0.22, -0.62), "lf": Vector3(0.56, 0.22, 0.74), "trail": -0.04, "slung": true, "aim": true, "lance": [Vector3(-0.28, 2.5, 0.52), -9.0, 1.85, 6.0], "spit": 0.5, "tip": 6, "look": 6, "swell": 1.75, "hiss": 1.0},
+	"jet3": {"bend": [-12, -18, -10, 0], "twist": -26, "hip": 1.94, "rf": Vector3(-0.70, 0.22, -0.76), "lf": Vector3(0.60, 0.22, 0.82), "slung": true, "aim": true, "lance": [Vector3(-0.26, 2.4, 0.44), -8.0, 1.9, 6.0], "spit": 1.0, "tip": -2, "look": 6, "swell": 2.2, "hiss": 1.4},
+	"jet_hit": {"bend": [-20, -28, -20, -10], "twist": -14, "hip": 2.12, "rf": Vector3(-0.62, 0.22, -0.92), "lf": Vector3(0.56, 0.46, 0.70), "trail": 0.12, "slung": true, "aim": true, "lance": [Vector3(-0.28, 2.66, 0.34), -6.0, 1.85, 4.0], "jet": 1, "tip": -16, "look": 4, "swell": 1.2, "hiss": 0.4},
+	"jet_past": {"bend": [-24, -34, -26, -16], "twist": -6, "hip": 2.2, "rf": Vector3(-0.62, 0.22, -1.0), "lf": Vector3(0.52, 0.56, 0.62), "trail": 0.16, "slung": true, "aim": true, "lance": [Vector3(-0.30, 2.95, 0.30), 48.0, 1.7, -8.0], "jet": 2, "tip": -26, "look": -6, "swell": 0.95},
+	"jet_back": {"bend": [10, 16, 20, 22], "twist": -12, "hip": 2.14, "rf": Vector3(-0.60, 0.22, -0.62), "lf": Vector3(0.54, 0.22, 0.58), "slung": true, "aim": true, "lance": [Vector3(-0.34, 2.38, 0.66), -30.0, 1.6, 10.0], "jet": 3, "tip": 24, "look": 6, "swell": 0.85},
+	"jet_rest0": {"bend": [18, 26, 32, 30], "twist": -26, "hip": 2.08, "rf": Vector3(-0.58, 0.22, -0.40), "lf": Vector3(0.54, 0.22, 0.52), "slung": true, "lance": [Vector3(-0.42, 2.25, 0.72), -38.0, 1.5, 34.0], "spit": 0.35, "tip": 32, "look": 26, "swell": 0.8},
+	"jet_rest1": {"bend": [22, 30, 36, 36], "twist": -6, "hip": 2.06, "rf": Vector3(-0.58, 0.22, -0.30), "lf": Vector3(0.54, 0.22, 0.46), "slung": true, "lance": [Vector3(-0.48, 2.3, 0.62), -22.0, 1.5, -32.0], "tip": 26, "look": -22, "swell": 0.82},
+	# "The Censer": the pot let down on a chain from his right glove; swung at his hip, out
+	# behind him and across before him; swung round over his hood, up on his toes, the chain
+	# longer and the pot bigger, its smoke trailing; slammed down on the street at full reach
+	# beside him as the ring bites, the smoke bursting out of it; past it, lower; up, the chain
+	# taut; then reeled in hand over hand along the street. chain: where the pot is (the bail's
+	# top, the pot hanging on along the chain; or its foot when it is on the street, `ground`);
+	# reel: the left glove's hold on the chain as he hauls it; burst: the smoke out round it.
+	"censer0": {"bend": [6, 10, 16, 20], "twist": -6, "rf": Vector3(-0.42, 0.22, 0.10), "lf": Vector3(0.42, 0.22, 0.20), "right": Vector3(-1.0, 3.25, 1.0), "chain": [Vector3(-1.08, 1.85, 1.12), false], "left": Vector3(0.22, 3.5, 1.0), "hose": true, "tip": 22, "look": -24, "puff": 1},
+	"censer1": {"bend": [8, 12, 16, 20], "twist": -24, "hip": 2.28, "rf": Vector3(-0.50, 0.22, -0.10), "lf": Vector3(0.48, 0.22, 0.34), "right": Vector3(-1.25, 2.85, 0.25), "chain": [Vector3(-2.75, 1.75, -0.75), false], "left": Vector3(0.24, 3.45, 1.0), "hose": true, "tip": 14, "look": -36, "pot": 0.95, "puff": 2},
+	"censer1b": {"bend": [10, 14, 18, 22], "twist": 16, "hip": 2.28, "rf": Vector3(-0.50, 0.22, 0.26), "lf": Vector3(0.48, 0.22, -0.06), "right": Vector3(-0.85, 2.85, 0.95), "chain": [Vector3(0.45, 1.65, 2.35), false], "left": Vector3(0.26, 3.45, 1.0), "hose": true, "tip": 18, "look": 10, "pot": 0.95, "puff": 3},
+	"censer2": {"bend": [-6, -8, -2, 0], "twist": -20, "hip": 2.42, "rf": Vector3(-0.46, 0.36, 0.10), "lf": Vector3(0.46, 0.36, 0.10), "right": Vector3(-0.85, 5.55, 0.35), "chain": [Vector3(-3.05, 5.85, -0.75), false], "wake": [Vector3(-2.2, 6.2, 1.5), 0.9], "left": Vector3(1.25, 3.4, 0.75), "open": 0.8, "tip": -14, "look": -30, "pot": 1.18, "puff": -1},
+	"censer2b": {"bend": [-8, -10, -4, -2], "twist": 18, "hip": 2.42, "rf": Vector3(-0.46, 0.36, 0.10), "lf": Vector3(0.46, 0.36, 0.10), "right": Vector3(-0.45, 5.6, 0.2), "chain": [Vector3(1.85, 6.05, -1.7), false], "wake": [Vector3(-0.6, 6.4, -2.6), 0.9], "left": Vector3(1.25, 3.35, 0.85), "open": 0.8, "tip": -18, "look": 22, "pot": 1.22, "puff": -1},
+	"censer_hit": {"bend": [20, 28, 32, 32], "twist": -34, "hip": 2.0, "rf": Vector3(-0.92, 0.22, 0.25), "lf": Vector3(0.44, 0.22, -0.30), "right": Vector3(-1.75, 2.35, 0.65), "chain": [Vector3(-3.4, 0.0, 0.7), true], "burst": 1.0, "left": Vector3(1.0, 3.6, -0.2), "open": 0.9, "tip": 34, "look": -34, "pot": 1.25, "puff": -1},
+	"censer_past": {"bend": [30, 38, 42, 42], "twist": -38, "hip": 1.86, "rf": Vector3(-1.0, 0.22, 0.30), "lf": Vector3(0.46, 0.30, -0.42), "trail": 0.08, "right": Vector3(-1.95, 1.95, 0.7), "chain": [Vector3(-3.5, 0.0, 0.8), true], "burst": 1.5, "left": Vector3(1.1, 3.4, -0.4), "open": 0.9, "tip": 44, "look": -30, "pot": 1.25, "puff": -1},
+	"censer_back": {"bend": [10, 14, 18, 22], "twist": -24, "hip": 2.18, "rf": Vector3(-0.80, 0.22, 0.20), "lf": Vector3(0.44, 0.22, -0.22), "right": Vector3(-1.1, 3.1, 0.45), "chain": [Vector3(-3.2, 0.0, 0.75), true], "left": Vector3(0.9, 3.3, 0.2), "open": 0.6, "tip": 22, "look": -32, "pot": 1.1, "puff": 2},
+	"censer_rest0": {"bend": [14, 20, 24, 26], "twist": -16, "hip": 2.2, "rf": Vector3(-0.52, 0.22, 0.10), "lf": Vector3(0.48, 0.22, 0.24), "right": Vector3(-0.55, 3.6, 0.85), "chain": [Vector3(-2.35, 0.0, 1.3), true], "reel": Vector3(-1.15, 2.55, 1.25), "left": Vector3(-1.15, 2.55, 1.25), "tip": 30, "look": -26, "pot": 1.0, "puff": 1},
+	"censer_rest1": {"bend": [16, 22, 26, 28], "twist": -10, "hip": 2.18, "rf": Vector3(-0.52, 0.22, 0.14), "lf": Vector3(0.48, 0.22, 0.20), "right": Vector3(-1.2, 2.45, 1.2), "chain": [Vector3(-1.85, 0.0, 1.4), true], "reel": Vector3(-0.3, 3.55, 0.95), "left": Vector3(-0.3, 3.55, 0.95), "tip": 28, "look": -18, "pot": 0.95, "puff": 3},
 	# Thrown back; then the coat comes down round the tank, and the mask comes off.
 	"fall0": {"bare": true, "bend": [-18, -28, -30, -26], "twist": 14, "hip": 2.1, "rf": Vector3(-0.4, 0.22, 0.48), "lf": Vector3(0.42, 0.36, 0.22), "right": Vector3(-1.85, 4.15, -0.3), "left": Vector3(1.9, 4.25, -0.2), "tip": -40, "look": 10, "open": 0.0, "pot_at": Vector3(-1.6, 0.0, 0.9), "puff": 1},
 	"fall1": {"heap": 2.3, "spread": 1.05, "tip": 10},
@@ -107,10 +156,39 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.3:
 				return ["prime1", 0.0, 0.6, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
 			return ["prime2" if beat % 4 < 2 else "prime3", 0.0, 0.6, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
-		"flask", "censer":
-			return _pot_throw(t, since, action == "censer")
-		"prime", "jet":
+		"flask":
+			return _pot_throw(t, since)
+		"censer":
+			return _swing(t, since)
+		"censer_rest":
+			# Slammed down as the rest begins, past it lower, up with the chain taut; then
+			# reeled in hand over hand (a jolt at each haul), and he stands for the walk.
+			if n < 1:
+				return ["censer_hit", 0.0, 0.4, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["censer_past", 0.0, 0.4]
+			if n < 4:
+				return ["censer_back", 0.0, 0.4]
+			if _left(t, since) < 0.17:
+				return ["stand", 0.0, 0.5]
+			return ["censer_rest%d" % posmod((n - 4) / 2, 2), 0.0, 0.5, 0.0, 0.0, JOLT if n % 2 == 0 else Vector3.ONE]
+		"prime":
 			return _prime(t, since)
+		"jet":
+			return _jet(t, since)
+		"jet_rest":
+			# The jet still going as the rest begins; the hose bucks up, comes down with a
+			# last gout; then the tank hangs slack and he wrestles the hose as it whips, and
+			# stands for the walk.
+			if n < 1:
+				return ["jet_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["jet_past", 0.0, 1.0]
+			if n < 4:
+				return ["jet_back", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05)]
+			if _left(t, since) < 0.17:
+				return ["stand", 0.0, 0.5]
+			return ["jet_rest%d" % posmod((n - 4) / 2, 2), 0.0, 0.6, 0.0, 0.0, JOLT if n % 2 == 0 else Vector3.ONE]
 		"vapour":
 			# The cloud bursts out of him as `fumigate` begins (fumigator.gd _release): flung
 			# wide and back, past it; then he stands in it with his pot held up, smoking.
@@ -121,7 +199,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if n < 6 or _left(t, since) < 0.25:
 				return ["stand", 0.0, 0.5]
 			return ["lift" if (n / 3) % 2 == 0 else "lift1", 0.0, 0.5]
-		"bow", "vapour_rest", "censer_rest", "jet_rest":
+		"bow", "vapour_rest":
 			return _bow(t, since, action)
 		"ward":
 			return _ward(since, beat)
@@ -151,24 +229,21 @@ static func _left(t: float, since: float) -> float:
 ## The pot (fumigator.gd: `mark_pot`, 1.15 s): swung back, further back and bigger, heaved
 ## up over him held shaking (each step landing with a jolt), thrown on the drawing it
 ## leaves his glove (THROW_AT of the mark; fumigator.gd flies it from there to land as the
-## mark ends), past, up off it. "The Censer" (`ring`) is drawn on it until its own drawings
-## are cut: swung to and fro the longer hold, and the pot down round him on the drawing the
-## ring bites, the mark's last.
-static func _pot_throw(t: float, since: float, ring: bool) -> Array:
+## mark ends), past, up off it.
+static func _pot_throw(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
 		# `_left` cannot be read on the first drawing (its phase is next to nothing).
 		return ["swing", 0.0, 1.0, 0.0, 0.0, JOLT]
 	var length := since + _left(t, since)
-	var at := floori(length * 12.0) - 1 if ring else floori(length * THROW_AT * 12.0)
+	var at := floori(length * THROW_AT * 12.0)
 	if n < at:
 		if n >= at - 3:
 			return ["heave", 0.0, 1.0, 0.0, 0.0, JOLT if n == at - 3 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
 		if n >= 2:
-			var key := "swing" if ring and ((n - 2) / 2) % 2 == 1 else "swing1"
-			return [key, 0.0, 1.0, 0.0, 0.0, JOLT if n == 2 else Vector3.ONE]
+			return ["swing1", 0.0, 1.0, 0.0, 0.0, JOLT if n == 2 else Vector3.ONE]
 		return ["swing", 0.0, 1.0]
-	if n < at + (2 if ring else 1):
+	if n < at + 1:
 		return ["throw", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05) if n == at else Vector3.ONE]
 	if n < at + 3:
 		return ["after", 0.0, 1.0]
@@ -177,8 +252,7 @@ static func _pot_throw(t: float, since: float, ring: bool) -> Array:
 
 ## Fumigate (fumigator.gd: `prime`, 1.65 s, the cloud let out as it ends): his glove back
 ## on the valve, then braced lower in three steps as the tank swells (each landing with a
-## jolt), the last held shaking; the burst is `vapour`'s first drawing. "The Jet" is drawn
-## on it until its own drawings are cut (its burst is `jet_rest`'s first).
+## jolt), the last held shaking; the burst is `vapour`'s first drawing.
 static func _prime(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n < 3:
@@ -193,15 +267,50 @@ static func _prime(t: float, since: float) -> Array:
 	return [steps[step][0], 0.0, 0.6, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
-## The cost, open: down into his bow with a squash, the boil, and up again to his walk for
-## the last drawings. After "The Jet" the burst comes first, after "The Censer" the
-## throw's past (until their own drawings are cut).
-static func _bow(t: float, since: float, action: String) -> Array:
+## "The Jet" (fumigator.gd: `jet`, 1.65 s, the lane struck as it ends): the hose taken off
+## his shoulder, then levelled down the lane while the tank swells beside him in three steps
+## (each landing with a jolt, the hose pitched for the page's quarter), the last held shaking;
+## the jet out of the nozzle on the drawing the lane bites. No drawing between: the hold is
+## the wind-up, the jet is one drawing.
+static func _jet(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
-	if action == "jet_rest" and n < 4:
-		return ["burst" if n < 2 else "burst1", 0.0, 0.5, 0.0, 0.0, Vector3(1.1, 0.88, 1.1) if n == 0 else Vector3.ONE]
-	if action == "censer_rest" and n < 3:
-		return ["throw" if n < 1 else "after", 0.0, 0.5, 0.0, 0.0, Vector3(1.08, 0.9, 1.08) if n == 0 else Vector3.ONE]
+	# Taken off first (and `_left` cannot be read on the first drawing).
+	if since < 0.25:
+		return ["jet0", 0.0, 0.6, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["jet_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var steps := [["jet1", 0.25], ["jet2", since + left - 0.95], ["jet3", since + left - 0.5]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	# The step's first drawing: the first whose middle (figure.gd) is past its start.
+	var first := ceili(float(steps[step][1]) * 12.0 - 0.5)
+	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
+
+
+## "The Censer" (fumigator.gd: `censer`, 1.65 s, the ring struck as it ends): the pot let
+## down on its chain, swung at his hip (each swing two drawings, out behind him and across
+## before him), then round over his hood for the last 0.75 s, the chain longer and the pot
+## bigger, held shaking; slammed down at full reach on the drawing the ring bites.
+static func _swing(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if since < 0.25:
+		return ["censer0", 0.0, 0.4, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["censer_hit", 0.0, 0.4, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var big := left < 0.75
+	var first := ceili((since + left - 0.75) * 12.0 - 0.5) if big else 3
+	var key := ("censer2" if big else "censer1") + ("b" if posmod((n - first) / 2, 2) == 1 else "")
+	return [key, 0.0, 0.4, 0.0, 0.0, JOLT if n == first else (SHAKE if big and n % 2 == 0 else Vector3.ONE)]
+
+
+## The cost, open: down into his bow with a squash, the boil, and up again to his walk for
+## the last drawings.
+static func _bow(t: float, since: float, _action: String) -> Array:
+	var n := floori(since * 12.0)
 	if n < 2:
 		return ["bow0", 0.0, 0.5, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if n == 0 else Vector3.ONE]
 	var left := _left(t, since)
@@ -230,7 +339,7 @@ static func _ward(since: float, beat: int) -> Array:
 	return ["ward%d" % posmod(beat / 4, 2), 0.0, 0.4]
 
 
-static func cut(name: String, _quarter := 0) -> Knife:
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	if p.has("heap"):
@@ -264,13 +373,31 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	k.gouge(h, Vector2(2.92, 1.3), Vector2(2.94, -0.6), 0.04, BONE, 0.0, 0.06)
 	_buckle(k, h.at(3.03, 0.12, 0.07), h.out(3.03, 0.12), h.turn(3.0).y)
 	var f := h.turn(4.0)
-	var a := (f.y + f.x * 0.06).normalized()
 	var swell: float = p.get("swell", 1.0)
+	# As it swells the tank comes out from behind him over his left hip and stands up past
+	# his shoulder, leaning away, so that the page sees it grow beside him (the owner's eye,
+	# 2026-12-15: behind him it read as his crouch).
+	# With his glove on its valve (Fumigate) it rises over his shoulder instead, the glove up
+	# on it.
+	var out := maxf(0.0, swell - 1.0)
+	var on_valve: bool = p.get("valve", false)
+	var a := (f.y.lerp(Vector3.UP, minf(out * 1.2, 0.9)) + f.x * (0.06 + (0.04 if on_valve else 0.1) * out)).normalized()
 	var side := (f.x - a * f.x.dot(a)).normalized()
-	var valve := _tank(k, h.middle(3.5) - f.z * (0.78 + 0.2 * (swell - 1.0)) + f.x * 0.42, a, side, swell, float(p.get("hiss", 0.0)), float(p.get("blown", 0.0)))
+	var at := h.middle(3.5) - f.z * (0.78 + 0.06 * out) + f.x * (0.42 + (0.16 if on_valve else 0.52) * out) + Vector3.UP * (0.3 if on_valve else 0.12) * out
+	var valve := _tank(k, at, a, side, swell, float(p.get("hiss", 0.0)), float(p.get("blown", 0.0)))
 	var sock := _head(k, h, pts, p)
-	var grip: Variant = _arms(k, h, p, valve + side * 0.16 + a * 0.05)
-	_hose(k, h, sock, grip, valve)
+	var held := _held(p, quarter)
+	var grip: Variant = _arms(k, h, p, valve + side * 0.16 + a * 0.05, held)
+	if held:
+		_hose_held(k, h, held, valve)
+		_nozzle(k, held["n"], held["d"], float(p.get("spit", 0.0)))
+		if p.has("jet"):
+			_column(k, held["n"], held["d"], quarter, int(p.jet))
+	else:
+		_hose(k, h, sock, grip, valve)
+	if p.get("slung", false):
+		# The pot hooked on his belt at his right hip, its lid shut.
+		_pot(k, h.at(3.0, -PI * 0.62, 0.16), Vector3.DOWN, 0.62, -1)
 	if p.has("pot_at"):
 		_set_down(k, p.pot_at, int(p.get("puff", 0)))
 	if p.has("smoke"):
@@ -323,6 +450,8 @@ static func _tank(k: Knife, b: Vector3, a: Vector3, x: Vector3, swell := 1.0, hi
 	var z := x.cross(a).normalized()
 	var s := swell
 	var tall := 1.0 + 0.22 * (s - 1.0)
+	# Let down (`swell` under one), the hoops hang loose on it and slip.
+	var slack := 0.06 if s < 0.95 else 0.0
 	k.dark.tube([b, b + a * 0.07 * tall, b + a * 0.3 * tall, b + a * 0.62 * tall, b + a * 0.9 * tall, b + a * 1.14 * tall, b + a * 1.26 * tall, b + a * 1.32 * tall],
 		[0.20 * (0.5 + 0.5 * s), 0.29 * s, 0.31 * s, 0.33 * s, 0.31 * s, 0.27 * s, 0.15, 0.11], INK, 10)
 	var top := b + a * 1.32 * tall
@@ -350,8 +479,8 @@ static func _tank(k: Knife, b: Vector3, a: Vector3, x: Vector3, swell := 1.0, hi
 	for u: float in [0.54, 0.7]:
 		k.sliver(b + a * u * tall + face * 0.345 * s - g.x * 0.05, b + a * u * tall + face * 0.345 * s + g.x * 0.05, 0.02, face, INK)
 	for u: float in [0.32, 0.92]:
-		var c := b + a * u * tall
-		var r := 0.335 * s * (0.97 if s > 1.2 else 1.0)
+		var c := b + a * (u * tall - slack) + x * slack * 0.5
+		var r := 0.335 * s * (0.97 if s > 1.2 else 1.0) + slack
 		k.pale.tube([c - a * 0.045, c + a * 0.045], [r, r], BONE, 12)
 		for ang: float in [0.4, 1.5, 2.5, 3.6]:
 			var o := x * cos(ang) + z * sin(ang)
@@ -452,15 +581,23 @@ static func _round(r: float, wob: Array) -> Array:
 ## Arms in coat sleeves with turned cuffs, thick gloves. The right one has the pot
 ## whenever it is not thrown; the left one the hose. Gives back where the left
 ## glove holds the hose, or null.
-static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, valve: Vector3) -> Variant:
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, valve: Vector3, held := {}) -> Variant:
 	var f := h.turn(4.0)
 	var grip: Variant = null
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
-		# On the valve, his left glove goes where the tank has it, whatever his back does.
-		var to: Vector3 = p.right if s == 0 else (valve if p.get("valve", false) else p.left)
 		var from := h.at(5.0, side * PI * 0.5, -0.16)
 		var bend := (f.x * side + Vector3.DOWN * 0.8 - f.z * 0.4).normalized()
+		var to: Vector3
+		if held:
+			# Both fists on the hose ("The Jet"), closed round it where it runs.
+			to = _reach(from, held["r"] if s == 0 else held["l"], bend)
+		elif s == 1 and p.has("reel"):
+			# Hauling the censer's chain in, his left fist on it.
+			to = _reach(from, p.reel, bend)
+		else:
+			# On the valve, his left glove goes where the tank has it, whatever his back does.
+			to = p.right if s == 0 else (valve if p.get("valve", false) else p.left)
 		var elbow := k.limb(k.dark, from, to, Vector2(0.9, 0.86), bend, [0.28, 0.25, 0.24, 0.27, 0.31], INK, 8)
 		var way := (to - elbow).normalized()
 		var up := Vector3.UP - way * way.y
@@ -471,15 +608,17 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, valve: Vector3) -> Var
 		if s == 1:
 			k.sliver(from.lerp(elbow, 0.15) + up * 0.2 + across * 0.05, elbow + up * 0.2, 0.06, up)
 		k.dark.tube([to - way * 0.08, to + way * 0.18], [0.20, 0.16], INK, 7)
-		var carry: bool = s == 0 and not p.get("bare", false)
+		var carry: bool = s == 0 and not p.get("bare", false) and not p.get("slung", false)
 		var holds: bool = s == 1 and p.get("hose", false)
-		var fist := carry or holds
+		var fist: bool = carry or holds or held.size() > 0 or (s == 1 and p.has("reel"))
 		k.hand(k.dark, to + way * 0.2, way, up, 0.88, 0.86 if fist else float(p.get("open", 0.5)), INK, 0.22, side)
 		if carry:
 			for i in 2:
 				var c := to + way * (0.34 + 0.16 * i) + up * 0.2
 				k.sliver(c - across * [0.16, 0.18][i], c + across * [0.15, 0.12][i], 0.05, up, BONE)
-		if carry:
+		if carry and p.has("chain"):
+			_chained(k, to + way * 0.42, p)
+		elif carry:
 			var drop: Vector3 = (to - from).normalized() if p.get("fling", false) else p.get("drop", Vector3.DOWN)
 			_pot(k, to + way * 0.42, drop, float(p.get("pot", POT)), int(p.get("puff", 0)))
 		if holds:
@@ -502,6 +641,226 @@ static func _hose(k: Knife, h: Knife.Hide, sock: Vector3, grip: Variant, valve: 
 	var lit := Vector3.UP * 0.05 + f.x * 0.02
 	k.sliver(path[2] + lit + f.z * 0.04, path[5] + lit + f.z * 0.04, 0.04, f.z, BONE)
 	k.sliver(path[7] + lit, path[11] + lit, 0.045, Vector3.UP, BONE)
+
+
+## "The Censer": the pot on its chain from the glove's `grip`. Swung or hanging, it hangs on
+## along the chain; on the street it stands, the chain run slack along the stones to its
+## handle, through his left fist when he reels it in. Its smoke trails behind it as it goes
+## round (wake: where, and how big), or bursts out round it where it lands (burst).
+static func _chained(k: Knife, grip: Vector3, p: Dictionary) -> void:
+	var ch: Array = p.chain
+	var at: Vector3 = ch[0]
+	var size := float(p.get("pot", POT))
+	var pts := [grip]
+	if p.has("reel"):
+		pts.append(p.reel)
+	if ch[1]:
+		var top := at + Vector3.UP * 1.63 * size
+		var last: Vector3 = pts[-1]
+		# Slack: down to the stones short of the pot, along them, and up to its handle.
+		pts.append(last.lerp(at, 0.55) + Vector3.DOWN * last.y * 0.75)
+		pts.append(at.lerp(last, 0.3 if p.has("reel") else 0.22) * Vector3(1, 0, 1) + Vector3.UP * 0.08)
+		pts.append(top)
+		pot(k, at, size, int(p.get("puff", 0)))
+	else:
+		pts.append(at)
+		_pot(k, at, (at - grip).normalized(), size, int(p.get("puff", 0)))
+	_links(k, Knife.curve(pts, 4))
+	if p.has("wake"):
+		var tr: Array = p.wake
+		var r := float(tr[1])
+		var b := Basis(Vector3.RIGHT, -0.5)
+		_green(k, Basis(b.x * r, b.y * r, b.z), tr[0], (b * Vector3.BACK) * 0.12, 0.1, r, 12)
+	if p.has("burst"):
+		var big := float(p.burst)
+		var b := Basis(Vector3.RIGHT, -0.5)
+		for c: Array in [[-0.9, 0.5, 0.75], [0.85, 0.65, 0.7], [0.05, 1.35, 0.85]]:
+			var r := float(c[2]) * big
+			var flip := -1.0 if c[0] > 0.0 else 1.0
+			_green(k, Basis(b.x * r * flip, b.y * r, b.z * flip), at + Vector3(float(c[0]) * big, float(c[1]) * big, 0.3), (b * Vector3.BACK) * 0.14, 0.1, r, 12)
+
+
+## A chain along `path`: black, its links lit in bone by turns.
+static func _links(k: Knife, path: Array) -> void:
+	k.dark.tube(path, Knife.taper(0.055, 0.05, path.size()), INK, 5)
+	for i in range(1, path.size() - 1, 2):
+		var way: Vector3 = path[i + 1] - path[i - 1]
+		way = way.normalized()
+		var out := (EYE - way * EYE.dot(way)).normalized()
+		var across := way.cross(out).normalized() * (0.05 if i % 4 == 1 else -0.05)
+		k.sliver(path[i] - way * 0.09 + across, path[i] + way * 0.09 + across, 0.085, out, BONE)
+
+
+## Where his gloves have the hose in "The Jet", and its nozzle and the way it points; or
+## nothing. r, l: the holds of the right and left gloves; n, d: the nozzle and its way; over:
+## from the gloves the hose runs on over his left shoulder (as he takes it off), otherwise
+## back under his right arm. An aimed lance is pitched for its quarter (PITCH).
+static func _held(p: Dictionary, quarter: int) -> Dictionary:
+	if p.has("hold"):
+		var hold: Array = p.hold
+		var r: Vector3 = hold[0]
+		var hang: Vector3 = hold[2]
+		hang = hang.normalized()
+		return {"r": r, "l": hold[1], "n": r + hang * 0.62, "d": hang, "over": true}
+	if not p.has("lance"):
+		return {}
+	var lance: Array = p.lance
+	var pitch: float = float(lance[1]) + (float(PITCH[quarter]) if p.get("aim", false) else 0.0)
+	var d := Vector3(0, sin(deg_to_rad(pitch)), cos(deg_to_rad(pitch))).rotated(Vector3.UP, deg_to_rad(float(lance[3])))
+	var r: Vector3 = lance[0]
+	var reach := float(lance[2])
+	return {"r": r, "l": r + d * (reach - 0.66), "n": r + d * reach, "d": d, "over": false}
+
+
+## Where a glove must be for its fist (as _arms draws it) to close on `want`.
+static func _reach(from: Vector3, want: Vector3, bend: Vector3) -> Vector3:
+	var to := want
+	for i in 3:
+		var elbow := Knife.joint(from, to, 0.9, 0.86, bend)
+		to = want - (to - elbow).normalized() * 0.42
+	return to
+
+
+## The hose in both fists: from the nozzle through them, then over his left shoulder to the
+## tank, or on past his right fist like a lance's butt, under his right arm and across his
+## back to it.
+static func _hose_held(k: Knife, h: Knife.Hide, held: Dictionary, valve: Vector3) -> void:
+	var pts := [held["n"]]
+	if held["over"]:
+		pts += [held["r"], held["l"], h.at(5.1, 1.45, 0.12) + Vector3.UP * 0.16, h.at(4.9, 2.1, 0.10) + Vector3.UP * 0.10, valve]
+	else:
+		var rr: Vector3 = held["r"]
+		var back: Vector3 = held["d"]
+		pts += [held["l"], rr, rr - back * 0.4 + Vector3.DOWN * 0.12, h.at(2.75, -PI * 0.62, 0.3), h.at(3.15, -PI * 0.88, 0.3), h.at(3.6, PI * 0.86, 0.3), valve]
+	var path := Knife.curve(pts, 3)
+	k.dark.tube(path, Knife.taper(0.08, 0.07, path.size()), INK, 6)
+	var lit := Vector3.UP * 0.07
+	k.sliver(path[1] + lit, path[6] + lit, 0.045, Vector3.UP, BONE)
+	k.sliver(path[8] + lit, path[11] + lit, 0.045, Vector3.UP, BONE)
+
+
+## The nozzle on the hose's end: black, flaring to its mouth, banded twice in bone, the mouth
+## ringed in his green; `spit`, the gas hissing out of it before it lets go.
+static func _nozzle(k: Knife, n: Vector3, d: Vector3, spit: float) -> void:
+	var b := n - d * 0.52
+	k.dark.tube([b, b + d * 0.2, b + d * 0.42, n], [0.10, 0.11, 0.15, 0.21], INK, 8)
+	for u: float in [0.12, 0.3]:
+		k.pale.tube([b + d * (u - 0.035), b + d * (u + 0.035)], [0.14 + 0.06 * u, 0.14 + 0.06 * u], BONE, 8)
+	k.marks.tube([n - d * 0.01, n + d * 0.03], [0.215, 0.21], TRIM, 8)
+	if spit > 0.0:
+		var x := d.cross(Vector3.UP).normalized()
+		var z := d.cross(x).normalized()
+		for c: Array in [[0.0, 0.42, 0.9], [2.1, 0.32, -0.7], [4.2, 0.36, 0.5]]:
+			var o := x * cos(c[0]) + z * sin(c[0])
+			var from := n + o * 0.12
+			k.sliver(from, from + (d * 0.3 + o * float(c[1])) * (0.6 + spit), 0.05 * (0.7 + 0.3 * spit), o.cross(d).normalized(), TRIM, d * float(c[2]) * 0.1 * spit)
+
+
+## The street at `g` (metres from his boots, +Z the way he faces) found in his drawing's own
+## frame when it is turned the quarter `q` and leaned back (figure.gd LEAN).
+static func _ground(g: Vector3, q: int) -> Vector3:
+	var turn := PI * 0.5 * q
+	return (Basis(Vector3.RIGHT, LEAN) * g.rotated(Vector3.UP, turn)).rotated(Vector3.UP, -turn)
+
+
+## "The Jet" as the page prints it: one billowing column of his green out of the nozzle `at`
+## (pointing `d`), cut flat in the page's own plane for the quarter `q`, so that seen from
+## there it lies over the lane (fumigator.gd: 9 m from 1 m before him) whatever the lean does
+## to the street ahead of him. `kind`: 1 the column down the lane, 2 bucking up off it, 3 the
+## last gout. Ink behind it a little larger (its edge, and the bone rim), his green
+## over that, the undersides of its billows cut in ink from the nicks, its heart black by the
+## nozzle and a curl over its head.
+static func _column(k: Knife, at: Vector3, d: Vector3, q: int, kind: int) -> void:
+	var eye := EYE.rotated(Vector3.UP, -PI * 0.5 * q)
+	var up := Vector3(0, EYE.z, -EYE.y).rotated(Vector3.UP, -PI * 0.5 * q)
+	var right := up.cross(eye)
+	var way := Vector2(d.dot(right), d.dot(up)).normalized()
+	var side := Vector2(-way.y, way.x)
+	var c := [Vector2(), way * 0.5, way * 0.9 + Vector2(0, -0.3), way * 1.3 + Vector2(0, -0.7)]
+	var w := Vector2(0.14, 0.42)
+	var lobes := 3
+	if kind == 1:
+		var far := _ground(Vector3(0, 0, LANE - 1.1), q) - at
+		var near := _ground(Vector3(0, 0, 2.5), q) - at
+		var edge := _ground(Vector3(0.8, 0, LANE), q) - _ground(Vector3(0, 0, LANE), q)
+		var end := Vector2(far.dot(right), far.dot(up))
+		c = [Vector2(), way * 1.1, Vector2(near.dot(right), near.dot(up)).lerp(end, 0.3), end]
+		w = Vector2(0.16, maxf(0.6, Vector2(edge.dot(right), edge.dot(up)).length() * 0.98))
+		lobes = 8
+	elif kind == 2:
+		c = [Vector2(), way * 1.4, way * 2.4 + side * 0.5 + Vector2(0, 0.9), way * 2.8 + side * 1.4 + Vector2(0, 2.0)]
+		w = Vector2(0.16, 0.62)
+		lobes = 5
+	var bloom := 0.55 if kind == 1 else 1.0
+	var b := Basis(right, up, eye)
+	k.plate(k.dark, _plume(c, w, lobes, 0.08, bloom), Transform3D(b, at - eye * 0.05), 0.04, INK)
+	k.plate(k.marks, _plume(c, w, lobes, 0.0, bloom), Transform3D(b, at + eye * 0.01), 0.02, TRIM, TRIM)
+	var lift := eye * 0.04
+	# Its heart black out of the nozzle.
+	var h0 := _bez(c, 0.02)
+	var h1 := _bez(c, 0.16 if kind == 1 else 0.4)
+	k.sliver(at + right * h0.x + up * h0.y + lift, at + right * h1.x + up * h1.y + lift, 0.07, eye, INK)
+	# The undersides of its billows, cut in from every nick of both sides, each running in
+	# under the next billow to the middle, rounded the way the gas goes.
+	for m in range(1, lobes + 1):
+		for e: int in 2:
+			var s := (m - (0.11 if e == 0 else 0.38)) / (float(lobes) + (0.0 if e == 0 else 0.5))
+			if s < 0.12 or s > 0.94:
+				continue
+			var t := _bez_way(c, s)
+			var o := Vector2(-t.y, t.x) * (1.0 if e == 0 else -1.0)
+			var r := lerpf(w.x, w.y, smoothstep(0.0, bloom, s))
+			var s2 := minf(s + 0.55 / lobes, 0.98)
+			var t2 := _bez_way(c, s2)
+			var p0 := _bez(c, s) + o * r * 1.02
+			var p1 := _bez(c, s2) + Vector2(-t2.y, t2.x) * (1.0 if e == 0 else -1.0) * r * (0.05 + 0.2 * (m % 3))
+			k.sliver(at + right * p0.x + up * p0.y + lift, at + right * p1.x + up * p1.y + lift, 0.05 + 0.05 * r, eye, INK, (right * t.x + up * t.y) * r * 0.32)
+	# A curl turning over its head.
+	var t1 := _bez_way(c, 1.0)
+	var o1 := Vector2(-t1.y, t1.x)
+	var e0 := _bez(c, 1.0)
+	var c0 := e0 + o1 * w.y * 0.6 - t1 * w.y * 0.3
+	var c1 := e0 - o1 * w.y * 0.25 + t1 * w.y * 0.5
+	k.sliver(at + right * c0.x + up * c0.y + lift, at + right * c1.x + up * c1.y + lift, 0.06 + 0.03 * w.y, eye, INK, (right * t1.x + up * t1.y) * w.y * 0.35)
+
+
+## The column's outline in the page, `grow` larger all round: each side billowing in `lobes`
+## (the two sides out of step, none alike), widening to its full by `bloom` of the way, its
+## head one great billow of three.
+static func _plume(c: Array, w: Vector2, lobes: int, grow: float, bloom: float) -> Array:
+	var n := lobes * 5
+	var one := []
+	var two := []
+	for i in n + 1:
+		var s := i / float(n)
+		var mid := _bez(c, s)
+		var t := _bez_way(c, s)
+		var o := Vector2(-t.y, t.x)
+		var r := lerpf(w.x, w.y, smoothstep(0.0, bloom, s))
+		one.append(mid + o * (r * (0.92 + 0.4 * pow(absf(sin(PI * s * lobes + 0.35)), 0.5)) + grow))
+		two.append(mid - o * (r * (0.92 + 0.36 * pow(absf(sin(PI * s * (lobes + 0.5) + 1.2)), 0.5)) + grow))
+	var t := _bez_way(c, 1.0)
+	var o := Vector2(-t.y, t.x)
+	var head := _bez(c, 1.0)
+	for j in range(1, 12):
+		var a := PI * 0.5 - PI * j / 12.0
+		var r := w.y * (1.0 + 0.3 * pow(absf(sin(a * 3.0 + 0.6)), 0.5)) + grow
+		one.append(head + (t * cos(a) + o * sin(a)) * r)
+	two.reverse()
+	return one + two
+
+
+## A point along a curve of four points (a cubic Bezier)...
+static func _bez(c: Array, s: float) -> Vector2:
+	var o := 1.0 - s
+	return c[0] * (o * o * o) + c[1] * (3.0 * o * o * s) + c[2] * (3.0 * o * s * s) + c[3] * (s * s * s)
+
+
+## ...and the way it goes there.
+static func _bez_way(c: Array, s: float) -> Vector2:
+	var o := 1.0 - s
+	var v: Vector2 = (c[1] - c[0]) * (3.0 * o * o) + (c[2] - c[1]) * (6.0 * o * s) + (c[3] - c[2]) * (3.0 * s * s)
+	return v.normalized()
 
 
 ## The pot, as drawn: squat and black, a lid with a knob, a rigid handle over it
