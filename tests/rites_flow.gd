@@ -7,6 +7,30 @@ var lead: CharacterBody3D
 var move: RefCounted
 var dice := RandomNumberGenerator.new()
 
+# Bracket a callback in scene order, before its children run. Keep profiling
+# nodes out of production scenes, including the render-only body batches.
+class LapTimer extends Node:
+	var start: LapTimer
+	var us := 0
+
+	func watch(target: Node, physics := true) -> LapTimer:
+		start = LapTimer.new()
+		target.get_parent().add_child(start)
+		target.get_parent().move_child(start, target.get_index())
+		target.add_child(self)
+		target.move_child(self, 0)
+		for timer in [start, self]:
+			timer.set_physics_process(physics)
+			timer.set_process(not physics)
+		return self
+
+	func _physics_process(_delta: float) -> void:
+		us = Time.get_ticks_usec() - (start.us if start else 0)
+
+	func _process(_delta: float) -> void:
+		us = Time.get_ticks_usec() - (start.us if start else 0)
+
+
 func exercise(host: Node) -> void:
 	test = host
 	game = host.scene
@@ -272,8 +296,22 @@ func street_laps() -> void:
 	game._colony._timed = true
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	var directions := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
+	var timers := {
+		"effects": LapTimer.new().watch(game.effects),
+		"breeds": LapTimer.new().watch(game.effects.breeds),
+		"motes": LapTimer.new().watch(game.motes),
+		"prey": LapTimer.new().watch(game.prey),
+		"bodies": LapTimer.new().watch(game.crowd.bodies, false),
+	}
+	Townsperson.time_laps = true
+	FearComponent.time_laps = true
 	for lap in 2:
 		var costs := {"render": [], "gpu": [], "crowd": [], "sim": [], "arms": [], "stream": [], "physics": [], "idle": []}
+		for key in timers:
+			costs[key] = []
+		costs.phys_engine = []
+		costs.residents = []
+		costs.fear = []
 		var last_tick := Engine.get_physics_frames()
 		var late := 0
 		var origin_metres: float = game.distance
@@ -314,6 +352,14 @@ func street_laps() -> void:
 			costs.render.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
 			costs.gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
 			if physics:
+				# Godot's periodically refreshed aggregate includes script time.
+				costs.phys_engine.append(1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
+				costs.residents.append((Townsperson.lap_us + FearComponent.lap_us) * 0.001)
+				costs.fear.append(FearComponent.lap_us * 0.001)
+				Townsperson.lap_us = 0
+				FearComponent.lap_us = 0
+				for key in timers:
+					costs[key].append(timers[key].us * 0.001)
 				costs.crowd.append(game.crowd.last_us * 0.001)
 				costs.sim.append(game._colony.step_us * 0.001)
 				costs.arms.append(game.effects.arms.last_us * 0.001)
@@ -334,6 +380,11 @@ func street_laps() -> void:
 	if loaded:
 		Input.action_release("surge")
 		lead.aim_override = Vector3.INF
+	Townsperson.time_laps = false
+	FearComponent.time_laps = false
+	for timer: LapTimer in timers.values():
+		timer.start.queue_free()
+		timer.queue_free()
 	RenderingServer.frame_pre_draw.disconnect(keep_view)
 	stock.free()
 	Run.pinned = pinned

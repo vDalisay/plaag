@@ -31,7 +31,23 @@ const THUD_GAP := 0.07          # between two impacts that make their own marks
 var effects: Node
 var scene: Node
 var lead: Node3D
-var figures: Figures
+# Other controllers draw through this same batch. Keep their clocks, effects
+# and hit callbacks running on every frame, holding only the instance writes.
+class SteppedFigures extends Figures:
+	var holding := false
+
+	func place(key: String, xf: Transform3D) -> void:
+		if not holding:
+			super(key, xf)
+
+	func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+		if not holding:
+			super(at, dir, size, turned)
+
+
+var figures: SteppedFigures
+var _drawing := -1
+var _draw_now := false
 ## In Manifest order. Each Titan owns its own controller, growth and timers.
 var forms: Dictionary[String, Titan] = {}
 var absent := {} # growth of a manifested Patron while away in Wrath
@@ -65,6 +81,10 @@ var stitches: Array[Dictionary] = []
 var spills: Array[Dictionary] = []
 var prey: Array[Node] = []
 var cells := {}
+var _infections: Dictionary[Node3D, InfectionComponent] = {}
+var _nearby: Array[Node] = []
+var _nearest_scratch := []
+var _spare: Array[Array] = []
 var trail: Array[Vector3] = []
 var clock := 0.0
 var phase := 0.0
@@ -105,7 +125,7 @@ func setup(owner_effects: Node) -> void:
 	lead = effects.lead
 	trail.assign([lead.position])
 	if DisplayServer.get_name() != "headless":
-		figures = Figures.new()
+		figures = SteppedFigures.new()
 		add_child(figures)
 		Maws.pools(figures)
 		LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
@@ -340,7 +360,8 @@ func on_death(pos: Vector3) -> void:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
 
 func _index() -> void:
-	var near: Array[Node] = []
+	var near := _nearby
+	near.clear()
 	var origin := lead.position
 	for person: Node3D in get_tree().get_nodes_in_group("townsfolk"):
 		if origin.distance_squared_to(person.global_position) <= REACH * REACH:
@@ -359,7 +380,9 @@ func _index() -> void:
 func place(near: Array) -> void:
 	prey.assign(near)
 	cells.clear()
+	_infections.clear()
 	for person: Node3D in prey:
+		_infections[person] = person.get_node_or_null(^"Infection") as InfectionComponent
 		var at := person.global_position
 		var cell := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		if cells.has(cell):
@@ -367,8 +390,24 @@ func place(near: Array) -> void:
 		else:
 			cells[cell] = [person]
 
-func around(pos: Vector3, radius: float) -> Array:
-	var out := []
+func infection_of(person: Node3D) -> InfectionComponent:
+	var inf := _infections.get(person) as InfectionComponent
+	return inf if is_instance_valid(inf) else person.get_node_or_null(^"Infection") as InfectionComponent
+
+
+# A hit may synchronously trigger another sweep. Only borrow arrays that
+# have finished iterating. Callers retaining results still own their array.
+func borrow_nearby(pos: Vector3, radius: float) -> Array:
+	return around(pos, radius, [] if _spare.is_empty() else _spare.pop_back())
+
+
+func release_nearby(found: Array) -> void:
+	found.clear()
+	_spare.append(found)
+
+
+func around(pos: Vector3, radius: float, out := []) -> Array:
+	out.clear()
 	for x in range(floori((pos.x - radius) / CELL), floori((pos.x + radius) / CELL) + 1):
 		for z in range(floori((pos.z - radius) / CELL), floori((pos.z + radius) / CELL) + 1):
 			var found: Variant = cells.get(Vector2i(x, z))
@@ -379,14 +418,14 @@ func around(pos: Vector3, radius: float) -> Array:
 func _nearest(pos: Vector3, span: float, exclude := 0) -> Node3D:
 	var best: Node3D
 	var dist := span * span
-	for p in around(pos, span):
+	for p in around(pos, span, _nearest_scratch):
 		if tests >= TEST_BUDGET:
 			break
 		tests += 1
 		if not is_instance_valid(p) or p.get_instance_id() == exclude:
 			continue
 		var gap := pos.distance_squared_to(p.global_position)
-		if gap <= dist and not p.get_node("Infection").is_dead():
+		if gap <= dist and not infection_of(p).is_dead():
 			dist = gap
 			best = p
 	return best
@@ -397,7 +436,7 @@ func any(pos: Vector3, span: float) -> Node3D:
 		if prey.is_empty():
 			return null
 		var p: Variant = prey[randi() % prey.size()]
-		if is_instance_valid(p) and pos.distance_squared_to(p.global_position) <= span * span and not p.get_node("Infection").is_dead():
+		if is_instance_valid(p) and pos.distance_squared_to(p.global_position) <= span * span and not infection_of(p).is_dead():
 			return p
 	return _nearest(pos, span)
 
@@ -406,7 +445,7 @@ func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
 		return
 	if kind == "deep" and target.global_position.distance_squared_to(lead.position) > well.reach() * well.reach():
 		return
-	var inf := target.get_node("Infection") as InfectionComponent
+	var inf := infection_of(target)
 	if inf.is_dead():
 		return
 	hits += 1
@@ -425,7 +464,8 @@ func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, f
 	var flat := radius * radius
 	blast_at = pos
 	blast_force = force
-	for p in around(pos, radius):
+	var nearby := borrow_nearby(pos, radius)
+	for p in nearby:
 		if hits >= HIT_BUDGET or tests >= TEST_BUDGET:
 			break
 		tests += 1
@@ -436,6 +476,7 @@ func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, f
 			if (at.x - pos.x) * (at.x - pos.x) + (at.z - pos.z) * (at.z - pos.z) <= flat:
 				struck += 1
 				_hit(p, power, kind, gen)
+	release_nearby(nearby)
 	blast_force = 0.0
 	scene.crowd.siege.struck(pos, radius, power)
 	return struck
@@ -490,7 +531,7 @@ func _flight_tick(delta: float) -> void:
 			continue
 		var shell: bool = f.kind == "shell"
 		f.t = minf(1, f.t + delta / (0.85 if shell else 0.52))
-		if figures:
+		if _draw_now:
 			var pos: Vector3 = f.start.lerp(f.end, f.t)
 			var heading: Vector3 = f.end - f.start
 			var yaw := atan2(-heading.x, -heading.z)
@@ -536,6 +577,8 @@ func _draw_spills(delta: float) -> void:
 		if s.t >= 1.0:
 			spills.remove_at(i)
 			continue
+		if not _draw_now:
+			continue
 		var t := floorf(float(s.t) * SPILL_TIME * 12.0) / (SPILL_TIME * 12.0)
 		for k: int in s.n:
 			var a: float = s.turn + TAU * k / s.n + 0.5 * t
@@ -558,7 +601,7 @@ func _roll_tick(f: Dictionary, delta: float) -> bool:
 	f.bite -= delta
 	var pos: Vector3 = f.start.lerp(f.end, f.t)
 	var dir: Vector3 = (f.end - f.start).normalized()
-	if figures:
+	if _draw_now:
 		figures.draw_wheel(pos, dir, f.size, float(f.t) * f.time * 13.0 / f.size)
 	if f.bite <= 0.0:
 		f.bite = 0.08
@@ -595,7 +638,7 @@ func _flails(strike: bool) -> void:
 	for arm in lashes:
 		var a := phase + TAU * arm / lashes
 		var tip := hand(a, radius)
-		if figures:
+		if _draw_now:
 			var links := clampi(roundi(radius / (1.9 * maxf(body / 1.5, 0.45))), 2, 6)
 			for link in links:
 				var along := (link + 1.0) / links
@@ -615,7 +658,7 @@ func _procession(strike: bool) -> void:
 	for i in count:
 		var pos := along_trail(2.6 + i * 1.7)
 		var angle := phase + (PI if i % 2 else 0.0)
-		if figures:
+		if _draw_now:
 			# One of the Black Mother's young lurches after the Lead Rat, turned
 			# its way, each on its own foot and a little off the trail.
 			var to := lead.position - pos
@@ -639,6 +682,8 @@ func _draw_stitches() -> void:
 		var stitch := stitches[i]
 		if stitch.until <= clock:
 			stitches.remove_at(i)
+			continue
+		if not _draw_now:
 			continue
 		var offset: Vector3 = stitch.end - stitch.start
 		var yaw := atan2(offset.x, offset.z)
@@ -680,7 +725,16 @@ func _process(delta: float) -> void:
 	if strike:
 		beat_left = maxf(0.09, 0.24 * haste())
 	if figures:
-		figures.begin(lead.position + Vector3.UP * lead._visual.position.y)
+		var drawing := floori(clock * 12.0)
+		_draw_now = drawing != _drawing
+		_drawing = drawing
+		figures.holding = not _draw_now
+		var lead_at: Vector3 = lead.position + Vector3.UP * lead._visual.position.y
+		if _draw_now:
+			figures.begin(lead_at)
+		else:
+			# The hatch follows the Lead between drawings too.
+			RenderingServer.global_shader_parameter_set("endless_lead_at", lead_at)
 		deep.start(lead.position, clock)
 	_drain()
 	_flight_tick(delta)
@@ -693,7 +747,7 @@ func _process(delta: float) -> void:
 		glutton.tick(delta)
 	pox.tick(delta)
 	sickness.tick(delta)
-	if strike or figures:
+	if strike or _draw_now:
 		if effects.amount("lash") and not forms.has("rat_wheel") and not forms.has("foundry") and not forms.has("clock"):
 			_flails(strike)
 		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
@@ -718,17 +772,22 @@ func _process(delta: float) -> void:
 		runner_left = 2.0 * haste()
 		for i in 1 + tier() / 2 + more():
 			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
-	if figures:
+	if _draw_now:
 		if effects.amount("wyrm"):
 			wyrm.show_form()
 		if effects.amount("rider"):
 			rider.show_form()
+	if figures:
+		# Wrath also places the Drowned in the separate deep batch, which
+		# gets cleared each frame. Only hold its street instance writes.
 		if scene.wrath_boss:
 			scene.wrath_boss.show_form(delta)
 		_draw_stitches()
 		_draw_spills(delta)
 		deep.stop(delta)
-		figures.finish()
+		if _draw_now:
+			figures.finish()
+		figures.holding = false
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)
 	last_us = Time.get_ticks_usec() - started

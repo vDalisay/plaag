@@ -4,7 +4,7 @@
 ## within `radius` (ground plane); a success gives them the slow plague
 ## (Infection.catch_plague(SLOW_RATE, BITE_CHUNK)), which kills over time.
 ## Exterminators (and their terrier) never catch or spread it. Neighbours are found through a coarse grid (cell = radius) rebuilt on
-## each roll, so a roll costs about O(people). Each success shows a red cough
+## each roll in reusable buckets. Each success shows a red cough
 ## cloud drifting from the sick person's mouth to the one who caught it (the
 ## pooled Vfx "contagion" burst, scripts/vfx/vfx.gd).
 ## One Contagion per scene: Townsperson calls ensure_for(self) when it enters
@@ -100,53 +100,83 @@ func _physics_process(delta: float) -> void:
 			tick()
 
 
+# The arms index is capped at 520 near the Lead and includes indoor targets.
+# Use the Colony's Infection cache but keep the full outdoor range, current
+# positions and the old cell and group order for the common dice.
+var _colony: Colony
+var _grid := {}
+var _bins: Array[Array] = []
+var _people: Array[Node3D] = []
+var _infs: Array[InfectionComponent] = []
+var _sick: Array[int] = []
+
+
 ## One round of rolls; returns how many townsfolk caught it.
 func tick() -> int:
 	var cell := maxf(radius, 0.5)
-	var grid := {}                       # Vector2i -> Array[int] (healthy people)
-	var people: Array[Node3D] = []
-	var infs: Array[InfectionComponent] = []
-	var sick: Array[int] = []
-	for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-		var p := n as Node3D
-		if p == null or not _can_take_part(p):
+	if not is_instance_valid(_colony):
+		_colony = get_tree().get_first_node_in_group(&"colony") as Colony
+	var cache := _colony._folk_infs if _colony else {}
+	_people.clear()
+	_infs.clear()
+	_sick.clear()
+	for node in get_tree().get_nodes_in_group(&"townsfolk"):
+		var p := node as Node3D
+		if p == null:
 			continue
-		var inf := p.get_node_or_null("Infection") as InfectionComponent
+		var inf := cache.get(p.get_instance_id()) as InfectionComponent
+		if not is_instance_valid(inf):
+			inf = p.get_node_or_null(^"Infection") as InfectionComponent
 		if inf == null or inf.is_dead():
 			continue
-		var i := people.size()
-		people.append(p)
-		infs.append(inf)
 		if inf.is_infected():
-			sick.append(i)
-		else:
-			var key := Vector2i(floori(p.global_position.x / cell), floori(p.global_position.z / cell))
-			if grid.has(key):
-				(grid[key] as Array).append(i)
-			else:
-				grid[key] = [i]
-	if sick.is_empty() or grid.is_empty():
+			if not _can_take_part(p):
+				continue
+			_sick.append(_people.size())
+		_people.append(p)
+		_infs.append(inf)
+	if _sick.is_empty():
+		return 0
+	_grid.clear()
+	for i in _people.size():
+		if _infs[i].is_infected():
+			continue
+		var at := _people[i].global_position
+		var key := Vector2i(floori(at.x / cell), floori(at.z / cell))
+		if not _grid.has(key):
+			var slot := _grid.size()
+			if slot == _bins.size():
+				_bins.append([])
+			var bin := _bins[slot]
+			bin.clear()
+			_grid[key] = bin
+		_grid[key].append(i)
+	if _grid.is_empty():
 		return 0
 	var r2 := radius * radius
 	var n_hit := 0
 	_clouds = 0
-	for s in sick:
-		var sp := people[s].global_position
+	for s in _sick:
+		var sp := _people[s].global_position
 		var kx := floori(sp.x / cell)
 		var kz := floori(sp.z / cell)
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				var bucket: Variant = grid.get(Vector2i(kx + dx, kz + dz))
+				var bucket: Variant = _grid.get(Vector2i(kx + dx, kz + dz))
 				if bucket == null:
 					continue
 				for j: int in bucket:
-					var tp := people[j].global_position
+					var tp := _people[j].global_position
 					var ddx := tp.x - sp.x
 					var ddz := tp.z - sp.z
-					if ddx * ddx + ddz * ddz > r2 or infs[j].is_infected() or infs[j].is_dead():
+					if ddx * ddx + ddz * ddz > r2 or _infs[j].is_infected() or _infs[j].is_dead():
+						continue
+					# Most healthy people never get near a source. Check immunity
+					# only for close neighbours, still before consuming a roll.
+					if not _can_take_part(_people[j]):
 						continue
 					if rng.randf() < chance:
-						infs[j].catch_plague(SLOW_RATE, BITE_CHUNK)
+						_infs[j].catch_plague(SLOW_RATE, BITE_CHUNK)
 						n_hit += 1
 						if _clouds < MAX_LINES:
 							_clouds += 1

@@ -45,7 +45,6 @@ const STRIKE_GAP := 0.15
 const SWING_TIME := 0.42        # a fork, a torch or a boot comes down on followers
 const SWING_REACH := 0.6
 const CONTACT := 1.4            # metres round each fighter, as for the retinue
-const CONTACT_CELL := 2.0 * CONTACT
 const RATS_PER_RATE := 10.0
 const RATE_SCALE := Vector2(0.3, 3.0)
 const JAB_TIME := 0.34          # by touch: shorter than a strike, longer than a blink
@@ -159,7 +158,7 @@ class Band extends RefCounted:
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
 	var rout_mark := Vector4.ZERO  # where its Adults stand to be routed: x, z, radius
-	var reach_squared := 0.0
+	var contact_reach := 0.0
 	var bearer: Node3D         # who carries its Standard, Tier 3 and up
 	var style := ""
 	var plated := false
@@ -1436,77 +1435,41 @@ func _contact_reach(p: Person) -> float:
 	return CONTACT
 
 
-## The native follower hash cheaply rejects empty stretches of street. Mark the
-## cells each fighter reaches so even a wide Cordon counts at its edge, not its middle.
-func _mark_contact(cells: Dictionary, p: Person) -> void:
-	var reach := _contact_reach(p)
-	var at := p.position
-	if effects.arms.giants.beasts.is_empty() and not colony.sim.nearest_follower(at, reach).is_finite():
-		return
-	# All fighters of a Band have the same reach. Keep their positions together
-	# so a rat in overlapping ranks needs only the nearest fighter of each Band.
+## All fighters of a Band have the same reach.
+func _mark_contact(contacts: Dictionary, p: Person) -> void:
 	var band: Band = p.band
-	band.reach_squared = reach * reach
-	for x in range(floori((at.x - reach) / CONTACT_CELL), floori((at.x + reach) / CONTACT_CELL) + 1):
-		for z in range(floori((at.z - reach) / CONTACT_CELL), floori((at.z + reach) / CONTACT_CELL) + 1):
-			var cell := Vector2i(x, z)
-			var ranks: Dictionary = cells.get_or_add(cell, {})
-			var points: PackedVector3Array = ranks.get_or_add(band, PackedVector3Array())
-			points.append(at)
-
-
-## One pass over stable ids for all Bands and the Lead Rat. Pups count for
-## blows only. A scattered Adult cannot help break a line on its way out.
-func _weigh_contacts(cells: Dictionary) -> void:
-	surge_weight = 0.0
-	if cells.is_empty() and not colony.surging:
+	var reach := _contact_reach(p)
+	# Knotting clears the free beasts. The King keeps their weight but the
+	# street still requires a nearby follower to mark this fighter.
+	if effects.arms.giants.king and not colony.sim.nearest_follower(p.position, reach).is_finite():
 		return
-	var sim := colony.sim
-	var weights: Array = effects.breeds.WEIGHT
-	var check_state := sim.outdoor_count() != sim.rat_count()
-	var surging := colony.surging
-	var center := lead.position
-	var giants: Node = effects.arms.giants
-	var ids := sim.rat_ids()
-	# Negative IDs mark Giants. They add weight without counting towards blows.
-	for i in giants.weight_count():
-		ids.append(-1 - i)
-	var empty := {}
-	for id in ids:
-		var at: Vector3
-		if id >= 0:
-			at = sim.rat_position(id)
-		else:
-			at = giants.king_at if giants.king else giants.beasts[-1 - id].pos
-		var near_lead := surging and at.distance_squared_to(center) <= SURGE_RADIUS * SURGE_RADIUS
-		var cell := Vector2i(floori(at.x / CONTACT_CELL), floori(at.z / CONTACT_CELL))
-		var ranks: Dictionary = cells.get(cell, empty)
-		if not near_lead and ranks.is_empty():
-			continue
-		var weight := 0.0
-		if id < 0:
-			weight = effects.breeds.GIANT_WEIGHT
-		elif check_state and sim.rat_state(id) >= ColonySim.STATE_FUNNEL_IN:
-			continue
-		elif not sim.rat_is_pup(id) and not scattered.has(id):
-			weight = weights[sim.rat_breed(id)]
-		if near_lead:
-			surge_weight += weight
-		if not ranks.is_empty():
-			_count_contact(ranks, at, id, weight)
+	band.contact_reach = reach
+	var points: PackedVector3Array = contacts.get_or_add(band, PackedVector3Array())
+	points.append(p.position)
 
 
-func _count_contact(ranks: Dictionary, at: Vector3, id: int, weight: float) -> void:
+func _weigh_contacts(contacts: Dictionary) -> void:
+	surge_weight = 0.0
+	if contacts.is_empty() and not colony.surging:
+		return
+	var ranks := contacts.keys()
+	var reach := PackedFloat64Array()
 	for band: Band in ranks:
-		var points: PackedVector3Array = ranks[band]
-		var nearest := TownTargets.nearest_slot(points, at)
-		if at.distance_squared_to(points[nearest]) > band.reach_squared:
-			continue
-		band.weight_on += weight
-		if id >= 0:
-			band.rats_on += 1
-			if weight > 0.0 and band.ranked and band.tier >= ROUT_FIRST_TIER:
-				band.adults_on.append(id)
+		reach.append(band.contact_reach)
+	var giants: Node = effects.arms.giants
+	var beasts := PackedVector3Array()
+	for i in giants.weight_count():
+		beasts.append(giants.king_at if giants.king else giants.beasts[i].pos)
+	var result := colony.sim.weigh_contacts(contacts.values(), reach, lead.position,
+		SURGE_RADIUS * SURGE_RADIUS if colony.surging else -1.0,
+		PackedFloat32Array(effects.breeds.WEIGHT), scattered, beasts, effects.breeds.GIANT_WEIGHT)
+	surge_weight = result.surge
+	for i in ranks.size():
+		var band: Band = ranks[i]
+		band.weight_on = result.weights[i]
+		band.rats_on = result.counts[i]
+		if band.ranked and band.tier >= ROUT_FIRST_TIER:
+			band.adults_on = result.adults[i]
 
 
 func _check_rout(band: Band) -> void:

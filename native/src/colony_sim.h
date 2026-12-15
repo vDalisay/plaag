@@ -17,6 +17,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -70,6 +71,9 @@ public:
 	// Without them (empty, or nulls) Breed Adults are drawn with the plain Adults.
 	void set_breed_multimeshes(const Array &meshes);
 	void set_nav_grid(const Dictionary &grid);
+	void patch_nav_grid(const Dictionary &grid, const PackedInt32Array &walls, const PackedInt32Array &flow);
+	static bool pocket_sealed(const PackedByteArray &solid, const PackedInt32Array &overlay,
+			Vector2i size, Vector2 origin, double cell, Vector2 lead, int min_cells, double min_reach);
 	void set_lead(const Vector3 &position, const Vector3 &velocity, float max_speed, float frenzy_mult);
 	void set_townsfolk(const PackedInt64Array &handles, const PackedVector3Array &positions);
 	void set_corpses(const PackedInt64Array &handles, const PackedVector3Array &positions,
@@ -124,6 +128,9 @@ public:
 	}
 	int active_feeders() const { return core.active_feeders; }
 	float max_corpse_eaten() const { return core.max_corpse_eaten; }
+	Dictionary weigh_contacts(const Array &fighters, const PackedFloat64Array &reach,
+			const Vector3 &lead, double surge_squared, const PackedFloat32Array &weights,
+			const Dictionary &scattered, const PackedVector3Array &giants, double giant_weight) const;
 	PackedInt32Array rat_ids() const;
 	PackedInt32Array lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit);
 	void lure_goal(int id, const Vector3 &goal);
@@ -154,6 +161,7 @@ public:
 
 	// ---- queries and strikes (outdoor rats only)
 	Dictionary query_crowd(const Vector3 &center, float radius) const;
+	PackedVector3Array mote_pickups(const PackedVector3Array &points, float radius) const;
 	Vector3 nearest_follower(const Vector3 &center, float radius) const;
 	int hit_circle(const Vector3 &center, float radius, bool pups_only, float damage);
 	int hit_circles(const PackedVector3Array &centres, float radius, float damage);

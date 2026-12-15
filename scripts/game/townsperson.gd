@@ -313,7 +313,20 @@ func _apply_setup() -> void:
 		_fear.flee_at = 1
 
 
+# Aggregate the streamed residents only during the street laps.
+static var time_laps := false
+static var lap_us := 0
+
 func _physics_process(delta: float) -> void:
+	if not time_laps:
+		_step_resident(delta)
+		return
+	var started := Time.get_ticks_usec()
+	_step_resident(delta)
+	lap_us += Time.get_ticks_usec() - started
+
+
+func _step_resident(delta: float) -> void:
 	if _dead:
 		if is_indoors or _dissolving:
 			return
