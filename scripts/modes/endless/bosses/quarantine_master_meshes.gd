@@ -161,10 +161,10 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
-## What is left of a blow (BLOWS: `t` is the exact phase and `since` the drawing's middle
-## from the blow's start), read back from the two.
+## What is left of a blow (BLOWS: `t` is the exact phase where the drawing starts, and
+## `since` the drawing's middle, from the blow's start), read back from the two.
 static func _left(t: float, since: float) -> float:
-	return (since - 0.033) / maxf(t, 0.001) - since
+	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
 
 
 ## The staff: gathered, lifted in three steps that grow (staff, knob and flag), each
@@ -173,13 +173,15 @@ static func _left(t: float, since: float) -> float:
 static func _staff_blow(t: float, since: float, at := -1.0) -> Array:
 	var n := floori(since * 12.0)
 	var left := (at - since) if at > 0.0 else _left(t, since)
-	if left < -0.18:
+	# `left` is from the drawing's middle: the drawing the blow lands in has it within
+	# half a drawing (1/24 s) either way.
+	if left < -0.21:
 		return ["jar", 0.0, 0.6]
-	if left < -0.02:
+	if left < -0.045:
 		return ["drive", 0.0, 0.6]
-	if left < 0.11:
-		return ["thump", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05) if left < 0.03 else Vector3.ONE]
-	if left < 0.2:
+	if left < 0.125:
+		return ["thump", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05) if left < 0.042 else Vector3.ONE]
+	if left < 0.21:
 		return ["slam", 0.0, 0.8]
 	if since < 0.25:
 		return ["gather", 0.0, 0.6]

@@ -129,8 +129,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			var total := since + _left(t, since)
 			var first := total - 0.55 if action == "cast_throw" else -INF
 			for hit: float in [first, total]:
-				if since > hit - 0.11 and since < hit + 0.05:
-					return ["slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if since > hit - 0.04 else Vector3.ONE]
+				# The drawing a landing falls in, and the one before it (`since` is a middle).
+				if since > hit - 0.125 and since < hit + 0.045:
+					return ["slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if since > hit - 0.042 else Vector3.ONE]
 			if since < 0.2:
 				return ["measure0", 0.0, 0.8]
 			if since > first and since < first + 0.17:
@@ -147,8 +148,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# "The Trawl" (step 4): set, leaned back, and the heave as the lane bites.
 			var n := floori(since * 12.0)
 			var left := _left(t, since)
-			if left < 0.11:
-				return ["haul2", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if left < 0.03 else Vector3.ONE]
+			if left < 0.125:
+				return ["haul2", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if left < 0.042 else Vector3.ONE]
 			if left < 0.4:
 				return ["measure2", 0.0, 0.8]
 			return ["measure0" if n % 4 < 2 else "measure1", 0.0, 0.8]
@@ -177,10 +178,10 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
-## What is left of a blow (BLOWS: `t` is the exact phase and `since` the drawing's middle
-## from the blow's start), read back from the two.
+## What is left of a blow (BLOWS: `t` is the exact phase where the drawing starts, and
+## `since` the drawing's middle, from the blow's start), read back from the two.
 static func _left(t: float, since: float) -> float:
-	return (since - 0.033) / maxf(t, 0.001) - since
+	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
 
 
 static func cut(name: String, _quarter := 0) -> Knife:
