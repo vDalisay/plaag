@@ -28,14 +28,20 @@ const POSES := {
 	"gather": {"bend": [2, 6, 18, 60], "twist": -10, "step": 0.2, "right": Vector3(-0.35, 2.75, 1.15), "axis": Vector3(0.10, -0.95, 0.30), "off": -0.75, "left": Vector3(-0.42, 3.45, 0.95), "butt": 0.95},
 	"hold0": {"bend": [-12, -12, -2, 56], "step": 0.25, "bob": 0.18, "wide": 0.1, "right": Vector3(-1.25, 3.2, 0.75), "axis": Vector3(0.12, -0.97, 0.22), "off": -0.75, "left": Vector3(-1.34, 3.93, 0.6), "butt": 0.95, "box": -0.1},
 	"hold1": {"bend": [-16, -16, -6, 52], "step": 0.25, "bob": 0.22, "wide": 0.1, "right": Vector3(-1.25, 3.35, 0.7), "axis": Vector3(0.04, -0.97, 0.22), "off": -0.75, "left": Vector3(-1.28, 4.08, 0.55), "butt": 0.95, "box": -0.14},
+	# Higher on his toes each time, the box swung further over: he means to bring all of it.
+	"hold2": {"bend": [-18, -18, -8, 50], "step": 0.25, "bob": 0.30, "wide": 0.1, "right": Vector3(-1.2, 3.55, 0.6), "axis": Vector3(0.0, -0.97, 0.24), "off": -0.75, "left": Vector3(-1.22, 4.3, 0.45), "butt": 0.95, "box": -0.22},
+	"hold3": {"bend": [-21, -21, -10, 48], "step": 0.25, "bob": 0.34, "wide": 0.1, "right": Vector3(-1.18, 3.65, 0.55), "axis": Vector3(-0.05, -0.97, 0.22), "off": -0.75, "left": Vector3(-1.18, 4.42, 0.4), "butt": 0.95, "box": -0.28},
 	"plant": {"bend": [30, 52, 72, 66], "sink": 0.35, "step": 0.5, "right": Vector3(0.05, 1.45, 1.75), "axis": Vector3(0.10, -0.97, 0.15), "off": -0.7, "left": Vector3(-0.02, 2.12, 1.65), "butt": 0.9, "box": 0.2, "lodged": 0.7},
 	# Dig: his whole back goes down on it, twice.
 	"dig0": {"bend": [40, 66, 88, 60], "sink": 0.55, "step": 0.7, "fore": 0.1, "right": Vector3(0.0, 1.05, 1.9), "axis": Vector3(0.18, -0.80, 0.55), "off": -0.75, "left": Vector3(-0.15, 1.7, 1.55), "butt": 0.95, "box": 0.28, "lodged": 1.0},
 	"dig1": {"bend": [30, 52, 74, 64], "sink": 0.35, "step": 0.7, "right": Vector3(-0.1, 1.2, 1.85), "axis": Vector3(0.22, -0.72, 0.62), "off": -0.75, "left": Vector3(-0.28, 1.8, 1.45), "butt": 0.95, "box": 0.18, "lodged": 1.1},
 	# Raise: spade over the shoulder, and what was under the stones with it.
-	"raise": {"bend": [-24, -32, -20, 14], "twist": -22, "step": 0.6, "bob": 0.22, "fore": -0.25, "right": Vector3(-1.35, 3.1, 0.1), "axis": Vector3(-0.62, 0.78, -0.2), "left": Vector3(1.75, 4.1, 0.7), "open2": 0.0, "butt": 1.0, "box": -0.34, "clods": 1.0, "agape": true},
-	"raise1": {"bend": [-18, -26, -14, 18], "twist": -14, "step": 0.6, "fore": -0.2, "right": Vector3(-1.4, 2.9, 0.2), "axis": Vector3(-0.70, 0.70, -0.1), "left": Vector3(1.75, 3.7, 0.9), "open2": 0.1, "butt": 1.0, "box": -0.24, "clods": 0.5, "agape": true},
-	"beckon": {"bend": [6, 16, 34, 56], "twist": 6, "step": 0.4, "right": Vector3(-1.2, 1.9, 0.7), "axis": Vector3(-0.35, 0.9, -0.1), "left": Vector3(1.3, 2.2, 1.6), "open2": 0.2, "butt": 1.2, "box": 0.0},
+	"raise": {"bend": [-24, -32, -20, 14], "twist": -22, "step": 0.6, "bob": 0.22, "fore": -0.25, "right": Vector3(-1.35, 3.1, 0.1), "axis": Vector3(-0.62, 0.78, -0.2), "left": Vector3(1.75, 4.1, 0.7), "open2": 0.0, "butt": 1.0, "box": -0.34, "clods": 1.0, "agape": true, "pit": 1.0},
+	"raise1": {"bend": [-18, -26, -14, 18], "twist": -14, "step": 0.6, "fore": -0.2, "right": Vector3(-1.4, 2.9, 0.2), "axis": Vector3(-0.70, 0.70, -0.1), "left": Vector3(1.75, 3.7, 0.9), "open2": 0.1, "butt": 1.0, "box": -0.24, "clods": 0.55, "agape": true, "pit": 1.0},
+	"beckon": {"bend": [6, 16, 34, 56], "twist": 6, "step": 0.4, "right": Vector3(-1.2, 1.9, 0.7), "axis": Vector3(-0.35, 0.9, -0.1), "left": Vector3(1.3, 2.2, 1.6), "open2": 0.2, "butt": 1.2, "box": 0.0, "pit": 0.8},
+	# Leaning on the spade, the box pulling him over, his breath gone into the hole.
+	"lean0": {"bend": [26, 44, 62, 64], "sink": 0.2, "step": 0.45, "right": Vector3(-0.55, 2.2, 1.35), "axis": Vector3(0.12, -0.97, 0.18), "off": -0.7, "left": Vector3(-0.42, 2.55, 1.3), "butt": 0.9, "box": 0.24, "pit": 0.8},
+	"lean1": {"bend": [22, 40, 58, 60], "sink": 0.14, "bob": 0.05, "step": 0.45, "right": Vector3(-0.55, 2.3, 1.35), "axis": Vector3(0.10, -0.97, 0.2), "off": -0.7, "left": Vector3(-0.44, 2.66, 1.28), "butt": 0.9, "box": 0.16, "pit": 0.8},
 	"flinch": {"bend": [-16, -20, -8, 20], "twist": 20, "step": -0.4, "fore": -0.2, "right": Vector3(-1.5, 2.2, 0.6), "axis": Vector3(-0.6, 0.75, -0.1), "left": Vector3(1.6, 2.8, 0.3), "open2": 0.2, "butt": 1.0, "box": -0.3},
 	"fall0": {"bend": [-26, -32, -20, 0], "twist": 14, "step": -0.4, "fore": -0.2, "right": Vector3(-1.6, 3.1, -0.2), "left": Vector3(1.7, 3.2, -0.2), "open": 0.1, "box": -0.4, "dropped": Vector3(-2.0, 2.2, 0.5), "way": Vector3(-0.5, 0.8, 0.1)},
 	"fall1": {"bend": [30, 56, 80, 70], "kneel": true, "right": Vector3(-1.3, 0.6, 1.1), "left": Vector3(1.2, 0.7, 1.2), "open": 0.3, "box": 0.35, "dropped": Vector3(-1.9, 1.0, 0.7), "way": Vector3(-0.55, 0.75, 0.2)},
@@ -71,7 +77,17 @@ static func cut(name: String) -> Knife:
 		Parts.thrown(k, Vector3(0.2, 0, 2.3), float(p.lodged), 0.35, [[0.4, 0.8, 0.16], [1.5, 1.1, 0.2], [2.7, 0.6, 0.13], [3.9, 0.9, 0.18], [5.2, 0.7, 0.14]])
 	if p.has("clods"):
 		_clods(k, float(p.clods))
+	if p.has("pit"):
+		_pit(k, float(p.pit))
 	return k
+
+
+## The hole he took it out of: torn black in the stones ahead of him, the setts
+## round it heaved.
+static func _pit(k: Knife, size: float) -> void:
+	var at := Vector3(0.25, 0.07, 2.5)
+	Parts.hole(k, at, Vector3.UP, Vector3.BACK, 0.95 * size, 0.62 * size)
+	Parts.heave(k, Vector3(at.x, 0, at.z), 1.05 * size, 0.72 * size, 0.7)
 
 
 ## Six boards and a cross. `box` is how far it has swung.
@@ -149,11 +165,16 @@ static func spade(k: Knife, grip: Vector3, axis: Vector3, butt: float, held: boo
 
 ## The street, over his shoulder, with something in it.
 static func _clods(k: Knife, size: float) -> void:
-	for c: Array in [[-2.2, 2.9, 1.3, 0.46], [0.75, 2.3, 2.5, 0.52], [2.1, 1.5, 1.9, 0.36], [-0.9, 1.0, 2.7, 0.34], [2.5, 3.2, 0.9, 0.24]]:
-		var mid := Vector3(c[0], float(c[1]) * (0.55 + 0.45 * size), c[2])
+	# Torn lumps, none of them round, each with the dirt it sheds behind it.
+	for c: Array in [[-2.5, 3.4, 1.4, 0.62, 0.4], [0.85, 2.6, 2.9, 0.78, -0.7], [2.5, 1.7, 2.2, 0.44, 1.1], [-1.1, 1.2, 3.2, 0.40, -1.4], [2.9, 3.8, 0.9, 0.30, 2.0], [-0.4, 4.3, 1.7, 0.22, 0.2]]:
+		var mid := Vector3(float(c[0]) * (0.75 + 0.25 * size), float(c[1]) * (0.5 + 0.5 * size), c[2])
 		var r: float = float(c[3]) * (0.7 + 0.3 * size)
-		k.dark.tube([mid + Vector3(-r * 0.8, -r * 0.3, 0), mid, mid + Vector3(r * 0.7, r * 0.6, 0.1)], [r * 0.4, r, r * 0.3], INK, 6)
-		k.sliver(mid + Vector3(-r * 0.5, r * 0.9, r * 0.5), mid + Vector3(r * 0.4, r * 1.1, r * 0.2), r * 0.13, Vector3(0, 0.8, 0.6))
+		var d := Vector3(cos(c[4]), sin(c[4]) * 0.6, 0.3).normalized()
+		var n := d.cross(Vector3(0, 0.59, 0.81)).normalized()
+		k.dark.tube([mid - d * r * 0.95 + n * r * 0.1, mid - d * r * 0.3 + n * r * 0.25, mid + d * r * 0.35 - n * r * 0.1, mid + d * r * 0.9 + n * r * 0.15], [r * 0.3, r * 0.92, r * 0.62, r * 0.18], INK, 5)
+		k.sliver(mid + Vector3(-r * 0.5, r * 0.75, r * 0.5), mid + Vector3(r * 0.35, r * 0.95, r * 0.2), r * 0.12, Vector3(0, 0.8, 0.6))
+		var fall := Vector3(-mid.x * 0.08, -1.0, -0.15).normalized()
+		k.marks.tri(mid + n * r * 0.4, mid - n * r * 0.4, mid - fall * r * (1.6 + 1.2 * (1.0 - size)), INK, mid + Vector3(0, 0, -1))
 	# A thighbone went up with it.
 	var bone := Vector3(0.9, 3.5 * (0.6 + 0.4 * size), 1.6)
 	k.pale.tube([bone - Vector3(0.36, 0.16, 0), bone - Vector3(0.2, 0.1, 0), bone + Vector3(0.2, 0.1, 0), bone + Vector3(0.36, 0.18, 0)], [0.14, 0.07, 0.07, 0.15], BONE, 6)

@@ -26,12 +26,12 @@ const POSES := {
 	# She curls over the bell, then is all neck and arm.
 	"gather": {"bend": [24, 40, 54, 40], "sink": 0.12, "twist": -14, "right": Vector3(-0.35, 1.45, 1.5), "left": Vector3(0.65, 1.5, 1.45), "wings": -0.45, "bell": Vector3(0.2, -0.9, 0.5)},
 	"beckon": {"bend": [-2, 0, 8, 20], "twist": 14, "right": Vector3(-1.35, 2.6, 0.6), "left": Vector3(1.45, 2.3, 1.45), "open2": 0.2, "wings": 0.35, "bell": Vector3(-0.3, -0.9, 0.2)},
-	"hold0": {"bend": [-14, -18, -10, 2], "sway": [8, 10, 8, 4], "bob": 0.14, "twist": 10, "right": Vector3(-1.05, 4.0, 0.35), "left": Vector3(1.75, 2.5, 1.0), "open2": 0.1, "wings": 0.75, "bell": Vector3(-0.75, 0.65, -0.1), "cry": 0.5},
-	"hold1": {"bend": [-18, -22, -14, 0], "sway": [8, 10, 8, 4], "bob": 0.18, "twist": 12, "right": Vector3(-1.1, 4.1, 0.3), "left": Vector3(1.8, 2.7, 0.9), "open2": 0.0, "wings": 0.85, "bell": Vector3(-0.9, 0.4, -0.1), "cry": 0.8},
+	"hold0": {"bend": [-14, -18, -10, 2], "sway": [8, 10, 8, 4], "bob": 0.14, "twist": 10, "right": Vector3(-1.05, 4.0, 0.35), "left": Vector3(1.75, 2.5, 1.0), "open2": 0.1, "wings": 0.75, "bell": Vector3(-0.75, 0.65, -0.1), "cry": 0.5, "big": 1.25},
+	"hold1": {"bend": [-18, -22, -14, 0], "sway": [8, 10, 8, 4], "bob": 0.18, "twist": 12, "right": Vector3(-1.1, 4.1, 0.3), "left": Vector3(1.8, 2.7, 0.9), "open2": 0.0, "wings": 0.85, "bell": Vector3(-0.9, 0.4, -0.1), "cry": 0.8, "big": 1.45},
 	# The stroke: bell from over her head to her knee, wings flung down.
-	"ring": {"bend": [30, 44, 56, 10], "sway": [-10, -14, -8, 0], "twist": -30, "sink": 0.18, "fore": 0.15, "right": Vector3(-1.5, 1.0, 2.0), "left": Vector3(1.55, 2.9, -0.5), "open2": 0.1, "wings": -0.75, "bell": Vector3(-0.35, -0.55, 0.75), "cry": 1.3, "toll": 1.0},
-	"call0": {"bend": [6, 2, -2, -4], "twist": -10, "right": Vector3(-1.75, 2.0, 1.1), "left": Vector3(1.75, 3.0, 0.8), "open2": 0.0, "wings": 0.55, "bell": Vector3(-0.8, -0.4, 0.2), "cry": 1.4, "toll": 0.6},
-	"call1": {"bend": [2, -4, -8, -8], "twist": 8, "right": Vector3(-1.6, 1.8, 1.3), "left": Vector3(1.85, 2.7, 1.0), "open2": 0.0, "wings": 0.35, "bell": Vector3(0.5, -0.8, 0.2), "cry": 1.0},
+	"ring": {"bend": [30, 44, 56, 10], "sway": [-10, -14, -8, 0], "twist": -30, "sink": 0.18, "fore": 0.15, "right": Vector3(-1.5, 1.0, 2.0), "left": Vector3(1.55, 2.9, -0.5), "open2": 0.1, "wings": -0.75, "bell": Vector3(-0.35, -0.55, 0.75), "cry": 1.3, "toll": 1.5, "big": 1.8, "peal": 1.0},
+	"call0": {"bend": [6, 2, -2, -4], "twist": -10, "right": Vector3(-1.75, 2.0, 1.1), "left": Vector3(1.75, 3.0, 0.8), "open2": 0.0, "wings": 0.55, "bell": Vector3(-0.8, -0.4, 0.2), "cry": 1.4, "toll": 0.8, "big": 1.4, "peal": 0.7},
+	"call1": {"bend": [2, -4, -8, -8], "twist": 8, "right": Vector3(-1.6, 1.8, 1.3), "left": Vector3(1.85, 2.7, 1.0), "open2": 0.0, "wings": 0.35, "bell": Vector3(0.5, -0.8, 0.2), "cry": 1.0, "big": 1.2, "peal": 0.45},
 	"lower": {"bend": [8, 14, 24, 28], "right": Vector3(-1.35, 1.4, 1.1), "left": Vector3(1.3, 1.6, 1.2), "open2": 0.4, "wings": -0.15, "bell": Vector3(0.2, -1, 0.2)},
 	"flinch": {"bend": [-14, -20, -10, 6], "twist": 22, "right": Vector3(-1.7, 2.5, 0.5), "left": Vector3(1.6, 2.7, 0.2), "open2": 0.2, "wings": 0.6, "bell": Vector3(-0.6, -0.6, 0.2), "cry": 0.6},
 	"fall0": {"bend": [-22, -30, -20, -4], "twist": 14, "right": Vector3(-1.6, 3.0, -0.1), "left": Vector3(1.7, 3.2, 0.0), "open": 0.1, "wings": 0.95, "dropped": Vector3(-2.1, 1.9, 0.6), "cry": 1.2},
@@ -59,8 +59,22 @@ static func cut(name: String) -> Knife:
 	if p.has("dropped"):
 		_bell(k, p.dropped, Vector3(-0.5, -0.5, 0.4) if (p.dropped as Vector3).y > 0.5 else Vector3(-0.95, 0.05, 0.3), 0.0)
 	else:
-		_bell(k, (p.right as Vector3) + (p.bell as Vector3).normalized() * 0.15, p.bell, float(p.get("toll", 0.0)))
+		_bell(k, (p.right as Vector3) + (p.bell as Vector3).normalized() * 0.15, p.bell, float(p.get("toll", 0.0)), float(p.get("big", 1.0)))
+	if p.has("peal"):
+		_peal(k, float(p.peal))
 	return k
+
+
+## What the bell says, laid on the street out to where the help will come: three
+## broken rings, no two alike, the farthest the widest.
+static func _peal(k: Knife, size: float) -> void:
+	for c: Array in [[1.3, -0.55, 0.15, 0.16], [1.3, 0.35, 0.8, 0.12], [2.15, -0.9, -0.1, 0.22], [2.15, 0.25, 0.95, 0.18], [3.6, -0.75, 0.3, 0.30], [3.6, 0.55, 1.05, 0.24]]:
+		var r: float = float(c[0]) * (0.55 + 0.45 * size)
+		var path := []
+		for i in 6:
+			var a := lerpf(float(c[1]), float(c[2]), i / 5.0)
+			path.append(Vector3(sin(a) * r, 0, 0.6 + cos(a) * r))
+		Parts.smear(k, path, float(c[3]) * size, 0.6)
 
 
 static func _apron(k: Knife, h: Knife.Hide, body: Dictionary) -> void:
@@ -131,14 +145,24 @@ static func _coif(k: Knife, body: Dictionary, p: Dictionary) -> void:
 
 
 ## A hand bell the size of a head. Its lip is the enemy's.
-static func _bell(k: Knife, hand: Vector3, way: Vector3, toll: float) -> void:
-	var d := way.normalized()
+static func _bell(k: Knife, hand: Vector3, way: Vector3, toll: float, big := 1.0) -> void:
+	var d := way.normalized() * big
 	k.dark.tube([hand - d * 0.34, hand + d * 0.10], [0.09, 0.08], INK, 6)
-	k.dark.tube([hand + d * 0.06, hand + d * 0.22, hand + d * 0.52, hand + d * 0.80, hand + d * 0.94], [0.08, 0.27, 0.34, 0.50, 0.58], Knife.INK_FAR, 11)
-	k.marks.tube([hand + d * 0.78, hand + d * 0.955], [0.515, 0.60], TRIM, 11)
+	k.dark.tube([hand + d * 0.06, hand + d * 0.22, hand + d * 0.52, hand + d * 0.80, hand + d * 0.94], [0.08 * big, 0.27 * big, 0.34 * big, 0.50 * big, 0.58 * big], Knife.INK_FAR, 11)
+	# Its lip, a band and no more: the mouth inside it stays black.
+	var lip := d.normalized().cross(Vector3(0.3, 0.59, 0.81)).normalized()
+	var lip2 := d.normalized().cross(lip)
+	for i in 12:
+		var a := TAU * i / 12.0
+		var b := TAU * (i + 1) / 12.0
+		var ra := 0.6 * big * (1.0 + 0.04 * sin(a * 3.0))
+		var rb := 0.6 * big * (1.0 + 0.04 * sin(b * 3.0))
+		var oa := lip * cos(a) + lip2 * sin(a)
+		var ob := lip * cos(b) + lip2 * sin(b)
+		k.marks.quad(hand + d * 0.80 + oa * ra * 0.9, hand + d * 0.80 + ob * rb * 0.9, hand + d * 0.965 + ob * rb, hand + d * 0.965 + oa * ra, TRIM, hand + d * 0.88)
 	var up := Parts.over(d)
-	k.sliver(hand + d * 0.26 + up * 0.30 - d.cross(up) * 0.06, hand + d * 0.70 + up * 0.43 - d.cross(up) * 0.1, 0.07, up)
-	k.dark.tube([hand + d * 0.8, hand + d * 1.16, hand + d * 1.24], [0.06, 0.15, 0.08], INK, 6)
+	k.sliver(hand + d * 0.26 + up * 0.30 * big - d.cross(up) * 0.06, hand + d * 0.70 + up * 0.43 * big - d.cross(up) * 0.1, 0.07 * big, up)
+	k.dark.tube([hand + d * 0.8, hand + d * 1.16, hand + d * 1.24], [0.06 * big, 0.15 * big, 0.08 * big], INK, 6)
 	if toll > 0.0:
 		# What it said, in three cuts a side.
 		var side := d.cross(Vector3(0, 0.59, 0.81)).normalized()

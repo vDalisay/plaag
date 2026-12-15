@@ -28,10 +28,17 @@ const POSES := {
 	"lift": {"bend": [4, 4, 8, 20], "sink": 0.12, "wide": 0.22, "step": 0.1, "sack": Vector3(0, 2.75, 1.15), "lie": [0.15, -0.2], "right": Vector3(-1.10, 2.55, 1.05), "left": Vector3(1.10, 2.55, 1.05), "open": 0.3},
 	"hold0": {"bend": [-14, -16, -10, 4], "bob": 0.12, "wide": 0.25, "step": 0.35, "sack": Vector3(0.05, 5.0, -0.75), "lie": [1.50, -0.2], "right": Vector3(-1.12, 4.45, -0.25), "left": Vector3(1.15, 4.50, -0.3), "open": 0.2},
 	"hold1": {"bend": [-18, -20, -14, 0], "bob": 0.18, "wide": 0.25, "step": 0.35, "sack": Vector3(-0.05, 5.15, -0.95), "lie": [1.62, -0.3], "right": Vector3(-1.15, 4.55, -0.45), "left": Vector3(1.10, 4.60, -0.5), "open": 0.2},
+	# The second time it goes higher and he goes with it, up on his toes.
+	"hold2": {"bend": [-22, -24, -16, -2], "bob": 0.26, "wide": 0.2, "step": 0.4, "sack": Vector3(0.0, 5.5, -1.05), "lie": [1.62, -0.35], "right": Vector3(-1.1, 4.9, -0.55), "left": Vector3(1.08, 4.95, -0.6), "open": 0.2, "grow": 1.15},
+	"hold3": {"bend": [-25, -27, -18, -3], "bob": 0.3, "wide": 0.2, "step": 0.4, "sack": Vector3(-0.06, 5.62, -1.18), "lie": [1.7, -0.4], "right": Vector3(-1.12, 5.0, -0.65), "left": Vector3(1.06, 5.05, -0.7), "open": 0.2, "grow": 1.2},
+	# The first time it comes down: the ring of it round him, and up again with it.
+	"thump": {"bend": [46, 70, 84, 58], "sink": 0.3, "wide": 0.25, "step": 0.45, "fore": 0.1, "sack": Vector3(0, 0.75, 2.1), "lie": [1.57, 0.0], "flat": 0.45, "right": Vector3(-1.05, 1.0, 1.95), "left": Vector3(1.05, 1.0, 1.95), "open": 0.0, "flour": 0.8, "heave": 0.8},
+	"thump1": {"bend": [30, 50, 66, 58], "sink": 0.24, "wide": 0.25, "step": 0.4, "sack": Vector3(0, 1.35, 1.75), "lie": [1.2, 0.2], "flat": 0.2, "right": Vector3(-1.1, 1.5, 1.6), "left": Vector3(1.1, 1.5, 1.6), "open": 0.2, "flour": 1.0},
+	"hoist": {"bend": [0, 2, 6, 18], "sink": 0.08, "wide": 0.22, "step": 0.2, "sack": Vector3(0, 3.6, 0.5), "lie": [0.7, -0.3], "right": Vector3(-1.1, 3.3, 0.6), "left": Vector3(1.1, 3.3, 0.6), "open": 0.3, "heave": 0.6},
 	# Everything he is goes after it.
-	"slam": {"bend": [54, 80, 94, 64], "sink": 0.10, "air": 0.10, "step": 0.55, "fore": 0.2, "sack": Vector3(0, 0.72, 2.35), "lie": [1.57, 0.0], "flat": 0.55, "right": Vector3(-1.05, 0.95, 2.2), "left": Vector3(1.05, 0.95, 2.2), "open": 0.0, "flour": 1.0},
-	"slam1": {"bend": [58, 86, 98, 70], "sink": 0.52, "wide": 0.25, "step": 0.55, "fore": 0.1, "sack": Vector3(0, 0.60, 2.2), "lie": [1.57, 0.0], "flat": 0.70, "right": Vector3(-1.15, 0.7, 2.05), "left": Vector3(1.15, 0.7, 2.05), "open": 0.1, "flour": 1.35},
-	"over0": {"bend": [44, 66, 82, 78], "sink": 0.45, "wide": 0.2, "step": 0.45, "sack": Vector3(0, 0.72, 1.95), "lie": [1.4, 0.1], "flat": 0.45, "right": Vector3(-1.05, 0.9, 1.75), "left": Vector3(1.05, 0.9, 1.75), "open": 0.2, "flour": 0.6},
+	"slam": {"bend": [54, 80, 94, 64], "sink": 0.10, "air": 0.10, "step": 0.55, "fore": 0.2, "sack": Vector3(0, 0.72, 2.35), "lie": [1.57, 0.0], "flat": 0.55, "right": Vector3(-1.05, 0.95, 2.2), "left": Vector3(1.05, 0.95, 2.2), "open": 0.0, "flour": 1.3, "grow": 1.3, "heave": 1.2},
+	"slam1": {"bend": [58, 86, 98, 70], "sink": 0.52, "wide": 0.25, "step": 0.55, "fore": 0.1, "sack": Vector3(0, 0.60, 2.2), "lie": [1.57, 0.0], "flat": 0.70, "right": Vector3(-1.15, 0.7, 2.05), "left": Vector3(1.15, 0.7, 2.05), "open": 0.1, "flour": 1.55, "grow": 1.2},
+	"over0": {"bend": [44, 66, 82, 78], "sink": 0.45, "wide": 0.2, "step": 0.45, "sack": Vector3(0, 0.72, 1.95), "lie": [1.4, 0.1], "flat": 0.45, "right": Vector3(-1.05, 0.9, 1.75), "left": Vector3(1.05, 0.9, 1.75), "open": 0.2, "flour": 0.7},
 	"over1": {"bend": [20, 34, 50, 56], "sink": 0.2, "step": 0.35, "sack": Vector3(-0.6, 1.75, 1.25), "lie": [0.7, 0.3], "right": Vector3(-1.35, 1.7, 1.1), "left": Vector3(0.6, 1.4, 1.5), "open": 0.4},
 	"flinch": {"bend": [-12, -16, -6, 12], "sway": [12, 10, 0, 0], "step": -0.4, "sack": Vector3(-1.0, 3.5, -0.4), "lie": [1.7, 0.2], "right": Vector3(-1.75, 3.0, 0.4), "left": Vector3(1.8, 2.7, 0.3), "open": 0.2},
 	# It gets him in the end.
@@ -54,6 +61,9 @@ static func cut(name: String) -> Knife:
 	_head(k, body)
 	Parts.arms(k, p, BUILD, body)
 	_sack(k, p)
+	if p.has("heave"):
+		var foot := (p.sack as Vector3) * Vector3(1, 0, 1)
+		Parts.heave(k, foot, 1.5 * float(p.heave), 1.2 * float(p.heave), 0.6 + 0.35 * float(p.heave))
 	if p.has("flour"):
 		_flour(k, (p.sack as Vector3) * Vector3(1, 0, 1), float(p.flour))
 	if p.get("spilt", false):
@@ -104,10 +114,11 @@ static func _head(k: Knife, body: Dictionary) -> void:
 static func _sack(k: Knife, p: Dictionary) -> void:
 	var lie: Array = p.lie
 	var flat: float = p.get("flat", 0.0)
+	var grow: float = p.get("grow", 1.0)
 	var b := Basis(Vector3.BACK, float(lie[0])) * Basis(Vector3.RIGHT, float(lie[1]))
 	var mid: Vector3 = p.sack
-	var wide := 1.06 * (1.0 + 0.36 * flat)
-	var long := 1.15 * (1.0 + 0.22 * flat)
+	var wide := 1.06 * (1.0 + 0.36 * flat) * grow
+	var long := 1.15 * (1.0 + 0.22 * flat) * grow
 	var pts := []
 	for c: float in [-0.95, -0.78, -0.1, 0.60, 0.92, 1.02]:
 		pts.append(mid + b.y * float(c) * long + Vector3.DOWN * 0.10 * (1.0 - float(c) * float(c)) * (1.0 - flat))
@@ -148,6 +159,6 @@ static func _flour(k: Knife, at: Vector3, size: float) -> void:
 		var root := at + dir * (float(c[1]) - 0.35) * size + Vector3.UP * 0.06
 		var out := Vector3(signf(dir.x) if absf(dir.x) > 0.2 else side, 0, 0)
 		var line := [root, root + out * s * 0.55 + Vector3.UP * s * 0.15, root + out * s * 1.10 + Vector3.UP * s * 0.75, root + out * s * 0.80 + Vector3.UP * s * 1.35, root + out * s * 0.25 + Vector3.UP * s * 1.20, root + out * s * 0.38 + Vector3.UP * s * 0.75]
-		k.dark.tube(Knife.curve(line, 2), [0.03, 0.14 * s, 0.24 * s, 0.32 * s, 0.34 * s, 0.30 * s, 0.25 * s, 0.18 * s, 0.12 * s, 0.07 * s, 0.02], INK, 7)
+		k.dark.tube(Knife.curve(line, 2), [0.03, 0.14 * s, 0.24 * s, 0.32 * s, 0.34 * s, 0.30 * s, 0.25 * s, 0.18 * s, 0.12 * s, 0.07 * s, 0.02], INK, 6)
 		k.sliver(root + out * s * 1.22 + Vector3(0, s * 0.45, s * 0.22), root + out * s * 0.95 + Vector3(0, s * 1.40, s * 0.22), 0.10 * s, Vector3(0, 0.4, 0.9), BONE, out * s * 0.20)
 	Parts.thrown(k, at, 1.0 * size, 0.1, [[0.8, 1.2, 0.14], [1.7, 0.7, 0.1], [3.4, 1.3, 0.16], [4.3, 0.8, 0.12], [5.4, 1.1, 0.13]])

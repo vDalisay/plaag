@@ -24,18 +24,26 @@ const POSES := {
 	"walk3": {"bend": [3, 6, 16, 42], "step": -0.1, "bob": 0.14, "right": Vector3(-1.8, 1.95, 0.55), "axis": Vector3(-0.38, 0.92, -0.2), "edge": Vector3(-1, 0, 0.3), "left": Vector3(1.6, 1.4, 0.6)},
 	# He pulls it behind him until he is wound like a spring, and paws the stones.
 	"gather": {"bend": [14, 24, 34, 30], "twist": -26, "sink": 0.18, "step": -0.45, "right": Vector3(-1.7, 1.5, -0.75), "axis": Vector3(-0.75, 0.25, -0.75), "edge": Vector3(-0.5, 0.2, 0.8), "left": Vector3(1.1, 1.4, 1.65)},
-	"hold0": {"bend": [-14, -8, 2, 30], "twist": -46, "sink": 0.24, "step": -0.75, "fore": -0.3, "wide": 0.15, "right": Vector3(-1.75, 2.75, -1.05), "axis": Vector3(-0.72, 0.72, -0.5), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(0.95, 2.1, 1.75), "open2": 0.15},
-	"hold1": {"bend": [-18, -12, -2, 26], "twist": -52, "sink": 0.30, "step": -0.75, "fore": -0.36, "wide": 0.15, "right": Vector3(-1.75, 2.9, -1.15), "axis": Vector3(-0.66, 0.80, -0.5), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(0.95, 2.25, 1.75), "open2": 0.1},
-	"spring": {"bend": [32, 46, 50, 24], "twist": -34, "sink": 0.42, "step": 0.75, "fore": 0.25, "right": Vector3(-1.85, 1.75, -0.85), "axis": Vector3(-0.85, 0.28, -0.6), "edge": Vector3(-0.4, 0.5, 0.8), "left": Vector3(1.0, 1.2, 1.9), "open2": 0.2},
+	# Two steps of it, each a pair that boils: the blade grows and he winds further.
+	"hold0": {"bend": [-14, -8, 2, 30], "twist": -46, "sink": 0.24, "step": -0.75, "fore": -0.3, "wide": 0.15, "right": Vector3(-1.75, 2.75, -1.05), "axis": Vector3(-0.72, 0.72, -0.5), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(0.95, 2.1, 1.75), "open2": 0.15, "blade": 1.25, "paw": 0.3},
+	"hold1": {"bend": [-17, -11, -1, 27], "twist": -50, "sink": 0.28, "step": -0.75, "fore": -0.34, "wide": 0.15, "right": Vector3(-1.72, 2.84, -1.12), "axis": Vector3(-0.68, 0.77, -0.5), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(1.0, 2.2, 1.7), "open2": 0.1, "blade": 1.3, "paw": 0.45},
+	"hold2": {"bend": [-22, -16, -6, 22], "twist": -62, "sink": 0.36, "step": -0.85, "fore": -0.44, "wide": 0.22, "right": Vector3(-1.55, 3.3, -1.4), "axis": Vector3(-0.58, 0.84, -0.45), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(0.9, 1.9, 2.0), "open2": 0.05, "blade": 1.55, "paw": 0.8},
+	"hold3": {"bend": [-25, -18, -7, 20], "twist": -66, "sink": 0.39, "step": -0.85, "fore": -0.47, "wide": 0.22, "right": Vector3(-1.5, 3.4, -1.48), "axis": Vector3(-0.55, 0.86, -0.42), "edge": Vector3(-0.2, 0.7, 0.8), "left": Vector3(0.95, 2.0, 1.95), "open2": 0.0, "blade": 1.62, "paw": 1.0},
+	"spring": {"bend": [32, 46, 50, 24], "twist": -34, "sink": 0.42, "step": 0.75, "fore": 0.25, "right": Vector3(-1.85, 1.75, -0.85), "axis": Vector3(-0.85, 0.28, -0.6), "edge": Vector3(-0.4, 0.5, 0.8), "left": Vector3(1.0, 1.2, 1.9), "open2": 0.2, "blade": 1.6, "paw": 1.0},
 	# The run: the blade is out before him and he is behind it, off the ground.
-	"charge0": {"bend": [44, 60, 66, 14], "twist": 22, "sink": 0.14, "step": 1.0, "fore": 0.4, "right": Vector3(-0.75, 1.95, 2.75), "axis": Vector3(-0.55, 0.05, 0.85), "edge": Vector3(0.8, -0.3, 0.3), "left": Vector3(1.75, 1.7, -0.6)},
-	"charge1": {"bend": [40, 56, 62, 18], "twist": 14, "air": 0.22, "step": -0.8, "fore": 0.35, "right": Vector3(-0.9, 2.4, 2.7), "axis": Vector3(-0.72, 0.25, 0.7), "edge": Vector3(0.8, -0.3, 0.3), "left": Vector3(1.75, 1.9, -0.7)},
-	"charge2": {"bend": [50, 66, 70, 10], "twist": 34, "sink": 0.2, "step": -1.0, "fore": 0.5, "right": Vector3(-0.35, 1.5, 3.0), "axis": Vector3(-0.2, -0.25, 0.95), "edge": Vector3(0.9, -0.3, 0.3), "left": Vector3(1.75, 1.5, -0.8)},
+	# The blow is the first of them: he is all stretched out behind the blade, the
+	# stones torn up where he left.
+	"charge0": {"bend": [56, 72, 76, 8], "twist": 26, "air": 0.16, "step": 1.25, "fore": 0.7, "right": Vector3(-0.5, 2.05, 3.55), "axis": Vector3(-0.42, 0.04, 0.9), "edge": Vector3(0.8, -0.3, 0.3), "left": Vector3(1.8, 2.2, -1.05), "blade": 2.0, "run": 1.0},
+	"charge1": {"bend": [44, 60, 66, 14], "twist": 14, "air": 0.24, "step": -0.9, "fore": 0.45, "right": Vector3(-0.85, 2.4, 3.0), "axis": Vector3(-0.66, 0.22, 0.72), "edge": Vector3(0.8, -0.3, 0.3), "left": Vector3(1.8, 1.95, -0.8), "blade": 1.8, "run": 0.8},
+	"charge2": {"bend": [50, 66, 70, 10], "twist": 34, "sink": 0.2, "step": -1.0, "fore": 0.5, "right": Vector3(-0.35, 1.5, 3.0), "axis": Vector3(-0.2, -0.25, 0.95), "edge": Vector3(0.9, -0.3, 0.3), "left": Vector3(1.75, 1.5, -0.8), "blade": 1.7, "run": 0.6},
 	# And through: everything is past where he stopped.
-	"through": {"bend": [48, 70, 80, 20], "twist": 62, "sink": 0.48, "step": 1.0, "fore": 0.35, "wide": 0.2, "right": Vector3(1.35, 0.95, 2.1), "axis": Vector3(0.80, -0.22, 0.60), "edge": Vector3(0.6, -0.6, -0.5), "left": Vector3(1.0, 2.1, -1.2), "struck": true},
-	"past": {"bend": [34, 54, 66, 24], "twist": 78, "sink": 0.4, "step": 0.9, "fore": 0.2, "wide": 0.2, "right": Vector3(1.9, 1.15, 0.9), "axis": Vector3(0.98, -0.10, -0.1), "edge": Vector3(0.1, -0.4, -0.9), "left": Vector3(0.2, 2.2, -1.5)},
-	"haul0": {"bend": [40, 60, 74, 42], "twist": 14, "sink": 0.35, "step": 0.7, "wide": 0.1, "right": Vector3(0.15, 1.2, 1.75), "axis": Vector3(0.42, -0.45, 0.78), "edge": Vector3(0.8, -0.3, 0.2), "left": Vector3(1.5, 0.95, 1.1)},
-	"haul1": {"bend": [18, 30, 46, 50], "twist": -4, "sink": 0.16, "step": 0.5, "right": Vector3(-1.2, 1.35, 1.15), "axis": Vector3(-0.55, 0.45, 0.65), "edge": Vector3(-0.8, -0.3, 0.2), "left": Vector3(1.5, 1.2, 1.0)},
+	"through": {"bend": [48, 70, 80, 20], "twist": 62, "sink": 0.48, "step": 1.0, "fore": 0.35, "wide": 0.2, "right": Vector3(1.35, 0.95, 2.1), "axis": Vector3(0.80, -0.22, 0.60), "edge": Vector3(0.6, -0.6, -0.5), "left": Vector3(1.0, 2.1, -1.2), "struck": true, "blade": 1.6, "bite": 1.0},
+	"past": {"bend": [34, 54, 66, 24], "twist": 78, "sink": 0.4, "step": 0.9, "fore": 0.2, "wide": 0.2, "right": Vector3(1.9, 1.15, 0.9), "axis": Vector3(0.98, -0.10, -0.1), "edge": Vector3(0.1, -0.4, -0.9), "left": Vector3(0.2, 2.2, -1.5), "blade": 1.35, "bite": 0.6},
+	"haul0": {"bend": [40, 60, 74, 42], "twist": 14, "sink": 0.35, "step": 0.7, "wide": 0.1, "right": Vector3(0.15, 1.2, 1.75), "axis": Vector3(0.42, -0.45, 0.78), "edge": Vector3(0.8, -0.3, 0.2), "left": Vector3(1.5, 0.95, 1.1), "blade": 1.2, "drag": 1.0},
+	"haul1": {"bend": [18, 30, 46, 50], "twist": -4, "sink": 0.16, "step": 0.5, "right": Vector3(-1.2, 1.35, 1.15), "axis": Vector3(-0.55, 0.45, 0.65), "edge": Vector3(-0.8, -0.3, 0.2), "left": Vector3(1.5, 1.2, 1.0), "blade": 1.12},
+	# Blown: a hand on his knee, the blade stood on its point, his back heaving.
+	"blown0": {"bend": [34, 50, 62, 54], "twist": 8, "sink": 0.3, "step": 0.35, "wide": 0.12, "right": Vector3(-1.45, 1.75, 1.0), "axis": Vector3(-0.12, -0.96, 0.22), "edge": Vector3(-0.2, 0, 1), "left": Vector3(0.85, 0.95, 0.75), "open2": 0.6},
+	"blown1": {"bend": [26, 42, 56, 50], "twist": 4, "sink": 0.2, "bob": 0.08, "step": 0.35, "wide": 0.12, "right": Vector3(-1.45, 1.9, 1.0), "axis": Vector3(-0.10, -0.97, 0.2), "edge": Vector3(-0.2, 0, 1), "left": Vector3(0.9, 1.05, 0.8), "open2": 0.6},
 	"flinch": {"bend": [-16, -22, -10, 10], "twist": 24, "step": -0.5, "fore": -0.2, "right": Vector3(-1.95, 2.3, 0.1), "axis": Vector3(-0.75, 0.55, -0.4), "edge": Vector3(-0.6, 0.2, 0.8), "left": Vector3(1.8, 2.9, 0.2), "open2": 0.2},
 	"fall0": {"bend": [-24, -32, -24, -6], "twist": 20, "step": -0.4, "fore": -0.25, "right": Vector3(-1.9, 2.9, -0.4), "left": Vector3(1.9, 3.1, -0.2), "open": 0.1, "dropped": Vector3(-2.3, 2.4, 0.5), "way": Vector3(-0.5, 0.8, -0.3)},
 	"fall1": {"bend": [10, 20, 40, 60], "kneel": true, "twist": 8, "right": Vector3(-1.7, 1.2, 0.5), "left": Vector3(1.8, 1.0, 0.5), "open": 0.3, "dropped": Vector3(-2.1, 0.9, 0.7), "way": Vector3(-0.2, 0.9, 0.3)},
@@ -61,10 +69,36 @@ static func cut(name: String) -> Knife:
 	if p.has("dropped"):
 		cleaver(k, p.dropped, p.way, Vector3(0.4, 0.2, 1), 1.1, p.get("flat", false))
 	else:
-		cleaver(k, p.right, p.axis, p.edge, 1.1, false)
+		cleaver(k, p.right, p.axis, p.edge, float(p.get("blade", 1.1)), false)
 	if p.get("struck", false):
 		Parts.thrown(k, Vector3(2.6, 0, 2.6), 1.2, 0.25, [[0.2, 1.2, 0.14], [1.1, 0.7, 0.12], [1.9, 1.5, 0.17], [3.0, 0.6, 0.1], [4.3, 0.9, 0.13], [5.4, 0.7, 0.11]])
+	_street(k, p)
 	return k
+
+
+## What he does to the street: the stones pawed back behind his foot, the run torn
+## up at his heels, the blade's bite where it came down past him, and its drag.
+static func _street(k: Knife, p: Dictionary) -> void:
+	var paw: float = p.get("paw", 0.0)
+	if paw > 0.0:
+		var back := Vector3(1.55 + 0.35 * paw, 0, -0.35 - 0.45 * paw)
+		Parts.smear(k, [Vector3(0.75, 0, 1.3), Vector3(0.92, 0, 0.85), Vector3(1.1, 0, 0.4), back.lerp(Vector3(1.1, 0, 0.4), 0.5) + Vector3(0.04, 0, 0.03), back], 0.2 + 0.22 * paw)
+		Parts.thrown(k, back, 0.6 + 0.5 * paw, 0.25, [[5.5, 1.2, 0.12], [5.95, 0.8, 0.1], [0.3, 1.0, 0.13]])
+	# The run: the stones he tore up leaving, flung out at his heels. (A print behind
+	# him would stand up over his head on the leaned page; the street has its own.)
+	var run: float = p.get("run", 0.0)
+	if run > 0.0:
+		Parts.thrown(k, Vector3(0, 0, -0.4), 1.1 * run, 0.45, [[2.9, 1.2, 0.13], [3.6, 1.5, 0.16], [4.3, 1.8, 0.17], [5.0, 1.3, 0.13], [5.8, 1.0, 0.11], [0.4, 0.8, 0.1]])
+	var bite: float = p.get("bite", 0.0)
+	if bite > 0.0:
+		var way := (p.axis as Vector3).normalized()
+		var tip: Vector3 = (p.right as Vector3) + way * 1.9 * float(p.get("blade", 1.1))
+		Parts.heave(k, Vector3(tip.x, 0, tip.z), 0.7 * bite, 0.55 * bite, 0.6 + 0.4 * bite)
+	if p.get("drag", 0.0) > 0.0:
+		var way := (p.axis as Vector3).normalized()
+		var tip: Vector3 = (p.right as Vector3) + way * 1.9 * float(p.get("blade", 1.1))
+		var back := Vector3(tip.x, 0, tip.z) + Vector3(1.6, 0, 1.2)
+		Parts.smear(k, [back, back.lerp(Vector3(tip.x, 0, tip.z), 0.3) + Vector3(0.1, 0, -0.05), back.lerp(Vector3(tip.x, 0, tip.z), 0.6), back.lerp(Vector3(tip.x, 0, tip.z), 0.85) + Vector3(-0.05, 0, 0.06), Vector3(tip.x, 0, tip.z)], 0.3)
 
 
 ## Half an apron under the belly, soaked; red is there once.

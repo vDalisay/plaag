@@ -15,6 +15,8 @@ var _circle := false
 var _centre := Vector3.ZERO
 var _limit := INF
 var _first: Node3D
+## The Elites it brings, if any (elites/playground_elites.gd).
+var _elites: RefCounted
 
 const MOVES := {
 	"executioner": ["arc", "block", "dash"],
@@ -80,14 +82,22 @@ func _start() -> void:
 	var hud := game.get_node("HUD")
 	hud._card.hide()
 	hud.set("_hint_done", true)
+	const Elites := preload("res://scripts/modes/endless/elites/playground_elites.gd")
 	for entry in _roster:
+		if Elites.knows(entry):
+			if not _elites:
+				_elites = Elites.new(self, game)
+				_elites.wake()
+			continue
 		var kind := entry.get_slice(":", 0)
 		if not game.hunters.SCENES.has(kind) or entry not in [kind, kind + ":journeyman"]:
-			_fail("Unknown playground hunter '%s'. Known hunters: %s" % [entry, ", ".join(game.hunters.SCENES.keys())])
+			_fail("Unknown playground hunter '%s'. Known hunters: %s; Elites: %s" % [entry, ", ".join(game.hunters.SCENES.keys()), ", ".join(Elites.Elite.KINDS.keys()).to_lower()])
 			return
 	var first := _roster[0].get_slice(":", 0)
 	var known := ["ward", "bite", "exhausted", "death"]
-	if first != "fumigator":
+	if Elites.knows(_roster[0]):
+		known = Elites.moves(_roster[0])
+	elif first != "fumigator":
 		known.append("barrage")
 	known.append_array(MOVES.get(first, []))
 	if _roster[0] == first:
@@ -112,6 +122,12 @@ func _spawn(slot: int) -> void:
 	var entry := _roster[slot]
 	var kind := entry.get_slice(":", 0)
 	var at: Vector3 = game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * slot / _roster.size()) * 12.0
+	if _elites and _elites.knows(entry):
+		if not _elites.spawn(entry, at, slot == 0 and not _moves.is_empty()):
+			_fail("Could not spawn " + entry)
+			return
+		print("PLAYGROUND spawn=%s age=%.3f rats=%d" % [entry, age, game._colony.sim.rat_count()])
+		return
 	var boss: Node3D
 	if entry.ends_with(":journeyman"):
 		boss = game.vigil.bring_journeyman(at, true, kind)
@@ -170,6 +186,8 @@ func _physics_process(delta: float) -> void:
 		_turn(_first)
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
+	if _elites:
+		_elites.step()
 	if _circle:
 		var target := _centre + Vector3.RIGHT.rotated(Vector3.UP, age * 0.45) * 5.0
 		var wish: Vector3 = (target - game._rat.position).limit_length(1.0)
@@ -192,11 +210,13 @@ func _finish(reason: String) -> void:
 	if not _moves.is_empty():
 		_fail("Playground ended before moves: " + ", ".join(_moves))
 		return
+	# The Elites it brought and their helpers belong to the square; nobody else may come.
+	var strangers: int = _elites.strangers() if _elites else game.crowd.count()
 	var report := "reason=%s age=%.2f clock=%.2f rats=%d crowd=%d finds=%d" % [
-		reason, age, game.director.elapsed, game._colony.sim.rat_count(), game.crowd.count(), game.finds.count()]
+		reason, age, game.director.elapsed, game._colony.sim.rat_count(), strangers, game.finds.count()]
 	if _circle:
 		report += " radius=%.2f" % _centre.distance_to(game._rat.position)
-	if game.director.elapsed != 0.0 or game.crowd.count() or game.finds.count():
+	if game.director.elapsed != 0.0 or strangers or game.finds.count():
 		_fail("Playground was interrupted: " + report)
 		return
 	if report_profile.is_valid():
