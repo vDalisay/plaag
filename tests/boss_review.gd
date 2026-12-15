@@ -287,6 +287,125 @@ func pots_leave(b: Node3D, at: float, count: int) -> void:
 		and b.flights[-1].global_position.distance_to(hand) < 0.01 and is_equal_approx(b.flights[0].scale.x, 1.8), "Pots leave the glove")
 
 
+## Ordinary choices, with a rat in each mark and a spare just outside
+## (or just inside the safe centre). Flail and Whirl use a real catch.
+func country_tells() -> void:
+	# Lead distance, tell, open rest, radius, safe centre, base wound.
+	const TURNS := {
+		"field_burner": {"sheaf": [8, 1.6, 1.3, 1.5, 0, 1.0], "round": [3, 1.5, 1.3, 4.4, 1.8, 1.0]},
+		"mother_of_cats": {"tom": [7, 1.5, 1.3, 1.9, 0, 1.0], "claw": [3, 1.35, 1.2, 4.5, 0.6, 1.0]},
+		"rat_knotter": {"flail": [3.332, 1.37, 1.3, 2.4, 0, 1.25], "whirl": [2, 1.5, 1.4, 3.92, 1.4, 1.25]},
+	}
+	var sim: ColonySim = g._colony.sim
+	for kind: String in TURNS:
+		var b := hunter(kind)
+		match kind:
+			"field_burner": b._field_turn = 2
+			"mother_of_cats": b._skirt_turn = 2
+			"rat_knotter":
+				b.catch_rat_by_id(sim.add_rat(false, home))
+				b._swing_turn = 2
+		for move: String in TURNS[kind]:
+			reset()
+			var turn: Array = TURNS[kind][move]
+			var warn: float = turn[1]
+			var hole: float = turn[4]
+			b.position = home - Vector3.RIGHT * turn[0]
+			b.enter("walk", 0.1)
+			b.advance(lead)
+			f.check(b.action == move and b.duration >= warn, move + " tell")
+			if b.action != move:
+				continue
+			var marks: Array = b.landings.duplicate() if move == "sheaf" else [b.zone]
+			var safe: Vector3 = b.position + Vector3.RIGHT * (hole - 0.05)
+			var caught := PackedInt32Array()
+			f.check(marks.size() == (4 if move == "sheaf" else 1), move + " marks")
+			for i in marks.size():
+				var z: DangerZone = marks[i]
+				var centre: Vector3 = b.flat(b.position) if hole else b.flat(home)
+				if move == "sheaf":
+					centre += b.wind_dir * (2.4 * i)
+					safe = home + b.wind_dir.cross(Vector3.UP) * 1.55
+				f.check(z.danger_center.is_equal_approx(centre) and is_equal_approx(z.danger_radius, turn[3])
+					and z.danger_time_left >= warn + 0.2 * i and not z.danger_contains(safe)
+					and (hole == 0 or z.inner == hole), move + " mark " + str(i))
+				if move == "claw":
+					f.check(z.arc_dir.is_equal_approx(Vector3.RIGHT) and z.arc_half == 0.9 and not z.danger_contains(b.position - Vector3.RIGHT), "Claw facing")
+				caught.append(sim.add_rat(false, centre if marks.size() > 1 else home))
+			var spared := sim.add_rat(true, safe)
+			b._physics_process(0.0)
+			if b.figure and move in ["sheaf", "tom"]:
+				var release := warn * (0.5 if move == "sheaf" else 0.55)
+				b._physics_process(release - 0.01)
+				var held: bool = b.flights.is_empty()
+				b._physics_process(0.01)
+				f.check(held and b.flights.size() == 1 and is_equal_approx(b.flights[0].scale.x, 2.0 if move == "sheaf" else 1.6), move + " release")
+			b._physics_process(b.remaining - 0.01)
+			f.check(lead.health == lead.max_health and sim.has_rat(caught[0]) and marks[0].is_active(), move + " waits")
+			b._physics_process(b.remaining)
+			f.check(is_equal_approx(lead.max_health - lead.health, turn[5]) and b.weak and b.action == move + "_rest"
+				and b.duration == turn[2], move + " contact and recovery")
+			for i in marks.size():
+				if i > 0:
+					b._physics_process(0.19)
+					f.check(sim.has_rat(caught[i]) and marks[i].is_active(), "Sheaf waits " + str(i))
+					b._physics_process(0.01)
+				f.check(not marks[i].is_active() and not sim.has_rat(caught[i]) and sim.has_rat(spared), move + " followers " + str(i))
+			if b.figure and move == "tom":
+				b._physics_process(0.99)
+				var ran: bool = b.flights.size() == 1
+				b._physics_process(0.02)
+				f.check(ran and b.flights.is_empty(), "Tom returns to her shoulder")
+			clear_rats()
+		country_old_tells(b)
+		b.queue_free()
+		await frames(3)
+	reset()
+
+
+func country_old_tells(b: Node3D) -> void:
+	const WAVES := {"field_burner": [1.5, 0.95], "mother_of_cats": [1.25, 0.95], "rat_knotter": [1.35, 1.2]}
+	b.playground_move("barrage")
+	var waves: Array = b.barrage.waves
+	var floor_time: Array = WAVES[b.kind]
+	f.check(waves.size() == 2 and waves[0].warn >= floor_time[0] and waves[1].warn >= floor_time[0]
+		and waves[1].delay >= floor_time[1], b.kind + " Barrage tells")
+	match b.kind:
+		"field_burner":
+			if b.figure:
+				b._physics_process(0.0)
+				for row in 2:
+					b._physics_process((2.0 / 12.0 if row == 0 else 0.95) - b.barrage.elapsed)
+					var w: RefCounted = waves[row]
+					f.check(b.figure.pose_key == "fling" and w.art.size() == 4 and is_equal_approx(w.art[0].scale.x, 1.6)
+						and w.art[0].global_position.is_equal_approx(b._torch(b.Drawings.POSES.fling)), "Brands leave the torch " + str(row))
+			for move in ["line", "pincer"]:
+				f.check(b.playground_move(move) and b.pending_lines[0].dur >= 1.10, move + " tell")
+			f.check(b.begin_fire_lines(home, true, true) and b.pending_lines[0].dur >= 0.90, "Ward pincer tell")
+		"mother_of_cats":
+			b.playground_move("pour")
+			f.check(b.pending_pour.dur >= 1.05, "Pour tell")
+			b._physics_process(b.duration)
+			f.check(b.cats.size() == 2 and absf(b.flat_dist(b.position, b.cats[0].position) - 2.4) < 0.01, "Cats leave the hem")
+			b.ward_begin(2)
+			f.check(b.pending_pour.dur >= 1.0, "Ward pour tell")
+		"rat_knotter":
+			if b.figure:
+				b._physics_process(0.0)
+				for i in 2:
+					var wave: RefCounted = waves.front()
+					b._physics_process(wave.delay + wave.warn - b.barrage.elapsed)
+					f.check(b._trail_dir.is_equal_approx(wave.dir) and is_equal_approx(b.flat_dist(b.position, b._knot_pos), 9.8 * 0.92), "Great swing " + str(i))
+			b.playground_move("snatch")
+			f.check(b.pending_snatch.dur >= 0.95, "Snatch tell")
+			b.playground_move("swing")
+			f.check(b.pending_swing.dur >= 1.15 + 0.02 * b.knot_size(), "Swing tell")
+			for phase in [1, 2]:
+				b.ward_begin(phase)
+				b.ward_tick(0.4)
+				f.check(b.pending_swing.dur >= (1.3 if phase == 1 else 1.12), "Ward sweep tell " + str(phase))
+
+
 func run(flow: Node) -> void:
 	f = flow
 	g = f.scene
@@ -524,6 +643,7 @@ func run(flow: Node) -> void:
 		await town_tells()
 		await harbour_tells()
 		await pits_tells()
+		await country_tells()
 	await defend()
 	await inquisitor()
 	if not film:
@@ -699,7 +819,15 @@ func country_blows() -> bool:
 		struck_at("rat_knotter", "mark_snatch", 0.95, 0.01),
 		struck_at("rat_knotter", "mark_swing", 1.15, 0.01),
 		struck_at("rat_knotter", "great_swing", 2.55, 0.01),
-		# Two new attacks already drawn on the old (pre-wired until their own are cut).
+		# The six new attacks, including the throws on release.
+		struck_at("field_burner", "sheaf", 1.6, 0.8),
+		struck_at("field_burner", "sheaf_rest", 1.3, 0.01),
+		struck_at("field_burner", "round", 1.5, 0.01),
+		struck_at("field_burner", "round_rest", 1.3, 0.01),
+		struck_at("mother_of_cats", "tom", 1.5, 0.825),
+		struck_at("mother_of_cats", "tom_rest", 1.3, 0.01),
+		struck_at("rat_knotter", "whirl", 1.5, 0.01),
+		struck_at("rat_knotter", "whirl_rest", 1.4, 0.01),
 		struck_at("mother_of_cats", "claw_rest", 1.2, 0.01),
 		struck_at("rat_knotter", "flail_rest", 1.3, 0.01),
 		struck_at("mother_of_cats", "claw", 1.35, 0.01),
@@ -708,7 +836,8 @@ func country_blows() -> bool:
 	print("COUNTRY blows ", seen)
 	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
-		"gather", "gather", "gather", "gather", "crouch", "brace", "brace", "rake0", "grab", "gather", "brace"]
+		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
+		"gather", "back", "gather", "back", "hold0", "drop", "brace", "sweep", "rake0", "grab", "gather", "brace"]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock

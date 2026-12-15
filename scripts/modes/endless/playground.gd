@@ -64,6 +64,9 @@ const MASTER_MOVES := {
 	"fumigator": ["jet", "censer"],
 	"gravedigger_captain": ["tamp", "spadeful"],
 	"bone_burner": ["club", "skull"],
+	"field_burner": ["sheaf", "round"],
+	"mother_of_cats": ["claw", "tom"],
+	"rat_knotter": ["flail", "whirl"],
 }
 
 

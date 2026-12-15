@@ -111,6 +111,16 @@ func _build_visual() -> void:
 		_visual.add_child(_carried_mesh)
 
 
+## Start facing out of the skirts. The ordinary hunt owns the next step.
+func leave_hem(yaw: float) -> void:
+	_yaw = yaw
+	rotation.y = yaw
+	if _block:
+		var meshes: Dictionary = PreyFigures._cache["meshes"]
+		_block.mesh = meshes["cat%d" % PreyFigures.CAT_LEAP]
+		_tick = 0
+
+
 func _light_mgr() -> Light:
 	if master != null and is_instance_valid(master) and master.has_method("_light_mgr"):
 		return master.call("_light_mgr") as Light

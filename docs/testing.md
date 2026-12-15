@@ -81,9 +81,9 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Fumigator | `pot`, `pots` (one or two pots, their smoke downwind), `fumigate` (the cloud round him). He has no `barrage`. | `jet` (9 × 1.6 m lane starting 1 m ahead), `censer` (2.2–4.6 m ring, safe at his feet) |
 | Gravedigger Captain | `dig` (a trench that caves in 4.55 s after opening). Use `dig,walk=3` to see him give the order while walking. | `tamp` (2.8 m radius centred 2.6 m ahead), `spadeful` (three clods in a fan 7 m ahead) |
 | Bone-Burner | `hurl` (a bone drawn from his pyre and thrown where his turn would aim it, two every third throw) | `club` (Thighbone, 2.6 m radius centred 3 m ahead), `skull` (three bounces at 3.5, 6.5 and 9.5 m, 0.25 s apart) |
-| Field-Burner | `line` (one line of fire marked upwind of the Lead Rat where his turn would put it, with its gap), `pincer` (the two that close on him from either side); a layout that would seal him in waits for the next turn | |
-| Mother of Cats | `pour` (her skirts ringed, then two cats poured out, three every third; it waits while six of hers live) | |
-| Rat-Knotter | `snatch` (the grab marked in the swarm's nearest edge; it catches only with `--rats=`), `swing` (the knot swung at the Lead Rat, its reach and width by the rats in it) | |
+| Field-Burner | `line` (one line of fire marked upwind of the Lead Rat where his turn would put it, with its gap), `pincer` (the two that close on him from either side); a layout that would seal him in waits for the next turn | `sheaf` (four circles of radius 1.5 m downwind, 2.4 m apart, bursting 0.2 s apart), `round` (1.8–4.4 m ring, safe at his boots) |
+| Mother of Cats | `pour` (her skirts ringed, then two cats poured out, three every third; it waits while six of hers live) | `claw` (4.5 m arc, safe inside 0.6 m), `tom` (a throw to the Lead Rat's marked spot, radius 1.9 m, then a one-second run back) |
+| Rat-Knotter | `snatch` (the grab marked in the swarm's nearest edge; it catches only with `--rats=`), `swing` (the knot swung at the Lead Rat, its reach and width by the rats in it) | `flail` (radius 2.4 m at 85% of his reach), `whirl` (ring from 1.4 m to his reach). Use `snatch` with followers first to put rats in the knot. |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
 | Piper | `note`, `curtsy` | `reel`, `leap` |

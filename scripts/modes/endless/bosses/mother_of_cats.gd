@@ -1,4 +1,4 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## The Mother of Cats (Countryside Exterminator).
 ## A crone whose skirts pour out a tide of feral cats (reusing scenes/game/cat.tscn
 ## and the 23 woodcut cat poses in PreyFigures) that hunt the Colony's outer edge
@@ -9,6 +9,28 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const FeralCat := preload("res://scripts/modes/endless/bosses/feral_cat.gd")
 const CAT_SCENE := preload("res://scenes/game/cat.tscn")
+
+const Drawings := preload("res://scripts/modes/endless/bosses/mother_of_cats_meshes.gd")
+const PreyFigures := preload("res://scripts/modes/endless/prey_figures.gd")
+const HEM := 2.4
+const TOM_RELEASE := 0.55
+
+
+## Ordinary arcs include the attacker's feet. Her claw leaves a hole there.
+class Claw extends HarbourMark:
+	func rake(boss) -> DangerZone:
+		inner = 0.6
+		set_arc(boss.global_position, boss.heading, 4.5, 0.9, 0.0, boss.duration)
+		_open(boss, Light.CONE, danger_center, Vector2(danger_radius, arc_half))
+		if not has_meta(&"own_mark"):
+			retire()
+			return null
+		patch.hole(inner)
+		return self
+
+	func danger_contains(p: Vector3) -> bool:
+		return super(p) and arc_contains(danger_center, arc_dir, danger_radius, arc_half, 0.0, p)
+
 
 const POUR_MARK_TIME := 1.05
 const POUR_WARD_MARK_TIME := 1.00
@@ -33,6 +55,8 @@ var cats_killed := 0
 var pounces_marked := 0
 var ward_cats_killed := 0
 
+var _skirt_turn := 0
+var _claw_ready := 0.0
 var _base_resistance := 9.0
 var _base_pace := 1.80
 var _ward_phase_active := 0
@@ -92,12 +116,20 @@ func pose_phase() -> float:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover":
+		"entrance", "recover", "claw_rest", "tom_rest":
 			enter("walk", 1.5)
 		"walk":
 			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
+			if not has_meta("journeyman"):
+				if age >= _claw_ready and flat_dist(global_position, lead.global_position) <= 4.5:
+					_begin_claw(lead)
+					return
+				_skirt_turn += 1
+				if _skirt_turn % 3 == 0:
+					_begin_tom(lead)
+					return
 			beat_count += 1
 			var want: int = 3 if beat_count % 3 == 0 else 2
 			var room: int = MAX_NORMAL_CATS - living_cats(false)
@@ -106,14 +138,104 @@ func advance(lead: Node3D) -> void:
 				return
 			aim(target_at)
 			begin_skirt_pour(mini(want, room), false)
+		"claw":
+			strike_mark(lead, zone)
+			zone.patch.burn()
+			land(lead, zone.danger_center + heading * 3.0, 0.32, heading)
+			for i in range(-2, 3):
+				var dir := zone.arc_dir.rotated(Vector3.UP, zone.arc_half * i * 0.5)
+				Vfx.play(get_tree(), &"cat_pounce", zone.danger_center + dir * 3.5, dir)
+			enter("claw_rest", 1.2, true)
+		"tom":
+			strike_mark(lead, zone)
+			land(lead, zone.danger_center, 0.3, heading)
+			Vfx.play(get_tree(), &"cat_pounce", zone.danger_center, heading)
+			zone.retire()
+			zone = null
+			enter("tom_rest", 1.3, true, true)
 		"mark_pour":
 			_release_pending_pour()
 			enter("recover", 1.45, true)
 
 
+func _begin_claw(lead: Node3D) -> bool:
+	aim(lead.global_position)
+	enter("claw", 1.35)
+	zone = Claw.new().rake(self)
+	if not zone:
+		enter("walk", 0.5)
+		return false
+	_claw_ready = age + 5.0
+	return true
+
+
+func _begin_tom(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("tom", 1.5)
+	circle(focus, 1.9)
+
+
+func _has_tom_token() -> bool:
+	return Marks.Tokens.POSES.has("tom") and Marks.Tokens.ASKED.has("tom")
+
+
+## The tom is a throw, never a seventh hunting cat. Until he has his own
+## token use the feral cat's leap and run from the existing Prey cache.
+func _tom_token() -> Node3D:
+	if _has_tom_token():
+		return Marks.thrown(self, "tom", 1.6 * figure.scale_by)
+	var cat := Marks.Token.new()
+	cat.add_child(cat.block)
+	add_child(cat)
+	cat.top_level = true
+	cat.scale = Vector3.ONE * 1.6 * figure.scale_by
+	cat.block.rotation.x = -0.38
+	return cat
+
+
+func fly() -> void:
+	if action not in ["tom", "tom_rest"]:
+		return
+	var back := action == "tom_rest"
+	var elapsed := duration - remaining
+	var span := duration * (1.0 - TOM_RELEASE)
+	if not back and remaining > span + 0.00001:
+		return
+	if back and elapsed >= 1.0:
+		if not flights.is_empty():
+			clear_zone()
+		return
+	var pose: Dictionary = Drawings.POSES[figure.pose_key]
+	if flights.is_empty():
+		released_at = figure.block.to_global((pose.right as Vector3).lerp(pose.left, 0.5))
+		flights.append(_tom_token())
+	var tom := flights[0] as Marks.Token
+	if back:
+		# Run along the ground, then spring up to her shoulder.
+		var shoulder := figure.block.to_global(Vector3(-0.65, pose.high, pose.stoop * 0.58))
+		var up := smoothstep(0.75, 1.0, elapsed)
+		tom.global_position = focus.lerp(flat(global_position), elapsed).lerp(shoulder, up)
+		tom.scale = Vector3.ONE * lerpf(1.6, 1.0, elapsed) * figure.scale_by
+	else:
+		var t := clampf(1.0 - remaining / span, 0.0, 1.0)
+		tom.global_position = Marks.toss(released_at, focus, t, released_at.y + 2.5)
+	if not _has_tom_token():
+		var meshes: Dictionary = PreyFigures._cache.get("meshes", {})
+		var frame := PreyFigures.CAT_RUN + floori(elapsed * 12.0) % 4 if back and elapsed < 0.75 else PreyFigures.CAT_LEAP
+		tom.block.mesh = meshes.get("cat%d" % frame)
+		tom.rotation.y = atan2(heading.x, heading.z) + (PI if back else 0.0)
+
+
 ## Dev (playground.gd): `pour` rings her skirts and pours out two cats (three every
 ## third), as her turn would. While six of hers live it waits, as she does.
 func playground_move(move_name: String) -> bool:
+	if move_name in ["claw", "tom"]:
+		if has_meta("journeyman") or not playground_in_range(4.5 if move_name == "claw" else 16.0):
+			return false
+		if move_name == "claw":
+			return _begin_claw(lead_rat())
+		_begin_tom(lead_rat())
+		return true
 	if move_name != "pour":
 		return super(move_name)
 	var room: int = MAX_NORMAL_CATS - living_cats(false)
@@ -211,11 +333,20 @@ func _release_pending_pour() -> void:
 	var count: int = int(pending_pour["count"])
 	var is_ward: bool = bool(pending_pour["ward"])
 	_clear_pending_pour()
+	# Use spring's three leapers in her held facing, even without a
+	# renderer. The additional Ward cats come out between them.
+	var burst: Array = Drawings.POSES.spring.burst
+	var yaw := atan2(heading.x, heading.z)
+	if absf(yaw) > Figure.TURNED:
+		yaw = signf(yaw) * remap(absf(yaw), Figure.TURNED, PI, Figure.TURNED, Figure.FAR[kind])
 	for i in count:
-		var ang: float = TAU * float(i) / float(maxi(1, count)) + _rng.randf_range(-0.22, 0.22)
-		spawn_feral_cat(ang, is_ward)
+		var a := float(burst[i % burst.size()][0])
+		if i >= burst.size():
+			var next := float(burst[(i + 1) % burst.size()][0])
+			a = lerp_angle(a, next, 0.5)
+		spawn_feral_cat(PI * 0.5 - (yaw * 0.8 + a), is_ward)
 	if DisplayServer.get_name() != "headless":
-		Impact.land(lead_rat(), global_position, 0.22, heading)
+		land(lead_rat(), global_position, 0.22, heading)
 		Vfx.play(get_tree(), &"ext_arrive", global_position)
 
 
@@ -228,14 +359,14 @@ func spawn_feral_cat(angle: float, is_ward := false) -> Node3D:
 	cat_node.set("colony", colony)
 	cat_node.set("is_ward", is_ward)
 	cat_node.set("ward_phase", _ward_phase_active)
-	var raw_pos: Vector3 = flat(global_position) + Vector3(cos(angle), 0.0, sin(angle)) * 1.65
+	var raw_pos: Vector3 = flat(global_position) + Vector3(cos(angle), 0.0, sin(angle)) * HEM
 	if colony != null and colony.nav != null:
 		var r: Vector2 = colony.nav.resolve_xy(Vector2(raw_pos.x, raw_pos.z))
 		raw_pos = Vector3(r.x, 0.0, r.y)
 	cat_node.top_level = true
 	add_child(cat_node)
 	cat_node.global_position = raw_pos
-	cat_node.rotation.y = angle
+	cat_node.leave_hem(PI * 0.5 - angle)
 	cats.append(cat_node)
 	cats_spawned += 1
 	return cat_node
@@ -275,6 +406,8 @@ func on_cat_killed(cat: Node3D) -> void:
 
 
 func during(delta: float, _lead: Node3D) -> void:
+	if zone is Claw:
+		zone.warn(1.0 - maxf(remaining - delta, 0.0) / duration)
 	if not pending_pour.is_empty():
 		pending_pour["t"] = float(pending_pour["t"]) + delta
 		var dur: float = maxf(0.05, float(pending_pour["dur"]))
