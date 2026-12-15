@@ -69,6 +69,25 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.45, true)
 
 
+## Dev (playground.gd): `dig` marks a trench where his turn would.
+func playground_move(move_name: String) -> bool:
+	if move_name != "dig":
+		return super(move_name)
+	if not playground_in_range(13.0):
+		return false
+	var lead := lead_rat()
+	var target_at := defence.target(lead.global_position)
+	var trench := {}
+	if defence.knot.is_finite():
+		var axis := heading.cross(Vector3.UP).normalized()
+		if can_place_trench(target_at, axis, TRENCH_LENGTH, lead.global_position):
+			trench = {"origin": target_at, "axis": axis, "length": TRENCH_LENGTH}
+	if not begin_dig_trench(target_at, _lead_heading(lead), false, trench):
+		return false
+	beat_count += 1
+	return true
+
+
 func _lead_heading(lead: Node3D) -> Vector3:
 	if lead != null and is_instance_valid(lead):
 		var v: Variant = lead.get("velocity")

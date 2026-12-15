@@ -217,10 +217,28 @@ func advance(lead: Node3D) -> void:
 		"hurl_bone":
 			enter("recover", 1.25, true)
 		"recover":
-			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
+			if playground_turn.is_valid():
+				# Scripted (playground.gd): back to a walk, where the next move is taken.
+				enter("walk", 0.5)
+			elif flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
 				enter("walk", 1.4)
 			else:
 				enter("return_pyre", 3.8)
+
+
+## Dev (playground.gd): `hurl` draws a bone from his pyre and throws it where his
+## turn would; every third is two. A scripted hurl is never turned into his Barrage.
+func playground_move(move_name: String) -> bool:
+	if move_name != "hurl":
+		return super(move_name)
+	if not playground_in_range(19.0):
+		return false
+	if not pyre_ready:
+		establish_pyre(global_position)
+	aim(defence.target(lead_rat().global_position))
+	turns_to_barrage = maxi(turns_to_barrage, 1)
+	enter("draw_bone", 0.78, true)
+	return true
 
 
 ## Hurls `count` burning bones in arcs toward `lead_pos`, marking every landing
