@@ -114,15 +114,17 @@ static func arm(bends: Array, hand: Vector3, holding: bool) -> Variant:
 	var palm := wrist + up * 0.46
 	Knife.loft(s.pale, [[wrist - up * 0.05, x, z, 0.17, 0.14], [wrist + up * 0.14, x, z, 0.19, 0.14], [palm, x, z, 0.30, 0.15], [palm + up * 0.16, x, z, 0.27, 0.14]], Works.LINEN, 8)
 	if holding:
-		# The fist shut round the bone, the bone out of both sides of it.
+		# The fist shut round the end of the bone, the bone's length out of one side of it, bound
+		# near its far knob in the Church's ink. It lies across the arm, level, so that it is long
+		# on the page whichever way he throws (held by its middle it read as a head).
 		for k in 4:
 			var knuckle := palm + up * 0.16 + x * (-0.21 + 0.14 * k)
 			s.pale.tube([knuckle, knuckle + up * 0.16 + z * 0.10, knuckle + up * 0.04 + z * 0.26, knuckle - up * 0.10 + z * 0.22], [0.10, 0.10, 0.09, 0.07], Works.LINEN, 6)
 		var grip := palm + up * 0.14 + z * 0.12
-		var bone := (x + up * 0.35).normalized()
-		Works._bone(s, grip - bone * 0.62, grip + bone * 0.86, 0.15)
-		s.dark.tube([grip + bone * 0.30, grip + bone * 0.52], [0.18, 0.20], Works.INK, 7)
-		s.trim.tube([grip + bone * 0.44, grip + bone * 0.58], [0.205, 0.18], Works.FOE, 7)
+		var bone := (x * 0.8 + Vector3.FORWARD * 0.5 + up * 0.15).normalized()
+		Works._bone(s, grip - bone * 0.34, grip + bone * 1.34, 0.16)
+		s.dark.tube([grip + bone * 0.80, grip + bone * 1.04], [0.19, 0.21], Works.INK, 7)
+		s.trim.tube([grip + bone * 0.94, grip + bone * 1.08], [0.215, 0.19], Works.FOE, 7)
 	else:
 		# Flung open, the fingers splayed as wide as they go.
 		for k in 4:
