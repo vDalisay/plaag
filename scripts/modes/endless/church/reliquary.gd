@@ -4,6 +4,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## arms. The dark between them is safe. Its bearers hold the light up: bite them
 ## and it sags, their fellows run to take the pole, and when nobody can it falls.
 
+const Meshes := preload("res://scripts/modes/endless/church/reliquary_meshes.gd")
 const BEARERS := [Vector3(1.28, 0, 3.35), Vector3(-1.28, 0, 3.35), Vector3(1.28, 0, -3.35), Vector3(-1.28, 0, -3.35)]
 const ESCORT := [Vector3(2.0, 0, 5.8), Vector3(-2.0, 0, 5.8), Vector3(1.5, 0, -5.9), Vector3(-1.5, 0, -5.9)]
 const POLE := 1.98              # the height of a shoulder
@@ -148,7 +149,7 @@ func step(delta: float) -> void:
 				spin = 1.0 if dice.randf() < 0.5 else -1.0
 				# The Lead Rat stands in a dark between two arms when it opens.
 				at_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
-				_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF))
+				_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF)).cut()
 				_patch.gaps(ARMS, [])
 				shake(0.15)
 		OPENING:
@@ -212,7 +213,7 @@ func _begin_great() -> void:
 	var off := attack_point() - position
 	_great_spin = 1.0 if dice.randf() < 0.5 else -1.0
 	_great_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
-	_great_patch = light.open(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4)
+	_great_patch = light.open(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4).cut()
 	_great_patch.hole(GREAT_HOLE)
 	_great_patch.gaps(ARMS, [])
 	_great_patch.warn(0.0)
@@ -377,20 +378,32 @@ func _come_down(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ drawn
+## The shrine and its bearers now (reliquary_meshes.gd): [shrine key, lift, squash, bearers'
+## key], the key "" while it walks.
+func shown_now() -> Array:
+	match state:
+		OPENING:
+			return Meshes.tell(1.0 - left / (WARN / haste()), clock)
+		BLAZING:
+			return Meshes.blaze(BLAZE - left, clock)
+		SHUT:
+			return Meshes.shut(0.5 - left)
+		GREAT:
+			if great != null and great.charging():
+				return Meshes.tell(great.charge_progress(), clock)
+			if great != null and great.striking():
+				return Meshes.blaze(great.elapsed, clock)
+	return ["shrine0", 0.0, Vector3.ONE, ""]
+
+
 func draw() -> void:
 	var yaw := atan2(heading.x, heading.z)
 	var beat := frame(_beat)
-	var key := "shrine0"
-	if state == OPENING:
-		key = "shrine0" if left > 0.35 else "shrine1"
-	elif state == BLAZING:
-		key = "shrine2"
-	elif state == SHUT:
-		key = "shrine1"
-	elif state == GREAT:
-		key = "shrine1" if (great != null and great.charging() and great.charge_progress() < 0.35) else "shrine2"
+	var shown := shown_now()
+	var key: String = shown[0]
 	if bearing() != "":
 		key = "shrine_" + bearing()
+		shown = [key, 0.0, Vector3.ONE, ""]
 	var base := Vector3(0, POLE, 0)
 	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
 	if over:
@@ -406,15 +419,17 @@ func draw() -> void:
 	else:
 		var bob := (0.07 if beat % 2 else 0.0) if state == WALK else 0.0
 		var rock := 0.035 * (1.0 if beat < 2 else -1.0) if state == WALK else 0.0
-		if (state == BLAZING or (state == GREAT and great != null and great.striking())) and not UiKit.reduce_motion():
+		var burning_now: bool = state == BLAZING or (state == GREAT and great != null and great.striking())
+		if burning_now and not UiKit.reduce_motion():
 			rock = 0.02 * (1.0 if beat % 2 else -1.0)
 		var sag := (absf(tilt.x) + absf(tilt.y)) * 0.9
-		cast.place(key, Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG), position + base + Vector3(0, bob - sag, 0)))
-		if state == BLAZING or (state == GREAT and great != null and great.striking()):
+		var squash: Vector3 = shown[2] if not UiKit.reduce_motion() else Vector3.ONE
+		cast.place(Meshes.STAND_IN.get(key, key), Transform3D(turn * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.BACK, -tilt.y + rock) * Basis.from_scale(Vector3.ONE * BIG) * Basis.from_scale(squash), position + base + Vector3(0, bob - sag + float(shown[1]) * (1.0 - minf(1.0, sag)), 0)))
+		if burning_now:
 			for k in 3:
 				var a := dice.randf() * TAU
 				if church.bits.all.size() < 60 and dice.randf() < 0.3:
-					church.bits.spear(position + Vector3(0, 2.6, -1.0), a, dice.randf_range(2.0, 3.6), 0.2)
+					church.bits.spear(position + Vector3(0, 2.6 + float(shown[1]), -1.0), a, dice.randf_range(2.0, 3.6), 0.2)
 	for s in souls:
 		var n := frame(clock + s.post.x * 0.13, 6.0)
 		if bearing() == "exhausted" and s.role != "pike" and s.role != "bearer":
@@ -423,7 +438,11 @@ func draw() -> void:
 		var burning_now: bool = state == BLAZING or (state == GREAT and great != null and great.striking())
 		match s.role:
 			"bearer":
-				put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1) if not (state == BLAZING or state == OPENING or state == GREAT) else "heave%d" % (frame(clock, 2.0, 2) * 2 + 1))
+				if shown[3] != "" and not over and bearing() == "":
+					var bearer_key: String = shown[3]
+					put(s, Meshes.STAND_IN.get(bearer_key, bearer_key))
+				else:
+					put(s, ("heave%d" if s.moving and state == WALK and poles.count(null) == 0 else "bear%d") % (n if s.moving else 1))
 			"censer":
 				put(s, "whirl%d" % frame(clock, 12.0) if clock - s.swung < 0.55 else "kneel" if burning_now else "censer%d" % n)
 			"candle":

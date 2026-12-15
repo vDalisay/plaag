@@ -8,6 +8,10 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Bits := preload("res://scripts/modes/endless/church/bits.gd")
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Works := preload("res://scripts/modes/endless/church/works.gd")
+## The street foes' own drawings (docs/work/gods/anim/church.md).
+const InquisitorMeshes := preload("res://scripts/modes/endless/church/inquisitor_meshes.gd")
+const BellMeshes := preload("res://scripts/modes/endless/church/bell_meshes.gd")
+const ReliquaryMeshes := preload("res://scripts/modes/endless/church/reliquary_meshes.gd")
 const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const CherubCast := preload("res://scripts/modes/endless/church/cherub_cast.gd")
 const ForswornCast := preload("res://scripts/modes/endless/church/forsworn_cast.gd")
@@ -105,6 +109,9 @@ func _ready() -> void:
 func _cut(country: bool) -> void:
 	var all := People.list()
 	all.merge(Works.list())
+	all.merge(InquisitorMeshes.list())
+	all.merge(BellMeshes.list())
+	all.merge(ReliquaryMeshes.list())
 	if country:
 		all.merge(CherubCast.list())
 		all.merge(ForswornCast.list())
@@ -144,7 +151,7 @@ func _print(all_now := true, kind := "gallery") -> void:
 		_angel_started = true
 		_cut_angel()
 	for key: String in _blocks.keys():
-		cast.pool(key, _blocks[key].mesh(cast), ForswornCast.slots(key, CherubCast.slots(key, Works.SLOTS.get(key, 12))), _blocks[key].throws)
+		cast.pool(key, _blocks[key].mesh(cast), ForswornCast.slots(key, CherubCast.slots(key, _street_slots(key))), _blocks[key].throws)
 		_blocks.erase(key)
 		if not all_now:
 			return
@@ -154,6 +161,11 @@ func _print(all_now := true, kind := "gallery") -> void:
 		_angel.erase(key)
 		if not all_now:
 			return
+
+
+## How many of a street foe's drawings can be on the page at once.
+func _street_slots(key: String) -> int:
+	return InquisitorMeshes.slots(key, BellMeshes.slots(key, ReliquaryMeshes.slots(key, Works.SLOTS.get(key, 12))))
 
 
 func _exit_tree() -> void:

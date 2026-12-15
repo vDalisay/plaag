@@ -6,6 +6,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## him, while there is a team.
 
 const Works := preload("res://scripts/modes/endless/church/works.gd")
+const BellMeshes := preload("res://scripts/modes/endless/church/bell_meshes.gd")
 const BIG := 1.48
 const PACE := 2.7
 const NEAR := 13.0
@@ -76,6 +77,7 @@ var _down_dir := Vector3.RIGHT
 var _rolling := 0.0
 var _clanged := false
 var _second := -1.0
+var _tolled := -INF             # when it last tolled (drawn)
 
 
 func begin() -> void:
@@ -147,21 +149,22 @@ func step(delta: float) -> void:
 				_wind()
 		WINDING:
 			var t := 1.0 - left / (WIND / haste())
-			swing = -0.82 * smoothstep(0.0, 0.83, t)
+			swing = BellMeshes.tell(t, clock)[0]
 			preview.warn(t)
 			_preview_zones(maxf(0.05, left))
 			if left <= 0.0:
 				_toll(gaps)
 				if not counter.is_empty():
 					_second = COUNTER_WAIT
-					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0)).cut()
 					_keep_gap_reachable(counter, COUNTER_WAIT)
 					preview2.gaps(counter.size(), counter)
 				state = HANGING
 				left = HANGS + (0.5 if not counter.is_empty() else 0.0)
 		HANGING:
-			var since := HANGS + (0.5 if tolls % 3 == 0 else 0.0) - left
-			swing = -cos(since * 5.0) * 0.94 * exp(-maxf(since, 0.0) * 0.82)
+			# Swung through on the toll (bell_meshes.gd): it starts at its fore reach, and
+			# again for a counter toll.
+			swing = BellMeshes.tolled(clock - _tolled, HANGS, clock)[0]
 			if left <= 0.0 and not shrug.active:
 				if not begin_shrug(false, -1.0, func() -> void:
 					if not over and state == HANGING:
@@ -219,7 +222,7 @@ func _wind() -> void:
 		for g: Vector4 in gaps:
 			counter.append(Vector4(wrapf(g.x + PI / n, -PI, PI), half, 0, 0))
 	_keep_gap_reachable(gaps, left)
-	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0))
+	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0)).cut()
 	preview.gaps(n, gaps)
 
 
@@ -256,10 +259,10 @@ func _begin_great() -> void:
 	var turn := dice.randf_range(0.55, 0.85) * (1.0 if dice.randf() < 0.5 else -1.0)
 	_great_gaps = [Vector4(wrapf(mine + turn, -PI, PI), half, 0.0, 0.0)]
 	_keep_gap_reachable(_great_gaps, GreatBlow.CHARGE_TIME)
-	_great_preview = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0), 4)
+	_great_preview = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0), 4).cut()
 	_great_preview.gaps(_great_gaps.size(), _great_gaps)
 	_great_preview.warn(0.0)
-	_great_charge = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(2.4, 0.25), 4)
+	_great_charge = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(2.4, 0.25), 4).cut()
 	_great_charge.gaps(_great_gaps.size(), _great_gaps)
 	_great_charge.warn(0.0)
 
@@ -282,10 +285,11 @@ func _step_great(delta: float) -> void:
 		_great_at = Vector3(position.x, 0.0, position.z)
 		_great_r = 1.5
 		_great_prev_r = 1.5
-		_great_ring = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK), 4)
+		_great_ring = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK), 4).cut()
 		_great_ring.gaps(_great_gaps.size(), _great_gaps)
 		_great_ring.burn()
-		swing = 0.95
+		swing = 1.15
+		_tolled = clock
 		for k in 12:
 			church.bits.spear(position + Vector3(0.0, 3.2, -1.6), TAU * float(k) / 12.0, 4.6, 0.30)
 		great.sear_step(delta, _great_ring_inside, 0.0, 1.5, _great_at)
@@ -293,7 +297,7 @@ func _step_great(delta: float) -> void:
 		return
 	if great.charging():
 		var u := great.charge_progress()
-		swing = -0.95 * smoothstep(0.0, 0.85, u)
+		swing = BellMeshes.tell(u, clock, 1.15)[0]
 		_great_at = Vector3(position.x, 0.0, position.z)
 		if _great_preview:
 			_great_preview.put(_great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0))
@@ -303,7 +307,7 @@ func _step_great(delta: float) -> void:
 			_great_charge.warn(u)
 		_great_preview_zones(maxf(0.05, great.charge_left()))
 	elif great.striking():
-		swing = -cos(great.elapsed * 5.0) * 0.95 * exp(-great.elapsed * 0.75)
+		swing = BellMeshes.tolled(great.elapsed, HANGS, clock, 1.15)[0]
 		_great_prev_r = _great_r
 		_great_r += GREAT_SPEED * delta
 		if _great_ring:
@@ -390,12 +394,12 @@ func _toll(open: Array) -> void:
 	ring.gaps = open.duplicate()
 	ring.r = 1.5
 	ring.quota = float(share(TAKES, 3))
-	ring.patch = light.open(Light.RING, position, Vector3.RIGHT, Vector2(ring.r, THICK))
+	ring.patch = light.open(Light.RING, position, Vector3.RIGHT, Vector2(ring.r, THICK)).cut()
 	ring.patch.gaps(open.size(), open)
 	ring.patch.burn()
 	rings.append(ring)
 	shake(0.6)
-	GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
+	_tolled = clock
 	for k in 12:
 		church.bits.spear(position + Vector3(0, 3.2, -1.6), TAU * k / 12, 3.4, 0.25)
 
@@ -416,6 +420,8 @@ func _step_rings(delta: float) -> void:
 		if not ring.hit and ring.inside(lead.global_position):
 			ring.hit = true
 			lead.knockback(ring.at, 1.2)
+			# The game stops only for a blow that lands on the Lead Rat.
+			GameFeel.hitstop(get_tree(), 0.06, 0.15, 1)
 		bless(ring.inside, 30.0, 12)
 		for k in 8:
 			var a := TAU * k / 8 + 0.2
@@ -565,7 +571,7 @@ func _clang() -> void:
 	GameFeel.hitstop(get_tree(), 0.12, 0.08, 2)
 	crowd.rout(26.0)
 	InkEffects.mark(get_tree(), &"crack", _down, 0.0, 7.0, 24.0)
-	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0)
+	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0).cut()
 	sound.gaps(0, [])
 	sound.burn()
 	var run := create_tween()
@@ -576,6 +582,30 @@ func _clang() -> void:
 
 
 # ------------------------------------------------------------------ drawn
+## The ringer's drawing now, how far the rope has him off the boards, his squash, and the
+## bell's squash (bell_meshes.gd): [key, lift, squash, bell squash].
+func ringer_now() -> Array:
+	var one := Vector3.ONE
+	if bearing() == "ward":
+		return ["ringer_wait%d" % frame(clock, 2.0, 2), 0.0, one, one]
+	if bearing() == "exhausted":
+		return ["ringer_down" if frame(clock, 1.5, 2) else "ringer_drop", 0.0, one, one]
+	match state:
+		WINDING:
+			var tell: Array = BellMeshes.tell(1.0 - left / (WIND / haste()), clock)
+			return [tell[1], 0.0, tell[2], one]
+		HANGING:
+			var after: Array = BellMeshes.tolled(clock - _tolled, maxf(HANGS, clock - _tolled + left), clock)
+			return [after[2], after[3], after[4], after[1]]
+		GREAT:
+			if great != null and great.charging():
+				var tell: Array = BellMeshes.tell(great.charge_progress(), clock, 1.15)
+				return [tell[1], 0.0, tell[2], one]
+			var after: Array = BellMeshes.tolled(clock - _tolled, 30.0, clock, 1.15)
+			return [after[2], after[3], after[4], after[1]]
+	return ["ringer_wait%d" % frame(clock, 1.2, 2), 0.0, one, one]
+
+
 func draw() -> void:
 	var yaw := _yaw()
 	var at12 := floorf(clock * 12.0) / 12.0
@@ -594,14 +624,16 @@ func draw() -> void:
 	var shown := floorf(swing * 10.0) / 10.0
 	if over and not _split:
 		shown = sin(at12 * 30.0) * 0.6
+	var ringer_shown := ringer_now()
 	if not _split:
-		cast.place("bell", frame_xf * Transform3D(Basis(Vector3.RIGHT, shown), Works.BELL_AT))
+		var rung: Vector3 = ringer_shown[3] if not over and not UiKit.reduce_motion() else Vector3.ONE
+		cast.place("bell", frame_xf * Transform3D(Basis(Vector3.RIGHT, shown) * Basis.from_scale(rung), Works.BELL_AT))
 	else:
 		_draw_fallen()
 	for s in souls:
 		match s.role:
 			"ringer":
-				_draw_ringer(s, frame_xf, shown)
+				_draw_ringer(s, frame_xf, shown, ringer_shown)
 			"pull" when bearing() != "" and not over:
 				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
 			"pull":
@@ -619,7 +651,7 @@ func _bar_end(s: Soul, xf: Transform3D) -> Vector3:
 	return xf * Vector3(s.post.x * 0.9, 1.05, Works.TEAM_AT)
 
 
-func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
+func _draw_ringer(s: Soul, xf: Transform3D, shown: float, how: Array) -> void:
 	if s.dead >= 0.0:
 		put(s, "")
 		return
@@ -633,28 +665,15 @@ func _draw_ringer(s: Soul, xf: Transform3D, shown: float) -> void:
 			cast.place("ring3", xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + Vector3(0, -1.1 * (1.0 - (t - 0.35) / 0.65), -0.9 * (1.0 - t))))
 		cast.bar("rope", rope_top, xf * (RINGER_AT + Vector3(0.1, 1.6, 0.5)), 0.10)
 		return
-	var pose := "ring1"
-	match state:
-		ROLL:
-			pose = "ring0" if frame(clock, 1.2, 2) else "ring1"
-		WINDING:
-			pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
-		HANGING:
-			pose = "ring2" if left > HANGS * 0.75 else "ring3" if frame(clock, 2.0, 2) else "ring2"
-		GREAT:
-			if great != null and great.charging():
-				pose = "ring0" if shown > 0.15 else "ring1" if shown > -0.2 else "ring2"
-			else:
-				pose = "ring2" if frame(clock, 2.0, 2) else "ring3"
-	if bearing() == "ward":
-		pose = "ring0" if frame(clock, 2.0, 2) else "ring1"
-	elif bearing() == "exhausted":
-		pose = "ring3" if frame(clock, 1.5, 2) else "ring2"
 	if over:
 		return
-	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), 0, 0) if state == HANGING else Vector3.ZERO
-	cast.place(pose, xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG), RINGER_AT + hang))
-	cast.bar("rope", rope_top, xf * (RINGER_AT + hang + Vector3(0.0, 1.9 if pose == "ring0" else 1.35 if pose == "ring1" else 1.1, 0.5)), 0.10)
+	var key: String = BellMeshes.STAND_IN.get(how[0], how[0])
+	var hang := Vector3(0.12 * sin(floorf(clock * 6.0)), float(how[1]), 0)
+	var squash: Vector3 = how[2] if not UiKit.reduce_motion() else Vector3.ONE
+	# Drawn larger than the Church's people, so that he is found on the cart.
+	var him_xf := xf * Transform3D(Basis.from_scale(Vector3.ONE * SIZE / BIG * BellMeshes.BIGGER) * Basis.from_scale(squash), RINGER_AT + hang)
+	cast.place(key, him_xf, s.infection.flashing(Run.now_ms()))
+	cast.bar("rope", rope_top, him_xf * BellMeshes.grip(key), 0.10)
 
 
 func _draw_fallen() -> void:

@@ -16,6 +16,10 @@ uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nea
 uniform vec4 bright : source_color;
 uniform vec4 ink : source_color = vec4(0.098, 0.082, 0.07, 1.0);
 uniform vec4 white : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// The street foes' light (light.gd `Patch.cut()`): its body cut, not poured. The street shows
+// between strokes of bone laid along the light's way; the Church's ink stays round its edge and
+// in its gouges. 0 leaves the poured white (the Archangel's, the wards').
+uniform float cut_body = 0.0;
 
 const int ROUND = 0;
 const int LANE = 1;
@@ -396,6 +400,24 @@ void fragment() {
 				vec2 mid = spine(p);
 				green = max(green, step(mid.x, max(dot_m * 1.4, 0.14 * (1.0 - 0.7 * mid.y)) + (ink_noise(w * 1.7) - 0.5) * 0.06) * step(0.34, ink_noise(vec2(mid.y * 9.0, 2.0 + salt))));
 			}
+		}
+		if (cut_body > 0.5 && kind != JUDGE) {
+			// Strokes of bone along the light's way, none as long as the next: rays out of a
+			// cone (they spread as it goes), across a ring's band, down a lane.
+			vec2 lay;
+			if (kind == CONE) {
+				float step_c = TAU / float(max(count, 1));
+				float ang = atan(q.y, q.x);
+				lay = vec2(r, (ang - floor((ang + step_c * 0.5) / step_c) * step_c) * 9.0);
+			} else if (kind == RING) {
+				lay = vec2(r * 2.2, atan(p.y, p.x) * max(size.x, 2.0));
+			} else if (strap) {
+				lay = vec2(arm.x, arm.y * 2.2);
+			} else {
+				lay = vec2(r * 2.2, atan(p.y, p.x) * max(size.x, 2.0));
+			}
+			float rays = hatch(lay, 0.56, max(dot_m * 1.4, 0.12), salt + 7.0);
+			inside *= max(min(green, 1.0), rays);
 		}
 		c = mix(white.rgb, bright.rgb, min(green, 1.0));
 		c = mix(c, ink.rgb, line);

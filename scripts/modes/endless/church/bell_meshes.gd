@@ -1,0 +1,97 @@
+extends RefCounted
+## The Bell of Saint Roch's ringer, cut as his own (people.gd's figure, the penitent's cone
+## grown tall and crooked, so that he is told on the cart from far up), and how the bell and he
+## are drawn through a toll: the bell rocked the other way first, hauled back past its old
+## reach and held shaking, swung through on the toll and shuddering as it rings; the ringer
+## reaching up the rope, hauling, held down at full haul, thrown to his knees as it tolls, then
+## lifted off his feet by the rope (his bite window). The keys are new: the sealed fight keeps
+## people.gd's `ring0-3`. +Z is where he faces (the cart's way), +X his left.
+
+const People := preload("res://scripts/modes/endless/church/people.gd")
+const Robe := People.Robe
+const ONE := Vector3.ONE
+const JOLT := Vector3(1.06, 0.93, 1.06)
+const SHAKE := Vector3(1.03, 0.97, 1.03)
+const HIT := Vector3(1.09, 0.89, 1.09)
+## How much larger than the Church's people he is drawn on the cart.
+const BIGGER := 1.35
+## The bell as it tolls: struck (squashed), then ringing (shuddering).
+const STRUCK := Vector3(1.14, 0.88, 1.14)
+const RINGING := [Vector3(1.05, 0.96, 1.05), Vector3(0.97, 1.03, 0.97)]
+## Keys asked by the new attacks (church.md) before their own are cut.
+const STAND_IN := {"ringer_over": "ringer_reach", "ringer_over_hold": "ringer_down"}
+
+const RINGER := {"hood": "cone", "tall": 1.45, "prop": "rope"}
+const POSES := {
+	# On the cart as it rolls: the rope in both fists, swaying with it.
+	"ringer_wait0": {"left": Vector3(-0.16, 0.62, 0.16), "right": Vector3(0.16, 0.70, 0.16), "lean": -0.10, "bob": 0.10, "bend": Vector3(0.10, 0.0, -0.10)},
+	"ringer_wait1": {"left": Vector3(-0.16, 0.40, 0.24), "right": Vector3(0.16, 0.48, 0.24), "lean": 0.10, "bend": Vector3(-0.08, 0.0, 0.0)},
+	# The toll's tell: up on his toes, both fists high up the rope; hauling it down; down at full
+	# haul on his knees, his hood bent over, held shaking.
+	"ringer_reach": {"left": Vector3(-0.10, 0.98, 0.08), "right": Vector3(0.10, 1.05, 0.08), "lean": -0.24, "bob": 0.24, "step": 0.5, "bend": Vector3(0.0, 0.05, -0.28)},
+	"ringer_haul": {"left": Vector3(-0.14, 0.22, 0.38), "right": Vector3(0.14, 0.32, 0.38), "lean": 0.38, "bob": -0.04, "kneel": 0.22, "bend": Vector3(0.0, -0.10, 0.30)},
+	"ringer_down": {"left": Vector3(-0.16, -0.18, 0.38), "right": Vector3(0.16, -0.04, 0.38), "lean": 0.80, "kneel": 0.75, "bend": Vector3(0.0, -0.26, 0.50)},
+	# Tolled: thrown down to the boards with it, the cone flat out before him.
+	"ringer_drop": {"left": Vector3(-0.20, -0.42, 0.42), "right": Vector3(0.20, -0.32, 0.42), "lean": 0.98, "kneel": 1.0, "bob": -0.06, "bend": Vector3(0.10, -0.32, 0.58)},
+	# And up off his feet on the rope as it swings back: hanging by both fists, kicking.
+	"ringer_hang0": {"left": Vector3(-0.12, 0.98, 0.04), "right": Vector3(0.12, 1.02, 0.04), "lean": -0.30, "step": 0.7, "side": 0.16, "bend": Vector3(0.22, -0.10, -0.36)},
+	"ringer_hang1": {"left": Vector3(-0.12, 1.00, 0.06), "right": Vector3(0.12, 0.96, 0.06), "lean": -0.22, "step": -0.7, "side": -0.16, "bend": Vector3(-0.22, -0.10, -0.30)},
+}
+
+
+static func pose(key: String) -> Dictionary:
+	var p := RINGER.duplicate()
+	p.merge(POSES.get(STAND_IN.get(key, key), POSES["ringer_wait0"]), true)
+	return p
+
+
+static func list() -> Dictionary:
+	var sets := {}
+	for key: String in POSES:
+		sets[key] = People.person(pose(key))
+	return sets
+
+
+static func slots(key: String, otherwise: int) -> int:
+	return 2 if key in POSES else otherwise
+
+
+## Between his fists, where the rope is held, from his feet (people.gd's `person`).
+static func grip(key: String) -> Vector3:
+	var p := pose(key)
+	var robe := Robe.new(p)
+	var at := Vector3.ZERO
+	for f: float in [-1.0, 1.0]:
+		at += robe.middle(1.36) + Vector3(f * 0.33 * robe.wide, 0.02, 0.02) + (p.get("left" if f > 0.0 else "right", Vector3.ZERO) as Vector3) * 1.08
+	return at * 0.5
+
+
+## The toll's tell, `t` 0..1 of it: the bell's swing (minus is hauled back) and the ringer's
+## drawing and squash. Rocked forward first (the gather), hauled back in two steps past its old
+## reach (-0.82), held shaking at the back to the end; it never shows the toll itself.
+static func tell(t: float, clock: float, deep := 1.05) -> Array:
+	var beat := floori(clock * 12.0)
+	if t < 0.1:
+		return [0.26 * smoothstep(0.0, 0.1, t), "ringer_reach", JOLT if t < 0.05 else ONE]
+	if t < 0.36:
+		return [lerpf(0.26, -0.62 * deep, smoothstep(0.1, 0.36, t)), "ringer_haul", JOLT if t < 0.15 else ONE]
+	if t < 0.6:
+		return [lerpf(-0.62 * deep, -deep, smoothstep(0.36, 0.6, t)), "ringer_down", JOLT if t < 0.41 else ONE]
+	return [-deep - (0.05 if beat % 2 == 0 else 0.0), "ringer_down", SHAKE if beat % 2 == 0 else ONE]
+
+
+## After the toll, `since` seconds of `length`: the bell swung through (it starts at its fore
+## reach on the toll and swings down), its squash; and the ringer's drawing, how high the rope
+## has him off the boards, and his squash.
+static func tolled(since: float, length: float, clock: float, reach := 1.05) -> Array:
+	var swing := reach * cos(since * 5.0) * exp(-maxf(since, 0.0) * 0.82)
+	var bell: Vector3 = STRUCK if since < 1.0 / 12.0 else (RINGING[floori(clock * 12.0) % 2] if since < 0.7 else ONE)
+	if since < 1.0 / 12.0:
+		return [swing, bell, "ringer_drop", 0.0, HIT]
+	if since < 0.3:
+		return [swing, bell, "ringer_drop", 0.0, ONE]
+	if length - since < 0.3:
+		return [swing, bell, "ringer_wait1", 0.0, ONE]
+	# Not so high that the bite is drawn far from where it is taken.
+	var lift := 0.4 * exp(-(since - 0.3) * 0.9) + 0.12
+	return [swing, bell, "ringer_hang%d" % posmod(floori(clock * 2.0), 2), lift, JOLT if since < 0.3 + 1.0 / 12.0 else ONE]

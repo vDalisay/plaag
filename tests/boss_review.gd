@@ -448,6 +448,8 @@ func run(flow: Node) -> void:
 	f.check(harbour_blows(), "Harbour blows on their drawings")
 	f.check(pits_blows(), "Pits blows on their drawings")
 	f.check(country_blows(), "Countryside blows on their drawings")
+	f.check(church_blows(), "Church blows on their drawings")
+	f.check(preload("res://tests/church_cuts.gd").new().run(g.church.cast), "Church drawings within their budget")
 	g.rites.movement.choose("burrow")
 	Input.action_press("move_right")
 	Input.action_press("surge")
@@ -720,6 +722,49 @@ func country_blows() -> bool:
 	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace", "rake0", "grab", "gather", "brace"]
+
+
+## The Church's street foes on their drawings (docs/work/gods/anim/church.md), every 60th of
+## a second through each tell: the Inquisitor's cross gathered first and never driven down
+## before it lights, driven down on the tick it lights; the chain coiled first and flung only
+## as it is thrown; the Bell rocked forward first, hauled back past its old reach, never
+## tolled in its tell, tolled (squashed, the ringer thrown down) on the tick it rings and
+## swinging from its fore reach; the Reliquary dipped first, never open in its tell, burst open
+## on the tick it blazes. Each line: the first drawing, whether a strike showed early, and the
+## drawing on the blow.
+func church_blows() -> bool:
+	var Inq: GDScript = load("res://scripts/modes/endless/church/inquisitor_meshes.gd")
+	var Bell: GDScript = load("res://scripts/modes/endless/church/bell_meshes.gd")
+	var Rel: GDScript = load("res://scripts/modes/endless/church/reliquary_meshes.gd")
+	var seen := []
+	for tell: Array in [["raise", 1.25, "brand"], ["great", 2.2, "great_strike"]]:
+		var early := false
+		for k in roundi(tell[1] * 60.0):
+			early = early or Inq.drawing(tell[0], k / 60.0, tell[1], k / 60.0)[0] in ["inq_brand", "inq_brand_past"]
+		seen.append("%s:%s:%s:%s" % [tell[0], Inq.drawing(tell[0], 0.0, tell[1], 0.0)[0], early, Inq.drawing(tell[2], 0.0, 1.5, 0.0, 0.0)[0]])
+	var flung := false
+	for k in 70:
+		flung = flung or Inq.drawing("cast", k / 60.0, 1.17, k / 60.0)[0] in ["inq_fling", "inq_fling_past"]
+	seen.append("cast:%s:%s:%s" % [Inq.drawing("cast", 0.0, 1.17, 0.0)[0], flung, Inq.drawing("haul", 0.0, 6.0, 0.0)[0]])
+	for deep: float in [1.05, 1.15]:
+		var tolled := false
+		var back := 0.0
+		for k in 102:
+			var t: Array = Bell.tell(k / 102.0, k / 60.0, deep)
+			tolled = tolled or t[1] == "ringer_drop"
+			back = minf(back, t[0])
+		var first: Array = Bell.tell(0.04, 0.0, deep)
+		var rung: Array = Bell.tolled(0.0, 2.8, 0.0, deep)
+		seen.append("toll:%s:%s:%s:%s:%s:%s" % [first[1], first[0] > 0.0, tolled, back < -1.0, rung[2], rung[0] > 1.0 and rung[1] == Bell.STRUCK])
+	var opened := false
+	for k in 78:
+		opened = opened or Rel.tell(k / 78.0, k / 60.0)[0] in ["shrine_burst", "shrine2", "shrine1"]
+	var dip: Array = Rel.tell(0.05, 0.0)
+	seen.append("blaze:%s:%s:%s:%s" % [dip[0], dip[1] < 0.0, opened, Rel.blaze(0.0, 0.0)[0]])
+	print("CHURCH blows ", seen)
+	return seen == ["raise:inq_gather:false:inq_brand", "great:inq_gather:false:inq_brand", "cast:inq_coil:false:inq_fling",
+		"toll:ringer_reach:true:false:true:ringer_drop:true", "toll:ringer_reach:true:false:true:ringer_drop:true",
+		"blaze:shrine0:true:false:shrine_burst"]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
