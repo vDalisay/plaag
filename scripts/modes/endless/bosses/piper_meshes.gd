@@ -127,17 +127,17 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["blast", 0.0, 1.0, 0.0, 0.0, Vector3(0.95, 1.06, 0.95)]
 			return ["note%d" % (2 + posmod(beat / 2, 2)) if t < 0.92 else "note1", 0.0, 1.0]
 		"chord":
-			# A long breath, the bell filling; then a blast as each arc strikes (1.35 s,
-			# then 0.55 s apart), each turned onto its own arc (barrage.gd: -0.74, 0,
-			# +0.74 rad), the note held between.
-			if since < 1.25:
+			# A long breath, the bell filling; then a blast as each arc strikes (1.35,
+			# 1.90 and 2.45 s), the note held between. barrage.gd turns him onto
+			# each arc as it strikes, so the drawing adds no turn of its own.
+			if since < 1.35:
 				if since < 0.3:
 					return ["note0", 0.0, 1.0]
-				return [("breath0" if since < 0.75 else "chord_breath") + ("b" if posmod(beat / 2, 2) else ""), 0.0, 1.0, 0.0, 0.0, Vector3(0.97, 1.04, 0.97)]
-			var arc := clampi(int((since - 1.25) / 0.55), 0, 2)
-			if fmod(since - 1.25, 0.55) < 0.2:
-				return ["chord_blast%d" % arc, 0.0, 1.0, 0.0, (arc - 1) * 0.74, Vector3(0.95, 1.06, 0.95)]
-			return ["note%d" % (2 + posmod(beat / 2, 2)), 0.0, 1.0, 0.0, (arc - 1) * 0.74]
+				return [("breath0" if since < 0.8 else "chord_breath") + ("b" if posmod(beat / 2, 2) else ""), 0.0, 1.0, 0.0, 0.0, Vector3(0.97, 1.04, 0.97)]
+			var arc := clampi(int((since - 1.35) / 0.55), 0, 2)
+			if fmod(since - 1.35, 0.55) < 0.22:
+				return ["chord_blast%d" % arc, 0.0, 1.0, 0.0, 0.0, Vector3(0.95, 1.06, 0.95)]
+			return ["note%d" % (2 + posmod(beat / 2, 2)), 0.0, 1.0]
 		"chord_rest":
 			# No breath left, bent double over the pipe; then the curtsy, mocking.
 			if t < 0.4:
