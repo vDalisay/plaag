@@ -47,11 +47,13 @@ const GCROW_KEYS: PackedStringArray = ["gcrow0", "gcrow1", "gcrow2", "gcrow3", "
 const GCROW_SHADOW_KEYS: PackedStringArray = [
 	"gcrow_shadow0", "gcrow_shadow1", "gcrow_shadow2",
 	"gcrow_shadow3", "gcrow_shadow4", "gcrow_shadow5",
+	"gcrow_shadow6", "gcrow_shadow7",
 ]
 ## Turned on the Colony (Wrath): the same drawings in the enemy's inks, a bone rim and
 ## the enemy's edge where the Colony's red line was, the Starstone and the gape in the
-## enemy's ink. Cut only when a Wrath takes this form.
-const GCROW_FOE_KEYS: PackedStringArray = ["gcrow_foe0", "gcrow_foe1", "gcrow_foe2", "gcrow_foe3", "gcrow_foe4", "gcrow_foe5"]
+## enemy's ink, and the two mantles (Cut.MANTLE0, MANTLE1) with their shadows. Cut
+## only when a Wrath takes this form.
+const GCROW_FOE_KEYS: PackedStringArray = ["gcrow_foe0", "gcrow_foe1", "gcrow_foe2", "gcrow_foe3", "gcrow_foe4", "gcrow_foe5", "gcrow_foe6", "gcrow_foe7"]
 const FOE_RIM := 0.10
 ## Its fall, drawing by drawing, and how it is turned in each.
 const FALL_POSE := [Cut.FLARE, Cut.FLARE, Cut.UP, Cut.UP, Cut.FOLD, Cut.FOLD, Cut.DOWN]
@@ -417,13 +419,13 @@ func _ensure_foe() -> bool:
 	if _foe_inked:
 		return true
 	if _foe_task < 0:
-		_foe_cut.resize(Cut.COUNT)
-		_foe_task = WorkerThreadPool.add_group_task(_cut_foe, Cut.COUNT, 3, false, "Great Crow turned")
+		_foe_cut.resize(Cut.FOE_COUNT)
+		_foe_task = WorkerThreadPool.add_group_task(_cut_foe, Cut.FOE_COUNT, 3, false, "Great Crow turned")
 		return false
 	if not Run.group_done(_foe_task):
 		return false
 	WorkerThreadPool.wait_for_group_task_completion(_foe_task)
-	for pose in Cut.COUNT:
+	for pose in Cut.FOE_COUNT:
 		var crow := Cut.mesh(arms.figures, _foe_cut[pose], FOE_RIM)
 		# Above the Colony's marks, in the Exterminators' inks (beast_figures.gd _above_marks).
 		for surface in crow.get_surface_count():
@@ -441,6 +443,9 @@ func _ensure_foe() -> bool:
 				last = last.next_pass as ShaderMaterial
 			last.next_pass = EnemyEdge.edge(FOE_RIM)
 		arms.figures.add_pool(GCROW_FOE_KEYS[pose], crow, 1)
+		if pose >= Cut.COUNT:
+			# The mantles' shadows: the player's crow has none of these drawings.
+			arms.figures.add_pool(GCROW_SHADOW_KEYS[pose], Cut.shadow(_foe_cut[pose], _shade_mat), 2)
 	_foe_cut.clear()
 	_foe_inked = true
 	return true

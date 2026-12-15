@@ -12,6 +12,7 @@ const INK := Shrouds.INK
 const RED := Shrouds.RED
 ## Turned on the Colony (Wrath): the enemy's ink, a ring round the mother's heart.
 const FOE := preload("res://scripts/style/enemy_ink.gd").KEY
+const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 
 const SORES := 5                # blister, swollen, ripe, split, withered
 const MOTHERS := 3              # drawn in, at rest, swollen
@@ -115,6 +116,59 @@ static func _boil(b: RefCounted, trim: RefCounted, at: Vector3, size: float, hig
 		var far := 1.30 + 0.22 * sin(k * 3.7 + seed_value)
 		trim.tri(at + (out * 1.02 + across * 0.085 + Vector3.UP * 0.04) * size, at + (out * 1.02 - across * 0.085 + Vector3.UP * 0.04) * size, at + (out * far + Vector3.UP * 0.02) * size, INK, at - Vector3.UP * size)
 		trim.tri(at + (out * 0.98 + across * 0.05 + Vector3.UP * 0.10) * size, at + (out * 0.98 - across * 0.05 + Vector3.UP * 0.10) * size, at + (out * (far - 0.14) + Vector3.UP * 0.05) * size, BONE if k % 2 else INK, at - Vector3.UP * size)
+
+
+## The Great Bubo's Spatter (wrath.gd): a sore torn off its hide and flung, cut at
+## life, 0.8 m across, to fly at 1.8 times over its 3.6 m marks. Black and lumped,
+## a lobe swelling on its back, its torn root trailing black tongues and the raw
+## skin at the tear; its heart the foe's, a pale head in a thin torn ring of the
+## enemy's ink, turned to the page; the page's light cut on its shoulder; black
+## drops flung off behind. A token (token_meshes.gd): it faces the page.
+static func thrown_sore(k: Knife) -> void:
+	var front := 0.19
+	var lump: Array[Vector2] = []
+	for i in 18:
+		var a := TAU * i / 18.0
+		var r := 0.36 + 0.035 * sin(a * 3.0 + 0.7) + 0.025 * sin(a * 5.0 + 2.1)
+		var p := Vector2(cos(a) * r * 1.1, sin(a) * r * 0.9)
+		# Pulled out to a lip at the torn root, on its left.
+		p.x -= 0.12 * maxf(0.0, -cos(a) - 0.6) / 0.4
+		lump.append(p)
+	k.plate(k.dark, lump, Transform3D.IDENTITY, front * 2.0 - 0.04, INK)
+	var lobe: Array[Vector2] = []
+	for i in 12:
+		var a := TAU * i / 12.0
+		lobe.append(Vector2(0.24, 0.22) + Vector2(cos(a), sin(a)) * (0.16 + 0.015 * sin(a * 3.0)))
+	k.plate(k.dark, lobe, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.03)), front * 2.0 - 0.1, INK)
+	# The torn root: black tongues of the stalk it hung by, ragged, trailing.
+	for t: Array in [[Vector2(-0.46, 0.06), Vector2(-0.70, 0.12), Vector2(-0.86, 0.04), 0.075],
+			[Vector2(-0.48, -0.06), Vector2(-0.70, -0.16), Vector2(-0.80, -0.30), 0.065],
+			[Vector2(-0.42, 0.16), Vector2(-0.58, 0.30), Vector2(-0.66, 0.40), 0.05],
+			[Vector2(-0.40, -0.18), Vector2(-0.52, -0.34), Vector2(-0.50, -0.46), 0.045]]:
+		var w: float = t[3]
+		var root: Vector2 = t[0]
+		var bend: Vector2 = t[1]
+		var tip: Vector2 = t[2]
+		k.dark.tube([Vector3(root.x, root.y, 0.02), Vector3(bend.x, bend.y, 0.04), Vector3(tip.x, tip.y, 0.04)], [w, w * 0.6, 0.0], INK, 4)
+	# The raw skin at the tear, two short pale cuts across the lip.
+	k.sliver(Vector3(-0.47, 0.13, front), Vector3(-0.50, -0.04, front), 0.04, Vector3.BACK, BONE)
+	k.sliver(Vector3(-0.45, -0.10, front), Vector3(-0.42, -0.22, front), 0.03, Vector3.BACK, BONE)
+	# Its heart: the enemy's ink torn round a pale head, a black point in the head.
+	var heart := Vector3(0.06, 0.0, front + 0.02)
+	var ring: Array[Vector2] = []
+	for i in 16:
+		var a := TAU * i / 16.0
+		ring.append(Vector2(cos(a), sin(a)) * 0.155 * (1.0 + 0.16 * sin(a * 4.0 + 1.3) + 0.08 * sin(a * 7.0)))
+	k.plate(k.marks, ring, Transform3D(Basis.IDENTITY, heart), 0.004, FOE, FOE)
+	k.marks.gem(heart + Vector3(0.0, 0.01, 0.012), Vector3.BACK, 0.105, BONE)
+	k.marks.gem(heart + Vector3(0.025, 0.03, 0.02), Vector3.BACK, 0.026, INK)
+	# The light of the page on its shoulder and its lobe.
+	k.sliver(Vector3(-0.32, 0.12, front + 0.01), Vector3(-0.08, 0.30, front + 0.01), 0.06, Vector3.BACK, BONE, Vector3(-0.02, 0.04, 0))
+	k.sliver(Vector3(0.14, 0.33, front + 0.01), Vector3(0.34, 0.31, front + 0.01), 0.04, Vector3.BACK, BONE, Vector3(0, 0.03, 0))
+	k.sliver(Vector3(-0.22, -0.20, front + 0.01), Vector3(-0.04, -0.27, front + 0.01), 0.03, Vector3.BACK, BONE)
+	# Drops flung off behind it.
+	for d: Array in [[-0.96, 0.12, 0.05], [-1.02, -0.16, 0.035], [-0.78, 0.38, 0.03], [-0.86, -0.42, 0.025]]:
+		k.dark.gem(Vector3(d[0], d[1], 0.04), Vector3.BACK, float(d[2]), INK)
 
 
 static func sore(figures: Node, stage: int) -> ArrayMesh:

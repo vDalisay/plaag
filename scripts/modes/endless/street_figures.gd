@@ -391,12 +391,51 @@ func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
 
 ## A Wrath's wheel, its rim of its own rats. It holds its writes between the street's
 ## drawings as draw_wheel does where the street holds them (street_arms.gd).
-func draw_foe_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+## `pose`, one of FOE_WHEEL, squashes it or stretches it about its foot.
+func draw_foe_wheel(at: Vector3, dir: Vector3, size: float, turned: float, pose := "") -> void:
 	if get("holding"):
 		return
 	_ensure_foe_rats()
 	_ensure_pool("bone_bar")
+	if FOE_WHEEL.has(pose):
+		_shaped_wheel(at, dir, size, turned, FOE_WHEEL[pose])
+		return
 	_runs = StreetPoseBuffer.wheel(pools, counts, PackedStringArray(RUNNING_FOE), _runs, _drawing, at, dir, size, turned)
+
+## The Wrath's wheel in its Bound (wrath.gd): along the street and up its face.
+## Squashed flat as it loads and lands, the rats bulging out along the street;
+## stretched tall as it leaps.
+const FOE_WHEEL := {"wheel_squash": Vector2(1.32, 0.6), "wheel_up": Vector2(0.82, 1.26)}
+
+## StreetPoseBuffer.wheel's drawing (native/src/street_pose_buffer.cpp), the same
+## rats and bones in the same order, put through one more matrix about the point
+## where the wheel meets the street. The bones keep their thickness.
+func _shaped_wheel(at: Vector3, dir: Vector3, size: float, turned: float, shape: Vector2) -> void:
+	var north := Vector3.FORWARD - dir * Vector3.FORWARD.dot(dir)
+	if north.length_squared() < 0.2:
+		north = Vector3(-dir.z, 0.0, dir.x)
+	var up := (Vector3.UP * 0.8 + north.normalized() * 0.6).normalized()
+	var frame := Basis(dir, up, dir.cross(up).normalized())
+	var squash := frame * Basis.from_scale(Vector3(shape.x, shape.y, 1.0)) * frame.transposed()
+	var hub := up * size
+	var step := floorf(turned * 4.0) * 0.25
+	var rat := 1.35 + size * 0.26
+	var rim := clampi(roundi(TAU * size / (rat * 0.98)), 6, 16)
+	var tilt := Basis(Vector3.RIGHT, 0.42).scaled(Vector3.ONE * rat)
+	for k in rim:
+		var t := TAU * k / rim + step
+		var out := dir * cos(t) + up * sin(t)
+		var along := dir * sin(t) - up * cos(t)
+		place("rat_foe", Transform3D(squash * Basis(out.cross(along).normalized(), out, along) * tilt, at + squash * (hub + out * size)))
+	for k in 4:
+		var spoke := (dir * cos(step * 0.5 + PI * k / 4.0) + up * sin(step * 0.5 + PI * k / 4.0)) * (size * 0.8)
+		draw_bar("bone_bar", at + squash * (hub - spoke), at + squash * (hub + spoke), 0.9 + size * 0.32)
+	var last := hub + dir * (size * 0.8 * cos(step * 0.5)) + up * (size * 0.8 * sin(step * 0.5))
+	for k in range(1, 15):
+		var t := step * 0.5 + TAU * k / 14.0
+		var next := hub + (dir * cos(t) + up * sin(t)) * (size * 0.8)
+		draw_bar("bone_bar", at + squash * last, at + squash * next, 0.8 + size * 0.3)
+		last = next
 
 ## A bar from one point to another.
 func draw_bar(key: String, from: Vector3, to: Vector3, width: float) -> void:

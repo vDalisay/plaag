@@ -167,7 +167,8 @@ func _gate_cuts() -> void:
 ## The drawings cut for Wrath's forms in this pass against their budget
 ## (docs/work/gods/anim/wrath.md): the Rider's every pose, his own and turned; the
 ## Wyrm's skull at every stage in its breath, and the turned gout; the turned Great
-## Crow. Each cut and made into its mesh on this thread, the best of three.
+## Crow, its mantles with it; the Great Bubo's flung sore. Each cut and made into its
+## mesh on this thread, the best of three.
 func _wrath_cuts(kind: String) -> void:
 	var figures: Node = ground.game.effects.arms.figures
 	var loose: Node = null
@@ -190,8 +191,10 @@ func _wrath_cuts(kind: String) -> void:
 			for d in Wyrms.GOUTS:
 				jobs.append(["gout_foe%d" % d, func() -> ArrayMesh: return Wyrms.gout(figures, d, true)])
 		"great_crow":
-			for pose in Crows.COUNT:
+			for pose in Crows.FOE_COUNT:
 				jobs.append(["gcrow_foe%d" % pose, func() -> ArrayMesh: return _crow_foe(figures, pose)])
+		"great_bubo":
+			jobs.append(["token_sore", _sore_cut])
 	if jobs.is_empty():
 		if loose:
 			loose.free()
@@ -218,6 +221,14 @@ func _wrath_cuts(kind: String) -> void:
 		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
 	if loose:
 		loose.free()
+
+
+## The Great Bubo's flung sore, cut as the Foundry cuts it on its first throw.
+func _sore_cut() -> ArrayMesh:
+	const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+	var k: RefCounted = Foundry.KINDS["token"].cut("sore")
+	k.prepare()
+	return k.commit(Foundry.ink(Foundry.token_ink("sore")))
 
 
 func _crow_foe(figures: Node, pose: int) -> ArrayMesh:
