@@ -162,13 +162,13 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["reel_spin", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
 			return ["dizzy0" if t < 0.38 else "dizzy1" if t < 0.58 else "spent0" if t < 0.85 else "walk1", 0.0, 0.6]
 		"leap":
-			# A deep plié; then in the air from 0.35 s to 1.40 s, split, hanging at the
-			# top (he travels there: piper.gd, as the Executioner's block). He lands
-			# on `leap_rest`'s first frame.
+			# A deep plié; then in the air from 0.35 s to 1.40 s, split at the top.
+			# piper.gd lifts him (up to 2.6 m) and carries him, so the drawing adds
+			# no height of its own. He lands on `leap_rest`'s first frame.
 			if t < 0.23:
 				return ["leap_plie", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05)]
 			var u := clampf((since - 0.35) / 1.05, 0.0, 1.0)
-			return ["leap_air1" if u > 0.3 and u < 0.72 else "leap_air0", 2.6 * pow(sin(PI * u), 0.7), 1.0, 0.0, 0.0, Vector3(0.96, 1.05, 0.96) if u < 0.3 else Vector3.ONE]
+			return ["leap_air1" if u > 0.3 and u < 0.72 else "leap_air0", 0.0, 1.0, 0.0, 0.0, Vector3(0.96, 1.05, 0.96) if u < 0.3 else Vector3.ONE]
 		"leap_rest":
 			# On one toe, the stones split; then the curtsy, a mocking bow.
 			if t < 0.15:
