@@ -14,7 +14,7 @@ const HIT := Vector3(1.16, 0.84, 1.16)
 ## How far over their shoulders the bearers hold it up when it burns (world units).
 const LIFT := 1.6
 ## Keys asked by the new attacks (church.md) before their own are cut.
-const STAND_IN := {"shrine_cock": "shrine_strain", "shrine_fling": "shrine_burst", "bearer_drop": "bearer_sag", "bearer_up": "bearer_lift0"}
+const STAND_IN := {"shrine_cock": "shrine_strain", "shrine_fling": "shrine_burst"}
 
 const POSES := {
 	# Under the weight before the heave: knees given, a shoulder into the pole.
@@ -25,6 +25,13 @@ const POSES := {
 	"bearer_lift1": {"hood": "bald", "lean": -0.08, "left": Vector3(0.08, 0.92, 0.10), "right": Vector3(0.26, 0.98, 0.12), "bob": 0.02, "step": -0.45, "side": 0.10, "nod": -0.35, "wide": 1.06},
 	# It comes down on them: bent double under it, a knee nearly down.
 	"bearer_sag": {"hood": "bald", "lean": 0.86, "kneel": 0.62, "left": Vector3(0.10, 0.12, 0.26), "right": Vector3(0.30, 0.02, 0.40), "bob": -0.30, "side": -0.16, "nod": 0.7, "wide": 1.10},
+	# The Set Down's tell, heaved higher than the blaze: up on their toes, arms locked straight.
+	"bearer_hoist": {"hood": "bald", "lean": -0.24, "left": Vector3(0.04, 1.16, 0.0), "right": Vector3(0.22, 1.20, 0.04), "bob": 0.18, "step": 0.7, "side": -0.06, "nod": -0.6, "wide": 1.04},
+	# Set down: they let it go and are thrown to their knees by its landing, hands flung off the
+	# poles, heads back.
+	"bearer_drop": {"hood": "bald", "lean": -0.30, "kneel": 1.0, "left": Vector3(0.46, 0.44, 0.04), "right": Vector3(-0.40, 0.52, 0.10), "bob": -0.06, "side": 0.12, "nod": -0.55, "wide": 1.10},
+	# And up again: crouched to the poles at their knees, gripping, a shoulder going under.
+	"bearer_up": {"hood": "bald", "lean": 0.70, "kneel": 0.70, "left": Vector3(0.06, -0.22, 0.30), "right": Vector3(0.30, -0.30, 0.40), "bob": -0.28, "side": -0.10, "nod": 0.45, "wide": 1.10},
 }
 
 

@@ -521,6 +521,9 @@ func shown_now() -> Array:
 		SETDOWN:
 			var lift := Meshes.tell(1.0 - left / (HEAVE / haste()), clock)
 			lift[1] *= 1.35
+			# Heaved higher than for the blaze: up on their toes to reach it.
+			if String(lift[3]).begins_with("bearer_lift"):
+				lift[3] = "bearer_hoist"
 			return lift
 		OPENING:
 			return Meshes.tell(1.0 - left / (WARN / haste()), clock)
@@ -537,7 +540,9 @@ func shown_now() -> Array:
 					return ["shrine0", -POLE + 0.35, Meshes.ONE, "bearer_drop"]
 				if left > 0.5:
 					return ["shrine0", -POLE, Meshes.ONE, "bearer_drop"]
-				return ["shrine0", -POLE * 0.5 if left > 0.25 else 0.0, Meshes.ONE, "bearer_up"]
+				if left > 0.25:
+					return ["shrine0", -POLE * 0.5, Meshes.ONE, "bearer_up"]
+				return ["shrine0", 0.0, Meshes.ONE, "bearer_brace0"]
 			return Meshes.shut(0.5 - left)
 		GREAT:
 			if great != null and great.charging():
