@@ -73,14 +73,20 @@ func step(delta: float) -> void:
 					task.infection.ward_left = 0.0
 	previous = _phase()
 	if kind == "inquisitor":
-		# Leave the top of the raised cross below the boss bar.
-		ground.see(boss.position, previous, 6.5, 29.0)
+		# The cross reaches highest during the great strike.
+		ground.see(boss.position, previous, 8.5, 30.0)
 	elif STREET.has(kind):
 		ground.see(boss.position, previous, 3.5, 21.0)
+	elif kind == "cherub":
+		# Follow the raised wings above the furrow. Leave room for the Lead
+		# Rat below them when it backs away during the last walk.
+		ground.see(boss.position, previous, 7.0 + boss.lift * 0.6, maxf(35.0, boss.to_lead().length() + 20.0))
+	elif kind == "archangel":
+		# The far wing reaches past the side of the picture on a wide cast.
+		ground.see(boss.position, previous, 4.5, maxf(38.0, boss.to_lead().length() + 18.0))
 	else:
-		var high := 4.5 if kind == "forsworn" else 3.5
-		var distance: float = boss.to_lead().length()
-		ground.see(boss.position, previous, high, maxf(24.0, distance + 14.0))
+		# Keep the Forsworn's horn below the bar and his sword in the fall.
+		ground.see(boss.position, previous, 4.5, maxf(35.0, boss.to_lead().length() + 14.0))
 
 
 func _turn() -> void:
