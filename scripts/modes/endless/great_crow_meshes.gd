@@ -187,8 +187,10 @@ static func _wing(b: RefCounted, cut: RefCounted, shoulder: Vector3, turn: Basis
 		_sliver(cut, at, at + back * float(l[1]) + first * 0.08, up, 0.12)
 
 
-## The drawing `pose` as [body, cuts].
-static func cut(pose: int) -> Array:
+## The drawing `pose` as [body, cuts]. `foe`: turned on the Colony (Wrath), its gape and
+## the Starstone in the enemy's ink, the player's red nowhere on it.
+static func cut(pose: int, foe := false) -> Array:
+	var red: Color = preload("res://scripts/style/enemy_ink.gd").KEY if foe else RED
 	var b := Shrouds.Block.new()
 	var cuts := Shrouds.Block.new()
 	var p: Array = POSES[pose]
@@ -216,12 +218,12 @@ static func cut(pose: int) -> Array:
 		# The gape, red, between the halves.
 		var inner := look * Vector3(0.07, 0, 0)
 		for s: float in [-1.0, 1.0]:
-			cuts.tri(bill + look * Vector3(0, -0.04, 0.06) + inner * s, bill + look * Vector3(0, -0.02, 0.60) + inner * s, bill + look * (jaw * Vector3(0, -0.05, 0.56)) + inner * s, RED, bill - inner * 3.0 * s)
+			cuts.tri(bill + look * Vector3(0, -0.04, 0.06) + inner * s, bill + look * Vector3(0, -0.02, 0.60) + inner * s, bill + look * (jaw * Vector3(0, -0.05, 0.56)) + inner * s, red, bill - inner * 3.0 * s)
 	# The culmen: one long light along the top of the beak.
 	_sliver(cuts, bill + look * Vector3(0.03, 0.18, 0.02), bill + look * Vector3(0.0, 0.07, 0.76), look * Vector3(0, 1, 0), 0.13)
 	# The Starstone: one eye, red, high on the turned cheek, under a brow of bone.
 	var eye := head + look * Vector3(0.20, 0.14, 0.04)
-	cuts.gem(eye, (look * Vector3(0.75, 0.75, 0.15)).normalized(), 0.085, RED)
+	cuts.gem(eye, (look * Vector3(0.75, 0.75, 0.15)).normalized(), 0.085, red)
 	_sliver(cuts, head + look * Vector3(0.08, 0.27, -0.14), head + look * Vector3(0.26, 0.20, 0.18), look * Vector3(0.6, 0.8, 0.0), 0.10)
 	# The mane: hackles standing off the nape, every one its own length.
 	for h: Array in [[-0.30, 0.40, 0.14], [0.02, 0.58, 0.16], [0.34, 0.46, 0.14]]:

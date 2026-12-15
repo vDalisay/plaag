@@ -36,7 +36,30 @@ var _badge_from := -100
 ## How high over its feet the star stands, by form (metres).
 const BADGE_PX := 56.0            # steady, at 1080p: the star's long arm across, about 60 px
 const BADGE_SPAN := 0.8           # metres the star reads across at scale one (figure.gd _star), as filmed
-const BADGE_HIGH := {"great_crow": 4.5, "tide": 3.0, "drowned": 4.0, "rat_king": 3.5, "wyrm": 3.2, "rider": 4.6}
+const BADGE_HIGH := {"great_crow": 4.5, "tide": 3.0, "drowned": 4.0, "rat_king": 3.5, "wyrm": 3.2, "rider": 5.4}
+## A bite throws it back for four drawings, as the Lead Rat's own flinch (lead_rat.gd).
+const FLINCH := [1.0, 0.8, 0.45, 0.15]
+const FLINCH_AGAIN := 0.47
+## How far a bite throws each form back along its heading, in metres (its weight's worth).
+const FLINCH_BACK := {"great_crow": 0.55, "tide": 0.7, "danse": 0.5, "rat_wheel": 0.45, "rat_king": 0.4, "wyrm": 0.6, "rider": 0.6}
+## Hostile, the Rider and the Great Crow are drawn to the reach of their lanes, not
+## at the size the player's own walk beside the Lead Rat (beast_figures.gd 1.3).
+const RIDER_SIZE := 1.62
+const CROW_SPAN := 7.4
+## The Wheel rolls by the ground it covers (metres a turn), and winds back in its tell.
+const WHEEL_TURN := 6.1
+## The Drowned God's own limb, the king's girth, and how long it lies where it fell.
+const LIMB_GIRTH := 1.12
+const LIMB_LIE := 12
+## Whoever draws Wrath keeps calling show_form through its fall when this is set (the
+## playground's films; the Round once it keeps a dying Wrath drawn, wrath.md). Until
+## then the Round releases the form as it dies, as before.
+var falls := false
+var _struck_at := -100.0
+var _roll := 0.0
+var _rolled_from := Vector3.INF
+var _over := 0.0
+var _over_from := 0.0
 
 
 ## Let the Drowned God's limb run its own rise, hang, slam and recovery.
@@ -75,6 +98,8 @@ func _build() -> void:
 	match kind:
 		"great_crow", "tide":
 			body = arms.prepare_form(kind)
+			if kind == "great_crow":
+				body.god.foe = true
 		"great_bubo", "danse":
 			body = Titan.new()
 			add_child(body)
@@ -86,7 +111,8 @@ func _build() -> void:
 		"drowned":
 			slam = Slam.new()
 			slam.limb.owner = slam
-			slam.limb.rise(arms.limbs, position, atan2(heading.x, heading.z), 0.9, 10.0)
+			slam.limb.lying = LIMB_LIE
+			slam.limb.rise(arms.limbs, position, atan2(heading.x, heading.z), LIMB_GIRTH, 10.0)
 
 
 func _tower() -> void:
@@ -183,7 +209,10 @@ func during(delta: float, lead: Node3D) -> void:
 		maw.strides += velocity.length() * delta / maw.stride()
 		var frame := -1
 		if action == "pounce":
-			frame = maxi(0, POUNCE.strike - ceili((remaining - delta) / Glutton.FRAME))
+			frame = POUNCE.strike - ceili((remaining - delta) / Glutton.FRAME)
+			if frame < 1:
+				# The long hold before the crouch boils: the haunches wiggle, more and more.
+				frame = [0, 0, 1, 2, 1, 2, 3, 2, 3, 2][mini(floori((duration - remaining) * 12.0), 9)]
 			var air: Array = POUNCE.air
 			var leap: float = (remaining - delta) / (Glutton.FRAME * (air[1] - air[0]))
 			position = start.lerp(finish, clampf(1.0 - leap, 0.0, 1.0))
@@ -191,6 +220,11 @@ func during(delta: float, lead: Node3D) -> void:
 			frame = POUNCE.strike + floori((duration - remaining) / Glutton.FRAME)
 		maw.move = "pounce" if frame >= 0 and frame < POUNCE.drawings.size() else ""
 		maw.drawing = frame
+		var shock := _flinch()
+		if maw.move == "" and shock > 0.0:
+			# Bitten, he squashes and shakes it off (glutton's wobble).
+			maw.move = "wobble"
+			maw.drawing = FLINCH.find(shock)
 	if action == "warn" or (action == "rush" and _progress(remaining - delta) <= 0):
 		(zone as Lane).last_lead = (zone as Lane).nearest(lead)
 	if action != "rush":
@@ -218,70 +252,241 @@ func _progress(left: float) -> float:
 
 
 ## Called inside the existing street figure batch, between begin and finish.
+## Every form's turn has its drawings (wrath.md): a tell that grows and boils, a
+## strike on its first drawing, an overshoot and returns, a flinch at a bite, a fall.
 func show_form(delta: float) -> void:
 	var u := 1.0 - remaining / duration
 	var drawing := floori(arms.clock * 12.0)
+	# Drawings into this turn, counted from its start: every turn opens on its first.
+	var n := floori((duration - remaining) * 12.0)
+	var dying := action == "death"
+	var shock := 0.0 if dying else _flinch()
+	var at := position - heading * float(FLINCH_BACK.get(kind, 0.0)) * shock
 	_show_badge(drawing)
 	match kind:
 		"wyrm":
 			var pose := "crawl%d" % (drawing % 4)
+			var size := 1.0
 			if action == "warn":
-				pose = "gather"
+				# It reels back and draws its breath, deeper at every beat, the jaw cracking.
+				pose = "gather" if n < 5 or (n / 3) % 2 == 1 else "gather1"
 			elif action == "rush":
 				pose = "gape"
 				var jaw := start + heading * Wyrm.JAW
 				var frame := clampi(floori(u * Wyrm.GOUT), 0, Wyrm.GOUT - 1)
-				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT)
-			elif action == "rest" and duration - remaining < Wyrm.ROAR / 12.0:
+				Beasts.gout(arms.figures, jaw, heading, maxf(0.1, start.distance_to(finish) - Wyrm.JAW), false, frame, Wyrm.GOUT, true)
+			elif action == "rest" and n < Wyrm.ROAR:
 				pose = "roar"
-			Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, position, heading, 1.0, age * 3.0)
+			elif action == "rest" and n < Wyrm.ROAR + 6:
+				# The cost: it hangs its head, smoking, and heaves twice before it crawls.
+				pose = "gather" if (n - Wyrm.ROAR) % 3 != 2 else "gather1"
+			elif dying:
+				# Seen from above a sinking figure only slides: it goes into the street by shrinking.
+				pose = "roar" if n < 3 else "gather"
+				size = 1.0 if n < 5 else [0.9, 0.76, 0.6, 0.42, 0.24, 0.0][mini(n - 5, 5)]
+			elif shock > 0.0:
+				pose = "gather"
+			if size > 0.0:
+				Beasts.wyrm_line(arms.figures, arms.wyrm.stage, pose, at, heading, size, age * 3.0, true)
 		"rider":
 			var pose := ("ride%d" if action == "rush" else "walk%d") % (drawing % 4)
-			if action == "warn" or (action == "rest" and duration - remaining < Rider.REAR):
-				pose = "rear"
-			Beasts.rider(arms.figures, pose, position, heading)
+			var fall := 0.0
+			if action == "warn":
+				# Sat back on its haunches, then up, higher at every beat, the sickle drawn back.
+				pose = "gather" if n < 2 else "rear0" if n < 4 else ("rear" if (n / 3) % 2 == 0 else "rear1")
+			elif action == "rush":
+				pose = "strike" if n < 2 else "ride%d" % ((drawing + 1) % 4)
+			elif action == "rest" and n < 2:
+				pose = "skid"
+			elif action == "rest" and n < 2 + int(Rider.REAR * 12.0):
+				pose = "rear0" if n < 3 or n >= 5 else "rear"
+			elif dying:
+				# Shies up, goes over on its side, and lies.
+				pose = "rear0" if n < 3 else "walk0"
+				fall = [0.0, 0.0, 0.0, 0.35, 0.8, 1.15, 1.42, 1.5, 1.47][mini(n, 8)]
+			elif shock > 0.0:
+				pose = "rear0"
+			Beasts.rider(arms.figures, pose, at, heading, 0.0, RIDER_SIZE, true, fall)
 		"rat_wheel":
-			arms.figures.draw_wheel(position, heading, 1.95, age * 3.0 + (u * TAU if action == "rush" else 0.0))
+			# It rolls by the ground it covers, so it is still when it stands.
+			if not dying:
+				var went := flat_dist(position, _rolled_from) if _rolled_from.is_finite() else 0.0
+				_roll += went / WHEEL_TURN * TAU if went < 3.0 else 0.0
+				_rolled_from = position
+			var sink := 0.0
+			var wind := _spin(u, n)
+			if dying:
+				# It rocks, then goes down into the street, the street cutting it off.
+				wind = [0.0, -0.22, 0.1, -0.05, 0.0][mini(n, 4)]
+				sink = 0.0 if n < 5 else [0.15, 0.4, 0.8, 1.3, 1.9, 2.6][mini(n - 5, 5)]
+			arms.figures.draw_wheel(at + Vector3.DOWN * sink, heading, 1.95, _roll + _over + wind * 1.3 - 0.35 * shock)
 		"great_crow":
 			var crow := body.god
 			if arms.murder.ensure_pools() and crow._ensure_drawings():
-				crow.pos = position
+				crow.pos = at
 				crow.yaw = atan2(heading.x, heading.z)
 				crow._dive_dir = heading
 				crow._dive_origin = start
 				crow._dive_len = start.distance_to(finish)
 				crow._t = duration - remaining
+				# Its warning prints grow over the whole tell, not the Murder's quarter second.
+				crow._telegraph_dur = duration if action == "warn" else 0.28
 				crow.state = crow.TELEGRAPH if action == "warn" else crow.DIVE if action == "rush" else crow.PULLUP if action == "rest" else crow.WHEEL
 				crow.alt = maxf(0.0, 1.0 - u / crow.DIVE_DROP_SHARE) if action == "rush" else minf(1.0, 3.0 * u) if action == "rest" else 1.0
+				crow.span_floor = CROW_SPAN
+				crow.shock = shock
+				crow.falling = (duration - remaining) / duration if dying else -1.0
+				if dying:
+					# Struck out of the sky: down to the street in half a second.
+					crow.alt = maxf(0.0, 1.0 - n / 6.0)
 				crow._draw(2, 1.0)
 		"great_bubo":
 			var sore := body.body
-			sore.heart_at = position
-			sore.up = 1.0
-			sore.beat_left = remaining if action == "burst" else 2.0
-			sore.since_beat = duration - remaining if action == "rest" else 2.0
-			sore._draw()
+			sore.heart_at = at
+			sore.up = 1.0 - 0.3 * shock
+			sore.beat_left = 2.0
+			sore.since_beat = 2.0
+			if action == "burst":
+				# Its beat quickens through the tell (swollen two drawings a beat, the
+				# beats ever closer), then it draws in for the burst.
+				var t := duration - remaining
+				for b: float in [0.0, 0.42, 0.72, 0.92]:
+					if t >= b * duration / 1.35:
+						sore.since_beat = t - b * duration / 1.35
+				sore.beat_left = remaining if remaining < 0.27 else 2.0
+			elif action == "rest":
+				sore.since_beat = duration - remaining
+			elif dying:
+				# It sinks back into the street it came out of, in five drawings.
+				sore.up = maxf(0.0, 1.0 - floorf(maxf(0.0, n - 3) / 2.0) * 0.2)
+				sore.since_beat = 0.25 if n < 3 else 2.0
+			if sore.up > 0.0:
+				sore._draw()
 		"tide":
-			var page: Node = body.god.page
-			if page.ready_to_print():
-				page.show()
-				var phase := "gather" if action == "warn" else "break" if action == "rush" else "roll"
-				var crests: Array[Dictionary] = [{"phase": phase, "size": 1.0, "m": 1.0, "front": 0.0, "up": 0.4 + 0.6 * u, "curl": 0.55, "flat": maxf(0.0, u - 0.6)}]
-				page.draw(position, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion())
+			if not dying:
+				_show_tide(u, n, shock, at)
 		"drowned":
-			arms.deep.eye(position, 2.5, 1.0, Vector2(heading.x, -heading.z), 0.0)
-			arms.deep.ring(position, 1.2, age, 0)
+			var open := 1.0 - shock
+			var size := 2.5
+			if action == "warn":
+				# The eye swells in three steps as the limb rears over it.
+				size *= 1.0 + 0.06 * mini(n / 3, 3)
+			elif dying:
+				open = 0.0
+				size = 2.5 * [1.0, 1.0, 0.86, 0.66, 0.42, 0.2, 0.0][mini(n / 2, 6)]
+				if slam and slam.limb.limb:
+					slam.limb.tick(delta, age)
+			if size > 0.0:
+				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0)
+				arms.deep.ring(at, 1.2 * size / 2.5, age, 0)
 		"danse":
-			body._draw_mother(position, 1.9, drawing, delta)
+			# She rears up over her young in steps as they gather, and settles as they go.
+			var tall := 1.9
+			if action == "warn":
+				tall *= [1.0, 1.04, 1.08, 1.12][mini(n / 4, 3)]
+			elif action == "rush" or (action == "rest" and n < 4):
+				tall *= 1.12 if action == "rush" else [1.16, 1.08, 1.1, 1.04][n]
+			elif dying:
+				# She folds down into her own black birth in steps.
+				tall *= [1.0, 1.0, 0.92, 0.82, 0.68, 0.52, 0.36, 0.2, 0.0][mini(n / 2, 8)]
+			# Bitten, she cringes.
+			tall *= 1.0 - 0.14 * shock
+			if tall > 0.0:
+				body._draw_mother(at, tall, drawing, delta)
 			if action in ["warn", "rush"]:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
 					body._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn")
 		"rat_king":
 			var giants = arms.giants
-			giants.king_at = position
-			giants.king_turn = age + (u * TAU if action == "rush" else 0.0)
-			giants._draw_king(giants.king_size())
+			giants.king_at = at
+			if action in ["walk", "entrance", "rest"]:
+				_roll += delta
+			# The knot winds back against its pull, spins down the lane, overshoots.
+			var spin := _spin(u, n) * 0.8
+			if action == "rush":
+				spin += u * TAU    # one whole turn, so the rest begins where the rush ends
+			giants.king_turn = _roll + _over + spin - 0.3 * shock
+			var size: float = giants.king_size()
+			var drawn_in := 1.0
+			if dying:
+				# Its pull stops: it heaves once, then draws in on itself, tighter at every step.
+				drawn_in = [1.0, 1.08, 1.0, 0.82, 0.62, 0.42, 0.24, 0.0][mini(n / 2, 7)]
+				size *= [1.0, 1.08, 1.0, 0.9, 0.78, 0.62, 0.42, 0.0][mini(n / 2, 7)]
+			if size > 0.0:
+				giants._draw_king(size, drawn_in)
+
+
+## The Living Tide prints on its own page, so it also falls where nothing else is drawn.
+func _show_tide(u: float, n: int, shock: float, at: Vector3) -> void:
+	var page: Node = body.god.page
+	if not page.ready_to_print():
+		return
+	page.show()
+	var crest := {"phase": "roll", "size": 1.0, "m": 1.0, "front": 0.0, "up": 1.0, "curl": 0.55, "flat": 0.0}
+	match action:
+		"warn":
+			# It rises out of the street in three steps, and boils at its height.
+			crest.phase = "gather"
+			crest.up = [0.2, 0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.75, 0.75, 0.9, 0.9, 1.0][mini(n, 11)]
+		"rush":
+			crest.phase = "break"
+			crest.flat = maxf(0.0, u - 0.6)
+		"rest":
+			# Spent: it lies along the street, then rolls up again.
+			if n < 7:
+				crest.phase = "lie"
+			elif n < 12:
+				crest.phase = "gather"
+				crest.up = [0.3, 0.3, 0.6, 0.6, 0.9][n - 7]
+		"death":
+			# It runs out into the street, and is gone.
+			crest.phase = "back"
+			crest.m = [1.0, 1.0, 0.8, 0.62, 0.45, 0.3, 0.18, 0.08][mini(n / 2, 7)]
+	if shock > 0.0 and crest.phase == "roll":
+		crest.phase = "gather"
+		crest.up = 1.0 - 0.45 * shock
+	var crests: Array[Dictionary] = [crest]
+	page.draw(at, heading, crests, 2.0 * WIDTH.tide, 3.5, Vector2.ONE, age, UiKit.reduce_motion())
+
+
+## The Wheel's and the knot's turn in a warned rush (radians): back a quarter in the
+## tell and shivering there, undone through the first of the rush, then past the mark
+## and back twice as it rests (kept, so the next turn starts where this one stopped).
+func _spin(u: float, n: int) -> float:
+	match action:
+		"warn":
+			var back := minf(1.0, u * 1.6)
+			return -0.7 * back * back + (0.04 if n % 2 == 0 else -0.04) * float(u > 0.55)
+		"rush":
+			return -0.7 * (1.0 - minf(1.0, u * 4.0))
+		"rest":
+			if n < 5:
+				_over = [0.42, 0.16, 0.3, 0.22, 0.25][n] + _over_from
+			else:
+				_over_from = _over
+	return 0.0
+
+
+func _flinch() -> float:
+	var k := floori((age - _struck_at) * 12.0)
+	return FLINCH[k] if k >= 0 and k < FLINCH.size() else 0.0
+
+
+func _on_bitten(chunk: float) -> void:
+	super(chunk)
+	if not is_beaten and age - _struck_at > FLINCH_AGAIN:
+		_struck_at = age
+
+
+## The Living Tide prints on its own page: its fall plays here, in the Round too,
+## after the street has stopped drawing Wrath. (The Maw King falls by himself.)
+func _process(_delta: float) -> void:
+	if not is_beaten or action != "death":
+		return
+	var n := floori((duration - remaining) * 12.0)
+	if kind == "tide" and body and body.god.page and not arms.forms.has("tide"):
+		_show_tide(1.0 - remaining / duration, n, 0.0, position)
 
 
 ## Steady and small while it hunts; the bosses' twinkle when it warns and when it strikes.
@@ -306,7 +511,20 @@ func _show_badge(tick: int) -> void:
 
 func _on_beaten() -> void:
 	super()
+	_badge.visible = false
+	if slam and slam.limb.limb:
+		slam.limb.sink()
+	if maw and maw.king:
+		# He rolls onto his back and lies with his feet up, as the player's own does.
+		maw.king._died = 0.0
+	if not falls:
+		# Nothing in the street draws it now: let go of all but its own nodes' falls.
+		_release(true)
+
+
+func _finish_fall() -> void:
 	_release()
+	super()
 
 
 func depart() -> void:
@@ -324,13 +542,20 @@ func _exit_tree() -> void:
 	super()
 
 
-func _release() -> void:
+## `keep_own`: the Maw King and the Tide's page fall on their own (_process).
+func _release(keep_own := false) -> void:
 	_badge.visible = false
-	if kind == "great_crow":
+	if kind == "great_crow" and body.god.foe:
+		# The same body is the player's crow again once the god is beaten.
 		body.god.rest()
-	if kind == "tide" and body.god.page:
+		body.god.foe = false
+		body.god.span_floor = 0.0
+		body.god.shock = 0.0
+		body.god.falling = -1.0
+	# The page is the player's own Tide's again if the Round has woken it (resume()).
+	if not keep_own and kind == "tide" and body.god.page and not arms.forms.has("tide"):
 		body.god.page.hide()
-	if maw and maw.king:
+	if not keep_own and maw and maw.king:
 		maw.king.hide()
 		maw.king._spot.hide()
 	if slam:

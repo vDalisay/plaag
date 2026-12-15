@@ -36,6 +36,8 @@ var facing := 0.0                   # where it looked before
 var lot := {}
 var house: Node3D
 var wet := true
+## Drawings it lies where it fell (a god's own lies longer: its cost, wrath.gd).
+var lying := LIE
 var _path: Array[Vector3] = []
 var _rest := Vector3.ZERO
 var _turn := Vector3.ZERO
@@ -190,7 +192,7 @@ func _draw_slam(first: int, now: int, beat: float) -> void:
 			_pose(Tentacles.REAR, Tentacles.OVER, 1.0, 1.0, 0.5, beat, INF, 0.0)
 		else:
 			_pose(Tentacles.OVER, Tentacles.FLAT, 0.62, 1.0, 0.7, beat, INF, 0.0)
-	elif now < down + LIE:
+	elif now < down + lying:
 		var k := now - down
 		if k == 0:
 			_pose(Tentacles.FLAT, Tentacles.FLAT, 1.0, 1.0, 0.0, beat, INF, 0.0)
@@ -198,9 +200,9 @@ func _draw_slam(first: int, now: int, beat: float) -> void:
 			_pose(Tentacles.FLAT, Tentacles.BOUNCE, 1.0 if k == 1 else 0.45, 1.0, 0.3, beat, INF, 0.0)
 		else:
 			_pose(Tentacles.FLAT, Tentacles.FLAT, 1.0, 1.0, 0.0, beat, INF, 0.25)
-	elif now < down + LIE + HAUL:
+	elif now < down + lying + HAUL:
 		# Hauled home by its own foot, the tip dragging last.
-		var u := (now - down - LIE + 1.0) / HAUL
+		var u := (now - down - lying + 1.0) / HAUL
 		if u < 0.55:
 			_pose(Tentacles.FLAT, Tentacles.DRAG, u / 0.55, 1.0, 0.6, beat, INF, 0.2)
 		else:

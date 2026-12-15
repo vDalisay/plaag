@@ -2,6 +2,9 @@ extends RefCounted
 ## The two Exterminator bodies that do not come through the roster.
 const Gods := preload("res://scripts/modes/endless/abominations.gd")
 const Gate := preload("res://scenes/modes/endless/first_night/gatewarden.tscn")
+const Riders := preload("res://scripts/modes/endless/rider_meshes.gd")
+const Wyrms := preload("res://scripts/modes/endless/wyrm_meshes.gd")
+const Crows := preload("res://scripts/modes/endless/great_crow_meshes.gd")
 const BLOWS := ["chop", "delayed", "sweep", "thrust", "lantern", "dash", "roar", "leap", "spent"]
 ## A named drawing belongs to a phase of the same warned attack.
 const PHASES := {
@@ -61,14 +64,17 @@ func spawn(playground: Node, entry: String, at: Vector3, first: bool) -> void:
 				for i in giants._uncut.size():
 					giants.prepare()
 		game.wrath_boss = boss
+		# Drawn through its fall, as the Round is to draw it (docs/work/gods/anim/wrath.md),
+		# and let go when the fall is over, without paying a Trophy.
+		boss.falls = true
+		boss.beaten.connect(func() -> void: game.wrath_boss = null, CONNECT_ONE_SHOT)
 		boss.beaten.connect(boss.queue_free, CONNECT_ONE_SHOT)
 		if first and not ground._moves.is_empty():
 			boss.playground_turn = _wrath_turn
+		if "--playground-cuts" in OS.get_cmdline_user_args() or "--playground-cuts" in OS.get_cmdline_args():
+			_wrath_cuts(boss.kind)
 	boss.position = at
 	game.add_child(boss)
-	if not gate:
-		# Stop show_form on the same death signal as the Round, without paying a Trophy.
-		boss.infection.died.connect(func() -> void: game.wrath_boss = null, CONNECT_ONE_SHOT)
 
 
 func step(_delta: float) -> void:
@@ -155,6 +161,69 @@ func _gate_cuts() -> void:
 			most = [tris, key]
 	print("PLAYGROUND cuts gatewarden drawings=%d worst_ms=%.2f (%s) most_tris=%d (%s) %s" % [keys.size(), worst[0], worst[1], most[0], most[1],
 		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
+
+
+## The drawings cut for Wrath's forms in this pass against their budget
+## (docs/work/gods/anim/wrath.md): the Rider's every pose, his own and turned; the
+## Wyrm's skull at every stage in its breath, and the turned gout; the turned Great
+## Crow. Each cut and made into its mesh on this thread, the best of three.
+func _wrath_cuts(kind: String) -> void:
+	var figures: Node = ground.game.effects.arms.figures
+	var loose: Node = null
+	if not figures:
+		# Headless there is no street to print on; the inks need none.
+		loose = preload("res://scripts/modes/endless/street_figures.gd").new()
+		figures = loose
+	var jobs := []
+	match kind:
+		"rider":
+			for pose: String in Riders.POSES:
+				for foe: bool in [false, true]:
+					jobs.append(["%s%s" % [pose, "_foe" if foe else ""], func() -> ArrayMesh: return Riders.rider(figures, Riders.POSES[pose], "", foe)])
+		"wyrm":
+			for stage in 4:
+				for pose: String in Wyrms.BREATH:
+					for foe: bool in [false, true]:
+						var v := Wyrms.variant(stage, 0, pose, false)
+						jobs.append(["skull%d_%s%s" % [stage, v, "_foe" if foe else ""], func() -> ArrayMesh: return Wyrms.piece(figures, stage, 0, v, foe)])
+			for d in Wyrms.GOUTS:
+				jobs.append(["gout_foe%d" % d, func() -> ArrayMesh: return Wyrms.gout(figures, d, true)])
+		"great_crow":
+			for pose in Crows.COUNT:
+				jobs.append(["gcrow_foe%d" % pose, func() -> ArrayMesh: return _crow_foe(figures, pose)])
+	if jobs.is_empty():
+		if loose:
+			loose.free()
+		return
+	var worst := [0.0, ""]
+	var most := [0, ""]
+	for job: Array in jobs:
+		var best := INF
+		var tris := 0
+		for go in 3:
+			var from := Time.get_ticks_usec()
+			var mesh: ArrayMesh = (job[1] as Callable).call()
+			best = minf(best, (Time.get_ticks_usec() - from) / 1000.0)
+			tris = 0
+			for s in mesh.get_surface_count():
+				var indexed := mesh.surface_get_array_index_len(s)
+				tris += (indexed if indexed > 0 else mesh.surface_get_array_len(s)) / 3
+		print("PLAYGROUND cut wrath:%s key=%s ms=%.2f tris=%d" % [kind, job[0], best, tris])
+		if best > worst[0]:
+			worst = [best, job[0]]
+		if tris > most[0]:
+			most = [tris, job[0]]
+	print("PLAYGROUND cuts wrath:%s drawings=%d worst_ms=%.2f (%s) most_tris=%d (%s) %s" % [kind, jobs.size(), worst[0], worst[1], most[0], most[1],
+		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
+	if loose:
+		loose.free()
+
+
+func _crow_foe(figures: Node, pose: int) -> ArrayMesh:
+	var blocks: Array = Crows.cut(pose, true)
+	for b: RefCounted in blocks:
+		b.prepare()
+	return Crows.mesh(figures, blocks, 0.10)
 
 
 func _gate_turn(lead: Node3D) -> void:

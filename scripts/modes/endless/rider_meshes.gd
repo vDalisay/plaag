@@ -21,8 +21,19 @@ const SHROUD_RIM := 0.065
 const POSES := {
 	"walk0": {"walk": 0}, "walk1": {"walk": 1}, "walk2": {"walk": 2}, "walk3": {"walk": 3},
 	"ride0": {"ride": 0}, "ride1": {"ride": 1}, "ride2": {"ride": 2}, "ride3": {"ride": 3},
-	"rear": {"rear": 0},
+	"rear": {"rear": 1.0},
+	# Turned on the Colony (wrath.gd): sat back on the haunches with the sickle trailing
+	# low behind; half up; higher than the rear, the sickle cocked back over his skull;
+	# the gallop's first stride with the blade swung out to the lane's edge; the skid at
+	# the far end with the blade carried past.
+	"gather": {"walk": 0, "gather": 1.0},
+	"rear0": {"rear": 0.5},
+	"rear1": {"rear": 1.25},
+	"strike": {"ride": 0, "strike": 1.0},
+	"skid": {"ride": 2, "skid": 1.0},
 }
+## Cut for a god turned on the Colony: the red of his eyes and his blade in the enemy's ink.
+static var _foe := false
 ## The gallop, a flying one as the old prints have it: for the left fore, right
 ## fore, left hind and right hind, how far ahead of its root the hoof is and how
 ## high: stretched, hinds down, fores down, gathered.
@@ -87,8 +98,9 @@ static func _crescent(share: float, grow := 0.0) -> Array[Vector2]:
 
 
 ## One drawing of the Rider on his horse.
-static func rider(figures: Node, pose: Dictionary, name := "") -> ArrayMesh:
-	_cutting = name
+static func rider(figures: Node, pose: Dictionary, name := "", foe := false) -> ArrayMesh:
+	_cutting = name if not foe else ""
+	_foe = foe
 	var k := Knife.new()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 1349
@@ -102,20 +114,40 @@ static func rider(figures: Node, pose: Dictionary, name := "") -> ArrayMesh:
 	return k.commit([figures.ink(Color.WHITE, BONE, SHROUD_RIM), pale, cuts])
 
 
+## The red of his eyes and his blade: the enemy's ink when he is turned on the Colony.
+static func _red() -> Color:
+	return Knife.TRIM if _foe else RED
+
+
 ## The horse: a starved barrel with the belly tucked up under it, legs of knobs,
 ## a long head hung low as a skull is. Gives back where the rider sits and where
 ## the bit is.
 static func _horse(k: Knife, pose: Dictionary, _dice: RandomNumberGenerator) -> Dictionary:
 	var riding := pose.has("ride")
 	var rearing := pose.has("rear")
+	var high: float = pose.get("rear", 0.0)
+	var gather: float = pose.get("gather", 0.0)
+	var skid: float = pose.get("skid", 0.0)
 	var d: int = pose.get("ride", pose.get("walk", 0))
 	var lift := 0.0
 	var pitch := 0.0
 	var pivot := Vector3(0, 1.2, 0)
 	var legs: Array
 	if rearing:
-		pitch = -0.6
+		pitch = -0.6 * high
 		pivot = Vector3(0, 1.0, -0.7)
+	elif gather > 0.0:
+		# Down on its hocks, the forehand up a little and the forelegs planted ahead.
+		pitch = -0.16
+		pivot = Vector3(0, 1.0, -0.7)
+		lift = -0.2
+		legs = [[0.42, 0.0], [0.30, 0.0], [0.62, 0.0], [0.5, 0.0]]
+	elif skid > 0.0:
+		# Braking at the end of its run: the hinds far under it, the fores braced ahead.
+		pitch = -0.2
+		pivot = Vector3(0, 1.0, -0.7)
+		lift = -0.1
+		legs = [[0.7, 0.0], [0.56, 0.04], [0.78, 0.0], [0.64, 0.0]]
 	elif riding:
 		lift = [0.16, 0.0, 0.04, 0.13][d]
 		pitch = [-0.05, -0.08, 0.08, 0.0][d]
@@ -154,7 +186,12 @@ static func _horse(k: Knife, pose: Dictionary, _dice: RandomNumberGenerator) -> 
 		var root: Vector3 = place.call(roots[i])
 		var fore := i < 2
 		var foot: Vector3
-		if rearing and fore:
+		if rearing and fore and high > 1.1:
+			# Higher, the forelegs paw: one struck out, one tucked.
+			foot = root + [Vector3(0, -0.22, 0.56), Vector3(0, -0.52, 0.16)][i]
+		elif rearing and fore and high < 0.9:
+			foot = root + Vector3(0, -0.62, 0.22 + 0.1 * i)
+		elif rearing and fore:
 			foot = root + Vector3(0, -0.42, 0.32 + 0.12 * i)
 		elif rearing:
 			foot = Vector3(root.x, 0.0, root.z + [0.1, -0.08][i - 2])
@@ -198,7 +235,7 @@ static func _horse(k: Knife, pose: Dictionary, _dice: RandomNumberGenerator) -> 
 	for s: float in [1.0, -1.0]:
 		var eye := poll.lerp(muzzle, 0.16) + side * s * 0.085 + Vector3.UP * 0.03
 		k.marks.gem(eye, (side * s + Vector3.UP * 0.6).normalized(), 0.05, INK)
-		k.marks.gem(eye + (side * s + Vector3.UP * 0.6).normalized() * 0.02, (side * s + Vector3.UP * 0.6).normalized(), 0.018, RED)
+		k.marks.gem(eye + (side * s + Vector3.UP * 0.6).normalized() * 0.02, (side * s + Vector3.UP * 0.6).normalized(), 0.018, _red())
 		# The cheek fallen in under the eye; the ears laid back.
 		k.sliver(poll.lerp(muzzle, 0.3) + side * s * 0.09, poll.lerp(muzzle, 0.78) + side * s * 0.065, 0.03, side * s, INK)
 		k.pale.tube([poll + side * s * 0.05, poll + side * s * 0.08 + Vector3(0, 0.13, 0) - face * 0.14], [0.035, 0.0], BONE, 4)
@@ -227,7 +264,8 @@ static func _horse(k: Knife, pose: Dictionary, _dice: RandomNumberGenerator) -> 
 		else:
 			tip = dock + Vector3(w, -0.72 - 0.06 * j, -0.2)
 		k.dark.tube([dock, dock.lerp(tip, 0.5) + Vector3(w * 0.5, 0.05, 0), tip], [0.06, 0.045, 0.0], INK, 5)
-	return {"seat": place.call(Vector3(0, 1.5, -0.12)), "bit": muzzle.lerp(jaw, 0.5), "riding": riding, "rearing": rearing, "d": d, "pitch": pitch}
+	return {"seat": place.call(Vector3(0, 1.5, -0.12)), "bit": muzzle.lerp(jaw, 0.5), "riding": riding, "rearing": rearing, "d": d, "pitch": pitch,
+		"high": high, "gather": gather, "skid": skid, "strike": float(pose.get("strike", 0.0))}
 
 
 ## Death in the saddle: a hunched black shroud, its skirts over the horse's flanks
@@ -240,8 +278,24 @@ static func _death(k: Knife, _pose: Dictionary, at: Dictionary, _dice: RandomNum
 	var rearing: bool = at.rearing
 	var d: int = at.d
 	var seat: Vector3 = at.seat
+	var high: float = at.high
+	var gather: float = at.gather
+	var skid: float = at.skid
+	var strike: float = at.strike
 	var lean := 0.42 if riding else 0.08 if rearing else 0.18
 	var out := 0.22 if riding else 0.0
+	if gather > 0.0:
+		lean = 0.62    # bent low over the neck, to go
+	elif skid > 0.0:
+		lean = 0.7     # thrown forward as it brakes
+		out = 0.12
+	elif strike > 0.0:
+		out = 0.46     # hung out of the saddle after the blade
+	elif rearing and high > 1.1:
+		lean = -0.08   # back in the saddle, the sickle cocked
+	if strike > 0.0 or skid > 0.0:
+		# The thrown-back shroud must not fold on itself: the gallop's drawing of it.
+		riding = true
 	var up := (Basis.from_euler(Vector3(lean, 0.0, out)) * Vector3.UP).normalized()
 	var hips := seat + Vector3.UP * 0.06
 	var chest := hips + up * 0.42
@@ -288,7 +342,7 @@ static func _death(k: Knife, _pose: Dictionary, at: Dictionary, _dice: RandomNum
 	for s: float in [1.0, -1.0]:
 		var eye := head + (face * 0.11 + side * s * 0.058 + crown * 0.03) * big
 		k.marks.gem(eye, face, 0.05 * big, INK)
-		k.marks.gem(eye + face * 0.03 * big, face, 0.02 * big, RED)
+		k.marks.gem(eye + face * 0.03 * big, face, 0.02 * big, _red())
 		# The cheekbone, a cut under each eye.
 		k.marks.tube([eye - crown * 0.06 * big - side * s * 0.01, eye - crown * 0.08 * big + side * s * 0.05 * big], [0.018 * big, 0.0], INK, 4)
 	k.marks.gem(head + (face * 0.155 - crown * 0.025) * big, face, 0.026 * big, INK)
@@ -313,7 +367,40 @@ static func _death(k: Knife, _pose: Dictionary, at: Dictionary, _dice: RandomNum
 	var hand_r: Vector3
 	var haft: Vector3
 	var turn: float
-	if riding:
+	var flat := riding
+	# The blade drawn as big as the lane it cuts in the stroke (exaggerated to the reach).
+	var blade := 1.0
+	if gather > 0.0:
+		# Drawn back low behind him, laid flat, trailing.
+		hand_r = hips + Vector3(-0.42, 0.04, -0.3)
+		haft = Vector3(-0.35, -0.22, -0.9).normalized()
+		turn = 0.0
+		flat = true
+		blade = 1.15
+	elif strike > 0.0:
+		# Swung out and round to the right, laid flat at the lane's edge.
+		hand_r = shoulders + Vector3(-0.98, -0.58, 0.5)
+		haft = Vector3(-0.8, -0.22, 0.56).normalized()
+		turn = 0.0
+		blade = 1.5
+	elif skid > 0.0:
+		# Carried on past, behind him.
+		hand_r = shoulders + Vector3(-0.6, -0.5, -0.36)
+		haft = Vector3(-0.5, -0.3, -0.8).normalized()
+		turn = 0.0
+		blade = 1.25
+	elif rearing and high > 1.1:
+		# Cocked back over his skull, as high as he can reach.
+		hand_r = shoulders + Vector3(-0.3, 0.68, -0.16)
+		haft = Vector3(-0.2, 0.86, -0.46).normalized()
+		turn = 1.25
+		blade = 1.3
+	elif rearing and high < 0.9:
+		hand_r = shoulders + Vector3(-0.4, 0.26, 0.04)
+		haft = Vector3(-0.3, 0.9, -0.1).normalized()
+		turn = 1.1
+		blade = 1.1
+	elif riding:
 		hand_r = shoulders + Vector3(-0.6, -0.62, 0.12)
 		haft = Vector3(-0.55, -0.32, 0.3).normalized()
 		turn = 0.0
@@ -329,15 +416,15 @@ static func _death(k: Knife, _pose: Dictionary, at: Dictionary, _dice: RandomNum
 	k.dark.tube([shoulder_r, shoulder_r.lerp(elbow_r, 0.9)], [0.11, 0.13], INK, 7)
 	k.pale.gem(hand_r, (hand_r - elbow_r).normalized(), 0.055, BONE)
 	var heel := hand_r - haft * 0.2
-	var neb := hand_r + haft * 0.78
-	k.dark.tube([heel, hand_r, neb], [0.04, 0.036, 0.04], INK, 5)
-	_sickle(k, neb, haft, turn, riding)
+	var neb := hand_r + haft * 0.78 * blade
+	k.dark.tube([heel, hand_r, neb], [0.04, 0.036, 0.04 * blade], INK, 5)
+	_sickle(k, neb, haft, turn, flat, blade)
 
 
 ## A sickle as tall as a man, its blade a crescent swept round from the haft's
 ## end, bone with an ink edge and blood at the point. Laid flat at the gallop, so
 ## it is the whole crescent from above; turned up to the page when it is carried.
-static func _sickle(k: Knife, root: Vector3, haft: Vector3, turn: float, riding: bool) -> void:
+static func _sickle(k: Knife, root: Vector3, haft: Vector3, turn: float, riding: bool, big := 1.0) -> void:
 	var x := haft
 	var face := Vector3.UP
 	if riding:
@@ -352,13 +439,14 @@ static func _sickle(k: Knife, root: Vector3, haft: Vector3, turn: float, riding:
 		y = -y
 		face = -face
 	var radius := 0.5
-	var xf := Transform3D(Basis(x, y, face), root)
+	var xf := Transform3D(Basis(x * big, y * big, face), root)
 	if _cutting != "":
 		_blades[_cutting] = xf
 	k.plate(k.pale, _crescent(1.0), xf, 0.04, BONE)
-	# Blood along the edge near the point.
-	var a0 := 2.0
+	# Blood along the edge near the point; on a god turned on the Colony, the enemy's
+	# ink along the whole of the striking edge.
+	var a0 := 1.25 if _foe else 2.0
 	var a1 := 2.65
 	var e0 := xf * Vector3(radius * sin(a0) - sin(a0) * 0.03, radius - radius * cos(a0) + cos(a0) * 0.03, 0.03)
 	var e1 := xf * Vector3(radius * sin(a1) - sin(a1) * 0.03, radius - radius * cos(a1) + cos(a1) * 0.03, 0.03)
-	k.sliver(e0, e1, 0.05, face, RED)
+	k.sliver(e0, e1, 0.05 * (1.3 if _foe else 1.0) * sqrt(big), face, _red())

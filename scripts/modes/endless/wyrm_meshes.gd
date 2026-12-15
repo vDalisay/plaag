@@ -29,11 +29,13 @@ const HEAD := 1.5
 ## The bones that carry the legs (shoulders, hips) and the wings.
 const LEG_BONES := [3, 11]
 const WING_BONE := 3
-const BREATH := ["gather", "gape", "roar"]
-## Its drawings: crawl 0-3, the breath (gather, gape, roar), the flight 0-3.
+const BREATH := ["gather", "gather1", "gape", "roar"]
+## Its drawings: crawl 0-3, the breath (gather, deeper, gape, roar), the flight 0-3.
 const POSES := {
 	"crawl0": {"phase": 0.0}, "crawl1": {"phase": 0.25}, "crawl2": {"phase": 0.5}, "crawl3": {"phase": 0.75},
 	"gather": {"phase": 0.1, "jaw": 0.15, "head": -0.25, "reel": 0.35},
+	# Reeled further back, the skull lower, the jaw cracking on the fire (Wrath's tell).
+	"gather1": {"phase": 0.12, "jaw": 0.34, "head": -0.4, "reel": 0.62},
 	"gape": {"phase": 0.15, "jaw": 1.05, "head": 0.30, "reel": -0.30},
 	"roar": {"phase": 0.2, "jaw": 0.85, "head": 0.22, "reel": -0.20},
 	"fly0": {"phase": 0.0, "fly": 0.0}, "fly1": {"phase": 0.3, "fly": 0.33}, "fly2": {"phase": 0.55, "fly": 0.66}, "fly3": {"phase": 0.8, "fly": 1.0},
@@ -56,8 +58,19 @@ static func wyrm(figures: Node, stage: int, pose: Dictionary) -> ArrayMesh:
 ## pivot, the front of its bone over the street, +Z ahead along the spine;
 ## whoever lays it puts the pivot `pivot(i)` metres behind the skull at size one
 ## (lay()) and turns it toward the pivot before.
-static func piece(figures: Node, stage: int, i: int, variant: String) -> ArrayMesh:
-	return _cut(figures, stage, POSES[variant.trim_prefix("air_")], variant.begins_with("air_"), i)
+## `foe`: turned on the Colony (Wrath), its coals and its throat in the enemy's ink.
+static func piece(figures: Node, stage: int, i: int, variant: String, foe := false) -> ArrayMesh:
+	_foe = foe
+	var mesh := _cut(figures, stage, POSES[variant.trim_prefix("air_")], variant.begins_with("air_"), i)
+	_foe = false
+	return mesh
+
+
+static var _foe := false
+
+
+static func _fire() -> Color:
+	return Knife.TRIM if _foe else RED
 
 
 static func piece_key(stage: int, i: int, variant: String) -> String:
@@ -253,7 +266,7 @@ static func _skull(k: Knife, spine: Array[Vector3], pose: Dictionary) -> void:
 		# The brow over each eye, lit; the eye a hole with a coal in it, the left larger.
 		var eye: Vector3 = at.call(0.46, s * 0.27, 0.13)
 		k.dark.gem(eye + top * 0.03, (top * 0.8 + side * s * 0.6).normalized(), 0.13 * HEAD, DARK)
-		k.marks.gem(eye + top * 0.09 + side * s * 0.03, (top + side * s * 0.4).normalized(), (0.065 if s > 0.0 else 0.05) * HEAD, RED)
+		k.marks.gem(eye + top * 0.09 + side * s * 0.03, (top + side * s * 0.4).normalized(), (0.065 if s > 0.0 else 0.05) * HEAD, _fire())
 		k.sliver(at.call(0.22, s * 0.31, 0.23), at.call(0.68, s * 0.21, 0.17), 0.07 * HEAD, top, BONE, side * s * 0.06)
 		# Horns swept back off the skull, the right one snapped short.
 		var root: Vector3 = at.call(0.06, s * 0.24, 0.16)
@@ -305,7 +318,12 @@ static func _skull(k: Knife, spine: Array[Vector3], pose: Dictionary) -> void:
 		var c: Vector3 = (r[i + 1] as Vector3).lerp(l[i + 1], 0.07)
 		var d: Vector3 = (r[i] as Vector3).lerp(l[i], 0.07)
 		var lift := jaw_top * 0.06
-		k.marks.quad(a + lift, b + lift, c + lift, d + lift, RED, (a + c) * 0.5 - jaw_top)
+		if _foe:
+			# Black fire with the enemy's ink up its middle (the enemy's fire is never red).
+			k.marks.quad(a + lift, b + lift, c + lift, d + lift, DARK, (a + c) * 0.5 - jaw_top)
+			k.marks.quad(a.lerp(d, 0.3) + lift * 1.3, b.lerp(c, 0.3) + lift * 1.3, b.lerp(c, 0.7) + lift * 1.3, a.lerp(d, 0.7) + lift * 1.3, Knife.TRIM, (a + c) * 0.5 - jaw_top)
+		else:
+			k.marks.quad(a + lift, b + lift, c + lift, d + lift, RED, (a + c) * 0.5 - jaw_top)
 	var heart: Vector3 = ((l[1] as Vector3) + (r[1] as Vector3)) * 0.5 + jaw_top * 0.10
 	k.marks.gem(heart, jaw_top, (0.13 * gape + 0.06) * HEAD, BONE)
 
@@ -515,8 +533,9 @@ const GOUTS := 5
 ## The hellfire out of the jaw along +Z, falling from the jaw's height to the
 ## street: a core with a bone heart, tongues peeling off it on both sides and
 ## curling forward, three long ones at the front with their tips up, each red in
-## a black edge.
-static func gout(figures: Node, drawing: int) -> ArrayMesh:
+## a black edge. `foe` (Wrath): the enemy's fire, black tongues with the enemy's ink
+## up the middles of the core and the long ones, and the same bone heart.
+static func gout(figures: Node, drawing: int, foe := false) -> ArrayMesh:
 	var k := Knife.new()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 6131 + drawing * 17
@@ -554,7 +573,11 @@ static func gout(figures: Node, drawing: int) -> ArrayMesh:
 	for t: Array in tongues:
 		_tongue(k.dark, t, 0.13, -0.07, INK)
 	for t: Array in tongues:
-		_tongue(k.marks, t, 0.0, 0.0, RED)
+		if not foe:
+			_tongue(k.marks, t, 0.0, 0.0, RED)
+		elif float(t[3]) >= 0.24 * fat:
+			# Only the broad tongues carry the ink, a third of their width, lying in black.
+			_tongue(k.marks, t, -float(t[3]) * 0.66, 0.02, Knife.TRIM)
 	if drawing < 3:
 		_tongue(k.marks, [0.0, length * 0.1, length * 0.5, 0.2 * fat, 0.0, 0.0, 1.0], 0.0, 0.05, BONE)
 	elif drawing == 3:

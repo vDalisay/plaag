@@ -154,7 +154,9 @@ func _outline() -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = EDGE
 		m.render_priority = 8 + ring
-		m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else Woodcut.RED_COLOR)
+		# Ours: the Colony's red outside the bone. Turned on the Colony (Wrath), the enemy's ink.
+		var outer: Color = preload("res://scripts/style/enemy_edge.gd").ink() if lead is Exterminator else Woodcut.RED_COLOR
+		m.set_shader_parameter("tint", Woodcut.BONE_COLOR if ring == 0 else outer)
 		last.next_pass = m
 		last = m
 		_blade.append(m)
