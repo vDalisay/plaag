@@ -73,6 +73,10 @@ const CUT_AGAIN_WARN := 1.1
 const CUT_HALF := 1.7
 const CUT_STRIKE := 0.25
 const CUT_FIRE := 2.0
+const ROUND_WARN := 1.8
+const ROUND_HOLE := 2.5
+const ROUND_REACH := 10.5
+const ROUND_RECOVERY := 1.2
 const PLANT_WARN := 2.0
 const PLANT_AHEAD := 2.4
 const PLANT_HALF := 1.2
@@ -105,6 +109,8 @@ const GAZE_TURN := 0.6
 const GAZE_TIME := 1.8
 const GAZE_HOLE := 1.5
 const GAZE_V := 0.6               # the two beams of the V start this far apart
+const HOOKS_WARN := 1.6
+const HOOKS_RECOVERY := 0.8
 const REACH_WARN := 1.8
 const REACH_APART := 0.3
 const REACH_HALF := 1.5
@@ -129,7 +135,7 @@ const FIRE_EVERY := {"drag": 0.5, "cut_fire": 0.5, "cross": 0.5, "gaze": 0.4}
 
 ## Damage & attrition (shares of the Lead Rat's max_health, shielded by church/shield.gd).
 ## Harder than the Cherub's (cherub_sealed.gd).
-const WOUND := {"drag": 0.50, "cut": 0.70, "cut_fire": 0.45, "cross": 0.55, "saltire": 0.55, "noose": 0.60, "crows": 0.55,
+const WOUND := {"drag": 0.50, "cut": 0.70, "round": 0.70, "hooks": 0.60, "cut_fire": 0.45, "cross": 0.55, "saltire": 0.55, "noose": 0.60, "crows": 0.55,
 	"gaze": 0.60, "reach": 0.75, "haul": 0.60, "spent": 0.45}
 const CEILING := {"cut": 0.07, "noose": 0.06, "crows": 0.08, "reach": 0.09, "haul": 0.07, "spent": 0.05}
 const FIRE := ["drag", "cut_fire", "cross", "gaze"]
@@ -138,7 +144,7 @@ enum { ENTER, FIGHT, LOWERED, EXHAUSTED, LULL, DIE }
 
 
 var state := ENTER
-var act := ""                     # "", "drag", "cut", "plant", "hoist", "drop", "split", "gaze", "reach"
+var act := ""                     # "", "drag", "cut", "round", "plant", "hoist", "drop", "split", "gaze", "hooks", "reach"
 var act_left := 0.0
 var lift := 0.0                   # metres above the street (below it as he climbs out)
 var tree: Node3D = null           # the Hanged King's tree (round.gd hanged), or none
@@ -155,6 +161,7 @@ var _pattern_t := 0.0
 var _drags_left := 0
 var _drag: Blow = null
 var _cuts_left := 0
+var _hooks_rest := INF
 var _plant_at := Vector3.INF
 var _hoist_from := Vector3.ZERO
 var _sway := 0.0
@@ -571,6 +578,11 @@ func _step_fight(delta: float) -> void:
 				rec["dropped"] = snappedf(_now(), 0.1)
 				_enter_exhausted()
 			return
+		"hooks":
+			if clock >= _hooks_rest:
+				act = ""
+				_pattern_t = PATTERN_GAP / haste()
+			return
 		"split":
 			if act_left <= 0.0:
 				act = ""
@@ -609,10 +621,10 @@ func _begin_pattern() -> void:
 				_crows(0.0, CROW_WARN / haste())
 			_pattern_t = WARD2_EVERY / haste()
 		_:
-			if _step_i % 2 == 0:
-				_gaze(again > 0)
-			else:
-				_reach(mini(REACH_MOST, 3 + again))
+			match _step_i % 3:
+				0: _gaze(again > 0)
+				1: _hooks()
+				2: _reach(mini(REACH_MOST, 3 + again))
 	_step_i += 1
 
 
@@ -671,6 +683,20 @@ func _cut_lane(at: Vector3, a: float, warn: float, index: int) -> Blow:
 	return b
 
 
+func _round() -> void:
+	act = "round"
+	_struck_kind = ""
+	var b := _new_blow("round", "round", ROUND_WARN / haste(), 0.3)
+	b.at = _flat(position)
+	b.angle = _lead_angle(b.at)
+	b.hole = ROUND_HOLE
+	b.radius = ROUND_REACH
+	var band := Vector2((b.radius + b.hole) * 0.5, (b.radius - b.hole) * 0.5)
+	var patch := light.open(Light.RING, b.at, Vector3.RIGHT, band, 3)
+	patch.gaps(0, [])
+	b.patches.append(patch)
+
+
 ## He drives the greatsword into the street as a cross; fire runs out along its arms
 ## to the hooks. Raised again, the saltire follows.
 func _plant(saltire: bool) -> void:
@@ -708,7 +734,7 @@ func _cross(at: Vector3, a0: float, warn: float, label: String) -> Blow:
 
 ## After the plant he kneels at the sword as at his oath, his breastplate down to the
 ## street: the next oath seal lies there to be bitten out.
-func _kneel() -> void:
+func _kneel(after_round := false) -> void:
 	if seals_out >= 3:
 		_enter_exhausted()
 		return
@@ -716,10 +742,13 @@ func _kneel() -> void:
 	while k < 2 and seals[k].infection.is_dead():
 		k += 1
 	state = LOWERED
-	act = ""
-	left = SEAL_TIME
+	act = "round" if after_round else ""
+	left = ROUND_RECOVERY if after_round else SEAL_TIME
 	task = seals[k]
 	_set_task_open(task, true)
+	# A brief chance at the same seal, without advancing the plant cycle.
+	if after_round:
+		return
 	var by: Dictionary = rec["lowered"]
 	by["seal"] = int(by.get("seal", 0)) + 1
 	shake(0.45)
@@ -849,14 +878,26 @@ func _gaze_angle(b: Blow, into: float) -> float:
 ## What is inside reaches across the arena down three lanes (four, then five when
 ## raised again), one after another; each limb is hauled back along its lane.
 func _reach(n: int) -> void:
-	act = "reach"
+	_cast_lanes(n, false)
+	rec["reaches"] = int(rec["reaches"]) + 1
+
+
+## All five at once, along the same fan as the last reach.
+func _hooks() -> void:
+	_hooks_rest = INF
+	_cast_lanes(5, true)
+
+
+func _cast_lanes(n: int, hooks: bool) -> void:
+	act = "hooks" if hooks else "reach"
 	var at := _flat(position)
 	var a0 := _lead_angle(at)
-	var side := 1.0 if dice.randf() < 0.5 else -1.0
+	var side := 1.0 if hooks or dice.randf() < 0.5 else -1.0
 	for i in n:
 		var a := a0 + (float(i) - float(n - 1) * 0.5) * REACH_SPREAD * side
 		var u := _dir(a)
-		var b := _new_blow("reach", "reach", (REACH_WARN + REACH_APART * float(i)) / haste(), REACH_STRIKE)
+		var warn := HOOKS_WARN if hooks else REACH_WARN + REACH_APART * float(i)
+		var b := _new_blow(act, act, warn / haste(), REACH_STRIKE)
 		b.at = at
 		b.angle = a
 		b.half = REACH_HALF
@@ -864,7 +905,6 @@ func _reach(n: int) -> void:
 		var span := maxf(2.0, _to_ring_edge(at, u, ring_r))
 		b.lanes.append([at, u, span])
 		b.patches.append(light.open(Light.LANE, at, u, Vector2(span, REACH_HALF), 3))
-	rec["reaches"] = int(rec["reaches"]) + 1
 
 
 ## He bows and the eye comes down to the street before him to be bitten.
@@ -910,9 +950,13 @@ func _yaw_to_angle(yaw: float) -> float:
 	return atan2(cos(yaw), sin(yaw))
 
 
+func _seal_time() -> float:
+	return ROUND_RECOVERY if act == "round" else SEAL_TIME
+
+
 func _raise() -> void:
 	if task != null:
-		rec["bite_secs"] = snappedf(float(rec["bite_secs"]) + (SEAL_TIME if task != eye else BOW_TIME), 0.1)
+		rec["bite_secs"] = snappedf(float(rec["bite_secs"]) + (BOW_TIME if task == eye else _seal_time()), 0.1)
 		_set_task_open(task, false)
 	task = null
 	state = FIGHT
@@ -936,7 +980,7 @@ func _on_seal_out(k: int) -> void:
 	_burst_task(s.global_position)
 	var was_task := task == s
 	if was_task:
-		rec["bite_secs"] = snappedf(float(rec["bite_secs"]) + SEAL_TIME - maxf(0.0, left), 0.1)
+		rec["bite_secs"] = snappedf(float(rec["bite_secs"]) + _seal_time() - maxf(0.0, left), 0.1)
 		task = null
 	heart.infection.apply_direct(SEAL_SHARE)
 	if over or state == LULL or state == EXHAUSTED or ward != 1:
@@ -1089,7 +1133,7 @@ func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
 	if FIRE.has(b.kind):
 		_strike_lead(b, inside, rest)
 	else:
-		got = super._burn(b, inside, rest)
+		got = super._burn(b, inside, HAUL_AFTER / haste() if b.kind == "hooks" else rest)
 	if int(rec["lead_hits"]) > hits_before:
 		var by: Dictionary = rec["lead_by"]
 		by[b.name] = int(by.get(b.name, 0)) + 1
@@ -1214,7 +1258,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 				elif now + ahead >= on_at and now <= on_at + hold:
 					return true
 			return false
-		"cut", "cut_fire", "reach", "haul", "crows":
+		"cut", "cut_fire", "reach", "hooks", "haul", "crows":
 			if not _due(b, ahead):
 				return false
 			for lane: Array in b.lanes:
@@ -1225,7 +1269,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			if not _due(b, ahead):
 				return false
 			return _flat(p).distance_to(_flat(b.at)) < b.radius
-		"spent":
+		"round", "spent":
 			if not _due(b, ahead):
 				return false
 			var d := _flat(p).distance_to(_flat(b.at))
@@ -1270,35 +1314,37 @@ func _on_blow_strike(b: Blow) -> void:
 	_struck_angle = b.angle
 	match b.kind:
 		"drag":
-			shake(0.3)
+			impact(b.at, 0.3)
 		"cut":
 			if b.count + 1 < _cuts_left:
 				# Lock the next line only after its predecessor lands.
 				_cut_lane(b.at, _lead_angle(b.at), maxf(0.9, CUT_AGAIN_WARN / haste()), b.count + 1)
 			var tip: Vector3 = b.lanes[0][0] + b.lanes[0][1] * minf(9.0, float(b.lanes[0][2]))
 			InkEffects.mark(get_tree(), &"crack", tip, b.angle, 3.0, 12.0)
-			GameFeel.hitstop(get_tree(), 0.07, 0.12, 2)
-			shake(0.65)
+			impact(tip, 0.65)
 		"cross":
 			InkEffects.play(get_tree(), &"stomp", b.at)
-			shake(0.5)
+			impact(b.at, 0.5)
 		"noose":
 			colony.knockback_rats_in_circle(b.at, NOOSE_R + 0.4, 2.5, false, 0.0)
-			shake(0.3)
+			impact(b.at, 0.3)
 		"crows":
-			shake(0.3)
+			_lane_impact(b, 0.3)
 		"gaze":
 			(b.patches[0] as Light.Patch).close()
-			shake(0.35)
+			impact(b.at, 0.35)
 		"reach":
 			var end: Vector3 = b.lanes[0][0] + b.lanes[0][1] * float(b.lanes[0][2])
 			InkEffects.mark(get_tree(), &"crack", end, b.angle, 2.6, 12.0)
-			shake(0.5)
-		"haul":
-			shake(0.35)
+			_lane_impact(b, 0.5)
+		"round":
+			impact(b.at, 0.65)
+		"hooks", "haul":
+			if act != "hooks" or b.count == 0:
+				_lane_impact(b, 0.5 if b.kind == "hooks" else 0.35, act == "hooks")
 		"spent":
 			colony.knockback_rats_in_circle(b.at, SPENT_R, 3.5, false, 0.0)
-			shake(0.4)
+			impact(b.at, 0.4)
 
 
 func _on_blow_live(b: Blow, delta: float, into: float) -> void:
@@ -1338,12 +1384,18 @@ func _on_blow_end(b: Blow) -> void:
 			mark.warn(1.0)
 			fire.patches.append(mark)
 			if state == FIGHT and act == "cut" and not _has_blow("cut", b):
-				act = ""
-				_pattern_t = PATTERN_GAP / haste()
+				if _again() > 0:
+					_round()
+				else:
+					act = ""
+					_pattern_t = PATTERN_GAP / haste()
+		"round":
+			if state == FIGHT and act == "round":
+				_kneel(true)
 		"cross":
 			if state == FIGHT and act == "plant" and not _has_blow("cross", b):
 				_kneel()
-		"reach":
+		"reach", "hooks":
 			var h := _new_blow("haul", "haul", HAUL_AFTER / haste(), HAUL_BURN)
 			h.at = b.at
 			h.angle = b.angle
@@ -1356,8 +1408,11 @@ func _on_blow_end(b: Blow) -> void:
 			h.patches.append(mark)
 			rec["hauls"] = int(rec["hauls"]) + 1
 		"haul":
-			if state == FIGHT and act == "reach" and not _has_blow("reach") and not _has_blow("haul", b):
-				_bow()
+			if state == FIGHT and not _has_blow("haul", b):
+				if act == "hooks":
+					_hooks_rest = clock + HOOKS_RECOVERY
+				elif act == "reach" and not _has_blow("reach"):
+					_bow()
 		"gaze":
 			if state == FIGHT and act == "gaze" and not _has_blow("gaze", b):
 				act = ""
@@ -1689,6 +1744,11 @@ const TURNED_LEAST := 0.6
 
 func _shown_yaw(pose: String) -> float:
 	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	if act == "round" and state == FIGHT:
+		for b in blows:
+			if b.kind == "round":
+				var turn := clampf((b.t - b.warn) / b.burn, 0.0, 1.0)
+				return _yaw_of_angle(b.angle) + (TAU * turn if b.live() else PI)
 	if SHOWN_TURNED.has(pose):
 		yaw = wrapf(yaw, -PI, PI)
 		var off := clampf(absf(yaw), TURNED_LEAST, PI - TURNED_LEAST)
@@ -1739,6 +1799,8 @@ func _drawn_action() -> Array:
 		ENTER:
 			return ["climb", 0.0, 0.0] if lift < -0.6 else ["stand", 0.0, 0.0]
 		LOWERED:
+			if act == "round":
+				return ["round", 1.0, hit]
 			if ward == 1:
 				return ["kneel", 0.0, 0.0]
 			if _struck_kind == "haul" and hit < 0.4:
@@ -1756,6 +1818,13 @@ func _drawn_action() -> Array:
 				return ["drag", 0.0, _drag.t - _drag.warn]
 			if _drag != null:
 				return ["set", _drag.t / maxf(0.01, _drag.warn), _drag.t]
+		"round", "hooks":
+			for b in blows:
+				if b.kind == act and not b.done:
+					if b.live():
+						return [act, 1.0, b.t - b.warn]
+					return [act + "_warn", b.t / b.warn, b.t]
+			return ["haul" if _struck_kind == "haul" else "hooks", 1.0, hit]
 		"cut":
 			if _struck_kind == "cut" and hit < 0.5:
 				return ["cut", 0.0, hit]
@@ -1838,7 +1907,10 @@ func _draw_boss() -> void:
 	cast.place("forsworn_" + pose, body, flash)
 	_draw_gaze(pose, body, flash)
 	_draw_seals(pose, body, now)
-	_draw_sword(pose, body)
+	if act == "hooks":
+		_draw_hooks(pose, body)
+	else:
+		_draw_sword(pose, body)
 	_draw_ropes(pose, body)
 	if task == eye and state == LOWERED:
 		cast.place("forsworn_eye", Transform3D(Basis(Vector3.UP, heart.yaw) * Basis.from_scale(Vector3.ONE * BIG), _flat(eye.global_position)), eye.infection.flashing(now))
@@ -1902,6 +1974,9 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 	if over or state == DIE or state == EXHAUSTED:
 		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5 * BIG
 		hand = _flat(hand) + Vector3.UP * 0.3 * BIG
+	elif act == "round" and state == FIGHT and _struck_kind == "round":
+		tip = hand + ahead * 6.8 * BIG
+		long = 1.3
 	elif pose.begins_with("set"):
 		# Dug in at his sword side and behind, out where the page sees it past him.
 		tip = _flat(hand) - (ahead * 2.4 + left * 5.4) * BIG + Vector3.UP * 0.1
@@ -1977,6 +2052,23 @@ func _rope(a: Vector3, b: Vector3, heavy := 1.0) -> void:
 	cast.place("forsworn_rope", Transform3D(Basis(x * heavy, y * d.length(), z * heavy), a))
 
 
+## Keep each chain attached to the same fist through the wait and haul.
+func _draw_hooks(pose: String, body: Transform3D) -> void:
+	for b in blows:
+		if b.kind not in ["hooks", "haul"] or (b.kind == "hooks" and not b.live()):
+			continue
+		var hand: Vector3 = body * (Meshes.POSES[pose]["right" if b.count >= 2 else "left"] as Vector3)
+		var u: Vector3 = b.lanes[0][1]
+		var far := b.at + u * float(b.lanes[0][2])
+		var t := clampf((b.t - b.warn) / b.burn, 0.0, 1.0)
+		var at := hand.lerp(far, t if b.kind == "hooks" else 1.0 - t)
+		cast.place("forsworn_hook", stand(at, _yaw_of(u), 1.8))
+		var d := at - hand
+		if d.length() > 0.1:
+			var along := Basis(Quaternion(Vector3.RIGHT, d.normalized()))
+			cast.place("forsworn_chain", Transform3D(along * Basis.from_scale(Vector3(d.length(), 1.0, 1.0)), hand))
+
+
 func _draw_kit() -> void:
 	var fb := frame(clock, 8.0, 3)
 	for b in blows:
@@ -2020,6 +2112,8 @@ func _draw_kit() -> void:
 					r += 1.9
 					k += 1
 			"reach", "haul":
+				if act == "hooks":
+					continue
 				var lane: Array = b.lanes[0]
 				var span: float = lane[2]
 				var long := 0.0

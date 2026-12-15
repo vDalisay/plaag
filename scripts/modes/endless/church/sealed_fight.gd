@@ -555,6 +555,22 @@ func _hits(_b: Blow, _p: Vector3, _ahead := 0.0) -> bool:
 	return false
 
 
+## One contact at the closest point of a lane or simultaneous fan.
+func _lane_impact(b: Blow, strength: float, together := false) -> void:
+	var here := lead.global_position
+	var nearest := Vector3.INF
+	for other in blows:
+		if other != b and (not together or other.kind != b.kind):
+			continue
+		for lane: Array in other.lanes:
+			var start: Vector3 = lane[0]
+			var u: Vector3 = lane[1]
+			var point := start + u * clampf((here - start).dot(u), 0.0, lane[2])
+			if here.distance_squared_to(point) < here.distance_squared_to(nearest):
+				nearest = point
+	impact(nearest, strength)
+
+
 func _on_blow_strike(b: Blow) -> void:
 	for p: Light.Patch in b.patches:
 		p.burn()

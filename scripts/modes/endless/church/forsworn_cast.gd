@@ -9,7 +9,7 @@ const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const CherubCast := preload("res://scripts/modes/endless/church/cherub_cast.gd")
 ## How many of each may stand at once: the hooks and their chain round the seal and
 ## his fire are many; a pose is one at a time.
-const SLOTS := {"forsworn_hook": 44, "forsworn_chain": 44, "forsworn_flame0": 80, "forsworn_flame1": 80, "forsworn_flame2": 80,
+const SLOTS := {"forsworn_hook": 45, "forsworn_chain": 45, "forsworn_flame0": 80, "forsworn_flame1": 80, "forsworn_flame2": 80,
 	"forsworn_rope": 8, "forsworn_stake": 4, "forsworn_noose": 8, "forsworn_crow": 24, "forsworn_limb": 6, "forsworn_claw": 6,
 	"forsworn_seal": 4, "forsworn_eye": 2, "forsworn_sword": 3}
 const RIM := Meshes.RIM
