@@ -38,8 +38,12 @@ A Pup becoming an Adult once its maturity time runs out.
 _Avoid_: Grow up, level up
 
 **Bite**:
-An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite; its own teeth cut a swipe in front of it instead.
+An **Adult**'s automatic attack: it bites the nearest person in range, on a cooldown, adding a chunk of **Infection**. The **Lead Rat** does not Bite; it has the **Swipe**.
 _Avoid_: Attack, hit
+
+**Swipe**:
+The **Lead Rat**'s own attack: on a steady beat, whether or not anyone is in reach, its teeth cut an arc the way it is heading, and everyone inside the arc takes **Infection**.
+_Avoid_: Fang, Bite, claw, whip
 
 **Follow**:
 How the **Colony** moves when it is not **Surging**. While the **Lead Rat** moves, the Colony streams along the path it took, with **Pups** at the tail; when the Lead Rat stops, the Colony pools around it.
