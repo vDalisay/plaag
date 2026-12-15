@@ -162,12 +162,16 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
 | `follow` | Master | cut | up off the throw, the arm still out after the brand (the return after `after`) |
 | `watch0`, `watch1` | Master | cut | pointing his fire home, chin up: the end of `mark_boat` and all of `boat_rest` |
 | `topple` | Master | cut | halfway over backwards, a foot off the stone, the staff going |
-| `gavel*`, `cordon*` | Master | step 4 | "Order!" and "The Cordon": pre-wired to the pen's blow (`gather` … `raise5`, `slam`, `thump`) and their rests to `recover`'s (`thump`, `drive`, `jar`, `stoop`) |
+| `gavel0`-`gavel2`, `gavel_hit`, `gavel_past`, `gavel_back`, `gavel_shake0/1` | Master | cut (step 4) | "Order!": the staff heaved up in both fists in three steps (`knob` swelling to a mace's head 1.35, 1.7, 2.1; `big` flag 1.25, 1.5, 1.8; `long` 1.04, 1.08), its foot on the stone before his toes (`struck`: stones heaved, grit thrown), past, back with the left hand stung, leaning on the staff shaking it |
+| `cordon0`, `cordon1/1b`, `cordon2/2b`, `cordon_hit`, `cordon_past`, `cordon_haul0/1`, `cordon_back` | Master | cut (step 4) | "The Cordon": the chain of office off over his head into his left fist (`links`), a loop beside him and a bigger one over him (each a swung pair), lashed down the strip, hauled home hand over fist, put back on over his hat |
+| `chain_laid`, `chain_haul`, `chain_end` | token | cut (step 4) | the Cordon's chain on the stone (token_meshes.gd), 10.2, 6.4 and 3.2 m long from his boots, the padlock at its end and the stone it cracked |
 | `measure2` | Net-Caster | cut | the net swung furthest back and highest, the last drawing before the throw |
 | `payout1` | Net-Caster | cut | the boil of `payout` while the net flies |
 | `snap0`, `snap1` | Net-Caster | cut | the yank as the net bites (on the mark's last drawing and, squashed, the first after), and back on his heels past it; `snap` is the return |
 | `swing0`, `swing1`; `swing2`, `swing3`; `slam` | Net-Caster | cut | the Barrage: the net whirled round his head, low then high and wide (each pair the net on either side), and brought down on the stone as each pair of nets lands; `snap1` between the two |
-| `bolas*`, `trawl*` | Net-Caster | step 4 | "The Bolas" pre-wired to the Barrage's whirl and `slam` at its end, its rest to `snap1` then `blown`; "The Trawl" to `measure0/1/2` and `haul2` (the heave) at its end, its rest the same |
+| `whirl0/0b`, `whirl1/1b`, `whirl2/2b`, `lash`, `lash_past`, `coil0`, `coil1` | Net-Caster | cut (step 4) | "The Bolas": three leads knotted to the haul rope, whirled over his head in widening turns (each a pair, the leads on either side), laid flat round him on the 3.4-5 m band (`lash`, drawn `SPREAD` 1.515 long ahead so it lies true on the page), past it in kinks, coiled home to a heap |
+| `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back` | Net-Caster | cut (step 4) | "The Trawl": lunging with the net flung low, leaned back on the rope, the heave with the catch in a heap at his boots (`heap`), on his heels past it, forward over the heap; then `blown0/1` |
+| `torch_brand` | token | cut (step 4) | the Torchbearer's own brand for his hurl: a stick from his bundle lit with his basket's black fire (elites.gd) |
 
 Death and spent need no new drawings: their landings are squashes on drawings that exist (`fall1`, `fall2`, `spent1`, the Master's `fall1` and `spent1`).
 
@@ -245,3 +249,154 @@ All 1280×720, 30 fps, `-FixedFps`, same arguments before and after (the `.txt` 
 - A pursued Master Ward re-marks its pens without a new action, so only the first set gets his blow.
 - The boss bar crowds the top of the Master's highest hold (`raise4/5`) in the playground's framing; in the street's framing he stands lower.
 - Ink shares were measured on the preview sheets (rim inside the mask), not in the films: the new drawings measure as the accepted ones (Master black 50-56 % against 51-54 %, Net-Caster 56-60 % against 54-57 %; red 4 % on `aloft1`, grey under 10 %). The wind-up to hit turns: pen 40 degrees of bend, boat 30 of bend and 68 of twist, cast 76 of twist, Barrage about 40 of bend with the arm from overhead to the stone.
+
+## Step 4: the new attacks' own drawings (15 December 2026)
+
+The four attacks Astra built now play their own drawings. No move falls back to the pen's or the Barrage's. Timing was set by eye in the playground. No warning, mark, damage, reach or recovery length changed: the behaviour files gained drawn tokens only, and `quarantine_master.gd` and `net_caster.gd` time those tokens from the actions they already had.
+
+### Commits on `gods-harbour`
+
+- `301bcb32` "Order!" cut. It also stops the pen's first drawing showing the blow.
+- `982a69b6` "The Cordon" cut, with its chain token on the stone.
+- `961a4797` "The Bolas" cut. It also stops the first drawing of the cast and the Barrage showing the landing.
+- `2249be83` "The Trawl" cut, with its net and rope in the world.
+- `2127229f` The Torchbearer's hurl flies his own brand.
+- `efe422bf` Playground: a filmed Master or Journeyman prints `PLAYGROUND seen`, as an Elite does (`docs/testing.md`).
+- `f906b794` The Cordon's chain is on the stone from the lash drawing.
+- `c11fbb96` Boss review: the new blows land on their own drawings, and none lands on its first drawing.
+- (this commit) These notes.
+
+A fault I found on the way: on the first drawing of a blow, `_left()` reads the time left as below zero, because the phase there is next to nothing. So every blow timed by it opened on its own strike drawing for one twelfth of a second. That covered the pen, the cast, the Barrage, and the four new attacks as Astra wired them. The trial films showed it as a lash or heave flashed before the wind-up. Each timetable now draws its first wind-up drawing there. `boss_review.gd` checks the first drawing of each blow.
+
+### The timetables as drawn (drawings at 12 a second)
+
+- **"Order!"** (`gavel`, 1.45 s):
+  - Wind-up: `gather` 3, `gavel0` 4, `gavel1` 4, `gavel2` 5 held shaking. Each step lands with the Executioner's jolt.
+  - Strike: `gavel_hit` 2, squashed on the drawing the ring bites.
+  - `gavel_rest` (1.3 s): `gavel_hit` squashed, `gavel_past` 2, `gavel_back` 1, then `gavel_shake0/1` every 2.
+- **"The Cordon"** (`cordon`, 1.5 s):
+  - Wind-up: `cordon0` 3 (jolt). The small loop `cordon1/1b` swung in pairs for 6. The big loop `cordon2/2b` in pairs for 8, held shaking.
+  - Strike: `cordon_hit` on the last drawing, as the strip bites. The chain token lands on the stone in the same drawing.
+  - `cordon_rest` (1.4 s): `cordon_hit` squashed, `cordon_past` 2, `cordon_haul0/1` every 2 for 8 with a jolt on each pull, `cordon_back` 4, then `stoop0/1`.
+  - The token goes `chain_laid` → `chain_haul` (from 0.42 s) → `chain_end` (from 0.67 s), and is gone by 0.92 s, back in his hand.
+- **"The Bolas"** (`bolas`, 1.3 s):
+  - He faces the page throughout (keeps 0).
+  - Wind-up: `whirl0/0b` 4, `whirl1/1b` 5, `whirl2/2b` 5 held shaking. Each turn starts with a jolt, and the leads swing from one side to the other drawing by drawing.
+  - Strike: `lash` 2, squashed as the ring bites.
+  - `bolas_rest` (1.2 s): `lash` squashed, `lash_past` 2, `coil0/1` every 3 (jolt), then `blown0/1`.
+- **"The Trawl"** (`trawl`, 1.3 s):
+  - Wind-up: `measure1`, `measure2` 2, `trawl0` 2 (the net leaves at 0.25 s and lies open from 0.42 s), `trawl1` 9 held shaking.
+  - Strike: `trawl_heave` 2, squashed as the strip bites.
+  - `trawl_rest` (1.4 s): `trawl_heave` squashed, `trawl_past` 2, `trawl_back` 2, then `blown0/1`.
+  - The net is dragged home to 1.4 m in 0.17 s, where the heap in his drawing takes it.
+
+### What each pose reads as at contact (in the films, at full size)
+
+- **`gavel_hit`.** A fat man squatting over his staff, its iron foot on the stone before his toes. The stones are heaved up round it and grit is thrown low across the ring. His hat has jumped off his wig, and the flag is left up behind.
+  - The wind-up before it reads without the ring: the knob swells to a cracked mace's head and the flag spreads, step by step, up on his toes and arched back.
+  - The shake after it reads as a man nursing his hand on his staff.
+- **`cordon_hit`.** Body unwound and squatting, the left fist low and forward. A 9 m chain lies along the strip from his fist, heavy pale links standing and lying by turns, a big enemy-ink padlock at the far end on cracked stone.
+  - The loops before it read as a chain whirled: the padlock swings beside him, then over his head.
+  - The haul reads hand over fist, with the chain on the stone shortening.
+- **`lash`.** Bent far over and twisted, the right fist low before him. The rope lies flat in a spiral on the stone between the ring's two circles, the three enemy-ink leads at its end. His boots are in the clear middle, with no rope inside 3.4 m.
+  - The whirl before it reads as rope and leads circling over his hat, wider each step.
+- **`trawl_heave`.** Thrown back on his heels, both fists at his chest on the rope, the catch in a black heap with enemy-ink floats at his boots, the open net being dragged home along the lane.
+  - Before it, `trawl1` reads as a man leaned back on a mooring line, the open net lying across the 2.2 m lane 6.4 m out.
+- **Torchbearer `torch_brand`.** A short black stick, pale at its butt, with his basket's fire on it: black tongues, enemy-ink cores, a bone heart. It is told apart from the Master's red brand at once.
+
+### The boss bar and `raise4/5`
+
+Checked, and the drawing is not at fault.
+- **Measurements.** In the page's own measure, `raise4/5` top out at 8.9 m and the street's framing stands him lower. The bar overlaps the top of a tall figure only in the playground's close framing.
+- **One new drawing was at fault, and it is fixed.** `gavel2` came out at 9.3 m. It was cut down to 8.5 m, so the new holds are no taller than the pen's.
+
+### Films and sheets
+
+All 1280×720 at 30 fps with `-FixedFps`, seed 43 and `--playground-frame=20`. The `.txt` beside each film holds its arguments and `PLAYGROUND` lines.
+- **`builds/anim/pass/quarantine_master_new.mp4`.** Harbour, 20 rats, `gavel,cordon,gavel,cordon`. The moves start at frames 131, 261, 410 and 540.
+- **`builds/anim/pass/net_caster_new.mp4`.** Harbour, 30 rats, `bolas,trawl,bolas,trawl`. The moves start at frames 102, 221, 346 and 465.
+- **`builds/anim/pass/torchbearer_hurl.mp4`.** The Town's square, 20 rats, `hurl,hurl,hurl`. The hurls start at frames 27 and 252; the third did not come round in 420 frames.
+- **Sheets.** They are in `builds/pv/`, each 30 drawings one in 2 frames from the move's start, cropped round the hunter at full size:
+  - `quarantine_master_new_{gavel,cordon,gavel2,cordon2}.png`
+  - `net_caster_new_{bolas,trawl,bolas2,trawl2}.png`
+  - `torchbearer_hurl_{hurl,hurl2}.png`
+- **Full-size crops.** Also in `builds/pv/`:
+  - `quarantine_master_new_cordon_lash_full.png` (frames 301-307: the big loop, then the chain on the strip)
+  - `net_caster_new_trawl_start_full.png` (frames 219-229)
+  - `torchbearer_hurl_flight_full.png` (frames 45-53)
+- The frames are deleted.
+
+### Review (woodcut-art `review.md`)
+
+- **The four views of every drawing, beside townsfolk.** Rendered at 1920×1080 with `--boss-gallery=quarantine_master,net_caster --gallery-tag=h4 --gallery-poses=gavel,cordon,whirl,lash,coil,trawl --gallery-gap=9`: PASS, `GALLERY cut in ms 1448`. The sheets `builds/shots/h4_quarantine_master_sheet0-1.png` and `h4_net_caster_sheet0-1.png` stand every new drawing at the street's 19 m view, half over the pale street and half over dark stone. Each reads on both at once: the swelling knob and flag, the padlock on its loops, the rope ring, the heap. The gallery's beside shots (`h4_*_13/34/55/70.png`) stand only the accepted `SHOWN` drawings, as it always does, so the new drawings were judged beside the black swarm in the films instead.
+- **Ink shares.** These were measured on the preview sheets at 38 px/m, over everything that is not paper (the rim included), against the accepted drawings in the same sheet:
+
+  | Drawings | Black | Bone | Red | Grey and colour |
+  |---|---|---|---|---|
+  | Master, accepted (`walk0`, `raise4`, `thump`) | 50-54 % | 38-45 % | 0 % | 5-10 % |
+  | Master, new (`gavel*`, `cordon*`) | 47-58 % | 38-45 % | 0 % | 2-13 % |
+  | Net-Caster, accepted (`walk0`, `measure2`, `haul0`) | 53-58 % | 40-47 % | 0 % | 0-2 % |
+  | Net-Caster, new (`whirl*`, `lash*`, `coil*`, `trawl*`) | 47-59 % | 39-49 % | 0 % | 0-4 % |
+
+  - The lowest black shares are explained by large pale areas that belong to the drawing: `lash`/`lash_past` (47-50 %) carry the whole pale rope ring, and `gavel_hit` (47 %) the thrown stones.
+  - `gavel2`'s 13 % grey is the great yellow flag.
+  - No new drawing carries red.
+- **Wind-up to hit.**
+  - "Order!": 56-68 degrees of bend, arched back to squatting over.
+  - The Cordon: 58 degrees of twist and 40 of bend.
+  - The Bolas: 38 of bend, and the arm goes from over his hat to low before him.
+  - The Trawl: 52 of bend from the lunge back to the lean.
+  - Each wind-up is read without its mark (see contact).
+- **Beside the loved figures.** In every film the black swarm stands at the same zoom. The new drawings print in the same hand as the accepted ones and as the rats: one black page, pale links and ropes cut with tapering ends, the new enemy ink only on the padlock, the leads and the floats.
+- **Reject list.** Nothing on it applies.
+- **Inks.** The Torchbearer's brand is in his own inks, no longer the Master's red.
+
+### Triangles
+
+Counted from the preview cut, against a budget of 6000 per drawing:
+- **The Master:** 57 drawings (18 new), at most 5770 (`cordon2`). The new ones are 4584-5770.
+- **The Net-Caster:** 52 drawings (15 new), at most 5937 (`coil0/1`). The new ones are 3712-5937.
+- **Tokens:**
+  - `chain_laid` 1296
+  - `chain_haul` 796
+  - `chain_end` 276
+  - `torch_brand` 331
+
+Cut times, from `--endless-probe --seed=43 --journeymen-film` (PASS, 180,50 s):
+- `cut_quarantine_master:drawings=57,ms=797.6,worst_ms=19.9,most_tris=5770`
+- `cut_net_caster:drawings=52,ms=629.3,worst_ms=19.6,most_tris=5937`
+
+Before step 4 they were 39 and 37 drawings, 486 and 421 ms, worst 13.1 and 13.5 ms. The worst single cut now sits just under the 20 ms the review allows for the frame a drawing starts on. The drawings are warmed on the worker threads when he is set up (figure.gd `Foundry.warm`). Any further drawing on either master should be cut lighter.
+
+### Checks
+
+All headless through `tests/run_tests.ps1`, on `c11fbb96`:
+
+| Check | Result line |
+|---|---|
+| quick suite | `PASS run_checks 59,65s`, `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `PASS endless 50,59s`, `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --seed=43 --boss-review` | `PASS endless 53,77s`, `HARBOUR blows ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam", "gavel_hit", "cordon_hit", "lash", "trawl_heave", "gather", "gather", "cordon0", "whirl0", "measure1"]`, `BOSS_REVIEW checks=151 failed=0` |
+| `--endless-check --area=harbour --harbour-hunt-check --seed=43` | `PASS endless 125,47s`, `ENDLESS_HARBOUR_HUNT checks=38 failed=0` |
+| playground `quarantine_master`, harbour, 20 rats, `walk=2,gavel,cordon,pen,boat,gavel,cordon,ward=2,bite,death` | `PASS endless 97,45s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `net_caster`, harbour, 30 rats, `walk=2,bolas,trawl,net,barrage,bolas,trawl,ward=2,bite,death` | `PASS endless 49,18s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=30 crowd=0 finds=0` |
+| playground `quarantine_master:journeyman`, harbour, 20 rats, `walk=2,pen,boat,barrage,ward=2,bite,death` | `PASS endless 53,73s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `net_caster:journeyman`, harbour, 30 rats, `walk=2,net,barrage,ward=2,bite,death` | `PASS endless 50,74s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=30 crowd=0 finds=0` |
+| playground `torchbearer`, the square, 20 rats, `hurl,hurl,death` | `PASS endless 49,11s`, `PLAYGROUND PASS reason=limit age=40.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| `--endless-probe --seed=43 --journeymen-film` | `PASS endless 180,50s`, the cut lines above |
+
+The Journeymen cannot be given the new moves. The playground refuses them, for example "Unknown playground move 'gavel' for quarantine_master:journeyman". So their runs use the moves they know, as in step 3.
+
+### Left for Astra or the owner
+
+- **For Astra (behaviour, not changed here).** The red drops that trail the Torchbearer's black brand come from the shared `fireball` effect (`Vfx.play(&"fireball", ...)` in `elites.gd` `_fly`, drawn in `vfx.gd`, a performance lane's file).
+  - Red is the player's and the plague's ink.
+  - An enemy fireball would want its drops in the enemy's ink, or none.
+- **For Astra (visual-only code they now share).**
+  - `quarantine_master.gd`: `_lay_chain`, `_haul_chain`, `_drop_chain`, the chain token.
+  - `net_caster.gd`: `_fly_trawl`, `_drop_trawl`, `_scratch_trawl`, the net, rope and scratches.
+  - Both read the actions' own clocks. If `cordon_rest` or `trawl_rest` change length, the token times above (0.42, 0.67, 0.92 s; 0.17 s) should move with them.
+- **For the owner.**
+  - The Cordon's chain and the Trawl's net are drawn in the world only, with no effect on play. They lie along the marked strip whatever stands in it.
+  - The Harbour's Journeymen wear these drawings at 0.8 and passed the playground, but Astra gave them none of the four new attacks. As before, they never appear in the game.
+  - No Journeyman film was made.

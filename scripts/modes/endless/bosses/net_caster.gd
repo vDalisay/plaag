@@ -15,6 +15,8 @@ const HarbourMark := preload("res://scripts/modes/endless/bosses/harbour_mark.gd
 
 const BOLAS_RANGE := 6.0
 const TRAWL_LENGTH := 8.0
+## Where the Trawl's net lies along its strip, from his boots: across its far end.
+const TRAWL_NET_AT := 6.4
 
 const NET_MARK_TIME := 1.15
 const NET_WARD_MARK_TIME := 1.00
@@ -49,6 +51,10 @@ var _caster_bite_accum := 0.0
 var _ward_phase_active := 0
 var _ward_next_cast_in := 0.0
 var _band_tick := 0.0
+## The Trawl's net, flung low along its strip and heaved home, and its rope.
+var _trawl_net: Marks.Token = null
+var _trawl_rope: MeshInstance3D = null
+var _trawl_laid := false
 
 
 func runs_during_ward() -> bool:
@@ -132,6 +138,7 @@ func advance(lead: Node3D) -> void:
 			else:
 				_pull_trawl()
 				enter("trawl_rest", 1.4, true)
+				_scratch_trawl()
 
 
 func _bolas(lead: Node3D) -> bool:
@@ -161,6 +168,66 @@ func _pull_trawl() -> void:
 	for id in sim.rat_ids():
 		if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and zone.danger_contains(sim.rat_position(id)):
 			sim.set_rat_position(id, feet)
+
+
+## The Trawl's net, drawn only (it is the strip that catches): flung low out of his
+## hands 0.25 s in (net_caster_meshes.gd "trawl0") to lie across the far end of the
+## strip, on its rope; heaved home down the strip in two drawings as it strikes, to
+## the heap at his boots that he is drawn with.
+func _fly_trawl() -> void:
+	var gone := duration - remaining
+	var flying := action == "trawl" and gone >= 0.25
+	var heaving := action == "trawl_rest" and _trawl_net != null and gone < 0.17
+	if not flying and not heaving:
+		_drop_trawl()
+		return
+	if _trawl_net == null:
+		_trawl_net = Marks.token(self, "net_fly", 1.0)
+		_trawl_rope = Marks.band(self)
+		_trawl_laid = false
+	var yaw := atan2(heading.x, heading.z)
+	var feet := flat(global_position)
+	var lies := feet + heading * TRAWL_NET_AT
+	var at := lies
+	if flying:
+		var u := clampf((gone - 0.25) / 0.17, 0.0, 1.0)
+		var from := feet + heading * 1.2 + Vector3.UP * 1.6
+		at = from.lerp(lies, u)
+		at.y = lerpf(from.y, 0.0, u) + 1.1 * u * (1.0 - u)
+		if u >= 1.0 and not _trawl_laid:
+			_trawl_laid = true
+			Marks.redraw(_trawl_net, "net_open")
+		var grow := lerpf(0.7, 1.0, u)
+		var lie := Vector3(0.85, 1.0, 1.15) if _trawl_laid else Vector3.ONE * grow
+		_trawl_net.global_transform = Transform3D(Basis(Vector3.UP, yaw + (0.0 if _trawl_laid else u * 2.4)) * Basis.from_scale(lie), at)
+	else:
+		at = lies.lerp(feet + heading * 1.4, clampf(gone / 0.17, 0.0, 1.0))
+		_trawl_net.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.80, 1.0, 0.95)), at)
+	var hands := feet + heading * 0.5 + Vector3.UP * 1.5
+	var edge := at - heading * (1.3 if _trawl_laid else 0.3) + Vector3.UP * 0.25
+	Marks.stroke(_trawl_rope, PackedVector3Array([hands, hands.lerp(edge, 0.5) - Vector3.UP * 0.25, edge]), 0.15, Color("191512"), Marks.over_crowd(self))
+
+
+func _drop_trawl() -> void:
+	if _trawl_net != null and is_instance_valid(_trawl_net):
+		_trawl_net.queue_free()
+	if _trawl_rope != null and is_instance_valid(_trawl_rope):
+		_trawl_rope.queue_free()
+	_trawl_net = null
+	_trawl_rope = null
+	_trawl_laid = false
+
+
+## Where the Trawl was heaved home: scratches on the stone down its strip, a while.
+func _scratch_trawl() -> void:
+	var basis := Basis(heading, Vector3.UP, heading.cross(Vector3.UP))
+	for d: float in [1.9, 3.5, 5.1, 6.7]:
+		for s: float in [-0.55, 0.55]:
+			var mark := Marks.token(self, "drag", 1.0)
+			mark.global_transform = Transform3D(basis, flat(global_position) + heading * (d + s * 0.4) + heading.cross(Vector3.UP) * s)
+			var wear := mark.create_tween()
+			wear.tween_interval(3.2)
+			wear.tween_callback(mark.queue_free)
 
 
 ## The drawings tell the net biting (net_caster_meshes.gd `net_snap`) from his
@@ -631,6 +698,7 @@ func during(delta: float, _lead: Node3D) -> void:
 		zone.warn(1.0 - (remaining - delta) / duration)
 	_step_pending_casts(delta)
 	_step_active_nets(delta)
+	_fly_trawl()
 
 
 func _step_pending_casts(delta: float) -> void:
@@ -895,6 +963,7 @@ func ward_end(_exiting: bool) -> void:
 
 
 func _on_beaten() -> void:
+	_drop_trawl()
 	_clear_pending_casts()
 	free_all_nets(false, false)
 	super()

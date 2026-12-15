@@ -23,12 +23,21 @@ const RIM := 0.12
 ## sinks to black, and his beard and his net are what he is known by.
 const FLAT_PALE := true
 ## Strokes that go where their mark is; none is cut again for each quarter.
-const AIMED := {"throw1": false, "payout": false, "payout1": false, "snap0": false, "snap1": false, "snap": false, "haul0": false, "haul1": false, "haul2": false}
+const AIMED := {"throw1": false, "payout": false, "payout1": false, "snap0": false, "snap1": false, "snap": false, "haul0": false, "haul1": false, "haul2": false, "trawl0": false, "trawl1": false, "trawl_heave": false, "trawl_past": false}
 ## Timed from their own start (figure.gd), so the net leaves his hands, bites and
 ## falls on the drawings it does. "net_snap" is the landing's `cast_throw` (net_caster.gd
-## pose_action); "bolas", "trawl" and their rests are the new attacks' (harbour.md).
+## pose_action); "The Bolas" and "The Trawl" lay their rope and heave their net on the
+## drawings their ring and strip bite in.
 const BLOWS := ["cast_mark", "net_snap", "cast_throw", "bolas", "trawl", "bolas_rest", "trawl_rest"]
 const SHOWN := ["walk0", "shake0", "measure2", "throw1", "haul0", "blown0", "ward0", "spent0"]
+## Metres on the street in his drawing's own (figure.gd SIZE), and how much longer what
+## lies ahead on the stone is cut so that it lies true on the page with him leaned back
+## (figure.gd LEAN, the camera's 62 degrees: 0.883 / 0.583).
+const WORLD := 1.0 / 1.12
+const SPREAD := 1.515
+## Each step of a held wind-up lands with a jolt (as the Executioner's dash).
+const JOLT := Vector3(1.06, 0.93, 1.06)
+const SHAKE := Vector3(1.03, 0.98, 1.03)
 
 ## bend: waist, chest, shoulders, neck, degrees forward; sway: to his left. rf, lf:
 ## his ankles. right, left: his hands. carry: the net hanging from his left fist, its
@@ -70,6 +79,29 @@ const POSES := {
 	"haul0": {"bend": [-18, -22, -14, -2], "sink": 0.25, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.20, 2.05, 1.60), "left": Vector3(0.28, 1.85, 0.45), "rope": Vector3(0.0, 0.25, 4.6), "chin": -10},
 	"haul1": {"bend": [-16, -20, -12, 0], "sink": 0.22, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.25, 1.85, 0.50), "left": Vector3(0.25, 2.10, 1.55), "rope": Vector3(0.0, 0.25, 4.6), "chin": -6},
 	"haul2": {"bend": [-22, -26, -18, -4], "sink": 0.30, "rf": Vector3(-0.62, 0.0, 1.05), "lf": Vector3(0.70, 0.0, -0.55), "right": Vector3(-0.22, 1.95, 1.10), "left": Vector3(0.22, 1.90, 0.70), "rope": Vector3(0.0, 0.25, 4.6), "chin": -14},
+	# "The Bolas": three leads knotted to the end of his haul rope, whirled over his head
+	# in his right fist (each turn two drawings, the leads on either side), wider each
+	# time; then swung down and laid flat round him on the stone as far out as its ring,
+	# his boots in the clear middle of it; past it, and coiled home.
+	"whirl0": {"bend": [0, 2, 4, -8], "twist": 10, "sink": 0.06, "rf": Vector3(-0.82, 0.0, 0.20), "lf": Vector3(0.82, 0.0, -0.10), "right": Vector3(-0.70, 4.30, 0.25), "left": Vector3(1.05, 2.30, 0.70), "carry": true, "swing": Vector3(0.20, 0.0, 0.30), "whirl": [1.3, 4.6, 0.9], "jaw": 0.2, "chin": -22},
+	"whirl0b": {"bend": [0, 2, 4, -8], "twist": 4, "sink": 0.08, "rf": Vector3(-0.82, 0.0, 0.20), "lf": Vector3(0.82, 0.0, -0.10), "right": Vector3(-0.62, 4.35, 0.12), "left": Vector3(1.05, 2.28, 0.72), "carry": true, "swing": Vector3(0.10, 0.0, 0.10), "whirl": [1.3, 4.6, 4.0], "jaw": 0.3, "chin": -22},
+	"whirl1": {"bend": [-4, -2, 2, -10], "twist": 18, "sink": 0.12, "rf": Vector3(-0.88, 0.0, 0.25), "lf": Vector3(0.88, 0.0, -0.15), "right": Vector3(-0.55, 4.55, 0.20), "left": Vector3(1.10, 2.40, 0.70), "carry": true, "swing": Vector3(0.30, 0.0, 0.40), "whirl": [2.1, 4.9, 2.0], "jaw": 0.5, "chin": -28},
+	"whirl1b": {"bend": [-4, -2, 2, -10], "twist": 8, "sink": 0.14, "rf": Vector3(-0.88, 0.0, 0.25), "lf": Vector3(0.88, 0.0, -0.15), "right": Vector3(-0.48, 4.60, 0.08), "left": Vector3(1.10, 2.36, 0.72), "carry": true, "swing": Vector3(0.10, 0.0, 0.15), "whirl": [2.1, 4.9, 5.1], "jaw": 0.7, "chin": -28},
+	"whirl2": {"bend": [-8, -6, 0, -12], "twist": 26, "sink": 0.18, "rf": Vector3(-0.95, 0.0, 0.30), "lf": Vector3(0.95, 0.0, -0.20), "right": Vector3(-0.42, 4.80, 0.15), "left": Vector3(1.15, 2.45, 0.65), "carry": true, "swing": Vector3(0.45, 0.0, 0.50), "whirl": [2.9, 5.05, 1.5], "jaw": 1.0, "chin": -32, "hat": Vector3(0.0, 0.06, -0.10)},
+	"whirl2b": {"bend": [-9, -7, -1, -12], "twist": 14, "sink": 0.20, "rf": Vector3(-0.95, 0.0, 0.30), "lf": Vector3(0.95, 0.0, -0.20), "right": Vector3(-0.36, 4.85, 0.02), "left": Vector3(1.15, 2.42, 0.68), "carry": true, "swing": Vector3(0.15, 0.0, 0.20), "whirl": [2.9, 5.05, 4.6], "jaw": 0.8, "chin": -32, "hat": Vector3(0.0, 0.08, -0.12)},
+	"lash": {"bend": [30, 36, 32, 8], "twist": 40, "sink": 0.40, "rf": Vector3(-0.98, 0.0, 0.60), "lf": Vector3(0.92, 0.0, -0.35), "right": Vector3(0.60, 1.30, 1.50), "left": Vector3(1.30, 1.95, 0.20), "carry": true, "swing": Vector3(0.50, 0.0, -0.30), "lash": [3.75, 4.65, 0.35, 6.0], "jaw": 1.0, "chin": -8, "hat": Vector3(0.0, 0.14, 0.10)},
+	"lash_past": {"bend": [36, 42, 36, 10], "twist": 54, "sink": 0.46, "rf": Vector3(-0.98, 0.0, 0.60), "lf": Vector3(0.92, 0.0, -0.35), "right": Vector3(1.05, 1.10, 1.05), "left": Vector3(1.35, 1.75, -0.15), "carry": true, "swing": Vector3(0.70, 0.0, -0.50), "lash": [3.9, 4.4, 0.9, 6.9], "slack": 0.35, "jaw": 0.6, "chin": -2, "hat": Vector3(0.0, 0.02, 0.22)},
+	"coil0": {"bend": [10, 14, 18, 4], "twist": -10, "sink": 0.12, "rf": Vector3(-0.80, 0.0, 0.30), "lf": Vector3(0.80, 0.0, -0.20), "right": Vector3(-1.10, 2.20, 0.80), "left": Vector3(0.30, 2.65, 1.10), "hang": true, "swing": Vector3(-0.10, 0.0, 0.10), "coil": [0.35, 1.7], "jaw": 0.6, "chin": -16},
+	"coil1": {"bend": [14, 18, 22, 6], "twist": -4, "sink": 0.16, "rf": Vector3(-0.80, 0.0, 0.30), "lf": Vector3(0.80, 0.0, -0.20), "right": Vector3(-0.95, 2.40, 0.60), "left": Vector3(0.20, 1.75, 1.35), "hang": true, "swing": Vector3(0.05, 0.0, 0.0), "coil": [0.35, 1.7], "jaw": 0.2, "chin": -20},
+	# "The Trawl": the net flung out low and underarm along the quay, flat across its
+	# strip (net_caster.gd flies and lays it); held, leaned back on the rope like a man on
+	# a mooring; heaved home with all it holds in one pull, the catch in a heap at his
+	# boots, back on his heels past it and forward again.
+	"trawl0": {"bend": [22, 28, 24, 4], "twist": -8, "sink": 0.48, "rf": Vector3(-0.88, 0.0, 1.25), "lf": Vector3(0.85, 0.30, -0.75), "right": Vector3(-0.35, 2.75, 2.25), "left": Vector3(0.55, 2.90, 2.00), "open": 0.3, "rope": Vector3(0.0, 0.50, 3.8), "jaw": 1.0, "chin": -6, "hat": Vector3(0.0, 0.08, 0.14)},
+	"trawl1": {"bend": [-30, -34, -26, -8], "sink": 0.44, "rf": Vector3(-0.70, 0.0, 1.15), "lf": Vector3(0.80, 0.0, -0.60), "right": Vector3(-0.18, 1.90, 1.25), "left": Vector3(0.20, 1.80, 0.50), "rope": Vector3(0.0, 0.30, 3.6), "jaw": 0.7, "chin": -14},
+	"trawl_heave": {"bend": [-40, -44, -32, -10], "twist": 12, "sink": 0.30, "rf": Vector3(-0.70, 0.28, 1.15), "lf": Vector3(0.82, 0.0, -0.80), "right": Vector3(-0.30, 2.60, 0.05), "left": Vector3(0.30, 2.40, -0.15), "rope": Vector3(0.85, 0.40, 1.30), "heap": [1.15, 1.25, 1.3], "jaw": 1.0, "chin": -26, "hat": Vector3(0.0, 0.26, -0.32)},
+	"trawl_past": {"bend": [-46, -48, -36, -12], "twist": 18, "sink": 0.22, "rf": Vector3(-0.70, 0.32, 1.20), "lf": Vector3(0.82, 0.0, -0.85), "right": Vector3(-1.35, 2.95, -0.30), "left": Vector3(1.25, 2.80, -0.40), "open": 0.8, "heap": [1.15, 1.25, 1.25], "jaw": 0.7, "chin": -30, "hat": Vector3(0.0, 0.34, -0.46)},
+	"trawl_back": {"bend": [12, 16, 20, 4], "sink": 0.20, "rf": Vector3(-0.78, 0.0, 0.55), "lf": Vector3(0.80, 0.0, -0.40), "right": Vector3(-0.95, 1.80, 0.90), "left": Vector3(0.85, 1.70, 1.05), "open": 0.5, "heap": [1.35, 0.95, 1.15], "jaw": 0.5, "chin": -18, "hat": Vector3(0.0, 0.06, -0.10)},
 	# Blown: hands on his knees, the net dropped by his boot.
 	"blown0": {"bend": [34, 40, 30, 0], "sink": 0.35, "rf": Vector3(-0.78, 0.0, 0.30), "lf": Vector3(0.78, 0.0, -0.10), "right": Vector3(-0.74, 1.00, 0.62), "left": Vector3(0.76, 1.05, 0.40), "pile": true, "jaw": 0.8, "chin": -20},
 	"blown1": {"bend": [38, 44, 34, 4], "sink": 0.38, "rf": Vector3(-0.78, 0.0, 0.30), "lf": Vector3(0.78, 0.0, -0.10), "right": Vector3(-0.74, 0.98, 0.62), "left": Vector3(0.76, 1.02, 0.40), "pile": true, "jaw": 0.3, "chin": -14},
@@ -101,8 +133,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["glare1" if t < 0.86 else "walk1", 0.0, 0.4]
 		"cast_mark":
 			# The net leaves his hands at 0.35 (net_caster.gd flies it from there) and
-			# lands as the mark ends: the yank is on the drawing it bites in.
+			# lands as the mark ends: the yank is on the drawing it bites in. `_left` cannot be
+			# read on the first drawing (its phase is next to nothing).
 			var n := floori(since * 12.0)
+			if n == 0:
+				return ["measure0", 0.0, 0.8]
 			var left := _left(t, since)
 			var at := floori(0.35 * (since + left) * 12.0)
 			if left < 0.09:
@@ -122,12 +157,26 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if n < 1:
 				return ["snap0", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05)]
 			return ["snap1" if n < 3 else "snap", 0.0, 1.0]
-		"cast_throw", "bolas":
-			# The Barrage (barrage.gd: two pairs of nets, 0.55 s apart, landing 1.3 s
-			# after each is marked) and "The Bolas" (one ring, at the end; step 4).
+		"bolas":
+			return _bolas_blow(t, since)
+		"bolas_rest":
+			# Laid round him, past it, then coiled home hand over hand.
 			var n := floori(since * 12.0)
+			if n < 1:
+				return ["lash", 0.0, 0.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06)]
+			if n < 3:
+				return ["lash_past", 0.0, 0.0]
+			if n < 11:
+				return ["coil%d" % posmod((n - 3) / 3, 2), 0.0, 0.5, 0.0, 0.0, JOLT if (n - 3) % 3 == 0 else Vector3.ONE]
+			return ["blown%d" % posmod((n - 11) / 5, 2), 0.0, 0.5]
+		"cast_throw":
+			# The Barrage (barrage.gd: two pairs of nets, 0.55 s apart, landing 1.3 s
+			# after each is marked); not the first drawing, where `_left` cannot be read.
+			var n := floori(since * 12.0)
+			if n == 0:
+				return ["measure0", 0.0, 0.8]
 			var total := since + _left(t, since)
-			var first := total - 0.55 if action == "cast_throw" else -INF
+			var first := total - 0.55
 			for hit: float in [first, total]:
 				# The drawing a landing falls in, and the one before it (`since` is a middle).
 				if since > hit - 0.125 and since < hit + 0.045:
@@ -139,20 +188,29 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# High and wide for the last 0.6 s before each landing.
 			var high := (first if since < first else total) - since < 0.6
 			return [("swing2" if high else "swing0") if n % 4 < 2 else ("swing3" if high else "swing1"), 0.0, 0.8]
-		"bolas_rest", "trawl_rest":
+		"trawl_rest":
+			# Heaved home, on his heels past it, forward again over the heap, then blown.
 			var n := floori(since * 12.0)
-			if n < 2:
-				return ["snap1", 0.0, 0.5]
-			return ["blown%d" % posmod((n - 2) / 5, 2), 0.0, 0.5]
+			if n < 1:
+				return ["trawl_heave", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.90, 1.06)]
+			if n < 3:
+				return ["trawl_past", 0.0, 1.0]
+			if n < 5:
+				return ["trawl_back", 0.0, 0.7]
+			return ["blown%d" % posmod((n - 5) / 5, 2), 0.0, 0.5]
 		"trawl":
-			# "The Trawl" (step 4): set, leaned back, and the heave as the lane bites.
+			# "The Trawl" (net_caster.gd: 1.3 s, its strip struck as it ends): swung back,
+			# flung low along the strip as the net leaves (0.25 s: net_caster.gd flies it
+			# from there), leaned back on the rope, held shaking, and heaved as it bites.
 			var n := floori(since * 12.0)
+			if since < 0.25:
+				return ["measure1" if n < 1 else "measure2", 0.0, 0.8, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
 			var left := _left(t, since)
 			if left < 0.125:
-				return ["haul2", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if left < 0.042 else Vector3.ONE]
-			if left < 0.4:
-				return ["measure2", 0.0, 0.8]
-			return ["measure0" if n % 4 < 2 else "measure1", 0.0, 0.8]
+				return ["trawl_heave", 0.0, 1.0, 0.0, 0.0, Vector3(1.06, 0.90, 1.06) if left < 0.042 else Vector3.ONE]
+			if since < 0.42:
+				return ["trawl0", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 else Vector3.ONE]
+			return ["trawl1", 0.0, 1.0, 0.0, 0.0, JOLT if n == 5 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
 		"haul":
 			return ["haul%d" % posmod(beat / 3, 3), 0.0, 1.0]
 		"recover":
@@ -182,6 +240,30 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 ## `since` the drawing's middle, from the blow's start), read back from the two.
 static func _left(t: float, since: float) -> float:
 	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
+
+
+## "The Bolas" (net_caster.gd: 1.3 s, its ring struck as it ends): whirled over his head
+## in three turns that widen, each landing with a jolt and spun (the leads on either
+## side, a drawing each), the last held shaking; laid round him on the drawing the ring
+## bites in. He faces the page throughout (keeps nothing of his mark), so that the rope
+## laid on the stone lies on its ring.
+static func _bolas_blow(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		# `_left` cannot be read on the first drawing (its phase is next to nothing).
+		return ["whirl0", 0.0, 0.0, 0.0, 0.0, JOLT]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["lash", 0.0, 0.0, 0.0, 0.0, Vector3(1.06, 0.92, 1.06) if left < 0.042 else Vector3.ONE]
+	var total := since + left
+	var steps := [["whirl0", 0.0], ["whirl1", 0.35], ["whirl2", total - 0.55]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	var first := floori(float(steps[step][1]) * 12.0)
+	var key: String = steps[step][0] + ("b" if (n - first) % 2 == 1 else "")
+	return [key, 0.0, 0.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
 static func cut(name: String, _quarter := 0) -> Knife:
@@ -215,7 +297,12 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		_carry(k, p.right, p.get("swing", Vector3.ZERO), -1.0)
 	if p.get("pile", false):
 		_pile(k, Vector3(1.65, 0.0, 0.60), 1.0)
+	if p.has("heap"):
+		# The Trawl's catch heaved home: the net in a heap at his boots, bigger.
+		_pile(k, Vector3(float(p.heap[0]), 0.0, float(p.heap[1])), float(p.heap[2]))
 	_arms(k, h, p)
+	if p.has("whirl") or p.has("lash") or p.has("coil"):
+		_bolas(k, p)
 	# Three floats sewn through the oilskin. The wide net is now the
 	# only ring he carries, and the hat breaks the skyline on its own.
 	_floats(k, h.at(4.02, -1.42, 0.23), h.at(3.66, -0.96, 0.27), h.at(2.91, -0.82, 0.26))
@@ -470,11 +557,11 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var lift := Vector3.UP - (elbow - from).normalized() * (elbow - from).normalized().y
 		lift = lift.normalized() if lift.length_squared() > 0.02 else Vector3.BACK
 		k.sliver(from.lerp(elbow, 0.2) + lift * 0.29, from.lerp(elbow, 0.9) + lift * 0.26, 0.08 if s else 0.09, lift)
-		var grip: bool = p.has("rope") or p.get("spread", false) or (s == 1 and p.get("carry", false)) or (s == 0 and p.get("hang", false))
+		var grip: bool = p.has("rope") or (s == 0 and (p.has("whirl") or p.has("lash"))) or (s == 1 and p.has("coil")) or p.get("spread", false) or (s == 1 and p.get("carry", false)) or (s == 0 and p.get("hang", false))
 		k.hand(k.dark, to + way * 0.06, way, up, 0.98, 0.85 if grip else float(p.get("open", 0.55)), INK, 0.3, side)
 	var right: Vector3 = p.right
 	var left: Vector3 = p.left
-	_coil(k, elbows[0], right, not p.has("rope"))
+	_coil(k, elbows[0], right, not p.has("rope") and not p.has("whirl") and not p.has("lash"))
 	if p.has("rope"):
 		# The haul rope runs out of his right fist to what he has caught.
 		var end: Vector3 = p.rope
@@ -486,6 +573,69 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		var top := [right + Vector3(-0.10, 0.04, 0.12), right.lerp(left, 0.5) + Vector3(0, -0.22, 0.10), left + Vector3(0.10, 0.04, 0.12)]
 		var low := [Vector3(right.x - 0.40, 0.45, right.z + 0.35), Vector3((right.x + left.x) * 0.5, 0.25, (right.z + left.z) * 0.5 + 0.55), Vector3(left.x + 0.40, 0.40, left.z + 0.35)]
 		_spread(k, top, low, Vector3(0, 0.25, 1).normalized(), float(p.get("wave", 0.0)))
+
+
+## "The Bolas": his haul rope with three leads knotted to its end, from his right fist.
+## `whirl` [radius, height, angle]: whirled flat over his head, the leads out at `angle`
+## (from ahead round to his left), the rope trailing; `lash` [from, to, from angle, to
+## angle], in metres on the street: laid flat round him in a spiral as far out as its
+## ring (net_caster.gd, 3.4 to 5 m), drawn ahead SPREAD times as long because the page
+## shortens what lies on the stone and he is drawn leaned back (figure.gd), so that it
+## lies on the ring, he faces the page throughout; `slack` throws it in kinks; `coil`
+## [x, z]: hauled home in his left fist to a heap by his boots.
+static func _bolas(k: Knife, p: Dictionary) -> void:
+	var fist: Vector3 = p.right
+	if p.has("whirl"):
+		var w: Array = p.whirl
+		var a := float(w[2])
+		var out := Vector3(sin(a), 0.0, cos(a) * 1.3)
+		var trail := -Vector3(cos(a), 0.0, -sin(a) * 1.3).normalized()
+		var tip := Vector3(fist.x, float(w[1]), fist.z) + out * float(w[0])
+		var mid := fist.lerp(tip, 0.5) + trail * 0.16 * float(w[0]) + Vector3.UP * 0.12
+		k.pale.tube(Knife.curve([fist, mid, tip], 4), Knife.taper(0.085, 0.075, 9), BONE, 5)
+		_bolas_leads(k, tip, out.normalized(), trail)
+		return
+	if p.has("lash"):
+		var l: Array = p.lash
+		var slack := float(p.get("slack", 0.0))
+		var path := []
+		for i in 33:
+			var u := i / 32.0
+			var a := lerpf(float(l[2]), float(l[3]), u)
+			var r := lerpf(float(l[0]), float(l[1]), u) + slack * 0.35 * sin(u * 23.0)
+			path.append(Vector3(sin(a) * r * WORLD, 0.10, cos(a) * r * WORLD * SPREAD))
+		var foot: Vector3 = path[0]
+		var drop := [fist, fist.lerp(foot, 0.35) + Vector3(0.0, -0.25, 0.0), fist.lerp(foot, 0.75) + Vector3(0.0, -0.35, 0.0), foot]
+		k.pale.tube(Knife.curve(drop, 4), Knife.taper(0.085, 0.085, 13), BONE, 5)
+		k.pale.tube(path, Knife.taper(0.10, 0.09, path.size()), BONE, 5)
+		var end: Vector3 = path[-1]
+		var along := (end - (path[-2] as Vector3)).normalized()
+		_bolas_leads(k, end, along, along.cross(Vector3.UP).normalized())
+		return
+	# Hauled home: from his left fist down to the heap, and the heap.
+	var c: Array = p.coil
+	var heap := Vector3(float(c[0]), 0.08, float(c[1]))
+	var left: Vector3 = p.left
+	k.pale.tube(Knife.curve([left, left.lerp(heap, 0.5) + Vector3(0.12, 0.0, 0.10), heap + Vector3(0.0, 0.25, 0.0)], 4), Knife.taper(0.085, 0.08, 9), BONE, 5)
+	for i in 3:
+		var ring := []
+		for j in 11:
+			var a := TAU * j / 10.0 + i * 0.9
+			ring.append(heap + Vector3(cos(a) * (0.62 - 0.08 * i), 0.05 + 0.07 * i + 0.03 * sin(a * 2.0 + i), sin(a) * (0.50 - 0.06 * i)))
+		k.pale.tube(ring, Knife.taper(0.08, 0.08, 11), BONE, 5)
+	_bolas_leads(k, heap + Vector3(0.55, 0.05, 0.35), Vector3(0.8, 0.0, 0.6).normalized(), Vector3(-0.6, 0.0, 0.8))
+
+
+## The bolas' end: a knot and three leads in the enemy's ink on short cords, splayed out
+## along `out` and trailing `trail`.
+static func _bolas_leads(k: Knife, at: Vector3, out: Vector3, trail: Vector3) -> void:
+	k.dark.tube([at - out * 0.10, at + out * 0.08], [0.13, 0.10], INK, 6)
+	for c: Array in [[0.0, 0.62, 0.24], [0.9, 0.50, 0.21], [-0.8, 0.56, 0.22]]:
+		var way := (out + trail * float(c[0]) * 0.8).normalized()
+		var lead := at + way * float(c[1])
+		k.pale.tube([at, at.lerp(lead, 0.5) + trail * 0.05, lead], [0.05, 0.05, 0.045], BONE, 4)
+		var lump := float(c[2])
+		k.marks.tube([lead - way * lump * 0.7, lead, lead + way * lump * 0.8], [lump * 0.60, lump, lump * 0.55], TRIM, 7)
 
 
 static func _floats(k: Knife, top: Vector3, mid: Vector3, low: Vector3) -> void:

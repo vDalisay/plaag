@@ -221,7 +221,8 @@ func _brand(at: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	muzzles.append(at)
-	var shot := Marks.token(person, "brand", 1.0)
+	# The Torchbearer throws a stick of his own, lit with his basket's black fire.
+	var shot := Marks.token(person, "torch_brand" if move == "hurl" else "brand", 1.0)
 	shot.global_position = at
 	shot.visible = move != "hurl"
 	shots.append(shot)

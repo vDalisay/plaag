@@ -230,6 +230,12 @@ func _physics_process(delta: float) -> void:
 		game._camera.hold_at = _first.global_position + Vector3.FORWARD * 2.5
 		game._camera.hold = 0.5
 		game._camera.least_view = _frame_view
+	if recorder and is_instance_valid(_first) and not _first.is_queued_for_deletion():
+		# Where the first hunter stands in the film and what he is doing, so that a
+		# contact sheet can be cut round him (as playground_elites.gd for an Elite).
+		var cam: Camera3D = game.get_viewport().get_camera_3d()
+		var seen: Vector2 = cam.unproject_position(_first.global_position + Vector3.UP * 1.6)
+		print("PLAYGROUND seen frame=%d x=%d y=%d phase=%s" % [recorder._n, seen.x, seen.y, _first.action])
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
 	if _elites:

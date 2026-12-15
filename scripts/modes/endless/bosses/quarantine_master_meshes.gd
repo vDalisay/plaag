@@ -9,6 +9,7 @@ extends RefCounted
 ## shuts a quay. Right is -X. Vectors are metres from his feet.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+const Parts := preload("res://scripts/modes/endless/elites/parts.gd")
 const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const GREY := Knife.GREY
@@ -27,11 +28,15 @@ const FLAT_PALE := true
 ## his hat, never across his face when he turns.
 const STAFF := 6.5
 ## Strokes that go where their mark is; none is cut again for each quarter.
-const AIMED := {"hurl": false, "after": false, "follow": false}
+const AIMED := {"hurl": false, "after": false, "follow": false, "cordon_hit": false, "cordon_past": false, "cordon_haul0": false, "cordon_haul1": false}
 const SHOWN := ["walk0", "proclaim1", "raise4", "thump", "hurl", "stoop0", "ward1", "spent0"]
+## Each step of a held wind-up lands with a jolt, and the last is held shaking (as the
+## Executioner's dash: executioner_meshes.gd).
+const JOLT := Vector3(1.06, 0.93, 1.06)
+const SHAKE := Vector3(1.03, 0.98, 1.03)
 ## Timed from their own start (figure.gd), so the staff is on the stone and the brand
-## leaves his hand on the drawings their marks close in. "gavel", "cordon" and their
-## rests are the new attacks' (harbour.md), drawn on the pen's until they are cut.
+## leaves his hand on the drawings their marks close in: "Order!" and "The Cordon" too,
+## their staff and their chain on the stone as the ring and the strip bite.
 const BLOWS := ["mark_pen", "mark_boat", "recover", "boat_rest", "gavel", "cordon", "gavel_rest", "cordon_rest"]
 
 ## bend: waist, belly, chest, neck, degrees forward (back is less than nothing); sway:
@@ -80,6 +85,39 @@ const POSES := {
 	"follow": {"bend": [8, 12, 8, 4], "twist": -22, "sink": 0.05, "rf": Vector3(-0.46, 0.0, -0.40), "lf": Vector3(0.46, 0.0, 0.75), "right": Vector3(-1.46, 2.75, -0.25), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(0.75, 2.90, 1.85), "open": 0.1, "fly": Vector3(-0.95, 0.05, 0.3), "wave": 0.6, "jaw": 0.2, "keys": 0.35, "swing": Vector3(0.05, 0.0, 0.15), "chin": -10},
 	"watch0": {"bend": [-8, -12, -6, 0], "twist": -14, "rf": Vector3(-0.46, 0.0, -0.30), "lf": Vector3(0.46, 0.0, 0.62), "right": Vector3(-1.46, 2.90, -0.15), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(0.95, 3.55, 1.85), "open": 0.0, "fly": Vector3(-1.0, 0.1, 0.0), "wave": 0.1, "jaw": 0.9, "chin": -22, "keys": 0.1},
 	"watch1": {"bend": [-9, -13, -7, 0], "twist": -14, "bob": 0.03, "rf": Vector3(-0.46, 0.0, -0.30), "lf": Vector3(0.46, 0.0, 0.62), "right": Vector3(-1.46, 2.92, -0.15), "foot": Vector3(-1.62, 0.00, 0.05), "left": Vector3(1.00, 3.62, 1.80), "open": 0.0, "fly": Vector3(-1.0, 0.12, 0.05), "wave": 0.55, "jaw": 0.3, "chin": -24, "keys": -0.1},
+	# "Order!": the staff heaved up before him in both fists, three heaves, up on his toes
+	# and arched back, the knob swelling to a mace's head and the flag spread over him...
+	"gavel0": {"bend": [-8, -12, -8, -6], "sink": 0.04, "rf": Vector3(-0.50, 0.0, 0.22), "lf": Vector3(0.50, 0.0, -0.12), "right": Vector3(-0.42, 3.55, 0.70), "foot": Vector3(-0.46, 1.05, 0.78), "both": true, "long": 1.04, "big": 1.25, "knob": 1.35, "fly": Vector3(-1.0, 0.25, -0.15), "wave": 0.3, "jaw": 0.5, "chin": -22, "keys": 0.2},
+	"gavel1": {"bend": [-16, -22, -16, -12], "bob": 0.08, "rf": Vector3(-0.52, 0.06, 0.22), "lf": Vector3(0.52, 0.06, -0.12), "right": Vector3(-0.32, 4.45, 0.36), "foot": Vector3(-0.28, 2.02, 0.50), "both": true, "long": 1.08, "big": 1.5, "knob": 1.7, "fly": Vector3(-1.0, 0.35, -0.10), "wave": 0.6, "jaw": 0.8, "chin": -30, "keys": -0.25, "swing": Vector3(0.0, 0.0, -0.10)},
+	"gavel2": {"bend": [-28, -34, -26, -18], "bob": 0.16, "rf": Vector3(-0.54, 0.12, 0.20), "lf": Vector3(0.54, 0.12, -0.10), "right": Vector3(-0.22, 4.62, 0.10), "foot": Vector3(-0.14, 2.10, 0.36), "both": true, "long": 1.08, "big": 1.8, "knob": 2.1, "fly": Vector3(-1.0, 0.45, 0.0), "wave": 0.9, "jaw": 1.0, "chin": -36, "keys": 0.35, "swing": Vector3(0.0, 0.0, -0.18), "hat": Vector3(0.0, 0.04, -0.10), "tilt": -6},
+	# ...and down, the staff's iron foot on the stone before his toes, squatting into it, his
+	# hat jumped off his wig and the flag left up behind; past it, the hat pitched forward.
+	"gavel_hit": {"bend": [28, 34, 30, 22], "sink": 0.56, "rf": Vector3(-0.86, 0.0, 0.40), "lf": Vector3(0.86, 0.0, 0.0), "right": Vector3(-0.42, 2.00, 1.05), "foot": Vector3(-0.42, 0.0, 1.05), "both": true, "long": 1.12, "big": 1.6, "knob": 2.2, "fly": Vector3(-1.0, 0.0, 0.25), "limp": -0.5, "wave": 0.15, "jaw": 1.0, "chin": -8, "keys": 1.0, "swing": Vector3(0.0, 0.0, 0.35), "hat": Vector3(0.0, 0.36, 0.06), "tilt": -10, "struck": 1.0},
+	"gavel_past": {"bend": [36, 42, 36, 30], "sink": 0.64, "rf": Vector3(-0.86, 0.0, 0.40), "lf": Vector3(0.86, 0.0, 0.0), "right": Vector3(-0.42, 1.66, 1.10), "foot": Vector3(-0.42, 0.0, 1.05), "both": true, "long": 1.12, "big": 1.45, "knob": 1.9, "fly": Vector3(-0.6, -0.4, 0.7), "limp": 0.35, "wave": 0.5, "jaw": 0.6, "chin": 6, "keys": 0.8, "swing": Vector3(0.0, 0.0, 0.45), "hat": Vector3(0.0, -0.05, 0.30), "tilt": 10, "struck": 0.8},
+	# Back up off it, the left hand coming away stung; then he leans on the staff where it
+	# struck and shakes the sting out of that hand, the knob and the flag gone back.
+	"gavel_back": {"bend": [16, 20, 16, 10], "sink": 0.30, "rf": Vector3(-0.80, 0.0, 0.42), "lf": Vector3(0.80, 0.0, 0.02), "right": Vector3(-0.44, 2.35, 1.00), "foot": Vector3(-0.42, 0.0, 1.05), "left": Vector3(0.95, 2.55, 0.95), "struck": 0.6, "open": 0.15, "long": 1.08, "big": 1.25, "knob": 1.5, "fly": Vector3(-0.9, 0.0, 0.4), "wave": 0.8, "jaw": 0.35, "chin": -4, "keys": 0.3, "hat": Vector3(0.0, 0.02, 0.12), "tilt": 4},
+	"gavel_shake0": {"bend": [14, 20, 16, 8], "sway": [-4, -2, 0, 0], "twist": -10, "sink": 0.22, "rf": Vector3(-0.70, 0.0, 0.40), "lf": Vector3(0.70, 0.0, 0.0), "right": Vector3(-0.46, 2.45, 0.98), "foot": Vector3(-0.42, 0.0, 1.05), "struck": 0.55, "left": Vector3(1.70, 3.05, 0.45), "open": 0.0, "long": 1.02, "big": 1.1, "knob": 1.2, "fly": Vector3(-1.0, -0.2, -0.2), "limp": 0.55, "wave": 0.2, "jaw": 0.6, "chin": -10, "keys": 0.1, "look": 28, "tilt": 8},
+	"gavel_shake1": {"bend": [16, 22, 18, 10], "sway": [-2, -1, 0, 0], "twist": -4, "sink": 0.24, "rf": Vector3(-0.70, 0.0, 0.40), "lf": Vector3(0.70, 0.0, 0.0), "right": Vector3(-0.46, 2.42, 0.98), "foot": Vector3(-0.42, 0.0, 1.05), "struck": 0.55, "left": Vector3(1.30, 2.20, 0.95), "open": 0.35, "long": 1.02, "big": 1.1, "knob": 1.2, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.6, "wave": 0.6, "jaw": 0.15, "chin": -4, "keys": -0.1, "look": 22, "tilt": 10},
+	# "The Cordon": the chain of office pulled off over his head in his left fist (the staff
+	# planted in his right), whirled in a loop beside him and then in a bigger one up over
+	# him, its links and its lock growing (each loop two drawings, swung round); lashed
+	# down along the quay, past, hauled home over the stones hand over fist and put back
+	# on over his head. `links` run from his left fist.
+	"cordon0": {"bend": [-6, -10, -6, 2], "sway": [4, 2, 0, 0], "rf": Vector3(-0.46, 0.0, 0.30), "lf": Vector3(0.46, 0.0, -0.10), "right": Vector3(-1.44, 3.00, 0.12), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(0.40, 5.30, 0.50), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(-0.42, -0.55, 0.10), Vector3(-0.78, -1.20, 0.30), Vector3(-0.52, -1.72, 0.70), Vector3(0.05, -1.92, 0.82), Vector3(0.62, -1.62, 0.62), Vector3(0.66, -0.95, 0.32), Vector3(0.22, -0.30, 0.08), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.5, "lock": 1.1, "heavy": 1.0, "fly": Vector3(-1.0, 0.10, -0.25), "wave": 0.35, "jaw": 0.5, "chin": 8, "keys": 0.3, "look": 10},
+	"cordon1": {"bend": [-4, -6, -2, 2], "sway": [-8, -5, 0, 0], "twist": 14, "rf": Vector3(-0.48, 0.0, 0.30), "lf": Vector3(0.50, 0.0, -0.12), "right": Vector3(-1.44, 2.95, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.60, 3.65, 0.30), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(0.55, -0.62, 0.22), Vector3(1.35, -0.62, 0.20), Vector3(1.95, -0.05, 0.0), Vector3(1.85, 0.80, -0.20), Vector3(1.15, 1.10, -0.20), Vector3(0.45, 0.62, -0.08), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.45, "lock": 1.35, "heavy": 1.2, "fly": Vector3(-1.0, 0.12, -0.30), "wave": 0.6, "jaw": 0.4, "chin": -12, "keys": -0.4, "look": 24},
+	"cordon1b": {"bend": [-5, -7, -3, 2], "sway": [-7, -4, 0, 0], "twist": 8, "rf": Vector3(-0.48, 0.0, 0.30), "lf": Vector3(0.50, 0.0, -0.12), "right": Vector3(-1.44, 2.95, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.55, 3.80, 0.45), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(0.30, 0.55, 0.30), Vector3(0.62, 1.40, 0.55), Vector3(1.30, 1.75, 0.70), Vector3(1.85, 1.25, 0.55), Vector3(1.70, 0.40, 0.30), Vector3(0.80, -0.05, 0.10), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.5, "lock": 1.35, "heavy": 1.2, "fly": Vector3(-1.0, 0.14, -0.25), "wave": 0.2, "jaw": 0.7, "chin": -14, "keys": 0.2, "look": 26},
+	"cordon2": {"bend": [-12, -16, -10, -4], "sway": [-10, -6, 0, 0], "twist": 34, "bob": 0.04, "rf": Vector3(-0.50, 0.0, 0.42), "lf": Vector3(0.52, 0.0, -0.30), "right": Vector3(-1.44, 2.95, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.25, 4.75, -0.65), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(0.75, 0.55, -0.45), Vector3(1.60, 1.55, -0.95), Vector3(1.55, 2.75, -1.25), Vector3(0.55, 3.15, -1.10), Vector3(-0.35, 2.35, -0.70), Vector3(-0.40, 1.15, -0.30), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.42, "lock": 1.8, "heavy": 1.45, "fly": Vector3(-1.0, 0.18, -0.40), "wave": 0.9, "jaw": 1.0, "chin": -26, "keys": 0.5, "look": 30, "swing": Vector3(0.0, 0.0, -0.12)},
+	"cordon2b": {"bend": [-14, -18, -12, -6], "sway": [-12, -7, 0, 0], "twist": 26, "bob": 0.07, "rf": Vector3(-0.50, 0.0, 0.42), "lf": Vector3(0.52, 0.0, -0.30), "right": Vector3(-1.44, 2.95, 0.10), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.10, 4.95, -0.40), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(0.95, 0.20, 0.10), Vector3(2.10, 0.65, 0.20), Vector3(2.95, 1.55, 0.10), Vector3(2.75, 2.60, -0.20), Vector3(1.70, 2.75, -0.40), Vector3(0.65, 1.70, -0.35), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.45, "lock": 1.8, "heavy": 1.45, "fly": Vector3(-1.0, 0.22, -0.35), "wave": 0.35, "jaw": 0.8, "chin": -28, "keys": -0.3, "look": 32, "swing": Vector3(0.0, 0.0, -0.16)},
+	# Lashed down: thrown along the quay ahead of him, and lying (the rest of it is a token
+	# on the stone, quarantine_master.gd), the body unwound past the line of it.
+	"cordon_hit": {"bend": [28, 34, 28, 20], "sway": [6, 4, 0, 0], "twist": -24, "sink": 0.30, "rf": Vector3(-0.50, 0.0, -0.30), "lf": Vector3(0.56, 0.0, 0.95), "right": Vector3(-1.40, 2.70, 0.30), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(0.32, 1.45, 1.75), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(-0.05, -0.70, 0.30), Vector3(-0.10, -1.30, 0.80), Vector3(-0.12, -1.38, 1.40)], "lock": 0.0, "heavy": 1.5, "fly": Vector3(-0.9, 0.2, 0.45), "wave": 0.1, "jaw": 1.0, "chin": -6, "keys": 0.9, "swing": Vector3(0.0, 0.0, 0.32), "hat": Vector3(0.0, 0.16, 0.12), "tilt": -6},
+	"cordon_past": {"bend": [36, 42, 34, 26], "sway": [8, 5, 0, 0], "twist": -36, "sink": 0.38, "rf": Vector3(-0.50, 0.0, -0.30), "lf": Vector3(0.56, 0.0, 0.95), "right": Vector3(-1.38, 2.55, 0.38), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(-0.18, 1.05, 1.50), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(0.16, -0.45, 0.40), Vector3(0.30, -0.95, 0.95), Vector3(0.42, -0.98, 1.55)], "lock": 0.0, "heavy": 1.5, "fly": Vector3(-0.7, -0.2, 0.7), "wave": 0.4, "jaw": 0.6, "chin": 4, "keys": 0.7, "swing": Vector3(0.0, 0.0, 0.42), "hat": Vector3(0.0, -0.02, 0.24), "tilt": 8},
+	# Hauled home hand over fist: the fist back at his hip, the chain running from it to the stone.
+	"cordon_haul0": {"bend": [-8, -12, -6, 0], "sway": [-4, -2, 0, 0], "twist": 14, "sink": 0.12, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.52, 0.0, -0.40), "right": Vector3(-1.44, 2.90, 0.15), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(1.05, 2.35, -0.20), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(-0.10, -0.65, 0.60), Vector3(-0.30, -1.70, 1.50), Vector3(-0.40, -2.25, 2.35)], "lock": 0.0, "heavy": 1.3, "fly": Vector3(-1.0, 0.05, -0.30), "wave": 0.7, "jaw": 0.7, "chin": -14, "keys": -0.3, "look": 10},
+	"cordon_haul1": {"bend": [4, 6, 4, 2], "sway": [-2, -1, 0, 0], "twist": 2, "sink": 0.18, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.52, 0.0, -0.40), "right": Vector3(-1.44, 2.86, 0.18), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(0.70, 2.05, 1.30), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(-0.15, -0.95, 0.35), Vector3(-0.20, -1.85, 0.80), Vector3(-0.25, -1.95, 1.50)], "lock": 0.0, "heavy": 1.3, "fly": Vector3(-1.0, 0.0, -0.25), "wave": 0.2, "jaw": 0.3, "chin": -6, "keys": 0.3, "look": 6},
+	# Put back on: the loop held up over his hat, the lock swinging under it, the chest bare.
+	"cordon_back": {"bend": [-4, -8, -4, 4], "sway": [3, 1, 0, 0], "rf": Vector3(-0.46, 0.0, 0.30), "lf": Vector3(0.46, 0.0, -0.10), "right": Vector3(-1.44, 3.00, 0.12), "foot": Vector3(-1.56, 0.00, 0.30), "left": Vector3(0.25, 5.45, 0.45), "open": 0.9, "links": [Vector3(0, 0, 0), Vector3(-0.50, -0.40, 0.05), Vector3(-0.90, -1.05, 0.25), Vector3(-0.68, -1.60, 0.62), Vector3(-0.05, -1.80, 0.78), Vector3(0.58, -1.45, 0.58), Vector3(0.60, -0.80, 0.30), Vector3(0.20, -0.25, 0.06), Vector3(0.0, 0.0, 0.0)], "lock_at": 0.55, "lock": 1.0, "heavy": 1.0, "fly": Vector3(-1.0, 0.05, -0.25), "wave": 0.55, "jaw": 0.2, "chin": 14, "keys": 0.4, "look": 4, "tilt": 6},
 	# Winded: both hands on the staff where it struck, the belly hanging, the hat over one ear.
 	"stoop0": {"bend": [24, 30, 24, 16], "sink": 0.22, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.50, 0.0, -0.25), "right": Vector3(-0.50, 2.40, 1.30), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.85, "wave": 0.2, "jaw": 0.7, "chin": -2, "tilt": 16, "keys": 0.1},
 	"stoop1": {"bend": [27, 33, 27, 20], "sink": 0.26, "rf": Vector3(-0.50, 0.0, 0.55), "lf": Vector3(0.50, 0.0, -0.25), "right": Vector3(-0.50, 2.35, 1.32), "foot": Vector3(-0.45, 0.0, 2.20), "both": true, "fly": Vector3(-1.0, -0.2, -0.3), "limp": 0.9, "wave": 0.4, "jaw": 0.25, "chin": 4, "tilt": 16, "keys": 0.0},
@@ -111,12 +149,39 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.80:
 				return ["proclaim0" if beat % 6 < 3 else "proclaim1", 0.0, 0.4]
 			return ["walk1", 0.0, 0.4]
-		"mark_pen", "gavel", "cordon":
+		"mark_pen":
 			# The chain closes (the Barrage's posts land) as the mark ends: the staff is
 			# on the stone for the last drawing and the first of the recovery.
-			# "gavel" and "cordon" are the new attacks', drawn on these until step 4.
 			return _staff_blow(t, since)
-		"recover", "gavel_rest", "cordon_rest":
+		"gavel":
+			return _order(t, since)
+		"gavel_rest":
+			# Squatting over the staff where it struck, deeper past it, up off it with the
+			# left hand stung, then leaning on the staff, shaking the sting out of it.
+			var n := floori(since * 12.0)
+			if n < 1:
+				return ["gavel_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["gavel_past", 0.0, 1.0]
+			if n < 4:
+				return ["gavel_back", 0.0, 0.8]
+			return ["gavel_shake%d" % posmod((n - 4) / 2, 2), 0.0, 0.6]
+		"cordon":
+			return _cordon(t, since)
+		"cordon_rest":
+			# Lashed and past it; hauled home hand over fist as the chain on the stone
+			# shortens (quarantine_master.gd), put back on over his hat, then winded.
+			var n := floori(since * 12.0)
+			if n < 1:
+				return ["cordon_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["cordon_past", 0.0, 1.0]
+			if n < 11:
+				return ["cordon_haul%d" % posmod((n - 3) / 2, 2), 0.0, 1.0, 0.0, 0.0, JOLT if n % 2 == 1 else Vector3.ONE]
+			if n < 15:
+				return ["cordon_back", 0.0, 0.5]
+			return ["stoop%d" % posmod((n - 15) / 5, 2), 0.0, 0.5]
+		"recover":
 			# Past the blow, two returns, then winded on the staff, open.
 			var n := floori(since * 12.0)
 			if n < 1:
@@ -172,6 +237,9 @@ static func _left(t: float, since: float) -> float:
 ## given, is when it lands (the Ward's pens); otherwise at the action's end.
 static func _staff_blow(t: float, since: float, at := -1.0) -> Array:
 	var n := floori(since * 12.0)
+	if n == 0 and at <= 0.0:
+		# `_left` cannot be read on the first drawing (its phase is next to nothing).
+		return ["gather", 0.0, 0.6]
 	var left := (at - since) if at > 0.0 else _left(t, since)
 	# `left` is from the drawing's middle: the drawing the blow lands in has it within
 	# half a drawing (1/24 s) either way.
@@ -191,6 +259,47 @@ static func _staff_blow(t: float, since: float, at := -1.0) -> Array:
 	if left > 0.45:
 		return ["raise2" if boil else "raise3", 0.0, 0.6]
 	return ["raise4" if boil else "raise5", 0.0, 0.6]
+
+
+## "Order!" (quarantine_master.gd: 1.45 s, his ring struck as it ends): the staff
+## gathered, heaved up in three steps that each land with a jolt (higher, the knob and
+## the flag bigger), the last held shaking up on his toes; then straight down, its foot
+## on the stone on the drawing the ring bites in. No drawing between: the hold is the
+## wind-up, the blow is one drawing.
+static func _order(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	# Gathered first (and `_left` cannot be read on the first drawing: its phase is next to nothing).
+	if since < 0.25:
+		return ["gather", 0.0, 0.6, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["gavel_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	# Each heave from the drawing it starts in.
+	var steps := [["gavel0", 0.25], ["gavel1", since + left - 0.87], ["gavel2", since + left - 0.53]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	var first := floori(float(steps[step][1]) * 12.0)
+	var squash := JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)
+	return [steps[step][0], 0.0, 0.8, 0.0, 0.0, squash]
+
+
+## "The Cordon" (quarantine_master.gd: 1.5 s, his strip struck as it ends): the chain
+## lifted off over his head, whirled in a loop beside him and then a bigger one over
+## him (each loop two drawings swung round, landing with a jolt), lashed down the strip
+## on the drawing it bites in.
+static func _cordon(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if since < 0.25:
+		return ["cordon0", 0.0, 0.6, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left < 0.125:
+		return ["cordon_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var big := left < 0.75
+	var first := floori((since + left - 0.75) * 12.0) if big else 3
+	var key := ("cordon2" if big else "cordon1") + ("b" if posmod((n - first) / 2, 2) == 1 else "")
+	return [key, 0.0, 0.8, 0.0, 0.0, JOLT if n == first else (SHAKE if big and n % 2 == 0 else Vector3.ONE)]
 
 
 ## The brand: lit and catching, swung back as its fire grows, thrown on the drawing it
@@ -239,7 +348,15 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	for c: Array in [[2.70, 0.80, 1.05, 0.62, 0.12], [4.25, 0.35, 3.55, 1.45, 0.11], [3.30, -0.95, 1.60, -0.80, 0.075], [4.2, PI + 0.10, 2.3, PI + 0.04, 0.09]]:
 		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
 	_bands(k, h)
-	_chain(k, h)
+	if p.has("links"):
+		# "The Cordon": the chain is off his shoulders and in his left fist.
+		var fist: Vector3 = p.left
+		var path := []
+		for v: Vector3 in p.links:
+			path.append(fist + v)
+		swung_chain(k, path, float(p.get("heavy", 1.0)), float(p.get("lock", 1.0)), float(p.get("lock_at", 1.0)))
+	else:
+		_chain(k, h)
 	# The keys hang from his hip outside the skirts, where the street can see them.
 	var swing: float = p.get("keys", 0.0)
 	var out := Vector3(sin(1.30), 0.25, cos(1.30)).normalized()
@@ -247,6 +364,12 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	_head(k, pts, h, p)
 	var staff := _staff(k, p)
 	_arms(k, h, p, staff)
+	if p.has("struck"):
+		# Where the iron foot bit: the stones heaved round it and grit thrown low.
+		var bit: Vector3 = p.foot
+		var hard: float = p.struck
+		Parts.heave(k, Vector3(bit.x, 0.0, bit.z), 0.50 * hard, 0.42 * hard, 0.85 * hard)
+		Parts.thrown(k, Vector3(bit.x, 0.0, bit.z), hard, 0.55, [[0.25, 0.95, 0.10], [1.35, 0.55, 0.07], [2.55, 1.15, 0.12], [3.65, 0.70, 0.08], [4.75, 1.05, 0.11], [5.75, 0.45, 0.06]])
 	return k
 
 
@@ -365,6 +488,62 @@ static func _chain(k: Knife, h: Knife.Hide) -> void:
 	k.plate(k.marks, [Vector2(-0.38, -0.31), Vector2(0.34, -0.34), Vector2(0.37, 0.01), Vector2(0.31, 0.26), Vector2(-0.32, 0.28), Vector2(-0.35, 0.04)], Transform3D(Basis(lock_across, lock_up, lock_out), lock), 0.14, TRIM)
 	k.sliver(lock + lock_out * 0.09 + lock_up * 0.06 - lock_across * 0.02, lock + lock_out * 0.09 - lock_up * 0.21, 0.072, lock_out, INK)
 	k.marks.gem(lock + lock_out * 0.088 + lock_up * 0.07, lock_out, 0.115, INK)
+
+
+## The chain of office off his neck: its pale links along `points` (through them), each
+## `heavy` times as big as it is worn, face-on and edge-on by turns and no two alike,
+## their iron `bar` thick (or as heavy as they are); the padlock in the enemy's ink
+## `lock` times as big, `lock_at` of the way along it (0 for none). Also the token of
+## it laid on the stone (token_meshes.gd).
+static func swung_chain(k: Knife, points: Array, heavy: float, lock: float, lock_at := 1.0, bar := 0.0) -> void:
+	var path := Knife.curve(points, 6)
+	var lens := [0.0]
+	for i in range(1, path.size()):
+		lens.append(float(lens[-1]) + ((path[i] as Vector3) - (path[i - 1] as Vector3)).length())
+	var total: float = lens[-1]
+	var n := maxi(2, int(total / (0.46 * heavy)))
+	var eye := Vector3(0.0, 0.59, 0.81)
+	for i in n:
+		var s := (i + 0.5) * total / n
+		var link := _along(path, lens, s)
+		var along := (_along(path, lens, s + 0.06) - _along(path, lens, s - 0.06)).normalized()
+		var across := along.cross(eye).normalized()
+		if across.length_squared() < 0.5:
+			across = along.cross(Vector3.UP).normalized()
+		var out := along.cross(across).normalized()
+		var long := (0.25 + 0.025 * sin(i * 2.7)) * heavy
+		var wide := (0.155 if i % 2 == 0 else 0.08) * heavy
+		var ring := []
+		for j in 10:
+			var th := TAU * j / 9.0
+			ring.append(link + along * cos(th) * long + (out if i % 2 == 0 else across) * sin(th) * wide)
+		var thick := bar if bar > 0.0 else 0.072 * heavy
+		k.pale.tube(ring, Knife.taper(thick, thick, 10), BONE_FAR, 5)
+	if lock <= 0.0:
+		return
+	var at := _along(path, lens, total * lock_at)
+	var way := (_along(path, lens, total * lock_at + 0.06) - _along(path, lens, total * lock_at - 0.06)).normalized()
+	# Its face to the page; at the chain's end it hangs on along it, in a loop it hangs down.
+	var lock_out := eye.normalized()
+	var lock_up := -way if lock_at >= 0.95 else Vector3.UP
+	lock_up = lock_up - lock_out * lock_up.dot(lock_out)
+	lock_up = lock_up.normalized() if lock_up.length_squared() > 0.01 else Vector3.UP
+	var lock_across := lock_up.cross(lock_out).normalized()
+	var lk := at - lock_up * 0.30 * lock
+	k.pale.tube([lk + lock_up * 0.14 * lock - lock_across * 0.14 * lock, lk + lock_up * 0.42 * lock - lock_across * 0.12 * lock, lk + lock_up * 0.47 * lock + lock_across * 0.06 * lock, lk + lock_up * 0.15 * lock + lock_across * 0.14 * lock], [0.055 * lock, 0.06 * lock, 0.06 * lock, 0.055 * lock], BONE_FAR, 5)
+	k.plate(k.marks, [Vector2(-0.38, -0.31), Vector2(0.34, -0.34), Vector2(0.37, 0.01), Vector2(0.31, 0.26), Vector2(-0.32, 0.28), Vector2(-0.35, 0.04)], Transform3D(Basis(lock_across * lock, lock_up * lock, lock_out), lk), 0.14, TRIM)
+	k.sliver(lk + lock_out * 0.09 + lock_up * 0.06 * lock - lock_across * 0.02 * lock, lk + lock_out * 0.09 - lock_up * 0.21 * lock, 0.072 * minf(lock, 1.6), lock_out, INK)
+	k.marks.gem(lk + lock_out * 0.088 + lock_up * 0.07 * lock, lock_out, 0.115 * minf(lock, 1.6), INK)
+
+
+## The point `s` metres along a path whose running lengths are `lens`.
+static func _along(path: Array, lens: Array, s: float) -> Vector3:
+	s = clampf(s, 0.0, float(lens[-1]))
+	for i in range(1, path.size()):
+		if float(lens[i]) >= s:
+			var span := maxf(float(lens[i]) - float(lens[i - 1]), 0.0001)
+			return (path[i - 1] as Vector3).lerp(path[i], (s - float(lens[i - 1])) / span)
+	return path[-1]
 
 
 static func _chain_u(t: float) -> float:
@@ -532,10 +711,16 @@ static func _staff(k: Knife, p: Dictionary) -> Array:
 	# Thick as a mace: a thinner staff is all rim and reads as a white stick from far off.
 	k.dark.tube([foot, foot.lerp(top, 0.5) + side * 0.02, top], [0.105, 0.115, 0.10], INK, 6)
 	k.dark.tube([foot - d * 0.02, foot + d * 0.34], [0.115, 0.125], GREY, 6)
-	# The knob, pale as the chain: what he is from the top of the street.
-	var knob := sqrt(long)
+	# The knob, pale as the chain: what he is from the top of the street. "Order!" swells
+	# it to a mace's head as he heaves the staff up (`knob`).
+	var knob := sqrt(long) * float(p.get("knob", 1.0))
 	k.pale.tube([top - d * 0.04, top + d * 0.08 * knob, top + d * 0.24 * knob, top + d * 0.40 * knob, top + d * 0.46 * knob], [0.10, 0.20 * knob, 0.23 * knob, 0.15 * knob, 0.04], BONE, 8)
-	k.sliver(top + d * 0.22 * knob + face * 0.24 * knob - side * 0.05, top + d * 0.10 * knob + face * 0.19 * knob + side * 0.10, 0.03, face, INK, Vector3.ZERO, k.pale)
+	var swell := float(p.get("knob", 1.0))
+	k.sliver(top + d * 0.22 * knob + face * 0.24 * knob - side * 0.05, top + d * 0.10 * knob + face * 0.19 * knob + side * 0.10, 0.03 * swell, face, INK, Vector3.ZERO, k.pale)
+	if swell > 1.3:
+		# Swollen, it is a mace's head: a collar cut round its neck, a crack in its crown.
+		k.sliver(top + d * 0.09 * knob + face * 0.17 * knob + side * 0.17 * knob, top + d * 0.07 * knob + face * 0.20 * knob - side * 0.13 * knob, 0.026 * swell, face, INK, face * 0.03 * knob, k.pale)
+		k.sliver(top + d * 0.40 * knob + face * 0.08 * knob - side * 0.10 * knob, top + d * 0.30 * knob + face * 0.18 * knob + side * 0.02 * knob, 0.02 * swell, face, INK, Vector3.ZERO, k.pale)
 	if not p.get("bare", false):
 		_flag(k, top - d * 0.06, d, p.get("fly", Vector3(-1.0, 0.0, -0.3)), float(p.get("wave", 0.0)), float(p.get("limp", 0.0)), float(p.get("big", 1.0)))
 	return [foot, top, d]
