@@ -11,11 +11,12 @@ const TRIM := Knife.TRIM
 const BONE_FAR := Knife.BONE_FAR
 const RIM := 0.10
 ## Strokes that go where their mark is; the true are cut again for each quarter.
-const AIMED := {"breath0": false, "breath0b": false, "breath1": false, "breath1b": false, "blast": true, "note1": true, "note2": true, "note3": true}
-const SHOWN := ["walk0", "breath1", "blast", "note3", "walk2", "spent0", "ward0", "curtsy1", "arch"]
+const AIMED := {"breath0": false, "breath0b": false, "breath1": false, "breath1b": false, "blast": true, "note1": true, "note2": true, "note3": true, "chord_breath": false, "chord_breathb": false, "chord_blast0": true, "chord_blast1": true, "chord_blast2": true}
+## Eight, as the gallery's places beside the townsfolk are eight (gallery.gd `_beside`).
+const SHOWN := ["walk0", "breath1", "blast", "note3", "reel_hold1", "spent0", "leap_air1", "curtsy1"]
 ## Actions whose first drawing is a contact (figure.gd, once the Town's behaviour
 ## reads it), and those a bite cannot shake.
-const BLOWS := ["ward_blow", "reel_rest", "leap_rest"]
+const BLOWS := ["ward_blow", "reel_rest", "leap_rest", "chord_rest"]
 const BRACED := ["ward_blow", "reel", "leap"]
 
 ## bend and sway: loin, waist, chest, neck. rf, lf: his feet. pipe: where it runs
@@ -46,6 +47,40 @@ const POSES := {
 	"curtsy0": {"hip": Vector3(0.0, 1.55, -0.10), "bend": [22, 34, 46, 60], "sway": [0, 4, 4, 0], "rf": Vector3(-0.35, 0.06, 0.55), "lf": Vector3(0.30, 0.10, -0.95), "pipe": Vector3(-0.75, -0.1, -0.45), "carry": "right", "right": Vector3(-1.9, 2.2, -0.2), "left": Vector3(1.7, 2.1, -0.4), "fly": 0.4},
 	"curtsy1": {"hip": Vector3(0.0, 1.10, -0.25), "bend": [46, 68, 88, 108], "sway": [0, 4, 6, 0], "rf": Vector3(-0.40, 0.06, 0.95), "lf": Vector3(0.40, 0.10, -1.10), "pipe": Vector3(-0.75, 0.35, -0.55), "carry": "right", "right": Vector3(-2.0, 2.0, -0.6), "left": Vector3(1.9, 2.0, -0.7), "fly": 0.5},
 	"curtsy2": {"hip": Vector3(0.0, 1.02, -0.25), "bend": [52, 76, 96, 116], "sway": [0, 4, 6, 0], "rf": Vector3(-0.40, 0.06, 0.95), "lf": Vector3(0.40, 0.10, -1.10), "pipe": Vector3(-0.75, 0.25, -0.55), "carry": "right", "right": Vector3(-2.0, 1.8, -0.6), "left": Vector3(1.9, 1.8, -0.7), "fly": 0.3},
+	# The chord: a long breath with the bell filling, then three blasts, each on its
+	# own arc (the drawing turns him to it), the bell bigger and the legs changed at
+	# each; then bent double with no breath left, the pipe dragging.
+	"chord_breath": {"hip": Vector3(0, 2.0, -0.26), "bend": [-28, -36, -18, 8], "sway": [0, 0, 0, 0], "rf": Vector3(-0.74, 0.06, 0.78), "lf": Vector3(0.54, 0.06, -0.73), "pipe": Vector3(0, 0.85, 0.5), "fly": 1.2, "fat": 0.7, "bell": 1.5, "long": 1.2},
+	"chord_breathb": {"hip": Vector3(0, 2.02, -0.28), "bend": [-29, -38, -19, 6], "sway": [2, -2, 2, 0], "rf": Vector3(-0.74, 0.06, 0.78), "lf": Vector3(0.54, 0.06, -0.73), "pipe": Vector3(0.03, 0.87, 0.48), "fly": 1.0, "fat": 0.75, "bell": 1.55, "long": 1.22},
+	"chord_blast0": {"hip": Vector3(0.1, 1.72, -0.4), "bend": [-6, 4, 24, 38], "sway": [-6, -4, -2, 0], "rf": Vector3(-0.8, 0.06, 0.9), "lf": Vector3(0.5, 0.7, -0.9), "pipe": Vector3(0, -0.18, 1), "fly": 1.3, "fat": 0.8, "bell": 1.5, "long": 1.4},
+	"chord_blast1": {"hip": Vector3(-0.1, 1.72, -0.45), "bend": [-6, 6, 26, 40], "sway": [6, 4, 2, 0], "rf": Vector3(-0.5, 0.75, -0.9), "lf": Vector3(0.7, 0.06, 0.9), "pipe": Vector3(0, -0.18, 1), "fly": 1.4, "fat": 1.0, "bell": 1.8, "long": 1.6},
+	"chord_blast2": {"hip": Vector3(0, 1.55, -0.5), "bend": [-10, 0, 22, 36], "sway": [0, 0, 0, 0], "rf": Vector3(-0.9, 0.06, 0.6), "lf": Vector3(0.9, 0.06, 0.5), "pipe": Vector3(0, -0.2, 1), "fly": 1.5, "fat": 1.0, "bell": 2.1, "long": 1.8},
+	"chord_rest": {"hip": Vector3(0, 1.45, 0.1), "bend": [40, 66, 90, 110], "sway": [0, 4, 6, 0], "rf": Vector3(-0.6, 0.06, 0.5), "lf": Vector3(0.6, 0.06, -0.3), "pipe": Vector3(-0.3, -0.35, 0.9), "carry": "right", "right": Vector3(-1.3, 1.05, 0.8), "left": Vector3(0.6, 1.25, 0.65), "fly": 0.0},
+	# The Ward's long song in three steps, the bell filling, and its blast straight up.
+	"ward_tell0": {"hip": Vector3(0.0, 2.22, 0.1), "bend": [-16, -26, -20, -16], "sway": [-4, -8, 6, 4], "rf": Vector3(0.0, 0.05, 0.05), "lf": Vector3(0.6, 1.8, 0.6), "pipe": Vector3(-0.1, 0.95, -0.3), "fly": 1.0, "fat": 0.3, "bell": 1.1},
+	"ward_tell1": {"hip": Vector3(0.0, 2.26, 0.1), "bend": [-20, -32, -26, -22], "sway": [4, 8, -6, -4], "twist": 10, "rf": Vector3(-0.6, 1.8, 0.6), "lf": Vector3(0.0, 0.05, 0.05), "pipe": Vector3(0.1, 0.95, -0.32), "fly": 1.2, "fat": 0.6, "bell": 1.3},
+	"ward_tell2": {"hip": Vector3(0.0, 2.3, 0.08), "bend": [-24, -38, -30, -26], "sway": [-6, -10, 8, 6], "twist": -10, "rf": Vector3(0.0, 0.05, 0.05), "lf": Vector3(0.7, 1.95, 0.5), "pipe": Vector3(-0.08, 0.96, -0.28), "fly": 1.4, "fat": 0.9, "bell": 1.5, "long": 1.15},
+	"ward_blast": {"hip": Vector3(0.0, 1.75, -0.2), "bend": [-8, -18, -22, -30], "sway": [0, 0, 0, 0], "rf": Vector3(-0.7, 0.06, 0.3), "lf": Vector3(0.6, 0.06, -0.4), "pipe": Vector3(0.0, 1.0, -0.1), "fly": 1.5, "fat": 1.0, "bell": 2.0, "long": 1.4},
+	# The reel: wound the other way with a knee up, then on one toe with the pipe held
+	# out to his side and drawn longer in two steps until the bell is over the ring;
+	# round, the ring it swept cut in the stones; dizzy; down.
+	"reel_coil": {"hip": Vector3(0.0, 2.1, 0.0), "bend": [-6, -8, 6, 20], "sway": [8, -4, -8, -4], "twist": 35, "rf": Vector3(-0.25, 1.15, 0.45), "lf": Vector3(0.05, 0.05, 0.0), "pipe": Vector3(0.9, 0.2, -0.3), "carry": "right", "right": Vector3(0.5, 2.5, 0.8), "left": Vector3(1.4, 2.3, -0.4), "long": 0.9, "fly": 0.8},
+	"reel_hold0": {"hip": Vector3(0.05, 2.15, 0.0), "bend": [-8, -12, 2, 16], "sway": [-10, 8, 12, 6], "twist": -20, "rf": Vector3(-0.6, 1.2, -0.7), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.06, 0.1), "carry": "right", "right": Vector3(-1.4, 2.5, 0.2), "left": Vector3(1.5, 3.0, 0.2), "long": 0.94, "bell": 1.3, "fat": 0.2, "fly": 1.0},
+	"reel_hold0b": {"hip": Vector3(0.08, 2.14, 0.0), "bend": [-9, -13, 1, 15], "sway": [-12, 9, 13, 7], "twist": -22, "rf": Vector3(-0.62, 1.25, -0.72), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.08, 0.08), "carry": "right", "right": Vector3(-1.42, 2.52, 0.18), "left": Vector3(1.48, 3.08, 0.25), "long": 0.95, "bell": 1.32, "fat": 0.22, "fly": 1.2},
+	"reel_hold1": {"hip": Vector3(0.1, 2.12, 0.0), "bend": [-12, -16, -2, 12], "sway": [-14, 10, 14, 8], "twist": -30, "rf": Vector3(-0.7, 1.5, -0.85), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.08, -0.05), "carry": "right", "right": Vector3(-1.5, 2.6, 0.1), "left": Vector3(1.6, 3.2, 0.3), "long": 1.17, "bell": 1.5, "fat": 0.3, "fly": 1.3},
+	"reel_hold1b": {"hip": Vector3(0.14, 2.1, 0.0), "bend": [-13, -17, -3, 11], "sway": [-16, 11, 15, 9], "twist": -32, "rf": Vector3(-0.72, 1.55, -0.88), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.1, -0.07), "carry": "right", "right": Vector3(-1.52, 2.62, 0.08), "left": Vector3(1.58, 3.26, 0.34), "long": 1.18, "bell": 1.52, "fat": 0.32, "fly": 1.5},
+	"reel_spin": {"hip": Vector3(-0.05, 2.1, 0.0), "bend": [-6, -10, 4, 16], "sway": [14, -8, -18, -10], "twist": 50, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.9, 1.3, -0.3), "pipe": Vector3(1.0, 0.02, -0.15), "carry": "right", "right": Vector3(0.9, 2.4, 0.3), "left": Vector3(-1.2, 2.9, -0.6), "long": 1.17, "bell": 1.5, "fat": 0.3, "fly": 1.5, "swept": [-215.0, 90.0, 3.45, 2.3]},
+	"dizzy0": {"hip": Vector3(0.25, 1.8, 0.0), "bend": [6, 10, 20, 34], "sway": [20, 16, 10, 24], "rf": Vector3(0.3, 0.05, 0.2), "lf": Vector3(0.25, 0.05, -0.45), "pipe": Vector3(-0.4, -0.6, 0.6), "carry": "right", "right": Vector3(-1.4, 1.6, 0.5), "left": Vector3(1.5, 3.0, 0.2), "fly": 0.6},
+	"dizzy1": {"hip": Vector3(-0.25, 1.75, 0.1), "bend": [10, 16, 26, 40], "sway": [-18, -14, -12, -20], "rf": Vector3(-0.45, 0.05, -0.3), "lf": Vector3(-0.2, 0.05, 0.35), "pipe": Vector3(0.3, -0.7, 0.6), "carry": "right", "right": Vector3(-0.6, 1.4, 0.9), "left": Vector3(1.6, 2.2, -0.4), "fly": 0.4},
+	# The jeté: a deep plié with the pipe raised; split in the air (the drawing gives
+	# the height); down on one toe with the other leg flung back, the stones split.
+	"leap_plie": {"hip": Vector3(0.0, 1.25, 0.0), "bend": [10, 18, 30, 44], "sway": [0, 0, 0, 0], "rf": Vector3(-0.85, 0.06, 0.35), "lf": Vector3(0.85, 0.06, 0.35), "pipe": Vector3(-0.2, 0.95, 0.15), "carry": "right", "right": Vector3(-1.0, 3.0, 0.4), "left": Vector3(1.3, 2.0, 0.6), "fly": 0.2},
+	"leap_air0": {"hip": Vector3(0.0, 2.05, 0.0), "bend": [-14, -18, 0, 20], "sway": [0, 4, 6, 0], "rf": Vector3(-1.45, 1.6, 0.7), "lf": Vector3(1.4, 1.75, -0.6), "pipe": Vector3(-0.3, 0.85, 0.4), "carry": "right", "right": Vector3(-1.4, 3.1, 0.6), "left": Vector3(1.7, 2.9, 0.0), "fly": 1.2},
+	"leap_air1": {"hip": Vector3(0.0, 2.1, 0.0), "bend": [-20, -24, -6, 16], "sway": [0, -4, -6, 0], "rf": Vector3(-1.7, 2.05, 0.75), "lf": Vector3(1.65, 2.2, -0.7), "pipe": Vector3(-0.2, 0.9, 0.3), "carry": "right", "right": Vector3(-1.2, 3.6, 0.3), "left": Vector3(1.4, 3.5, 0.0), "fly": 1.5},
+	"leap_land": {"hip": Vector3(0.0, 1.85, 0.25), "bend": [22, 32, 44, 56], "sway": [0, 0, 0, 0], "rf": Vector3(0.0, 0.05, 0.25), "lf": Vector3(0.25, 2.1, -1.45), "pipe": Vector3(-0.35, -0.15, 0.95), "carry": "right", "right": Vector3(-1.3, 2.4, 1.2), "left": Vector3(1.6, 2.6, -0.6), "fly": 1.3, "split": Vector3(0.0, 0.05, 0.4)},
+	# Up out of the road: your rats still on him, then flung off as he springs.
+	"shrug0": {"hip": Vector3(0.0, 1.1, -0.2), "bend": [20, 40, 60, 80], "sway": [0, 6, 10, 6], "rf": Vector3(-0.85, 0.06, 0.6), "lf": Vector3(0.75, 0.06, 0.4), "pipe": Vector3(-0.5, -0.6, 0.6), "carry": "right", "right": Vector3(-1.0, 1.2, 0.6), "left": Vector3(0.9, 1.3, 0.6), "fly": -0.2, "gnawers": 0.0},
+	"shrug1": {"hip": Vector3(0.0, 2.15, 0.0), "bend": [-10, -14, 0, 16], "sway": [10, -6, -12, -6], "twist": -30, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.9, 1.3, -0.3), "pipe": Vector3(-0.8, 0.35, 0.4), "carry": "right", "right": Vector3(-1.9, 3.0, 0.2), "left": Vector3(1.9, 3.1, 0.3), "fly": 1.2, "gnawers": 1.0},
 	# Wards: the long song, on one toe, the pipe to heaven.
 	"ward0": {"hip": Vector3(0.0, 2.20, 0.1), "bend": [-14, -24, -18, -14], "sway": [10, 8, -10, -6], "twist": -34, "rf": Vector3(0.0, 0.05, 0.05), "lf": Vector3(0.75, 1.75, 0.40), "pipe": Vector3(-0.62, 0.78, -0.20), "fly": 1.2, "fat": 0.3},
 	"ward1": {"hip": Vector3(0.0, 2.28, 0.1), "bend": [-18, -30, -24, -20], "sway": [-4, -8, 6, 4], "twist": 0, "rf": Vector3(0.0, 0.05, 0.05), "lf": Vector3(0.55, 1.85, 0.75), "pipe": Vector3(-0.15, 0.92, -0.35), "fly": 1.2, "fat": 0.3},
@@ -92,20 +127,56 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["blast", 0.0, 1.0, 0.0, 0.0, Vector3(0.95, 1.06, 0.95)]
 			return ["note%d" % (2 + posmod(beat / 2, 2)) if t < 0.92 else "note1", 0.0, 1.0]
 		"chord":
-			# Until the three blasts have drawings of their own: a breath, then a
-			# blast as each arc strikes (1.35 s, and 0.55 s apart).
+			# A long breath, the bell filling; then a blast as each arc strikes (1.35 s,
+			# then 0.55 s apart), each turned onto its own arc (barrage.gd: -0.74, 0,
+			# +0.74 rad), the note held between.
 			if since < 1.25:
-				return ["note0" if since < 0.3 else ("breath0" if since < 0.8 else "breath1") + ("b" if posmod(beat / 2, 2) else ""), 0.0, 1.0]
-			return ["blast" if fmod(since - 1.25, 0.55) < 0.2 else "note%d" % (2 + posmod(beat / 2, 2)), 0.0, 1.0]
-		"curtsy", "chord_rest":
+				if since < 0.3:
+					return ["note0", 0.0, 1.0]
+				return [("breath0" if since < 0.75 else "chord_breath") + ("b" if posmod(beat / 2, 2) else ""), 0.0, 1.0, 0.0, 0.0, Vector3(0.97, 1.04, 0.97)]
+			var arc := clampi(int((since - 1.25) / 0.55), 0, 2)
+			if fmod(since - 1.25, 0.55) < 0.2:
+				return ["chord_blast%d" % arc, 0.0, 1.0, 0.0, (arc - 1) * 0.74, Vector3(0.95, 1.06, 0.95)]
+			return ["note%d" % (2 + posmod(beat / 2, 2)), 0.0, 1.0, 0.0, (arc - 1) * 0.74]
+		"chord_rest":
+			# No breath left, bent double over the pipe; then the curtsy, mocking.
+			if t < 0.4:
+				return ["chord_rest", 0.0, 0.8]
+			return ["curtsy0" if t < 0.5 or t > 0.93 else "curtsy1" if beat % 8 < 4 else "curtsy2", 0.0, 0.8]
+		"curtsy":
 			return ["curtsy0" if t < 0.10 or t > 0.93 else "curtsy1" if beat % 8 < 4 else "curtsy2", 0.0, 0.8]
 		"ward_tell":
-			# The long song, slower than the dance, until the lanes are cut.
-			return ["ward%d" % (1 + 2 * posmod(beat / 4, 2)), 0.15, 0.4]
+			# The long song in three steps, the bell fuller at each, until the lanes are cut.
+			return ["ward_tell0" if t < 0.33 else "ward_tell1" if t < 0.66 else "ward_tell2", 0.15 if beat % 8 < 4 else 0.05, 0.4]
 		"ward_blow":
-			return ["blast", 0.0, 1.0]
+			return ["ward_blast", 0.0, 1.0, 0.0, 0.0, Vector3(0.95, 1.06, 0.95)]
+		"reel":
+			# Wound the other way, then out on one toe, the pipe longer in two steps;
+			# the spin opens `reel_rest`.
+			if t < 0.25:
+				return ["reel_coil", 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.95, 1.03)]
+			return [("reel_hold0" if t < 0.62 else "reel_hold1") + ("b" if posmod(beat / 2, 2) else ""), 0.0, 1.0]
+		"reel_rest":
+			# Round, and the ring cut; dizzy twice; sat down hard; up again.
+			if t < 0.15:
+				return ["reel_spin", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.94, 1.05)]
+			return ["dizzy0" if t < 0.38 else "dizzy1" if t < 0.58 else "spent0" if t < 0.85 else "walk1", 0.0, 0.6]
+		"leap":
+			# A deep plié; then in the air from 0.35 s to 1.40 s, split, hanging at the
+			# top (he travels there: piper.gd, as the Executioner's block). He lands
+			# on `leap_rest`'s first frame.
+			if t < 0.23:
+				return ["leap_plie", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05)]
+			var u := clampf((since - 0.35) / 1.05, 0.0, 1.0)
+			return ["leap_air1" if u > 0.3 and u < 0.72 else "leap_air0", 2.6 * pow(sin(PI * u), 0.7), 1.0, 0.0, 0.0, Vector3(0.96, 1.05, 0.96) if u < 0.3 else Vector3.ONE]
+		"leap_rest":
+			# On one toe, the stones split; then the curtsy, a mocking bow.
+			if t < 0.15:
+				return ["leap_land", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.93, 1.05)]
+			return ["curtsy0" if t < 0.28 or t > 0.9 else "curtsy1" if beat % 8 < 4 else "curtsy2", 0.0, 0.8]
 		"shrug":
-			return ["spent1" if t < 0.3 else "flinch" if t < 0.6 else "walk1", 0.0, 0.35]
+			# Up off the road with your rats on him, then flung off as he springs.
+			return ["shrug0" if t < 0.45 else "shrug1" if t < 0.8 else "walk1", 0.0, 0.35]
 		"taunt":
 			return ["mock%d" % posmod(beat / 3, 2) if posmod(beat / 3, 2) else "mock", 0.0, 0.5]
 		"rage":
@@ -142,7 +213,65 @@ static func cut(name: String, quarter := 0) -> Knife:
 			var at := h.at(c[0], c[1], 0.18) + Vector3.UP * 0.12
 			k.rat(k.dark, at, Vector3(sin(c[1] * 5.0), 0.1, cos(c[1] * 5.0)).normalized(), c[2])
 			k.tail(k.pale, at, Vector3(-sin(c[1] * 5.0), 0.1, -cos(c[1] * 5.0)).normalized(), 0.8, 0.4, LINEN, 0.05, 0.3)
+	if p.has("swept"):
+		_swept(k, p.swept)
+	if p.has("split"):
+		_split(k, p.split)
+	if p.has("gnawers"):
+		_gnawers(k, h, float(p.gnawers))
 	return k
+
+
+## The ring the bell swept round him, cut as the Executioner's stroke is, at the
+## height the bell went (a print on the stones this far out would tilt with his
+## lean): a curved stroke that fattens where it went fastest and is gone at its
+## start ([from, to] degrees round him, 0 ahead, + his left; radius; height).
+static func _swept(k: Knife, span: Array) -> void:
+	var path := []
+	var widths := []
+	for i in 17:
+		var u := i / 16.0
+		var a := deg_to_rad(lerpf(float(span[0]), float(span[1]), u))
+		var r := float(span[2]) - 0.3 + 0.4 * sin(u * 2.6) + 0.1 * sin(u * 11.0) * (1.0 - u)
+		path.append(Vector3(sin(a) * r, float(span[3]) - 0.5 * (1.0 - u) * (1.0 - u), cos(a) * r))
+		widths.append(0.02 + 0.5 * pow(u, 1.4) * (1.0 - 0.15 * float(i % 2)))
+	k.strap(k.dark, path, widths, 0.06, Vector3.UP, INK)
+	for c: Array in [[5, 0.3, 0.05], [9, -0.34, 0.08], [13, 0.22, 0.06]]:
+		var i: int = c[0]
+		var along: Vector3 = (path[i + 1] - path[i - 1]).normalized()
+		var across := along.cross(Vector3.UP).normalized()
+		var at: Vector3 = path[i] + Vector3.UP * 0.07 + across * float(widths[i]) * float(c[1])
+		var end: Vector3 = path[i + 2] + Vector3.UP * 0.07 + across * float(widths[i + 2]) * float(c[1])
+		k.sliver(at - along * 0.2, end, float(c[2]), Vector3.UP)
+
+
+## The stones split under his toe: a few setts heaved and cracks run out, each
+## with a kink.
+static func _split(k: Knife, at: Vector3) -> void:
+	for c: Array in [[0.3, 0.55, 0.34, 0.26], [1.6, 0.7, 0.28, 0.2], [2.7, 0.5, 0.36, 0.3], [3.9, 0.65, 0.3, 0.22], [5.1, 0.6, 0.32, 0.28]]:
+		var o := Vector3(sin(c[0]), 0.0, cos(c[0]))
+		var sett: Vector3 = at + o * float(c[1])
+		var w := o.cross(Vector3.UP) * float(c[2]) * 0.6
+		k.dark.tri(sett - w, sett + w + Vector3.UP * float(c[3]), sett + o * float(c[2]) * 1.4 + Vector3.UP * float(c[3]) * 0.6, INK, sett - o)
+	for c: Array in [[0.9, 1.3, 0.2], [2.1, 1.0, -0.16], [3.3, 1.45, 0.14], [4.5, 0.9, -0.2], [5.6, 1.2, 0.18]]:
+		var o := Vector3(sin(c[0]), 0.0, cos(c[0]))
+		var a: Vector3 = at + o * 0.3 + Vector3.UP * 0.04
+		var m := a + o * float(c[1]) * 0.6 + o.cross(Vector3.UP) * float(c[2])
+		k.sliver(a, m, 0.05, Vector3.UP)
+		k.sliver(m, m + (o * 0.9 - o.cross(Vector3.UP) * float(c[2]) * 1.6).normalized() * float(c[1]) * 0.45, 0.035, Vector3.UP)
+
+
+## Your rats on him while he sits, and thrown off as he springs up (`gnawers`: 0
+## hanging on, 1 flung clear).
+static func _gnawers(k: Knife, h: Knife.Hide, far: float) -> void:
+	var i := 0
+	for c: Array in [[0.8, 0.9, 0.36], [2.2, -1.3, 0.34], [3.0, 2.6, 0.38], [1.4, -2.4, 0.34]]:
+		var out := h.out(c[0], c[1])
+		var at := h.at(c[0], c[1], 0.1) + out * far * (1.4 + 0.4 * (i % 3)) + Vector3.UP * far * (0.6 + 0.4 * (i % 2))
+		var head := (out * (0.3 + far) + Vector3.UP * (0.9 - far * 0.6)).normalized()
+		k.rat(k.dark, at, head, float(c[2]))
+		k.tail(k.pale, at - head * float(c[2]) * 0.8, -head, 0.6, 0.5 if i % 2 == 1 else -0.4, LINEN, 0.045, 0.3)
+		i += 1
 
 
 ## Half bone, half black: lozenges cut out of the dark side, uneven and torn.
@@ -290,7 +419,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, mouth: Vector3) -> voi
 		right = p.right
 		left = p.left
 		if carry == "right":
-			_pipe(k, right - pipe * 0.8, pipe, 0.0)
+			_pipe(k, right - pipe * 0.8, pipe, float(p.get("fat", 0.0)), float(p.get("long", 1.0)), float(p.get("bell", 1.0)))
 		elif carry == "lap":
 			_pipe(k, Vector3(-1.15, 0.62, 0.55), pipe, 0.0)
 	if burst:
