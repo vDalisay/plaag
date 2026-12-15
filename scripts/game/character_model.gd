@@ -1,6 +1,7 @@
 ## Presentation for +Z-facing actors using the -Z-facing GLB rigs.
-## Infection is per mesh instance. Only explicit changes to an actor's
-## material slots need their own copies of the ink.
+## The model is drawn with private ink materials (one set per actor), so its
+## Infection can show as spreading ink blotches (set_plague), and a dead
+## townsperson can turn into a Skeleton that keeps the tools of their trade.
 extends RefCounted
 
 var root: Node3D
@@ -9,7 +10,7 @@ var skeleton: Skeleton3D
 var _mesh: MeshInstance3D
 var _action: StringName
 var _fallen := false
-var _actors: Array[MeshInstance3D] = []
+var _private: Array[ShaderMaterial] = []
 var _privatized := false
 var _plague_seed := randf() * 10.0
 
@@ -37,7 +38,8 @@ func _body_mesh() -> MeshInstance3D:
 	return best
 
 
-## For callers that edit a particular material slot.
+## Gives every mesh of this actor its own copy of its ink materials when first
+## needed (plague blotches or per-actor tint); clean actors share Ink's cached ones.
 func _privatize() -> void:
 	if _privatized:
 		return
@@ -50,7 +52,9 @@ func _privatize() -> void:
 			var m := mi.get_surface_override_material(i)
 			if m is ShaderMaterial:
 				var local := (m as ShaderMaterial).duplicate() as ShaderMaterial
+				local.set_shader_parameter("plague_seed", _plague_seed)
 				mi.set_surface_override_material(i, local)
+				_private.append(local)
 
 
 func socket(bone: StringName) -> BoneAttachment3D:
@@ -93,16 +97,11 @@ func has_material(slot: StringName) -> bool:
 
 ## Infection shown as ink blotches over the whole actor (0 = clean, 1 = covered).
 func set_plague(amount: float) -> void:
-	if _actors.is_empty():
-		if amount <= 0.0:
-			return
-		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			if mesh.mesh != null:
-				_actors.append(mesh)
-	var tint := Vector2(amount, _plague_seed)
-	for mesh in _actors:
-		if is_instance_valid(mesh):
-			mesh.set_instance_shader_parameter(&"actor_plague", tint)
+	if amount <= 0.0 and not _privatized:
+		return
+	_privatize()
+	for m in _private:
+		m.set_shader_parameter("plague", amount)
 
 
 ## The tools of the trade (nodes named "Tool", "Tool2"...), if the model has them.

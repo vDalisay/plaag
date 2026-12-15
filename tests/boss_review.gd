@@ -539,6 +539,21 @@ func run(flow: Node) -> void:
 	cat.begin_pounce(home + Vector3.RIGHT * 0.2)
 	cat._land_pounce()
 	observe("pounce", lead._knock_left > 0)
+	# Keep the Adults in contact until their first Bites, beyond Swipe reach.
+	# A Lead Rat hit used to finish this kill and hide missed swarm Bites.
+	cat.set_physics_process(false)
+	cat.global_position = home + Vector3.RIGHT * 5.0
+	var sim: ColonySim = g._colony.sim
+	for i in 14:
+		sim.add_rat(false, cat.global_position, 0)
+	for tick in 90:
+		for id in sim.rat_ids():
+			sim.set_rat_position(id, cat.global_position)
+		await frames(1)
+		if cat.is_dead():
+			break
+	f.check(cat.is_dead() and b.cats_killed == 1, "The swarm kills a feral cat without a Swipe")
+	clear_rats()
 	b.queue_free()
 	await frames(3)
 	reset()

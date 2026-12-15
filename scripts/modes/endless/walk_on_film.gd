@@ -8,11 +8,20 @@ const ReliquarySealed := preload("res://scripts/modes/endless/church/reliquary_s
 
 var game: Node
 var _ok := true
+var _carried_rats := -1
 
 
 func setup(g: Node, _args: PackedStringArray) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+# The new street plays under the loading screen. Check the transfer before
+# feeding or losses can change the Colony while the film records the uncover.
+func _on_scene_changed() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.scene_file_path == Run.config.round_scene:
+		_carried_rats = scene._colony.sim.rat_count()
 
 
 func _ready() -> void:
@@ -111,6 +120,7 @@ func _ready() -> void:
 	var pre_elapsed: float = float(town.director.elapsed)
 	var walk_btn: Button = church.page.choices.get_child(1) as Button
 	_say("Walk on choice visible", walk_btn.visible)
+	get_tree().scene_changed.connect(_on_scene_changed)
 	walk_btn.pressed.emit()
 
 	# Capture swarm cover into LoadingScreen.
@@ -182,7 +192,7 @@ func _ready() -> void:
 	var post_church_next: int = int(harbour.church.next)
 	_say("Area is Harbour (step 1)", str(harbour.get("area_id")) == "harbour" and int(harbour.get("area_step")) == 1)
 	_say("Perks carried (rend=%d, gnaw=%d)" % [post_rend, post_gnaw], post_rend >= 1 and post_gnaw >= 1)
-	_say("Colony carried (%d -> %d)" % [pre_rats, post_rats], post_rats == pre_rats)
+	_say("Colony carried (%d -> %d), %d after uncover" % [pre_rats, _carried_rats, post_rats], _carried_rats == pre_rats)
 	_say("Bones/Toll/Elapsed carried (bones %d->%d, toll %d->%d, t %.1f->%.1f)" % [pre_bones, post_bones, pre_toll, post_toll, pre_elapsed, post_elapsed],
 		post_bones >= pre_bones and post_toll >= pre_toll and post_elapsed >= pre_elapsed)
 	_say("Harbour clock reset (vigil=%.2f, church.next=%d)" % [post_vigil, post_church_next],
