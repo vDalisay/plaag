@@ -376,7 +376,8 @@ func _rim(k: int) -> Vector3:
 	return king_at + Vector3(cos(a), 0, sin(a)) * wheel()
 
 
-func _draw_king(size: float) -> void:
+## `drawn_in`: how far out its ring stands (a Wrath's knot draws in on itself as it dies).
+func _draw_king(size: float, drawn_in := 1.0) -> void:
 	var figures: Node = arms.figures
 	var drawing := floori(arms.clock * 12.0)
 	var turn := king_turn
@@ -386,7 +387,7 @@ func _draw_king(size: float) -> void:
 	var bite := drawing / 6
 	var biter: int = TURNS[bite % HEADS]
 	var into := drawing % 6
-	var inner := hub()
+	var inner := hub() * drawn_in
 	var motion := 0.0 if Settings.reduce_motion else 1.0
 	var heave := sin(drawing * (5.2 / 12.0)) * motion
 	var ties: Array[Vector3] = []
@@ -405,7 +406,7 @@ func _draw_king(size: float) -> void:
 		var beat := posmod(drawing + k * 5, 7 + k % 4)
 		if beat < 3:
 			hop = [0.05, 0.10, 0.04][beat] * size
-		var far := wheel() + size * (0.03 * own + 0.04 * heave)
+		var far := wheel() * drawn_in + size * (0.03 * own + 0.04 * heave)
 		var face := (round + out * 0.62 + way * minf(0.8, speed * 0.14)).normalized()
 		var pitch := 0.10 * heave
 		if k == biter and into > 0:
