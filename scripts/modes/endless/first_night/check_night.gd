@@ -31,11 +31,13 @@ static func exercise(flow: Node, scene: Node) -> void:
 
 
 ## Until `done` holds or `most` seconds pass; true when it held.
+## Game seconds, so a rendered run at 165 fps does not spend its budget faster than a
+## headless one at a fixed 30.
 static func _until(flow: Node, done: Callable, most: float) -> bool:
 	var left := most
 	while not done.call():
 		await (Engine.get_main_loop() as SceneTree).process_frame
-		left -= 1.0 / 30.0
+		left -= flow.get_process_delta_time()
 		if left <= 0.0:
 			return false
 	return true
