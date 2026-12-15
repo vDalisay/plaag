@@ -9,6 +9,37 @@ var colony: Colony
 var lead: Node3D
 
 
+# Fixed overlapping ranks. Compare the old per-id nearest-slot rule, including
+# Pups and scattered Adults counting for blows, and Giants only for weight.
+func _test_contact_weights() -> void:
+	var sim := ColonySim.new()
+	var breeds: Node = game.effects.breeds
+	var weights := PackedFloat32Array(breeds.WEIGHT)
+	for i in 7:
+		sim.add_rat(i == 1, Vector3(i - 2, 0, 0), i % weights.size())
+	var scattered := {sim.rat_ids()[3]: 1.0}
+	var points := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT])
+	var giant := Vector3.LEFT
+	var result := sim.weigh_contacts([points], PackedFloat64Array([1.4]), Vector3.ZERO,
+		3.2 * 3.2, weights, scattered, PackedVector3Array([giant]), breeds.GIANT_WEIGHT)
+	var surge: float = breeds.GIANT_WEIGHT
+	var load_on: float = breeds.GIANT_WEIGHT
+	var count := 0
+	var adults := PackedInt32Array()
+	for id in sim.rat_ids():
+		var at := sim.rat_position(id)
+		var weight := 0.0 if sim.rat_is_pup(id) or scattered.has(id) else weights[sim.rat_breed(id)]
+		if at.length_squared() <= 3.2 * 3.2:
+			surge += weight
+		if at.distance_squared_to(points[TownTargets.nearest_slot(points, at)]) <= 1.4 * 1.4:
+			count += 1
+			load_on += weight
+			if weight > 0.0:
+				adults.append(id)
+	flow.check(result.surge == surge and result.weights[0] == load_on and result.counts[0] == count
+		and result.adults[0] == adults, "Native contacts match the street in rat order")
+
+
 func exercise(host: Node) -> void:
 	flow = host
 	game = host.scene
@@ -28,6 +59,7 @@ func exercise(host: Node) -> void:
 	crowd.pressure._next_hue = INF
 	flow.check(crowd.bands.any(func(b): return b.kind == "ratters") and crowd.bands.any(func(b): return b.kind == "mob"), "Opening Bands from the first second")
 	_clear()
+	_test_contact_weights()
 	_test_roles()
 	_clear()
 	await _damage_numbers()

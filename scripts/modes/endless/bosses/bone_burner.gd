@@ -25,6 +25,65 @@ const FIRE_RING_DAMAGE := 0.90
 const MAX_FIRE_RINGS := 4
 const WARD_VOLLEY_PERIOD := 2.6
 
+# A ring owns six ordinary FirePatches. Keep their instances and lights
+# in the street between throws. Only reuse after the ring lets them go.
+class RingPatch extends WeaponComponent.FirePatch:
+	var retired := false
+	var ring: MeshInstance3D
+	var energy: float
+	var calm: bool
+
+	func _ready() -> void:
+		super()
+		energy = _light.base_energy
+		calm = Settings.reduce_motion
+		# FirePatch adds its random rim immediately before the light.
+		if WeaponComponent.Contact.applies(self):
+			ring = get_child(_light.get_index() - 1) as MeshInstance3D
+
+	func retire() -> void:
+		if retired:
+			return
+		retired = true
+		if is_active():
+			remove_from_group(GROUP)
+		# As with queue_free, finish this frame before leaving the street.
+		_park.call_deferred()
+
+	func _park() -> void:
+		if is_queued_for_deletion():
+			return
+		process_mode = Node.PROCESS_MODE_DISABLED
+		hide()
+		remove_from_group(&"fire_patches")
+
+	func relight() -> void:
+		# Restore scene order, overlap history, danger and the same random
+		# rim choice, flicker phase and ignition tween as FirePatch._ready.
+		get_parent().move_child(self, -1)
+		_age = 0.0
+		_inside.clear()
+		_burned.clear()
+		_flame_left = 0.0
+		_smoke_left = 0.1
+		retired = false
+		process_mode = Node.PROCESS_MODE_INHERIT
+		add_to_group(&"fire_patches")
+		set_circle(global_position, radius, -1.0)
+		activate()
+		ring.mesh = WeaponComponent._ring_mesh(radius, randi() % 4)
+		_light.light_energy = energy
+		_light.base_energy = energy
+		_light._step = -1
+		var wobble := _light.flicker
+		_light._ready()
+		_light.flicker = wobble
+		scale = Vector3(0.3, 1.0, 0.3)
+		create_tween().tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		show()
+
+
+var _spares: Array[RingPatch] = []
 var pyre_pos := Vector3.ZERO
 var pyre_ready := false
 var bone_flights: Array[Dictionary] = []
@@ -229,6 +288,22 @@ func launch_burning_bone(spot: Vector3, flight_time := BONE_FLIGHT_TIME) -> Dict
 	return flight
 
 
+func _take_patch() -> RingPatch:
+	for i in range(_spares.size() - 1, -1, -1):
+		var patch := _spares[i]
+		# A retired patch might still be in this frame's danger snapshot.
+		if not is_instance_valid(patch) or patch.is_queued_for_deletion():
+			_spares.remove_at(i)
+			continue
+		if patch.is_in_group(&"fire_patches") or (is_instance_valid(colony) and patch in colony._zones):
+			continue
+		if patch.calm != Settings.reduce_motion:
+			continue
+		_spares.remove_at(i)
+		return patch
+	return RingPatch.new()
+
+
 func _spawn_ringed_fire(center: Vector3) -> Dictionary:
 	if fire_rings.size() >= MAX_FIRE_RINGS:
 		_retire_fire_ring(0)
@@ -238,11 +313,14 @@ func _spawn_ringed_fire(center: Vector3) -> Dictionary:
 	for k in FIRE_RING_PATCHES:
 		var ang: float = TAU * float(k) / float(FIRE_RING_PATCHES)
 		var at := center + Vector3(cos(ang), 0.0, sin(ang)) * FIRE_RING_RADIUS
-		var patch := WeaponComponent.FirePatch.new()
+		var patch := _take_patch()
 		patch.name = "BoneFireRing_%d_%d" % [fire_rings_spawned, k]
 		patch.setup(_props, FIRE_PATCH_RADIUS, FIRE_RING_DURATION, FIRE_BURN_DELAY, 2.5)
 		patch.position = at
-		host.add_child(patch)
+		if patch.retired:
+			patch.relight()
+		else:
+			host.add_child(patch)
 		patches.append(patch)
 	var ground_ring: Light.Patch = null
 	var lm := _light_mgr()
@@ -279,9 +357,13 @@ func _retire_fire_ring(idx: int) -> void:
 	var patch_list: Variant = r.get("patches")
 	if patch_list is Array:
 		for p: Variant in patch_list as Array:
-			var fp := p as WeaponComponent.FirePatch
-			if fp != null and is_instance_valid(fp):
+			var fp := p as RingPatch
+			if is_instance_valid(fp):
 				fp.retire()
+				if _spares.size() < MAX_FIRE_RINGS * FIRE_RING_PATCHES and fp._age >= 0.2 and fp.ring:
+					_spares.append(fp)
+				else:
+					fp.queue_free()
 	var lp: Light.Patch = r.get("light") as Light.Patch
 	if lp != null:
 		lp.close()
@@ -580,6 +662,10 @@ func _on_beaten() -> void:
 func _exit_tree() -> void:
 	_clear_all_flights()
 	_clear_all_fire_rings()
+	for patch in _spares:
+		if is_instance_valid(patch):
+			patch.queue_free()
+	_spares.clear()
 	_clear_ward_pyres()
 	_clear_home_pyre()
 	super()

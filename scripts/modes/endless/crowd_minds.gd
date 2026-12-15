@@ -39,6 +39,8 @@ var unstuck := 0
 var helped_off := 0
 var _boss_cells := {}
 var walk := StreetWalk.new()
+var _walls: NavField
+var _wall_revision := -1
 var _cells_left := 0.0
 var _look_left := 0.0
 var _alarms := 0
@@ -65,7 +67,10 @@ func tick(delta: float) -> void:
 	paths.refresh(_colony.nav, lead.position, delta)
 	doors.tick(delta)
 	var nav: NavField = _colony.nav
-	walk.set_walls(nav._solid, nav.bounds, Vector2i(nav.w_cols, nav.w_rows), NavField.WALL_CELL)
+	if nav != _walls or nav.revision != _wall_revision:
+		_walls = nav
+		_wall_revision = nav.revision
+		walk.set_walls(nav._solid, nav.bounds, Vector2i(nav.w_cols, nav.w_rows), NavField.WALL_CELL)
 	_cells_left -= delta
 	if _cells_left <= 0.0:
 		_cells_left = 0.1

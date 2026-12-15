@@ -268,6 +268,106 @@ void ColonySim::set_nav_grid(const Dictionary &g) {
 	core.folk_touched.clear();
 }
 
+void ColonySim::patch_nav_grid(const Dictionary &grid, const PackedInt32Array &walls, const PackedInt32Array &flow) {
+	NavGrid &n = core.nav;
+	const PackedByteArray solid = grid["solid"], f_solid = grid["f_solid"];
+	const PackedFloat32Array px = grid["push_x"], pz = grid["push_z"];
+	if (solid.size() != n.solid.size() || f_solid.size() != n.f_solid.size()) {
+		set_nav_grid(grid);
+		return;
+	}
+	ERR_FAIL_COND(px.size() != solid.size() || pz.size() != solid.size());
+	for (int k = 0; k < walls.size(); ++k) {
+		const int i = walls[k];
+		ERR_FAIL_INDEX(i, solid.size());
+		n.solid[i] = solid[i];
+		n.push_x[i] = px[i];
+		n.push_z[i] = pz[i];
+	}
+	for (int k = 0; k < flow.size(); ++k) {
+		const int i = flow[k];
+		ERR_FAIL_INDEX(i, f_solid.size());
+		n.f_solid[i] = f_solid[i];
+	}
+	n.last_goal_c = n.last_goal_r = -9999;
+	// Match set_nav_grid's empty spatial snapshot until the next sim step.
+	std::fill(core.hash.head.begin(), core.hash.head.end(), -1);
+	std::fill(core.hash.cell_count.begin(), core.hash.cell_count.end(), 0);
+	std::fill(core.folk_head.begin(), core.folk_head.end(), -1);
+	core.folk_touched.clear();
+}
+
+// The cap counts enqueued cells but reach counts only dequeued cells. Keep
+// the old search order (including the two-ring fallback for a blocked seed).
+bool ColonySim::pocket_sealed(const PackedByteArray &solid, const PackedInt32Array &overlay,
+			Vector2i size, Vector2 origin, double cell, Vector2 lead, int min_cells, double min_reach) {
+	const int w = size.x, h = size.y;
+	ERR_FAIL_COND_V(w <= 0 || h <= 0 || int64_t(w) * h != solid.size() || cell <= 0, true);
+	const int cap = (int)std::clamp<int64_t>(int64_t(min_cells) + 64, 1, INT32_MAX);
+	const int col = std::clamp((int)std::floor((double(lead.x) - origin.x) / cell), 0, w - 1);
+	const int row = std::clamp((int)std::floor((double(lead.y) - origin.y) / cell), 0, h - 1);
+	// A candidate and both floods share scratch storage, never the live grid.
+	static thread_local std::vector<uint32_t> marks;
+	static thread_local std::vector<int> queue;
+	static thread_local uint32_t stamp = 0;
+	if (stamp > UINT32_MAX - 2) {
+		std::fill(marks.begin(), marks.end(), 0);
+		stamp = 0;
+	}
+	if (marks.size() < solid.size()) marks.resize(solid.size());
+	if (queue.size() < std::min(cap, w * h)) queue.resize(std::min(cap, w * h));
+	++stamp;
+	for (int k = 0; k < overlay.size(); ++k) {
+		ERR_FAIL_INDEX_V(overlay[k], solid.size(), true);
+		marks[overlay[k]] = stamp;
+	}
+	struct Stats { int cells; double reach; };
+	auto flood = [&]() -> Stats {
+		auto open = [&](int i) { return !solid[i] && marks[i] != stamp; };
+		int start = row * w + col;
+		if (!open(start)) {
+			start = -1;
+			for (int r = 1; r <= 2 && start < 0; ++r) {
+				for (int z = std::max(0, row - r); z <= std::min(h - 1, row + r) && start < 0; ++z) {
+					for (int x = std::max(0, col - r); x <= std::min(w - 1, col + r); ++x) {
+						if (open(z * w + x)) {
+							start = z * w + x;
+							break;
+						}
+					}
+				}
+			}
+			if (start < 0) return {0, 0};
+		}
+		int head = 0, tail = 0;
+		auto visit = [&](int i) {
+			if (tail < cap && open(i)) {
+				marks[i] = stamp;
+				queue[tail++] = i;
+			}
+		};
+		visit(start);
+		double far = 0;
+		while (head < tail && tail < cap) {
+			const int i = queue[head++], x = i % w, z = i / w;
+			const double dx = origin.x + (x + 0.5) * cell - lead.x;
+			const double dz = origin.y + (z + 0.5) * cell - lead.y;
+			far = std::max(far, dx * dx + dz * dz);
+			if (x > 0) visit(i - 1);
+			if (x + 1 < w) visit(i + 1);
+			if (z > 0) visit(i - w);
+			if (z + 1 < h) visit(i + w);
+		}
+		return {tail, std::sqrt(far)};
+	};
+	const Stats after = flood();
+	if (after.cells >= min_cells && after.reach >= min_reach) return false;
+	++stamp;
+	const Stats before = flood();
+	return before.cells > 1 && (after.cells < std::min(min_cells, int(before.cells * 0.65)) ||
+			after.reach < std::min(min_reach, before.reach * 0.60));
+}
+
 void ColonySim::set_lead(const Vector3 &position, const Vector3 &velocity, float max_speed, float frenzy_mult) {
 	LeadInput &L = core.lead;
 	L.x = (float)position.x;
@@ -665,6 +765,69 @@ int ColonySim::outdoor_count() const {
 	return n;
 }
 
+// Each Band counts a rat at most once, even in overlapping ranks. Walk the
+// dense rat arrays in rat_ids() order so rout lures still pick the same Adults.
+Dictionary ColonySim::weigh_contacts(const Array &fighters, const PackedFloat64Array &reach,
+			const Vector3 &lead, double surge_squared, const PackedFloat32Array &weights,
+			const Dictionary &scattered, const PackedVector3Array &giants, double giant_weight) const {
+	const int bands = fighters.size();
+	ERR_FAIL_COND_V(reach.size() != bands || weights.size() < BREEDS, Dictionary());
+	struct Rank {
+		std::vector<Vector3> points;
+		PackedInt32Array adults;
+		double squared = 0;
+	};
+	std::vector<Rank> ranks(bands);
+	PackedInt32Array counts;
+	PackedFloat64Array loads;
+	counts.resize(bands);
+	counts.fill(0);
+	loads.resize(bands);
+	loads.fill(0);
+	for (int b = 0; b < bands; ++b) {
+		const PackedVector3Array points = fighters[b];
+		ranks[b].squared = reach[b] * reach[b];
+		for (int k = 0; k < points.size(); ++k) {
+			const Vector3 at = points[k];
+			// Preserve the old follower-hash rejection, including its float radius.
+			if (!giants.is_empty() || nearest_follower(at, (float)reach[b]).is_finite()) {
+				ranks[b].points.push_back(at);
+			}
+		}
+	}
+	double surge = 0;
+	const Rats &r = core.rats;
+	const bool scattering = !scattered.is_empty();
+	for (int i = 0; i < r.count + giants.size(); ++i) {
+		const bool giant = i >= r.count;
+		if (!giant && r.state[i] >= FUNNEL_IN) continue;
+		const Vector3 at = giant ? giants[i - r.count] : Vector3(r.pos_x[i], 0, r.pos_z[i]);
+		const double weight = giant ? giant_weight :
+				(r.is_pup[i] || (scattering && scattered.has(r.id[i])) ? 0 : weights[r.breed[i]]);
+		if (at.distance_squared_to(lead) <= surge_squared) surge += weight;
+		for (int b = 0; b < bands; ++b) {
+			Rank &rank = ranks[b];
+			for (const Vector3 &point : rank.points) {
+				if (at.distance_squared_to(point) > rank.squared) continue;
+				loads[b] += weight;
+				if (!giant) {
+					counts[b]++;
+					if (weight > 0) rank.adults.append(r.id[i]);
+				}
+				break;
+			}
+		}
+	}
+	Array adults;
+	for (const Rank &rank : ranks) adults.append(rank.adults);
+	Dictionary out;
+	out["surge"] = surge;
+	out["weights"] = loads;
+	out["counts"] = counts;
+	out["adults"] = adults;
+	return out;
+}
+
 PackedInt32Array ColonySim::rat_ids() const {
 	PackedInt32Array out;
 	out.resize(core.rats.count);
@@ -912,6 +1075,16 @@ Vector3 ColonySim::nearest_follower(const Vector3 &center, float radius) const {
 	return q.count > 0 ? Vector3(q.nearest_x, 0.0f, q.nearest_z) : Vector3(INF, INF, INF);
 }
 
+PackedVector3Array ColonySim::mote_pickups(const PackedVector3Array &points, float radius) const {
+	PackedVector3Array mouths;
+	mouths.resize(points.size());
+	Vector3 *out = mouths.ptrw();
+	for (int i = 0; i < points.size(); ++i) {
+		out[i] = nearest_follower(points[i], radius);
+	}
+	return mouths;
+}
+
 Dictionary ColonySim::query_crowd(const Vector3 &center, float radius) const {
 	const CrowdResult q = plaag::query_crowd(core, (float)center.x, (float)center.z, radius);
 	Dictionary d;
@@ -1016,6 +1189,9 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("configure", "params"), &ColonySim::configure);
 	ClassDB::bind_method(D_METHOD("set_multimeshes", "adults", "pups"), &ColonySim::set_multimeshes);
 	ClassDB::bind_method(D_METHOD("set_breed_multimeshes", "meshes"), &ColonySim::set_breed_multimeshes);
+	ClassDB::bind_method(D_METHOD("patch_nav_grid", "grid", "walls", "flow"), &ColonySim::patch_nav_grid);
+	ClassDB::bind_static_method("ColonySim", D_METHOD("pocket_sealed", "solid", "overlay", "size",
+			"origin", "cell", "lead", "min_cells", "min_reach"), &ColonySim::pocket_sealed);
 	ClassDB::bind_method(D_METHOD("set_nav_grid", "grid"), &ColonySim::set_nav_grid);
 	ClassDB::bind_method(D_METHOD("set_lead", "position", "velocity", "max_speed", "frenzy_mult"), &ColonySim::set_lead);
 	ClassDB::bind_method(D_METHOD("set_townsfolk", "handles", "positions"), &ColonySim::set_townsfolk);
@@ -1051,6 +1227,8 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("feed_progress", "corpse"), &ColonySim::feed_progress);
 	ClassDB::bind_method(D_METHOD("active_feeders"), &ColonySim::active_feeders);
 	ClassDB::bind_method(D_METHOD("max_corpse_eaten"), &ColonySim::max_corpse_eaten);
+	ClassDB::bind_method(D_METHOD("weigh_contacts", "fighters", "reach", "lead", "surge_squared",
+			"weights", "scattered", "giants", "giant_weight"), &ColonySim::weigh_contacts);
 	ClassDB::bind_method(D_METHOD("rat_ids"), &ColonySim::rat_ids);
 	ClassDB::bind_method(D_METHOD("lure_adults", "from", "to", "width", "limit"), &ColonySim::lure_adults);
 	ClassDB::bind_method(D_METHOD("lure_goal", "id", "goal"), &ColonySim::lure_goal);
@@ -1078,6 +1256,7 @@ void ColonySim::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("raid_house_handles"), &ColonySim::raid_house_handles);
 	ClassDB::bind_method(D_METHOD("raiders_inside"), &ColonySim::raiders_inside);
 
+	ClassDB::bind_method(D_METHOD("mote_pickups", "points", "radius"), &ColonySim::mote_pickups);
 	ClassDB::bind_method(D_METHOD("nearest_follower", "center", "radius"), &ColonySim::nearest_follower);
 	ClassDB::bind_method(D_METHOD("query_crowd", "center", "radius"), &ColonySim::query_crowd);
 	ClassDB::bind_method(D_METHOD("hit_circles", "centres", "radius", "damage"), &ColonySim::hit_circles);

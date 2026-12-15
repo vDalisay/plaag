@@ -79,6 +79,8 @@ var _motes: Array[Mote] = []
 # One snapshot for all the deaths between movements of a full field.
 var _merge_points := PackedVector3Array()
 var _merge_dirty := true
+var _pickup_points := PackedVector3Array()
+var _pickup_slots := PackedInt32Array()
 var _flights: Array[Flight] = []
 var _dice := RandomNumberGenerator.new()
 var _mmi: MultiMeshInstance3D
@@ -227,13 +229,16 @@ func _physics_process(delta: float) -> void:
 	var take_sq := LEAD_TAKE_RADIUS * LEAD_TAKE_RADIUS
 	var sim: ColonySim = colony.sim if colony != null and is_instance_valid(colony) else null
 	var has_colony := sim != null and sim.rat_count() > 0
+	# Keep collection, Blight payouts and swap-removals in their original
+	# reverse order. A negative slot is a Lead pickup or an expiry.
+	_pickup_points.clear()
+	_pickup_slots.clear()
 
 	for i in range(_motes.size() - 1, -1, -1):
 		var m := _motes[i]
 		m.age += delta
 		if not m.pulled and m.age >= LIFETIME:
-			_remove_at(i)
-			expired_count += 1
+			_pickup_slots.append(-1 - i)
 			continue
 
 		if m.pulled:
@@ -246,7 +251,7 @@ func _physics_process(delta: float) -> void:
 				var dist := sqrt(dx * dx + dz * dz)
 				var speed := minf(PULL_SPEED_MAX, maxf(PULL_SPEED_START, m.vel.length()) + PULL_ACCEL * delta)
 				if dist <= maxf(LEAD_TAKE_RADIUS, speed * delta):
-					_collect(i, true)
+					_pickup_slots.append(-1 - i)
 					continue
 				m.vel = Vector3(dx / dist * speed, 0.0, dz / dist * speed)
 				m.pos.x += m.vel.x * delta
@@ -270,7 +275,7 @@ func _physics_process(delta: float) -> void:
 			var ldz := lead_pos.z - m.pos.z
 			var lsq := ldx * ldx + ldz * ldz
 			if lsq <= take_sq:
-				_collect(i, true)
+				_pickup_slots.append(-1 - i)
 				continue
 			if not m.pulled and lsq <= pull_sq:
 				m.pulled = true
@@ -280,10 +285,23 @@ func _physics_process(delta: float) -> void:
 				continue
 
 		if not m.pulled and has_colony:
-			var nearest: Vector3 = sim.nearest_follower(m.pos, RAT_PICKUP_RADIUS * magnet)
-			if nearest.is_finite():
-				_collect(i, false, nearest)
-				continue
+			_pickup_slots.append(i)
+			_pickup_points.append(m.pos)
+
+	var mouths := sim.mote_pickups(_pickup_points, RAT_PICKUP_RADIUS * magnet) if not _pickup_points.is_empty() else PackedVector3Array()
+	var k := 0
+	for slot in _pickup_slots:
+		if slot >= 0:
+			if mouths[k].is_finite():
+				_collect(slot, false, mouths[k])
+			k += 1
+		else:
+			var i := -1 - slot
+			if not _motes[i].pulled and _motes[i].age >= LIFETIME:
+				_remove_at(i)
+				expired_count += 1
+			else:
+				_collect(i, true)
 
 	if _mm != null:
 		_upload()

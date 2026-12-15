@@ -71,9 +71,9 @@ func sacrifice(at: Vector3, radius: float) -> Vector3:
 func _follow(params: Dictionary) -> void:
 	match _formation:
 		"trail":
-			params.merge(TRAIL)
+			params.merge(TRAIL, true)
 		"fan":
-			params.merge(FAN)
+			params.merge(FAN, true)
 		"elastic":
 			# Narrow on straight runs. Open for a turn, a fight or a stop.
 			# A wall still shortens the lanes in the native trail planner.
@@ -165,15 +165,25 @@ func street_defaults() -> void:
 	feed_time = 0.75
 	breed_cooldown = 0.5
 
-func _sync_params() -> void:
-	super()
-	var params := {"single_wounds": true, "pups_feed": false, "pups_feed_alone": pups_feed,
-		"colony_feed": colony_feed, "pup_feed_bonus": pup_feed_bonus, "feed_time": feed_time}
-	_follow(params)
-	if is_instance_valid(lead):
-		synced_speed = speed_factor * rage_mult("speed") * lead.street_pace()
-		params.speed_factor = synced_speed
-	sim.configure(params)
+func _pace() -> float:
+	return lead.street_pace() if is_instance_valid(lead) else 1.0
+
+
+func _pups_feed_alone() -> bool:
+	return pups_feed
+
+
+func _adjust_feeding(params: Dictionary) -> void:
+	params.single_wounds = true
+	params.pups_feed = false
+	params.pups_feed_alone = pups_feed
+	params.colony_feed = colony_feed
+	params.pup_feed_bonus = pup_feed_bonus
+	params.feed_time = feed_time
+
+
+func _follow_state() -> Array:
+	return [_formation, _open, _formation == "current" and is_instance_valid(lead) and lead.quiet_time >= 2.0]
 
 
 ## Rage's red period on the Adults (rage.gd print_value()): 0 calm, 1 while it

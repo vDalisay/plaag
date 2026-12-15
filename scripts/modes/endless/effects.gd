@@ -282,12 +282,14 @@ func _meal(pos: Vector3) -> void:
 
 func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
 	var reached := false
-	for p in arms.around(pos, radius):
+	var nearby := arms.borrow_nearby(pos, radius)
+	for p in nearby:
 		if is_instance_valid(p) and p.is_in_group("townsfolk") and p.position.distance_squared_to(pos) <= radius * radius:
-			var infection := p.get_node_or_null("Infection") as InfectionComponent
+			var infection := arms.infection_of(p)
 			if infection and not infection.is_dead():
 				reached = true
 				infection.catch_plague(rate, power)
+	arms.release_nearby(nearby)
 	return reached
 
 ## The Champion's Sword: a greatsword cut dragged from the Lead Rat down the street
@@ -329,7 +331,7 @@ func burn_line(cut: Dictionary, power: float, half_width := SWORD_HALF, hit := {
 		if not is_instance_valid(p) or not p.is_in_group("townsfolk") or hit.has(p):
 			continue
 		if on_sword_cut(cut, p.position, 1.0, half_width):
-			var infection := p.get_node_or_null("Infection") as InfectionComponent
+			var infection := arms.infection_of(p)
 			if infection and not infection.is_dead():
 				hit[p] = true
 				infection.catch_plague(0.0, power * might)
@@ -353,7 +355,7 @@ func _step_sword_cuts(delta: float) -> void:
 					continue
 				if on_sword_cut(cut, p.position, head):
 					bit[p.get_instance_id()] = true
-					var infection := p.get_node_or_null("Infection") as InfectionComponent
+					var infection := arms.infection_of(p)
 					if infection and not infection.is_dead():
 						infection.catch_plague(0.0, SWORD_BITE * might)
 			if DisplayServer.get_name() != "headless":

@@ -9,6 +9,14 @@ const WALL_CELL := 0.5      # obstacle SDF resolution (u)
 const FLOW_CELL := 1.0      # BFS flow-field resolution (u)
 
 var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
+var revision := 0
+# Native updates need both removed and newly stamped cells. Pocket probes
+# only collect candidate flow cells and never modify the live wall field.
+var changed_walls := PackedInt32Array()
+var changed_flow := PackedInt32Array()
+var _overlay := PackedInt32Array()
+var _stamped_walls := PackedInt32Array()
+var _stamped_flow := PackedInt32Array()
 var w_cols := 0
 var w_rows := 0
 var f_cols := 0
@@ -96,6 +104,38 @@ func clone() -> NavField:
 func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
 	if w_cols <= 0 or f_cols <= 0 or extra.is_empty():
 		return
+	_stamp(extra, rat_margin, -1)
+	revision += 1
+	_last_goal_cell = Vector2i(-9999, -9999)
+
+
+# Restore the last footprint, then replay owners in order. Overlapping
+# trenches and rubble must retain the last owner's push direction.
+func replace_blockers(base: NavField, owners: Dictionary) -> void:
+	changed_walls.clear()
+	changed_flow.clear()
+	# A paths worker can still be reading the last published flow mask.
+	if not _stamped_flow.is_empty():
+		_f_solid = _f_solid.duplicate()
+	for i in _stamped_walls:
+		_solid[i] = base._solid[i]
+		_push_x[i] = base._push_x[i]
+		_push_z[i] = base._push_z[i]
+		changed_walls.append(i)
+	for i in _stamped_flow:
+		_f_solid[i] = base._f_solid[i]
+		changed_flow.append(i)
+	_stamped_walls.clear()
+	_stamped_flow.clear()
+	for owner in owners:
+		_stamp(owners[owner], 0.28, -1, true)
+	changed_walls.append_array(_stamped_walls)
+	changed_flow.append_array(_stamped_flow)
+	_last_goal_cell = Vector2i(-9999, -9999)
+	revision += 1
+
+
+func _stamp(extra: Array[Dictionary], rat_margin: float, probe_wall: int, track := false) -> bool:
 	for b: Dictionary in extra:
 		var xf: Transform3D = b["xf"]
 		var inv := xf.affine_inverse()
@@ -114,6 +154,18 @@ func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
 				var l := inv * Vector3(wx, 0.0, wz)
 				if absf(l.x) <= hx and absf(l.z) <= hz:
 					var idx := r * w_cols + c
+					var fc := clampi(floori((wx - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
+					var fr := clampi(floori((wz - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
+					var flow := fr * f_cols + fc
+					if probe_wall >= 0:
+						if idx == probe_wall:
+							return true
+						_overlay.append(flow)
+						continue
+					if track:
+						_stamped_walls.append(idx)
+						_stamped_flow.append(flow)
+					_f_solid[flow] = 1
 					_solid[idx] = 1
 					var ox := hx - absf(l.x)
 					var oz := hz - absf(l.z)
@@ -125,10 +177,7 @@ func apply_blockers(extra: Array[Dictionary], rat_margin := 0.28) -> void:
 					var world_out := xf.basis * local_out
 					_push_x[idx] = world_out.x
 					_push_z[idx] = world_out.z
-					var fc := clampi(floori((wx - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
-					var fr := clampi(floori((wz - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
-					_f_solid[fr * f_cols + fc] = 1
-	_last_goal_cell = Vector2i(-9999, -9999)
+	return false
 
 
 ## True if stamping `extra` onto this field would cover `lead_xy` or seal the
@@ -138,94 +187,15 @@ func would_seal_pocket(
 ) -> bool:
 	if f_cols <= 0 or extra.is_empty():
 		return false
-	var test := clone()
-	test.apply_blockers(extra, rat_margin)
-	if test.is_blocked_xy(lead_xy.x, lead_xy.y):
+	if is_blocked_xy(lead_xy.x, lead_xy.y):
 		return true
-	var after := test._flood_stats(lead_xy, min_open_cells + 64)
-	var open_after: int = int(after["cells"])
-	var reach_after: float = float(after["reach"])
-	if open_after >= min_open_cells and reach_after >= min_reach:
-		return false
-	var before := _flood_stats(lead_xy, min_open_cells + 64)
-	var open_before: int = int(before["cells"])
-	var reach_before: float = float(before["reach"])
-	if open_before <= 1:
-		return false
-	return open_after < mini(min_open_cells, int(float(open_before) * 0.65)) or reach_after < minf(min_reach, reach_before * 0.60)
-
-
-func _flood_stats(origin_xy: Vector2, cap_cells: int) -> Dictionary:
-	var gc := clampi(floori((origin_xy.x - bounds.position.x) / FLOW_CELL), 0, f_cols - 1)
-	var gr := clampi(floori((origin_xy.y - bounds.position.y) / FLOW_CELL), 0, f_rows - 1)
-	var start_idx := gr * f_cols + gc
-	if _f_solid[start_idx] != 0:
-		var found := -1
-		for rad in range(1, 3):
-			for dr in range(-rad, rad + 1):
-				for dc in range(-rad, rad + 1):
-					var nr := gr + dr
-					var nc := gc + dc
-					if nr >= 0 and nr < f_rows and nc >= 0 and nc < f_cols:
-						var ni := nr * f_cols + nc
-						if _f_solid[ni] == 0:
-							found = ni
-							break
-				if found >= 0:
-					break
-			if found >= 0:
-				break
-		if found < 0:
-			return {"cells": 0, "reach": 0.0}
-		start_idx = found
-	var seen := PackedByteArray()
-	seen.resize(f_cols * f_rows)
-	seen.fill(0)
-	var q := PackedInt32Array()
-	q.resize(f_cols * f_rows)
-	var head := 0
-	var tail := 0
-	seen[start_idx] = 1
-	q[tail] = start_idx
-	tail += 1
-	var max_d2 := 0.0
-	while head < tail and tail < cap_cells:
-		var cur := q[head]
-		head += 1
-		var cr := cur / f_cols
-		var cc := cur - cr * f_cols
-		var wx := bounds.position.x + (float(cc) + 0.5) * FLOW_CELL
-		var wz := bounds.position.y + (float(cr) + 0.5) * FLOW_CELL
-		var dx := wx - origin_xy.x
-		var dz := wz - origin_xy.y
-		var d2 := dx * dx + dz * dz
-		if d2 > max_d2:
-			max_d2 = d2
-		if cc > 0:
-			var ni := cur - 1
-			if seen[ni] == 0 and _f_solid[ni] == 0:
-				seen[ni] = 1
-				q[tail] = ni
-				tail += 1
-		if cc + 1 < f_cols and tail < cap_cells:
-			var ni := cur + 1
-			if seen[ni] == 0 and _f_solid[ni] == 0:
-				seen[ni] = 1
-				q[tail] = ni
-				tail += 1
-		if cr > 0 and tail < cap_cells:
-			var ni := cur - f_cols
-			if seen[ni] == 0 and _f_solid[ni] == 0:
-				seen[ni] = 1
-				q[tail] = ni
-				tail += 1
-		if cr + 1 < f_rows and tail < cap_cells:
-			var ni := cur + f_cols
-			if seen[ni] == 0 and _f_solid[ni] == 0:
-				seen[ni] = 1
-				q[tail] = ni
-				tail += 1
-	return {"cells": tail, "reach": sqrt(max_d2)}
+	var col := floori((lead_xy.x - bounds.position.x) / WALL_CELL)
+	var row := floori((lead_xy.y - bounds.position.y) / WALL_CELL)
+	_overlay.clear()
+	if _stamp(extra, rat_margin, row * w_cols + col):
+		return true
+	return ColonySim.pocket_sealed(_f_solid, _overlay, Vector2i(f_cols, f_rows),
+		bounds.position, FLOW_CELL, lead_xy, min_open_cells, min_reach)
 
 
 ## The baked wall and flow grids as plain data for the Colony sim
@@ -410,6 +380,7 @@ func clear_line_xy(a: Vector2, b: Vector2) -> bool:
 
 
 func _allocate(rect: Rect2) -> void:
+	revision += 1
 	bounds = rect
 	w_cols = maxi(4, ceili(bounds.size.x / WALL_CELL))
 	w_rows = maxi(4, ceili(bounds.size.y / WALL_CELL))

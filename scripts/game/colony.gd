@@ -156,6 +156,7 @@ var heading := Vector3(1, 0, 0)
 var gather := 1.0
 var nav: NavField
 var _base_nav: NavField
+var _dynamic_nav: NavField
 var _dynamic_blockers: Dictionary = {}
 var sim: ColonySim
 var debug_print := false
@@ -230,7 +231,10 @@ func setup_nav(rect: Rect2, blockers: Array[Dictionary]) -> void:
 
 func install_nav(field: NavField) -> void:
 	_base_nav = field
-	nav = field if _dynamic_blockers.is_empty() else _build_nav_with_blockers(field)
+	_dynamic_nav = null
+	nav = field
+	if not _dynamic_blockers.is_empty():
+		_refresh_dynamic_nav(false)
 	_ensure_sim()
 	sim.set_nav_grid(nav.grid())
 	var rect := nav.bounds
@@ -260,25 +264,15 @@ func clear_dynamic_blockers(owner_id: int) -> void:
 	_refresh_dynamic_nav()
 
 
-func _build_nav_with_blockers(base: NavField) -> NavField:
-	var combined := base.clone()
-	var all: Array[Dictionary] = []
-	for raw_list: Variant in _dynamic_blockers.values():
-		if raw_list is Array:
-			for b: Variant in raw_list as Array:
-				if b is Dictionary:
-					all.append(b as Dictionary)
-	if not all.is_empty():
-		combined.apply_blockers(all)
-	return combined
-
-
-func _refresh_dynamic_nav() -> void:
-	if _base_nav == null:
+func _refresh_dynamic_nav(send := true) -> void:
+	if _base_nav == null or _base_nav.w_cols == 0:
 		return
-	nav = _base_nav if _dynamic_blockers.is_empty() else _build_nav_with_blockers(_base_nav)
-	if sim != null:
-		sim.set_nav_grid(nav.grid())
+	if _dynamic_nav == null:
+		_dynamic_nav = _base_nav.clone()
+	_dynamic_nav.replace_blockers(_base_nav, _dynamic_blockers)
+	nav = _base_nav if _dynamic_blockers.is_empty() else _dynamic_nav
+	if send and sim != null:
+		sim.patch_nav_grid(nav.grid(), _dynamic_nav.changed_walls, _dynamic_nav.changed_flow)
 
 
 # ---------------------------------------------------------------------- the sim
@@ -382,18 +376,30 @@ static func _rat_mesh() -> ArrayMesh:
 	return mesh
 
 
-## Hands the sim the Colony's current tuning (cheap; called each frame and
-## before single spawns so a changed health pool applies at once).
+# Stats can be written directly (including the live Follow tuner). Compare
+# their values before a step or birth, without rebuilding configure dictionaries.
+var _last_stats: Array = []
+var _last_follow: Array = []
+
+
 func _sync_params() -> void:
 	var run := get_node_or_null("/root/Run") if is_inside_tree() else null
 	var bite_scale := 0.0
 	if run != null and run.has_method("stat"):
 		bite_scale = float(run.call("stat", "swarm_bite_scale"))
 	var feast := is_feasting()
-	synced_speed = speed_factor * rage_mult("speed")
+	synced_speed = speed_factor * rage_mult("speed") * _pace()
 	synced_chunk = bite_chunk * rage_mult("bite")
 	synced_cooldown = bite_cooldown * rage_mult("cooldown")
-	sim.configure({
+	var stats := [pup_maturity, feed_time, breed_cooldown, pup_feed_bonus, extra_pups_per_feed,
+		feed_seek_radius, colony_feed, feed_lead_radius, synced_speed, bite_range, synced_cooldown,
+		synced_chunk, bite_rate_bonus, rat_health, pup_health, surge_range(), surge_speed_mult,
+		bell_left > 0.0, bite_scale, pup_shelter, feast, _pups_feed_alone()]
+	_sync_follow()
+	if stats == _last_stats:
+		return
+	_last_stats = stats
+	var params := {
 		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
 		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
 		"feed_seek_radius": maxf(feed_seek_radius, FEAST_SEEK) if feast else feed_seek_radius, "colony_feed": colony_feed or feast,
@@ -403,9 +409,44 @@ func _sync_params() -> void:
 		"rat_health": rat_health, "pup_health": pup_health,
 		"surge_radius": surge_range(), "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell_left > 0.0 else 1.0),
 		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
-	})
-	if follow_tuning != null:
-		sim.configure(follow_tuning.to_params())
+	}
+	_adjust_feeding(params)
+	sim.configure(params)
+
+
+func _pace() -> float:
+	return 1.0
+
+
+func _pups_feed_alone() -> bool:
+	return false
+
+
+func _adjust_feeding(_params: Dictionary) -> void:
+	pass
+
+
+func _follow_state() -> Array:
+	return []
+
+
+func _follow(_params: Dictionary) -> void:
+	pass
+
+
+func _sync_follow() -> void:
+	var state := _follow_state()
+	var t := follow_tuning
+	if t:
+		state.append_array([t.spacing, t.separation, t.alignment, t.cohesion, t.stream_width,
+			t.stream_length, t.packing, t.acceleration, t.turn_rate, t.ripple, t.lookahead,
+			t.pool_spacing, t.pool_churn, t.drain_speed])
+	if state == _last_follow:
+		return
+	_last_follow = state
+	var params := t.to_params() if t else {}
+	_follow(params)
+	sim.configure(params)
 
 
 ## Rage's multiplier for "speed", "bite" or "cooldown" (1.0 when not raging).
@@ -483,6 +524,27 @@ func _forget_infection(id: int) -> void:
 	_folk_infs.erase(id)
 
 
+var _corpses: Array[Node3D] = []
+
+
+# The Crowd and Prey recycle nodes. Membership can change with no change in
+# count, so also check the retained entries before using their scene order.
+func _current_corpses() -> Array[Node3D]:
+	var tree := get_tree()
+	var refresh := tree.get_node_count_in_group(&"corpses") != _corpses.size()
+	if not refresh:
+		for corpse in _corpses:
+			if not is_instance_valid(corpse) or not corpse.is_inside_tree() or not corpse.is_in_group(&"corpses"):
+				refresh = true
+				break
+	if refresh:
+		_corpses.clear()
+		for node in tree.get_nodes_in_group(&"corpses"):
+			if node is Node3D:
+				_corpses.append(node)
+	return _corpses
+
+
 func _send_corpses() -> void:
 	var handles := PackedInt64Array()
 	var positions := PackedVector3Array()
@@ -490,11 +552,8 @@ func _send_corpses() -> void:
 	var max_meals := PackedInt32Array()
 	# What the Lead Rat is eating is the Lead Rat's.
 	var taken: Variant = lead.get("feeding_corpse") if _lead_ok() else null
-	for n: Node in get_tree().get_nodes_in_group("corpses"):
-		if n == taken:
-			continue
-		var c := n as Node3D
-		if c == null:
+	for c in _current_corpses():
+		if c == taken:
 			continue
 		var mm_v: Variant = c.get("max_meals")
 		handles.append(c.get_instance_id())
@@ -716,7 +775,7 @@ func _update_gorging(delta: float) -> void:
 func _spray_feeder() -> void:
 	var at := lead_position()
 	var near: Array[Node3D] = []
-	for n in get_tree().get_nodes_in_group("corpses"):
+	for n in _current_corpses():
 		var c := n as Node3D
 		if c != null and c != lead.get("feeding_corpse") and c.global_position.distance_squared_to(at) < FEAST_LEAD * FEAST_LEAD \
 				and sim.feed_progress(c.get_instance_id()) > 0.0:
@@ -1502,7 +1561,7 @@ func clear_line(a: Vector3, b: Vector3) -> bool:
 func find_corpse(p: Vector3, radius: float) -> Node3D:
 	var best: Node3D = null
 	var best_d2 := radius * radius
-	for n in get_tree().get_nodes_in_group("corpses"):
+	for n in _current_corpses():
 		var c := n as Node3D
 		if c == null or meals_left(c) <= 0:
 			continue
