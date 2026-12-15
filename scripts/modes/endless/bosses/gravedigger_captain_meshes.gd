@@ -15,8 +15,9 @@ const INK := Knife.INK
 const TRIM := Knife.TRIM
 const INK_FAR := Knife.INK_FAR
 const RIM := 0.12
-## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"raise0": false, "raise1": false, "raise2": false, "drive": false, "drive_past": false, "lever": false, "lever1": false, "back": false}
+## Strokes that go where their mark is; the true are cut again for each quarter (the blade
+## turned to the page that sees it, or slapped flat where the page sees the street).
+const AIMED := {"raise0": false, "raise1": false, "raise2": false, "drive": false, "drive_past": false, "lever": false, "lever1": false, "back": false, "tamp0": true, "tamp1": true, "tamp2": true, "tamp_hit": true, "tamp_past": true, "tamp_back": true}
 const SHOWN := ["walk0", "raise2", "drive", "walk2", "spent0", "ward1", "lever", "flinch"]
 ## Timed from their own start (figure.gd), so the blade goes in on the drawing the trench
 ## opens and each of the Barrage's circles bites on a heave; the new moves (pits.md) too.
@@ -32,6 +33,8 @@ const BLADE := 1.02
 ## The Barrage (barrage.gd): its first circle bites at 1.2 s, the rest 0.24 s apart.
 const BARRAGE_FIRST := 1.2
 const BARRAGE_EVERY := 0.24
+## Where the page sees him from, in his own frame before he is turned (figure.gd LEAN).
+const EYE := Vector3(0, 0.583, 0.812)
 
 ## bend: loin, chest, shoulders, neck, degrees forward; twist: the shoulders turned to his
 ## left. rf, lf: his ankles (a raised one is a knee up or a boot on the blade). grip: the
@@ -76,6 +79,22 @@ const POSES := {
 	"back": {"bend": [8, 10, 10, 8], "rf": Vector3(-0.46, 0.22, 0.36), "lf": Vector3(0.46, 0.22, -0.30), "grip": Vector3(-0.55, 3.00, 0.62), "axis": Vector3(0.38, -0.62, 0.68), "off": 0.95, "blade": 1.1, "chin": 2},
 	"lean0": {"bend": [24, 30, 26, 20], "sink": 0.10, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.10, 2.95, 1.30), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(0.14, 3.02, 1.27), "open": 0.85, "chin": 14},
 	"lean1": {"bend": [27, 34, 30, 24], "sink": 0.14, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.10, 2.91, 1.30), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(0.14, 2.98, 1.27), "open": 0.85, "chin": 20},
+	# "Tamp It Down": the spade swung back low to his left in both fists; then aloft, its
+	# blade out to his left like a door; then right up over his helmet, up on his toes and
+	# arched back; the blade growing at each (1.4, 1.9, 2.4)...
+	"tamp0": {"bend": [14, 18, 14, 8], "sink": 0.18, "twist": 10, "rf": Vector3(-0.56, 0.22, 0.45), "lf": Vector3(0.58, 0.22, -0.22), "grip": Vector3(-0.4, 3.1, 0.8), "axis": Vector3(0.404, -0.889, 0.253), "off": 0.9, "blade": 1.4, "chin": 8, "look": -10},
+	"tamp1": {"bend": [-4, -8, -6, -6], "twist": 4, "bob": 0.06, "rf": Vector3(-0.5, 0.22, 0.2), "lf": Vector3(0.5, 0.30, -0.1), "grip": Vector3(-0.6, 4.2, 0.6), "axis": Vector3(0.464, 0.876, -0.103), "off": 0.6, "blade": 1.9, "chin": -14, "hat": Vector3(0.0, 0.03, -0.04)},
+	"tamp2": {"bend": [-16, -24, -18, -10], "bob": 0.18, "rf": Vector3(-0.52, 0.40, 0.25), "lf": Vector3(0.52, 0.40, -0.15), "grip": Vector3(-0.15, 4.55, 0.3), "axis": Vector3(-0.2, 0.9, -0.38), "off": 0.6, "blade": 2.4, "chin": -22, "hat": Vector3(0.0, 0.06, -0.1)},
+	# ...slapped flat on the earth before him, squatting into it, the earth spurting out from
+	# under it and the helmet jumped off his head; past it, deeper, the helmet coming down;
+	# up off it, the blade's print left in the earth; then leaning on the spade, wiping his
+	# moustache with the back of his glove. socket: where the blade is bent flat on the
+	# street, its own way `along`; splash: the earth thrown; tamped: the blade's print.
+	"tamp_hit": {"bend": [20, 30, 26, 16], "sink": 0.5, "twist": -10, "rf": Vector3(-0.85, 0.22, 0.5), "lf": Vector3(0.85, 0.22, 0.0), "grip": Vector3(0.0, 2.35, 1.85), "socket": Vector3(-0.1, 0.3, 3.15), "off": 0.3, "blade": 2.4, "along": Vector3(0.0, -0.12, 0.99), "flat": Vector3.UP, "splash": 1.0, "chin": 12, "hat": Vector3(0.0, 0.38, 0.12)},
+	"tamp_past": {"bend": [28, 38, 32, 22], "sink": 0.62, "twist": -8, "rf": Vector3(-0.88, 0.22, 0.5), "lf": Vector3(0.88, 0.22, 0.0), "grip": Vector3(0.0, 2.1, 1.95), "socket": Vector3(-0.1, 0.3, 3.15), "off": 0.3, "blade": 2.3, "along": Vector3(0.0, -0.12, 0.99), "flat": Vector3.UP, "splash": 1.5, "chin": 20, "hat": Vector3(0.0, 0.10, 0.16)},
+	"tamp_back": {"bend": [10, 14, 12, 6], "sink": 0.22, "rf": Vector3(-0.6, 0.22, 0.4), "lf": Vector3(0.6, 0.22, -0.1), "grip": Vector3(-0.3, 2.85, 0.9), "axis": Vector3(0.0, -0.55, 0.835), "off": 0.85, "blade": 1.7, "flat": Vector3.UP, "tamped": Vector3(-0.1, 0.0, 3.15), "chin": 4},
+	"tamp_rest0": {"bend": [20, 26, 22, 12], "sink": 0.08, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.30, 2.95, 1.25), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(0.45, 3.85, 1.30), "open": 0.25, "chin": -6, "look": 12},
+	"tamp_rest1": {"bend": [21, 27, 23, 13], "sink": 0.08, "bob": 0.03, "rf": Vector3(-0.46, 0.22, 0.30), "lf": Vector3(0.46, 0.22, -0.20), "grip": Vector3(-0.30, 2.95, 1.25), "axis": Vector3(0.0, -1.0, 0.06), "dug": 0.4, "left": Vector3(-0.25, 3.80, 1.40), "open": 0.25, "chin": -2, "look": -8},
 	# His Ward: the spade planted, the other fist thrown out at where they are to dig.
 	"ward0": {"bend": [-6, -10, -6, 0], "twist": 10, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.30, 4.15, 1.00), "open": 0.2, "chin": -14, "look": 10},
 	"ward1": {"bend": [-8, -12, -8, -2], "twist": 18, "bob": 0.04, "rf": Vector3(-0.50, 0.22, 0.20), "lf": Vector3(0.50, 0.22, -0.10), "grip": Vector3(-1.18, 3.45, 0.55), "axis": Vector3(0.0, -1.0, 0.05), "dug": 0.5, "left": Vector3(1.55, 3.85, 1.25), "open": 0.1, "chin": -18, "look": 16},
@@ -114,9 +133,24 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.25:
 				return ["raise1", 0.0, 0.8, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
 			return ["raise2", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
-		"mark_dig", "ward_dig", "tamp", "spadeful", "cave":
+		"mark_dig", "ward_dig", "spadeful", "cave":
 			return _dig(t, since)
-		"recover", "tamp_rest", "spadeful_rest":
+		"tamp":
+			return _tamp(t, since)
+		"tamp_rest":
+			# The blade still flat as the rest begins, past it, deeper; up off it (with a
+			# jolt); then leaning on the spade wiping his moustache, by turns, and up for the
+			# walk.
+			if n < 1:
+				return ["tamp_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if n < 3:
+				return ["tamp_past", 0.0, 1.0]
+			if n < 5:
+				return ["tamp_back", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 else Vector3.ONE]
+			if _left(t, since) < 0.17:
+				return ["stand", 0.0, 0.6]
+			return ["tamp_rest%d" % posmod((n - 5) / 3, 2), 0.0, 0.6]
+		"recover", "spadeful_rest":
 			# Past the blow, the earth levered up (twice, each with a jolt), out of it,
 			# then winded on the spade, open; up again for the last drawings.
 			if n < 1:
@@ -163,8 +197,8 @@ static func _left(t: float, since: float) -> float:
 ## his shoulder, lifted in three steps that each land with a jolt (the blade bigger at
 ## each), the last held shaking; driven in on the drawing the trench opens. The Barrage
 ## (`mark_dig` over 2.4 s) is driven in as its first circle bites and heaved on as each of
-## the others does. "Tamp It Down", "The Spadeful" and the cave-in's order are drawn on it
-## until their own drawings are cut.
+## the others does. "The Spadeful" and the cave-in's order are drawn on it until their own
+## drawings are cut.
 static func _dig(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
@@ -192,7 +226,28 @@ static func _dig(t: float, since: float) -> Array:
 	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
-static func cut(name: String, _quarter := 0) -> Knife:
+## "Tamp It Down" (gravedigger_captain.gd: `tamp`, 1.35 s, the circle biting as it ends):
+## swung back low, aloft, then over his helmet, the blade growing at each step (each landing
+## with a jolt), the last held shaking; slapped flat on the drawing the circle bites.
+static func _tamp(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		# `_left` cannot be read on the first drawing (its phase is next to nothing).
+		return ["tamp0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var length := since + _left(t, since)
+	var left := length - since
+	if left < 0.125:
+		return ["tamp_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08) if left < 0.042 else Vector3.ONE]
+	var steps := [["tamp0", 0.0], ["tamp1", length - 0.8], ["tamp2", length - 0.42]]
+	var step := 0
+	for i in steps.size():
+		if since >= float(steps[i][1]):
+			step = i
+	var first := floori(float(steps[step][1]) * 12.0)
+	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
+
+
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
@@ -215,7 +270,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	_belt(k, h)
 	_baldric(k, h)
 	_head(k, h, pts, p)
-	_arms(k, h, p)
+	_arms(k, h, p, quarter)
 	return k
 
 
@@ -340,11 +395,25 @@ static func _helmet(k: Knife, at: Vector3, up: Vector3, face: Vector3, left: Vec
 
 ## Arms in greatcoat sleeves with linen cuffs, thick gloves. The right fist has the T-grip
 ## whenever he has the spade; the left holds down the haft (`off`) or is free.
-static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 	var f := h.turn(4.0)
 	var held: bool = p.has("grip")
 	var grip: Vector3 = p.get("grip", Vector3.ZERO)
 	var axis: Vector3 = (p.get("axis", Vector3.DOWN) as Vector3).normalized()
+	var shaft := SHAFT
+	var along: Vector3 = p.get("along", Vector3.ZERO)
+	var flat: Vector3 = p.get("flat", Vector3.ZERO)
+	if p.has("socket"):
+		# Slapped flat: the haft runs from his fists to where the blade lies on the street,
+		# which is set down for the quarter the page sees him from (_ground).
+		var run: Vector3 = _ground(p.socket, quarter) - grip
+		axis = run.normalized()
+		shaft = run.length()
+		along = _ground(along, quarter)
+		flat = _ground(Vector3.UP, quarter)
+	elif flat == Vector3.ZERO and quarter != 0:
+		# Its face to the page that sees it.
+		flat = EYE.rotated(Vector3.UP, -PI * 0.5 * quarter)
 	var spade: Array = p.get("spade", [])
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
@@ -372,42 +441,54 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 		else:
 			k.hand(k.dark, to, way, lit, 0.88, float(p.get("open", 0.6)), INK, 0.4, side)
 	if held:
-		spade_cut(k, grip, axis, float(p.get("blade", 1.0)), p.get("flat", Vector3.ZERO), float(p.get("earth", 0.0)), float(p.get("dug", 0.0)))
+		var blade := float(p.get("blade", 1.0))
+		spade_cut(k, grip, axis, blade, flat, float(p.get("earth", 0.0)), float(p.get("dug", 0.0)), along, shaft)
+		var socket := grip + axis * shaft
+		var way: Vector3 = axis if along == Vector3.ZERO else along.normalized()
+		if p.has("splash"):
+			var lie: Vector3 = p.along
+			_splash(k, p.socket + lie.normalized() * BLADE * blade * 0.5, 0.36 * blade, float(p.splash), true, quarter)
 	elif spade.size() == 2:
 		spade_cut(k, spade[0], spade[1], 1.0, Vector3.UP, 0.0, 0.0)
+	if p.has("tamped"):
+		_tamped(k, p.tamped, 2.4, quarter)
 
 
 ## The spade: a T-grip (his badge, in the enemy's ink), a pale haft, a black blade with a
 ## lit face, its cutting edge in the enemy's ink. `blade` grows it on a blow; `flat` is
 ## where its face looks (none: to the page); `earth` heaps a load on it; `dug` throws the
-## earth up round where it went in.
-static func spade_cut(k: Knife, grip: Vector3, axis: Vector3, blade: float, flat: Vector3, earth: float, dug: float) -> void:
+## earth up round where it went in. `along`: the blade bent flat at the socket and lying its
+## own way ("Tamp It Down"); `shaft`: the haft's length to it.
+static func spade_cut(k: Knife, grip: Vector3, axis: Vector3, blade: float, flat: Vector3, earth: float, dug: float, along := Vector3.ZERO, shaft := SHAFT) -> void:
 	axis = axis.normalized()
-	var socket := grip + axis * SHAFT
+	var socket := grip + axis * shaft
 	var eye := Vector3(0, 0.59, 0.81)
-	var across := axis.cross(eye if flat == Vector3.ZERO else flat).normalized()
+	var face: Vector3 = eye if flat == Vector3.ZERO else flat
+	var across := axis.cross(face).normalized()
 	if across.length_squared() < 0.1:
 		across = Vector3.RIGHT
-	var normal := across.cross(axis).normalized()
+	var way := axis if along == Vector3.ZERO else along.normalized()
+	var wide := across if along == Vector3.ZERO else way.cross(face).normalized()
+	var normal := wide.cross(way).normalized()
 	# The T-grip.
 	k.marks.tube([grip - across * 0.30, grip - across * 0.1, grip + across * 0.1, grip + across * 0.30], [0.075, 0.08, 0.08, 0.075], TRIM, 6)
 	k.pale.tube([grip - axis * 0.02, grip + axis * 0.4, socket - axis * 0.2, socket], [0.09, 0.085, 0.08, 0.10], LINEN, 7)
-	k.dark.tube([socket - axis * 0.28, socket, socket + axis * 0.10], [0.11, 0.13, 0.15], INK, 7)
-	var xf := Transform3D(Basis(across * blade, axis * blade, normal), socket)
+	k.dark.tube([socket - axis * 0.28, socket, socket + way * 0.10], [0.11, 0.13, 0.15], INK, 7)
+	var xf := Transform3D(Basis(wide * blade, way * blade, normal), socket)
 	var shape := [Vector2(-0.34, 0.0), Vector2(0.30, -0.02), Vector2(0.38, 0.56), Vector2(0.30, 0.86), Vector2(0.02, BLADE), Vector2(-0.29, 0.88), Vector2(-0.37, 0.54)]
 	k.plate(k.dark, shape, xf, 0.12, INK_FAR)
 	# The worn edge in the enemy's ink, and the light down the blade's face.
 	k.plate(k.marks, [Vector2(-0.37, 0.62), Vector2(-0.05, 0.86), Vector2(0.35, 0.66), Vector2(0.31, 0.86), Vector2(0.02, BLADE + 0.01), Vector2(-0.30, 0.88)], xf, 0.15, TRIM, TRIM)
-	k.sliver(socket + (axis * 0.12 - across * 0.12) * blade + normal * 0.08, socket + (axis * 0.62 - across * 0.18) * blade + normal * 0.08, 0.09 * blade, normal, BONE)
-	k.sliver(socket + (axis * 0.2 + across * 0.2) * blade + normal * 0.08, socket + (axis * 0.42 + across * 0.24) * blade + normal * 0.08, 0.04 * blade, normal, BONE)
+	k.sliver(socket + (way * 0.12 - wide * 0.12) * blade + normal * 0.08, socket + (way * 0.62 - wide * 0.18) * blade + normal * 0.08, 0.09 * blade, normal, BONE)
+	k.sliver(socket + (way * 0.2 + wide * 0.2) * blade + normal * 0.08, socket + (way * 0.42 + wide * 0.24) * blade + normal * 0.08, 0.04 * blade, normal, BONE)
 	if earth > 0.0:
 		# A heap of grave-earth on the blade, lit along its top, clods falling off it.
-		var heap := socket + axis * 0.5 * blade + normal * 0.30 * earth
+		var heap := socket + way * 0.5 * blade + normal * 0.30 * earth
 		var lift := normal * 0.42 * earth
-		k.dark.tube([heap - axis * 0.42 * blade, heap + lift * 0.6, heap + axis * 0.42 * blade], [0.30 * earth, 0.48 * earth, 0.26 * earth], INK, 9)
-		k.sliver(heap - axis * 0.36 * blade + lift * 0.5, heap + axis * 0.30 * blade + lift * 1.05, 0.07 * earth, normal, BONE, lift * 0.3)
+		k.dark.tube([heap - way * 0.42 * blade, heap + lift * 0.6, heap + way * 0.42 * blade], [0.30 * earth, 0.48 * earth, 0.26 * earth], INK, 9)
+		k.sliver(heap - way * 0.36 * blade + lift * 0.5, heap + way * 0.30 * blade + lift * 1.05, 0.07 * earth, normal, BONE, lift * 0.3)
 		for c: Array in [[0.5, -0.5, 0.12], [-0.4, -0.9, 0.09], [0.1, -1.3, 0.07]]:
-			k.dark.gem(heap + across * float(c[0]) * blade + Vector3.UP * float(c[1]) * earth, Vector3.UP, float(c[2]) * (1.0 + earth), INK)
+			k.dark.gem(heap + wide * float(c[0]) * blade + Vector3.UP * float(c[1]) * earth, Vector3.UP, float(c[2]) * (1.0 + earth), INK)
 	if dug > 0.0:
 		# The earth heaved up where the blade went in: clods thrown out, lit on top.
 		var foot := socket + axis * (BLADE * blade * 0.5)
@@ -420,3 +501,42 @@ static func spade_cut(k: Knife, grip: Vector3, axis: Vector3, blade: float, flat
 			var reach := 0.25 + float(c[1]) * dug
 			k.dark.tri(foot + dir * 0.2 - side + Vector3.UP * 0.05, foot + dir * 0.2 + side + Vector3.UP * 0.05, foot + dir * reach + Vector3.UP * (0.05 + 0.3 * dug * float(c[2])), INK, foot + Vector3.DOWN)
 			k.sliver(foot + dir * 0.25 + Vector3.UP * 0.1, foot + dir * (reach - 0.1) + Vector3.UP * (0.1 + 0.3 * dug * float(c[2])), 0.04 * (0.5 + dug), Vector3.UP, BONE)
+
+
+## "Tamp It Down": the earth spurting out from under the blade where it slapped down flat
+## (`at` the middle of the blade on the street, `r` its half breadth): spurts along the
+## street on every side, lit on top, by so much (`big`); with `air`, clods flung up over it.
+## All of it is set down on the street for the quarter the page sees him from (_ground).
+static func _splash(k: Knife, at: Vector3, r: float, big: float, air: bool, q: int) -> void:
+	var foot := Vector3(at.x, 0.04, at.z)
+	var up := _ground(Vector3.UP, q)
+	for c: Array in [[0.15, 1.0, 0.20], [0.85, 0.7, 0.16], [1.6, 1.25, 0.24], [2.35, 0.8, 0.17], [3.15, 1.1, 0.2], [3.9, 0.7, 0.15], [4.7, 1.3, 0.24], [5.5, 0.85, 0.18]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var side := Vector3(-dir.z, 0.0, dir.x) * float(c[2]) * big
+		var root := foot + Vector3(dir.x * r, 0.0, dir.z * r * 1.4)
+		var tip := root + dir * float(c[1]) * big + Vector3.UP * 0.12 * big
+		k.dark.tri(_ground(root - side, q), _ground(root + side, q), _ground(tip, q), INK, _ground(root + Vector3.DOWN, q))
+		k.sliver(_ground(root + Vector3.UP * 0.06, q), _ground(tip.lerp(root, 0.25) + Vector3.UP * 0.06, q), 0.05 * big, up, BONE)
+	if not air:
+		return
+	var eye := EYE.rotated(Vector3.UP, -PI * 0.5 * q)
+	for c: Array in [[-1.1, 0.9, 0.7, 0.17], [1.0, 1.3, 0.3, 0.21], [0.2, 1.9, -0.4, 0.14], [-0.5, 0.7, -1.2, 0.13], [1.3, 0.6, 1.1, 0.15], [-1.4, 1.6, 0.0, 0.11]]:
+		var lump := foot + Vector3(float(c[0]) * r, float(c[1]) * big, float(c[2]) * r)
+		k.dark.gem(_ground(lump, q), eye, float(c[3]) * big, INK)
+
+
+## A point (or a way) on or over the street before him, as the page sees it from the
+## quarter `q`: he is drawn leaned back to the page (figure.gd LEAN), so what lies on the
+## street ahead is set lower for a page before him and higher for one behind him.
+static func _ground(g: Vector3, q: int) -> Vector3:
+	var turn := PI * 0.5 * q
+	return (Basis(Vector3.RIGHT, 0.46) * g.rotated(Vector3.UP, turn)).rotated(Vector3.UP, -turn)
+
+
+## The blade's print on the street where it was slapped down (`at` where the socket lay,
+## the blade lying on ahead), the earth round it spurted out and cracked.
+static func _tamped(k: Knife, at: Vector3, blade: float, q: int) -> void:
+	var xf := Transform3D(Basis(_ground(Vector3.LEFT, q) * blade, _ground(Vector3.BACK, q) * blade, _ground(Vector3.UP, q)), _ground(Vector3(at.x, 0.03, at.z), q))
+	k.plate(k.marks, [Vector2(-0.36, 0.0), Vector2(0.32, -0.02), Vector2(0.40, 0.56), Vector2(0.32, 0.88), Vector2(0.02, BLADE + 0.02), Vector2(-0.31, 0.90), Vector2(-0.39, 0.54)], xf, 0.02, INK, INK)
+	_splash(k, at + Vector3.BACK * BLADE * blade * 0.5, 0.36 * blade, 1.1, false, q)
+
