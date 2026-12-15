@@ -321,3 +321,106 @@ Rendered at 1280x720, fixed 30 a second, 8 rats, the same moves before and after
 
 - The street prints (scrapes, heave, peal, the arc, the burnt road) are flat black with bone slivers, under the figure; on the leaned page a print behind a figure stands up over its head, so every print is ahead of or beside the figure. The Butcher's run print behind him was dropped for that reason.
 - The Leper's breath is the biggest change: smoke rolls in black with a bone line, out of his face to the cloud. It is the one drawing that reaches his mark.
+
+## Handover, step 4 (the new attacks drawn and timed by eye)
+
+Astra's behaviour (f39ea28c, merged at 1575a874) was in when this began; the branch was `gods` at 14c91efd.
+
+### Commits (branch `gods-elites`)
+
+- `d10c3159` Butcher: the chop.
+- `f614a63b` Leper: the embrace, and its `charge:embrace` row.
+- `f2863fd1` Sexton: the coffin.
+- `ca9f3945` Midwife: the cup, and its `warning:cup` row.
+- `8407dad4` Miller: the bowl; `sack0`/`sack1` in `bosses/token_meshes.gd`; `elites.gd` rolls the sack instead of the block stand-in. `40587cb1` puts his `fall0` back (the bowl's drawings had been set in after a comment and swallowed it; his fall stopped on it).
+- `fe018859` Knight: the thrust, and a wall that pushes.
+- `e31c8e70` Torchbearer: the hurl, its rows, and the brand leaving his hand (`elites.gd`).
+- `f0a41240`, `d1e50a76` Cerberus: snarl, breathe, spit, bayed; the smoke cut down.
+- `4b21772d` Playground: `--playground-frame` holds the first Elite too (it framed only a hunter, so the Elites' films were framed on the Lead Rat and their overhead holds ran off the top).
+- `94476ba2`, `e42104ba` the Town's leftovers (see `town.md`).
+- These notes.
+
+### What was drawn
+
+Every key in "Art the behaviour will ask for" is cut; none is left to `FALLBACK`.
+
+- **Butcher** (`butcher_meshes.gd`): `chop_raise`; `chop_hold0`/`chop_hold1`, the cleaver up over his head in both fists, 1.42 then 1.55 times, the foot pawing; `chop`, the cleaver buried to the eye across the mark and the setts heaved; `chop_stuck`; `chop_wrench0`/`chop_wrench1`, a foot on the stones and the tip kept where it bit while he heaves.
+- **Leper** (`leper_meshes.gd`): `lurch_gather`; `lurch_hold0`/`lurch_hold1`, arms and rags out wide, mouth open, the crutch let fall; `lurch_air`, thrown flat across; `lurch_land`, face down on the mark, arms shut; `lurch_up0`/`lurch_up1`, up on the crutch.
+- **Sexton** (`sexton_meshes.gd`): `box_shrug`; `box_hold0`/`box_hold1`, the coffin end-on over him, the spade planted beside him; `box_slam`, flat on the mark, its lid jumped, the stones heaved and dirt thrown; `box_lid`; `box_hoist0`/`box_hoist1`. `_coffin` takes `boxat`, `boxup`, `boxface` and a `lid`.
+- **Midwife** (`midwife_meshes.gd`): `cup_lift`; `cup_hold0`/`cup_hold1`, the bell mouth down over her head, 1.6 then 1.9 times; `cup`, the bell down over the mark, 2.4 times, tolling; `cup_after`.
+- **Miller** (`miller_meshes.gd`): `bowl_back`; `bowl_hold0`/`bowl_hold1`, the sack swung back on its rope, growing; `bowl`, let go, the rope running out after it; `bowl_haul0`/`bowl_haul1`, hauled back in on the rope. The token's `sack0`/`sack1` are his own sack cut lying and turned over (`_sack`, at 1.0).
+- **Knight** (`knight_meshes.gd`): `thrust_couch`; `thrust_hold0`/`thrust_hold1`, the blade couched level beside him and growing; `thrust`, lunged, the shield flung back, blade 1.6; `thrust_over`; `thrust_back`. `wall0`/`wall1` now shove the shield out and crack the stones under it (`thud`).
+- **Torchbearer** (`torchbearer_meshes.gd`): a stick in his left hand (`stick`): `throw_pull` over his shoulder, unlit; `throw_light`, its tip in the basket; `throw_hold0`/`throw_hold1`, burning high over his head; `throw`, the arm come through, empty; `throw_after`.
+- **Cerberus** (`houndmaster_meshes.gd`): `snarl0`/`snarl1`, low, every head drawn back over the bite, jaws wide; `breathe0`/`breathe1`, reared, the heads thrown up, a curl of black smoke with a bone line out of each throat (`smoke`); `spit`, all three thrown forward at once; `bayed`, stood, the heads turned back over its shoulders to the pack.
+- The Anointed's `+R` is not cut: a third glory needs `play.gd anointed()` to list it and the stage to ask for it in the second half of a warning, which is behaviour, not `anoint.gd`.
+
+### The new attacks and their warnings
+
+No warning, mark, reach or damage was changed. Every row is as Astra built it (`elites.gd _warn()`), at or above its Elite's floor:
+
+| Elite | Attack | Warning | Mark | Contact, as filmed |
+|---|---|---|---|---|
+| Butcher | chop | 0.90 | circle r 1.4, 2.2 m ahead | the cleaver lands buried across the circle on the warning's last frame |
+| Leper | embrace | 1.20, then 0.25 travel | circle r 1.6 where the Lead Rat stood, at most 3 m | in the air over the gap, down on the mark at the travel's end |
+| Sexton | coffin | 1.40 | circle r 1.9, 2.6 m ahead | the coffin flat over the circle, lid up |
+| Midwife | cup | 0.80 | circle r 1.8, 2.0 m ahead | the bell down over the circle |
+| Miller | bowl | 1.20, then 0.5 roll | four circles r 1.3, 1.5 to 7.5 m | the rope runs out, the sack rolls the lane |
+| Knight | thrust | 0.80 | three circles r 1.0 at 1.8, 3.6, 5.4 m | lunged down the line of circles |
+| Torchbearer | hurl | 1.00 (the brand flies its last 0.6) | circle r 1.5 where the Lead Rat stood | the throw drawn as the brand leaves his hand |
+
+### Timing set by eye (`elites/play.gd`), and what Astra flagged
+
+- **The hurl.** The brand left 3 m over his feet. It now leaves his left hand: `elites.gd` places it where that hand is on the page in `throw_hold1`, turned as the stage turns him (no further than `FAR`) and leaned back `LEAN`, at his size. In `torchbearer_new` it appears at his raised hand, and the `throw` drawing comes on within two frames. The rows: `warning:hurl` pull to 0.12, light to 0.24, hold boiling at 12 a second to 0.40, `throw` 0.40 to 0.58 (the brand leaves at 0.40), `throw_after`; `hazard:hurl` `throw_after` to 0.8, then he stokes.
+- **The 0.12 s contacts** on the chop, coffin and thrust: kept. Each contact holds three or four frames at 30 a second before the overshoot drawing and reads as the hit.
+- **The embrace** landed 0.12 s into its 0.25 s travel, so he lay on the stones while still sliding. `lurch_air` now holds to 0.2: he is in the air across the gap and lands on the mark.
+- **The cup** boiled its two holds at 6 a second. It now grows: `cup_hold0` 0.2 to 0.5, `cup_hold1` to the end.
+- **The Miller's first ring against `thump`:** the first ring fills and `thump` comes on within a frame of each other. Kept.
+- **Cerberus's spit at 0.32 s:** the three fires leave at 0.32 and `spit` is on from 0.32 to 0.50. Kept.
+- **The sack roll** turned 0.6 m up and now turns 1.0 m up, about its middle (the sack is 1.9 m end to end).
+
+### My own open items from step 3
+
+- The Torchbearer's fire at the frame edge: in `torchbearer_new` the basket and its fire stay inside the picture through the sweep. That film was made before `4b21772d`, so the camera holds the Lead Rat, not him; a framed re-film is still to be made (see Films).
+- The Knight's wall: `wall1` shoves the shield out with a crack in the stones, `wall0` a lesser one, so the second it stands reads as a push, not a still.
+
+### Triangles (gallery, `GALLERY_TRIS ... most=`)
+
+Butcher 2430, Leper 2930, Sexton 2585, Midwife 2867, Miller 3707, Knight 2071, Cerberus 3382 (3256 before; the smoke is the difference), Torchbearer 2942. Only the Miller and Cerberus are over 3000, as before. `GALLERY cut 244 drawings in ms 2070 mean_tris=2507`: 8.5 ms a drawing on the Foundry's worker, under 20. The gallery prints only the total, so that is a mean: no worst single Elite drawing is printed. The heaviest are the Miller's `slam` and `thump` (3707) and Cerberus's `breathe0`, `breathe1` and `spit` (3382); a first frame that had to cut one of them on the main thread would be the worst case.
+
+### Checks (through the runner, one at a time, after the last change to a drawing)
+
+- Quick suite: `PASS run_checks`, `CHECKS_QUICK checks=138 failures=0`.
+- `--endless-check --seed=43`: `ENDLESS_FLOW checks=357 failed=0`.
+- `--endless-check --boss-review --seed=43`: `BOSS_REVIEW checks=127 failed=0`.
+- `--endless-check --town-check --seed=43`: `TOWN_FLOW checks=28 failed=0`.
+- `--endless-check --first-night=0 --first-night-check --seed=43`: `FIRST_NIGHT_CHECK checks=61 failed=0`.
+- `--endless-probe --seed=43 --journeymen-film`: `JOURNEYMEN_FILM ok=true`.
+- Gallery, rendered at 1920x1080 (`--elite-gallery=sheets`, all eight): `PASS`, the lines above, `GALLERY_DONE`.
+- Headless playgrounds (`--god --seed=43 --rats=8`), Astra's rows with `walk=2,<moves>,bite,death`: `miller strike,bowl`, `sexton strike,coffin`, `butcher strike,chop`, `leper strike,embrace`, `midwife strike,cup`, `knight strike,thrust`, `torchbearer strike,hurl`, `houndmaster dogs,jaws,fire,strike`, `miller:knight strike,strike,bowl,thrust`, `knight:butcher strike,chop,thrust,strike`: each `PLAYGROUND PASS reason=limit`, every move printed with its blow.
+
+### Films (`builds/anim/pass/`, ignored by git)
+
+Rendered at 1280x720, fixed 30 a second, 8 rats, `--seed=43`. The move frames are in the `.txt` beside each film; contact sheets are `builds/pv/<tag>_NN_<move>.jpg`. Frames were deleted once the sheets were made. "Framed" means `--playground-frame=18` with `4b21772d` in: the camera holds the Elite, the view 18 m high. The others were filmed before that commit, with the camera on the Lead Rat, so an overhead hold can run off the top of the picture. They were all made after the last change to their drawings. `houndmaster_new` was given `--playground-frame=18` but was made before that commit, so it is not framed on him either. The framed re-film was stopped at the Miller when the coordinator called for this handover. To finish it, run `builds/films_framed.ps1` for the Miller, Knight, Torchbearer and Anointed films, and add the Houndmaster's.
+
+| Film | Moves | Framed |
+|---|---|---|
+| `butcher_new` | walk, chop, chop, death | yes |
+| `leper_new` | walk, embrace, embrace, death | yes |
+| `sexton_new` | walk, coffin, coffin, death | yes |
+| `midwife_new` | walk, cup, cup, death | yes |
+| `houndmaster_new` | walk, dogs, jaws, fire, death | no |
+| `miller_new` | walk, strike (the double ring), bowl, death | no |
+| `knight_new` | walk, thrust, strike (arc and wall), thrust, death | no |
+| `torchbearer_new` | walk, hurl, strike (the sweep), death | no |
+| `anointed_new` (`knight:butcher`) | walk, the Butcher's chop, the Knight's thrust, death | no |
+
+### For Astra (behaviour; nothing here needs a drawing)
+
+- **The sack starts under him.** `_roll()` starts the sack at his feet, so for about 0.15 s it is hidden under his figure, while `bowl` already shows it gone and the rope running out. Start the drawn sack at his hands (about 2.2 m ahead, 1.3 m up) and roll it on from there. Keep each circle's hit when the sack's logical path reaches it, so that no circle is hit sooner than now.
+- **The hurl flies the Quarantine Master's brand** (`Master._brand`, red fire). The Torchbearer's own fire, in his basket and on the stick in his hand, is black tongues with the enemy's ink. For the brand to stay his own in the air, a token of his lit stick could be cut in `token_meshes.gd` (from `torchbearer_meshes.gd` `flame`) and `_brand()` given it for the hurl. Cerberus's fires would keep the red brand. Owner's eye: red is the player's and the plague's, and these red flames are the Harbour lane's choice.
+- **The Anointed's `+R`**, if wanted: `anoint.gd glory()` would take a third size, `play.gd anointed()` would list `+R` for the warning drawings, and the stage would ask for it after half the warning. That adds a cut for every warning drawing of an Anointed.
+
+### Not done
+
+- `+R`, as above.
+- In the barrage film the Doctor stood on the Lead Rat, so his four bottles are hidden under him; see `town.md`.
