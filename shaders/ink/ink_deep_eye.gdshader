@@ -1,6 +1,8 @@
 // An eye of the Drowned God, on a flat quad: a bone ball between black lids, a red
 // iris cut with black, and a beast's bar of a pupil.
 // INSTANCE_CUSTOM: x how open 0..1 (in poses), y z where it looks (-1..1), w seed.
+// `foe` (Wrath, turned on the Colony): none of our red. Its veins are black, its
+// iris black cut with bone spokes, and the enemy's ink rims the bar of its pupil.
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
@@ -8,6 +10,9 @@ render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
 uniform vec4 ink : source_color = vec4(0.098, 0.082, 0.071, 1.0);
 uniform vec4 bone : source_color = vec4(0.957, 0.902, 0.765, 1.0);
 uniform vec4 red : source_color = vec4(0.72, 0.10, 0.07, 1.0);
+uniform bool foe = false;
+// EnemyInk.KEY: the page prints it in the player's chosen pigment.
+uniform vec4 enemy : source_color = vec4(0.10, 0.72, 0.56, 1.0);
 uniform float beat = 0.0;
 
 varying flat vec4 how;
@@ -60,17 +65,24 @@ void fragment() {
 		float a = atan(q.y, q.x);
 		// Veins from both corners.
 		float ray = abs(fract(a * 3.5 + 0.8 * ink_noise(vec2(r * 9.0, floor(a * 3.5)))) - 0.5);
-		wet = mix(wet, red.rgb, step(ray, 0.035 + 0.05 * smoothstep(0.5, 0.95, abs(p.x))) * step(0.47, r) * step(0.45, ink_noise(vec2(floor(a * 3.5) * 5.0, seed * 9.0))));
+		wet = mix(wet, foe ? ink.rgb : red.rgb, step(ray, 0.035 + 0.05 * smoothstep(0.5, 0.95, abs(p.x))) * step(0.47, r) * step(0.45, ink_noise(vec2(floor(a * 3.5) * 5.0, seed * 9.0))));
 		// The iris: a ragged red wheel in a black felloe.
 		float iris = 0.375 + 0.012 * sin(a * 9.0 + seed * 20.0);
 		wet = mix(wet, ink.rgb, edge_of(r - iris - 0.045));
 		float spokes = abs(fract(a / TAU * 34.0 + 0.5 * ink_noise(vec2(a * 3.0, seed))) - 0.5);
 		vec3 wheel = mix(red.rgb, ink.rgb, step(spokes, 0.11 + 0.30 * smoothstep(0.16, 0.02, r - 0.14) * 0.6) * step(0.18, r));
+		if (foe) {
+			// Black, its spokes cut in bone short of the felloe.
+			wheel = mix(ink.rgb, bone.rgb, step(spokes, 0.045) * step(0.20, r) * step(r, iris - 0.06));
+		}
 		wheel = mix(wheel, bone.rgb, step(abs(r - 0.315), 0.016) * step(0.52, ink_noise(vec2(a * 5.0, seed * 4.0 + 2.0))));
 		wet = mix(wet, wheel, edge_of(r - iris));
 		// A goat's pupil, and it narrows as the eye does.
 		vec2 bar = abs(q) - vec2(0.235, mix(0.05, 0.095, open));
 		float slit = length(max(bar, 0.0)) + min(max(bar.x, bar.y), 0.0) - 0.05 + 0.03 * cos(q.x * 11.0) + rough;
+		if (foe) {
+			wet = mix(wet, enemy.rgb, edge_of(slit - 0.055));
+		}
 		wet = mix(wet, ink.rgb, edge_of(slit));
 		// One cut of light.
 		vec2 g = (q - vec2(-0.15, 0.17)) * mat2(vec2(0.86, 0.5), vec2(-0.5, 0.86));

@@ -377,7 +377,7 @@ func show_form(delta: float) -> void:
 				if slam and slam.limb.limb:
 					slam.limb.tick(delta, age)
 			if size > 0.0:
-				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0)
+				arms.deep.eye(at, size, open, Vector2(heading.x, -heading.z), 0.0, 0.0, true)
 				arms.deep.ring(at, 1.2 * size / 2.5, age, 0)
 		"danse":
 			# She rears up over her young in steps as they gather, and settles as they go.
