@@ -120,6 +120,12 @@ func step() -> void:
 		_walk(0.0)
 		return
 	var fight: RefCounted = first.fight
+	if ground._frame:
+		# --playground-frame, as playground.gd frames a hunter: halfway between the
+		# Lead Rat and the Elite's middle, at least so many metres high.
+		game._camera.hold_at = first.person.position + Vector3.FORWARD * 2.5
+		game._camera.hold = 0.5
+		game._camera.least_view = ground._frame_view
 	if ground.recorder:
 		# Where it stands in the film, so a contact sheet can be cut round it.
 		var cam: Camera3D = game.get_viewport().get_camera_3d()
