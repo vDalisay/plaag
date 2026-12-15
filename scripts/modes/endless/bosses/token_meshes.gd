@@ -15,14 +15,14 @@ const RIM := 0.075
 const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "pot": {}, "fume": {}, "gas": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {},
 	"flag": {}, "flag_limp": {}, "post": {}, "post_tip": {}, "post_down": {}, "link": {}, "link_edge": {}, "link_ward": {}, "link_ward_edge": {},
 	"brand": {}, "fire0": {}, "fire1": {}, "fire2": {}, "net_fly": {}, "net_open": {}, "net_full": {}, "drag": {}, "sack0": {}, "sack1": {},
-	"chain_laid": {}, "chain_haul": {}, "chain_end": {}}
+	"chain_laid": {}, "chain_haul": {}, "chain_end": {}, "torch_brand": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0}
 ## How far each leans back to the page. The links lean as the chain they hang in is turned.
-const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30}
+const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5}
 ## Fire on a deck, three drawings so it boils: its tongues (from x, so wide, so high,
 ## leaning, curling, so far ahead) and its bone heart, in metres.
 const FIRES := [
@@ -79,6 +79,8 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		"chain_laid": _chain_laid(k, 10.2)
 		"chain_haul": _chain_laid(k, 6.4)
 		"chain_end": _chain_laid(k, 3.2)
+		# The Torchbearer's own brand for his hurl (elites.gd), not the Master's red one.
+		"torch_brand": _torch_brand(k)
 		# The Miller's sack bowled down the street, tumbling: two turns of it, about
 		# its middle, as big as it is on his shoulder.
 		"sack0": preload("res://scripts/modes/endless/elites/miller_meshes.gd")._sack(k, {"sack": Vector3.ZERO, "lie": [0.0, 0.0], "grow": 0.84})
@@ -450,6 +452,19 @@ static func _chain_laid(k: Knife, reach: float) -> void:
 			var mid := end + o * float(c[1]) * 0.7 + o.cross(Vector3.UP) * float(c[2]) * 2.0
 			k.sliver(end + o * 0.35 + Vector3.UP * 0.03, mid + Vector3.UP * 0.03, 0.07, Vector3.UP)
 			k.sliver(mid + Vector3.UP * 0.03, mid + o * float(c[1]) * 0.5 + Vector3.UP * 0.03, 0.045, Vector3.UP)
+
+
+## The Torchbearer's brand: a stick out of his own bundle, hewn pale at its butt, lit
+## with his basket's fire (torchbearer_meshes.gd: black tongues with the enemy's ink in
+## them, a bone heart), cut so that at the 1.6 it flies at (elites.gd) it is as big as
+## in his hand.
+static func _torch_brand(k: Knife) -> void:
+	var torch := preload("res://scripts/modes/endless/elites/torchbearer_meshes.gd")
+	var way := Vector3(0.3, 1.0, 0.0).normalized()
+	var s := 0.71
+	k.dark.tube([-way * 0.35 * s, Vector3.ZERO, way * 1.25 * s], [0.09 * s, 0.11 * s, 0.08 * s], INK, 5)
+	k.marks.gem(-way * 0.36 * s, -way, 0.09 * s, BONE)
+	torch.flame(k, way * 1.3 * s, (way * 0.4 + Vector3.UP * 0.8).normalized(), 0.95 * s, 1)
 
 
 ## Where a net was hauled: scratches on the stone, uneven, all one way.
