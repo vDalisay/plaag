@@ -86,6 +86,8 @@ var _births_at_start := -1
 var _pups_born_base := 0
 var _watched := {}      # Vector2i(instance id, signal kind) -> true (bound signals connected once)
 var _bites_for_spawn := 0
+# Run.stat reads the constant BASE_STATS table. No scene lookup per Bite.
+var _bites_per_spawn := 0
 ## Vigilance is _v_from at elapsed _t_from, and climbs at RATE * pace from there,
 ## so a change of pace never makes it jump.
 var _v_from := 0.0
@@ -99,6 +101,8 @@ func _ready() -> void:
 	var run := get_node_or_null("/root/Run")
 	if run:
 		config = run.config
+		if run.has_method("stat"):
+			_bites_per_spawn = int(run.call("stat", "bites_per_spawn"))
 	add_to_group("round_director")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
@@ -469,16 +473,13 @@ func _on_bitten(chunk: float, t: Node3D) -> void:
 	if _ended:
 		return
 	bites += 1
-	var run := get_node_or_null("/root/Run")
-	if run != null and run.has_method("stat"):
-		var per := int(run.call("stat", "bites_per_spawn"))
-		if per > 0:
-			_bites_for_spawn += 1
-			if _bites_for_spawn >= per:
-				_bites_for_spawn = 0
-				var col := get_tree().get_first_node_in_group("colony")
-				if col != null and col.has_method("spawn_adult_at"):
-					col.call("spawn_adult_at", _where(t))
+	if _bites_per_spawn > 0:
+		_bites_for_spawn += 1
+		if _bites_for_spawn >= _bites_per_spawn:
+			_bites_for_spawn = 0
+			var col := get_tree().get_first_node_in_group("colony")
+			if col != null and col.has_method("spawn_adult_at"):
+				col.call("spawn_adult_at", _where(t))
 	if t != null and is_instance_valid(t):
 		bite_landed.emit(t, chunk)
 

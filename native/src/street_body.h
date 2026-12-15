@@ -36,6 +36,9 @@ public:
 	void set_##name(const type &v) { name = v; }
 	BODY_FIELDS(BODY_FIELD)
 #undef BODY_FIELD
+	StreetBody() { halves.resize(2); }
+	void place(Transform3D transform, double life, double sink, double height, double seed_value,
+			Color data, Node3D *meal, Vector3 head, Vector3 feet);
 	Node3D *get_meal() const { return meal_id ? static_cast<Node3D *>(ObjectDB::get_instance(meal_id)) : nullptr; }
 	void set_meal(Node3D *node) { meal_id = node ? node->get_instance_id() : 0; }
 	static int advance(const Array &ring, int end, const Ref<StreetPoseBuffer> &buffer, Rect2 view,

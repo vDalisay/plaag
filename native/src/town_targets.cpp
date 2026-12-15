@@ -1,16 +1,21 @@
 #include "town_targets.h"
 #include "colony_sim.h"
 #include "street_walk.h"
+#include "street_strikes.h"
+#include <chrono>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
 
 void TownTargets::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_strikes", "arms"), &TownTargets::set_strikes);
 	ClassDB::bind_method(D_METHOD("index_arms", "street", "indoors", "origin", "reach", "cap", "prey"), &TownTargets::index_arms);
 	ClassDB::bind_method(D_METHOD("arm_cells"), &TownTargets::arm_cells);
 	ClassDB::bind_method(D_METHOD("around", "pos", "radius", "out"), &TownTargets::around);
 	ClassDB::bind_method(D_METHOD("nearest", "pos", "radius", "exclude", "budget"), &TownTargets::nearest);
 	ClassDB::bind_method(D_METHOD("last_tests"), &TownTargets::last_tests);
+	ClassDB::bind_method(D_METHOD("tick_areas", "effects", "lead", "areas", "now", "budget", "measure"), &TownTargets::tick_areas);
+	ClassDB::bind_method(D_METHOD("pulse_hits"), &TownTargets::pulse_hits);
 	ClassDB::bind_method(D_METHOD("pulse", "pos", "radius", "power", "rate"), &TownTargets::pulse);
 	ClassDB::bind_method(D_METHOD("sweep", "pos", "radius", "lead", "limit", "arms", "hit_budget", "test_budget", "power", "kind", "generation"), &TownTargets::sweep);
 	ClassDB::bind_static_method("TownTargets", D_METHOD("nearest_slot", "points", "at"), &TownTargets::nearest_slot);
@@ -148,6 +153,7 @@ void TownTargets::sample_corpses(SceneTree *tree, Node3D *taken, int turn) {
 void TownTargets::apply_bites(Object *colony, const Dictionary &ev, const Dictionary &meters) {
 	ERR_FAIL_NULL(colony);
 	static const StringName is_dead("is_dead"), bite("bite"), bit_grown("bit_grown"), landed("_landed");
+	auto *arms = dynamic_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id));
 	const PackedInt64Array folk = ev["bite_folk"];
 	const PackedVector3Array at = ev["bite_at"], dirs = ev["bite_dir"];
 	const PackedByteArray breeds = ev["bite_breed"], grown = ev["bite_grown"];
@@ -162,7 +168,8 @@ void TownTargets::apply_bites(Object *colony, const Dictionary &ev, const Dictio
 		ERR_CONTINUE(breed >= power.size());
 		colony->set(bit_grown, size);
 		const double amount = chunk * power[breed] * (1.0 + double(colony->get("grown_bite")) * size);
-		inf->call(bite, amount, rate);
+		if (arms) arms->bite_host(dynamic_cast<Node3D *>(static_cast<Node *>(inf)->get_parent()), inf, amount, rate);
+		else inf->call(bite, amount, rate);
 		colony->call(landed, breed, folk[i], at[i], dirs[i], amount);
 	}
 }
@@ -281,46 +288,89 @@ Node3D *TownTargets::nearest(const Vector3 &pos, double radius, int64_t exclude,
 	return result;
 }
 
-bool TownTargets::pulse(const Vector3 &pos, double radius, double power, double rate) const {
-	static const StringName folk("townsfolk"), dead("is_dead"), catch_plague("catch_plague");
-	bool reached = false;
+bool TownTargets::pulse(const Vector3 &pos, double radius, double power, double rate) {
+	static const StringName folk("townsfolk"), dead("_dead"), fallback("catch_plague");
+	auto *arms = dynamic_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id));
+	int reached = 0;
 	// Each callback can change the next victim. Only snapshot membership.
 	query(pos, radius, [&](const Target &t) {
 		Node3D *p = t.person();
 		if (p && p->is_in_group(folk) && p->get_position().distance_squared_to(pos) <= radius * radius) {
 			auto *meter = t.infection();
-			if (meter && !bool(meter->call(dead))) {
-				reached = true;
-				meter->call(catch_plague, rate, power);
+			if (meter && !bool(meter->get(dead))) {
+				++reached;
+				if (arms) arms->plague(p, meter, rate, power);
+				else meter->call(fallback, rate, power);
 			}
 		}
 		return true;
 	});
-	return reached;
+	reached_count = reached;
+	return reached > 0;
+}
+
+PackedInt64Array TownTargets::tick_areas(Object *effects, Object *lead, Array areas, double now, int budget, bool measure) {
+	PackedInt64Array totals;
+	auto *arms = dynamic_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id));
+	ERR_FAIL_COND_V(!effects || !arms || !lead, totals);
+	static const StringName draw("_area_marks"), dead("is_dead"), health("health"), maximum("max_health");
+	using Clock = std::chrono::steady_clock;
+	int64_t us = 0, calls = 0, hits = 0;
+	// Reverse the original extent. Deaths can append areas during a pulse,
+	// with their own due rolls, but none joins this traversal.
+	for (int i = areas.size() - 1; i >= 0 && budget > 0; --i) {
+		Dictionary area = areas[i];
+		if (double(area["due"]) > now) continue;
+		--budget;
+		area["due"] = now + 1.0;
+		if (area.has("burst") || bool(area.get("litter", false)) || bool(area.get("ring", false)) || bool(area.get("cloud", false))) {
+			effects->call(draw, area);
+		}
+		arms->depth = area["depth"];
+		Clock::time_point start;
+		if (measure) start = Clock::now();
+		const bool reached = pulse(area["pos"], area["radius"], area["power"], 0);
+		if (measure) {
+			us += std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start).count();
+			++calls;
+			hits += reached_count;
+		}
+		arms->depth = 0;
+		if (reached && area.erase("mend") && !bool(lead->get(dead))) {
+			lead->set(health, std::min(double(lead->get(maximum)), double(lead->get(health)) + 1.0));
+		}
+		area["radius"] = double(area["radius"]) + double(area.get("spread", 0));
+		const int64_t life = int64_t(area["life"]) - 1;
+		area["life"] = life;
+		if (life <= 0) areas.remove_at(i);
+	}
+	if (measure) {
+		totals.push_back(us);
+		totals.push_back(calls);
+		totals.push_back(hits);
+	}
+	return totals;
 }
 
 int TownTargets::sweep(const Vector3 &pos, double radius, const Vector3 &lead, double limit, Object *arms,
 		int hit_budget, int test_budget, double power, const String &kind, int generation) const {
-	static const StringName tests("tests"), hits("hits"), hit("_hit");
-	ERR_FAIL_NULL_V(arms, 0);
-	int checked = arms->get(tests), landed = arms->get(hits), struck = 0;
+	auto *live = dynamic_cast<StreetStrikes *>(arms);
+	ERR_FAIL_NULL_V(live, 0);
+	int struck = 0;
 	query(pos, radius, [&](const Target &t) {
-		if (checked >= test_budget || landed >= hit_budget) return false;
-		++checked;
+		if (live->tests >= test_budget || live->hits >= hit_budget) return false;
+		++live->tests;
 		if (auto *p = t.person()) {
 			const Vector3 at = p->get_global_position();
 			const double dx = double(at.x) - pos.x, dz = double(at.z) - pos.z;
 			if (at.distance_squared_to(lead) <= limit * limit && dx * dx + dz * dz <= radius * radius) {
+				// Siege and impact feedback count every geometric intersection,
+				// including stale/dead slots which consume no hit budget.
 				++struck;
-				// Re-entrant strikes share both budgets with their parent.
-				arms->set(tests, checked);
-				arms->call(hit, p, power, kind, generation);
-				checked = arms->get(tests);
-				landed = arms->get(hits);
+				live->land(p, power, kind, generation, hit_budget);
 			}
 		}
 		return true;
 	});
-	arms->set(tests, checked);
 	return struck;
 }

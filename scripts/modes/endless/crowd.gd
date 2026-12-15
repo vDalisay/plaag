@@ -268,9 +268,8 @@ var _last_dead := 0
 var _rate_left := 0.5
 var _half_before := 0
 var _next_feast := 210.0
-var _flung: Array[Dictionary] = []
+var _flung := StreetFalls.new()
 var _meals: Array[Corpse] = []
-var _meal_order: Array[int] = []
 var _meal_tick := 1
 var _strikes: Array[Dictionary] = []
 var _free_zones: Array[DangerZone] = []
@@ -360,10 +359,10 @@ func setup(owner_scene: Node) -> void:
 	_calls = {"leave": leave, "resolve": _resolve, "at_work": siege.at_work,
 		"archer": volleys.archers.draw_person if figures else Callable(),
 		"elite": elite_art.draw if figures else Callable(), "held_elite": elite_art.held if figures else Callable()}
+	_flung.setup(FLUNG, MEALS)
 	for i in MEALS:
 		var corpse := Corpse.new()
-		_meal_order.append(0)
-		corpse.pool_order = _meal_order
+		corpse.pool = _flung
 		corpse.pool_slot = i
 		add_child(corpse)
 		_meals.append(corpse)
@@ -1936,29 +1935,26 @@ func knock_down(p: Person, way: Vector3, metres: float) -> bool:
 
 ## Keep the old scan's first unused slot, then the oldest meal, breaking
 ## ties by slot number. Avoid reading 144 Nodes for each fall in a chain.
-func _next_meal() -> Corpse:
-	var i := _meal_order.find(0)
-	if i < 0:
-		i = _meal_order.find(_meal_order.min())
-	_meal_order[i] = _meal_tick
-	return _meals[i]
+func _new_meal(at: Vector3, meals: int, gorge: bool) -> Corpse:
+	var meal := _meals[_flung.next_meal(_meal_tick)]
+	meal.generation += 1
+	meal.max_meals = meals
+	meal.max_gorge = gorge
+	meal.meals_left = meals
+	meal.eaten = false
+	meal.age = 0.0
+	meal.position = at
+	if not meal.is_in_group("corpses"):
+		meal.add_to_group("corpses")
+	return meal
 
 
 ## Leaves a dropped corpse (e.g. from a fleeing Pits Corpse-bearer) in the
 ## existing _meals / "corpses" pool and Bodies batch so the Colony Feeds on it
 ## identically to a fallen townsperson.
 func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_value := 0.0, anchor := Vector3.ZERO) -> Corpse:
-	var meal := _next_meal()
 	var flat_at := Vector3(at.x, 0.0, at.z)
-	meal.generation += 1
-	meal.max_meals = 1
-	meal.max_gorge = false
-	meal.meals_left = 1
-	meal.eaten = false
-	meal.age = 0.0
-	meal.position = flat_at
-	if not meal.is_in_group("corpses"):
-		meal.add_to_group("corpses")
+	var meal := _new_meal(flat_at, 1, false)
 	if bodies != null:
 		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), flat_at)
 		bodies.lay(role, xf.translated_local(-anchor), seed_value, meal)
@@ -1995,43 +1991,37 @@ func _fall_now(p: Person) -> void:
 		pressure.on_cordon_person_died(p)
 	minds.doors.inside.erase(p)
 	p.door = null
+	var retired_at := Time.get_ticks_usec() if PerfCounters.on else 0
 	_send_off(p)
+	if PerfCounters.on:
+		PerfCounters.add(&"retire_us", Time.get_ticks_usec() - retired_at)
 	if p.held:
 		# Whatever has them keeps the body.
 		p.held = false
 		return
 	# Reuse a finished meal first. In a full street the freshest dead still feed.
-	var meal := _next_meal()
+	var elite: bool = p.band.kind == "elite"
 	var meals := 1
-	if p.band.kind == "elite":
+	if elite:
 		meals = 5 if p.band.company != null and bool(p.band.company.get("anointed")) else 4
-	meal.generation += 1
-	meal.max_meals = meals
-	meal.max_gorge = p.band.kind == "elite"
-	meal.meals_left = meals
-	meal.eaten = false
-	meal.age = 0.0
-	meal.position = at
-	if not meal.is_in_group("corpses"):
-		meal.add_to_group("corpses")
+	var meal := _new_meal(at, meals, elite)
 	if not figures:
 		# Without a rendered fall the spill and shake happen here.
-		var elite: bool = p.band.kind == "elite"
 		Gnaws.pile(get_tree(), at, Gnaws.LESSER if elite else Gnaws.LEAST, (0.62 if elite else 0.42) * p.size, 0.12)
 		return
-	if p.band.kind == "elite":
+	if elite:
 		elite_art.fall(p, p.band.company.kind, meal)
 		return
 	if _flung.size() >= FLUNG:
 		_rest(p.role, Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), at), p.seed_value, meal, true)
 		return
-	_flung.append({"role": p.role, "pos": at, "vel": toss, "yaw": p.yaw, "t": 0.0, "throe": dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else 0.0, "size": p.size, "seed": p.seed_value,
-		"spin": dice.randf_range(-9.0, 9.0) if toss != Vector3.ZERO else 0.0, "turn": 0.0, "meal": meal, "generation": meal.generation, "flash_from": p.infection.flash_from,
-		"swollen": swollen, "gnaw": true})
+	# Exactly one draw, after all early exits and the full-pool test.
+	var roll := dice.randf_range(THROES.x, THROES.y) if toss == Vector3.ZERO else dice.randf_range(-9.0, 9.0)
+	_flung.launch(p, at, toss, roll, swollen, meal)
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
-	if _flung.is_empty():
+	if _flung.size() == 0:
 		return
 	var duration := InfectionComponent.CALM_FLASH_MS if InfectionComponent.calm else InfectionComponent.FLASH_MS
 	minds.walk.step_flung(_flung, delta, redraw, Settings.reduce_motion, Run.now_ms() - duration, self)
@@ -2044,11 +2034,8 @@ func _land(pos: Vector3, i: int) -> void:
 		InkEffects.play(get_tree(), &"topple", pos)
 
 
-func _settle(f: Dictionary, xf: Transform3D) -> void:
-	_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null, f.gnaw)
-
-
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	bodies.lay(role, xf, seed_value, meal)
 	if gnaw and bodies._middle.has(role):
 		# The spill and shake follow the body to its landing spot.
@@ -2056,6 +2043,9 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 		var head: Vector3 = xf * (halves[0] as Vector3)
 		var feet: Vector3 = xf * (halves[1] as Vector3)
 		Gnaws.pile(get_tree(), (head + feet) * 0.5, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, feet - head)
+	if PerfCounters.on:
+		PerfCounters.add(&"rest_us", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"rest_calls", 1000)
 
 
 ## The Standards (ADR 0017). One living member of each Band of the Watch and

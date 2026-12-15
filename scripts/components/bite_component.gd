@@ -62,22 +62,7 @@ func step_swipe(delta: float, heading: Vector3) -> bool:
 	var rear := swipe_rear
 	var half_arc := swipe_half
 	var origin := global_position
-	var primary: Node3D
-	for target in swipe_targets(heading):
-		# A death can retire other members of the same encounter.
-		if not is_instance_valid(target) or not target.is_in_group("townsfolk"):
-			continue
-		var infection := target.get_node("Infection") as InfectionComponent
-		if infection.is_dead():
-			continue
-		var at := target.global_position
-		if primary == null:
-			primary = target
-		lead_biting = true
-		infection.bite(chunk, rate_bonus)
-		lead_biting = false
-		Vfx.play(get_tree(), &"lead_bite", at, at - origin, chunk / 3.0, bite_range)
-		Vfx.play(get_tree(), &"bitten", at + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
+	var primary := StreetStrikes.swipe(self, swipe_targets(heading), origin)
 	# Print last so a packed street's bite marks cannot recycle the Swipe.
 	Vfx.play(get_tree(), &"swipe", origin, heading, front, clampf(cooldown * 0.6, 0.26, 0.34), half_arc)
 	if rear > 0.0:
@@ -87,29 +72,14 @@ func step_swipe(delta: float, heading: Vector3) -> bool:
 	return true
 
 
-## Both cuts share one ground-plane test. Crowd members, Prey and hunters
-## enter townsfolk while exposed, just like ordinary residents.
+func _swipe_marks(at: Vector3, origin: Vector3) -> void:
+	Vfx.play(get_tree(), &"lead_bite", at, at - origin, chunk / 3.0, bite_range)
+	Vfx.play(get_tree(), &"bitten", at + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.35)
+
+
+## Snapshot in SceneTree order before the first hit can change membership.
 func swipe_targets(heading: Vector3) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	var here := global_position
-	var front := swipe_front
-	var rear := swipe_rear
-	var half_arc := swipe_half
-	for n in get_tree().get_nodes_in_group("townsfolk"):
-		var target := n as Node3D
-		if target == null:
-			continue
-		var at := target.global_position
-		if not DangerZone.arc_contains(here, heading, front, half_arc, 0.0, at) \
-				and not (rear > 0.0 and DangerZone.arc_contains(here, -heading, rear, half_arc, 0.0, at)):
-			continue
-		var inf := target.get_node_or_null("Infection") as InfectionComponent
-		if inf == null or inf.is_dead() or is_inf(inf.ward_left):
-			continue
-		if inf.shared_meter and (inf.shared_meter.is_dead() or is_inf(inf.shared_meter.ward_left)):
-			continue
-		out.append(target)
-	return out
+	return StreetStrikes.swipe_targets(self, heading, swipe_front, swipe_rear, swipe_half)
 
 
 ## Adults wait for a target before spending their cooldown.

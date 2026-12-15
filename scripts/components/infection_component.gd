@@ -288,11 +288,20 @@ func _set_value(v: float, source := &"colony") -> void:
 	if value >= 100.0 and not _dead:
 		_dead = true
 		killed_by = source
-		if is_inside_tree() and source != &"town":
-			var victim := get_parent()
-			if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
-				if not is_instance_valid(_arms) or not _arms.is_inside_tree() or _arms.get_tree() != get_tree():
-					_arms = get_tree().get_first_node_in_group(&"street_arms")
-				if _arms:
-					_arms.colony_kill(victim, killed_by)
-		died.emit()
+		_death_events(source)
+
+
+# Native and script meters both record the verdict before listeners run.
+func _death_events(source: StringName) -> void:
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
+	if is_inside_tree() and source != &"town":
+		var victim := get_parent()
+		if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
+			if not is_instance_valid(_arms) or not _arms.is_inside_tree() or _arms.get_tree() != get_tree():
+				_arms = get_tree().get_first_node_in_group(&"street_arms")
+			if _arms:
+				_arms.colony_kill(victim, killed_by)
+	died.emit()
+	if PerfCounters.on:
+		PerfCounters.add(&"death_us", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"death_calls", 1000)

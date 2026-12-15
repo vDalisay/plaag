@@ -181,11 +181,11 @@ func birth(count: int, pos := Vector3.INF) -> void:
 func _bite(target: Node3D, chunk: float) -> void:
 	if arms.cause.is_empty():
 		lead.combat()
-	var infection := target.get_node("Infection") as InfectionComponent
 	var bonus := mini(colony.adult_count, 200) * 0.012 * amount("crown")
 	if amount("king") and target.position.distance_to(lead.position) < 5:
 		bonus += 1
 	if bonus:
+		var infection := arms.infection_of(target)
 		infection.catch_plague(0, chunk * bonus / maxf(0.01, infection.gain_multiplier))
 	arms.on_bite(target, chunk)
 	if amount("tide"):
@@ -297,6 +297,7 @@ func pulse(pos: Vector3, radius: float, power: float, rate := 0.0) -> bool:
 	if PerfCounters.on:
 		PerfCounters.add(&"pulse_us", Time.get_ticks_usec() - measured_at)
 		PerfCounters.add(&"pulse_calls", 1000)
+		PerfCounters.add(&"pulse_hits", arms.targets.pulse_hits() * 1000)
 	return reached
 
 ## The Champion's Sword: a greatsword cut dragged from the Lead Rat down the street
@@ -466,29 +467,22 @@ func _physics_process(delta: float) -> void:
 		_queue_area({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
 
 func _tick_areas() -> void:
-	var budget := AREA_STEP
-	for i in range(areas.size() - 1, -1, -1):
-		var area := areas[i]
-		if area.due > clock:
-			continue
-		budget -= 1
-		if budget < 0:
-			return
-		area.due = clock + 1.0
-		if area.erase("burst"):
-			InkEffects.play(get_tree(), &"endless_rupture", area.pos, Vector3.ZERO, area.radius)
-		if area.get("litter", false):
-			InkEffects.play(get_tree(), &"endless_litter", area.pos, Vector3.ZERO, area.radius)
-		if area.get("ring", false):
-			InkEffects.play(get_tree(), &"endless_wave", area.pos, Vector3.ZERO, area.radius)
-		if area.get("cloud", false):
-			InkEffects.play(get_tree(), &"house_miasma", area.pos, Vector3.ZERO, area.radius)
-		arms.depth = area.depth
-		var reached := pulse(area.pos, area.radius, area.power)
-		arms.depth = 0
-		if reached and area.erase("mend") and not lead.is_dead:
-			lead.health = minf(lead.max_health, lead.health + 1.0)
-		area.radius += float(area.get("spread", 0))
-		area.life -= 1
-		if area.life <= 0:
-			areas.remove_at(i)
+	if areas.is_empty():
+		return
+	var totals := arms.targets.tick_areas(self, lead, areas, clock, AREA_STEP, PerfCounters.on)
+	if PerfCounters.on:
+		PerfCounters.add(&"pulse_us", totals[0])
+		PerfCounters.add(&"pulse_calls", totals[1] * 1000)
+		PerfCounters.add(&"pulse_hits", totals[2] * 1000)
+
+
+# Printed immediately before the pulse, including the first burst only once.
+func _area_marks(area: Dictionary) -> void:
+	if area.erase("burst"):
+		InkEffects.play(get_tree(), &"endless_rupture", area.pos, Vector3.ZERO, area.radius)
+	if area.get("litter", false):
+		InkEffects.play(get_tree(), &"endless_litter", area.pos, Vector3.ZERO, area.radius)
+	if area.get("ring", false):
+		InkEffects.play(get_tree(), &"endless_wave", area.pos, Vector3.ZERO, area.radius)
+	if area.get("cloud", false):
+		InkEffects.play(get_tree(), &"house_miasma", area.pos, Vector3.ZERO, area.radius)
