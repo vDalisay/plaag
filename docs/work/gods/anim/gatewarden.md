@@ -79,8 +79,8 @@ What the before film showed (`builds/anim/pass/gatewarden_before.mp4`, sheets
 - **lantern → dash**: `hoist`/`hoist2` held the lantern at his chest, its flame red; the dash
   was one drawing slid 7 m in 0.42 s; at the burn he printed white (the infection flash of the
   bites, glancing or not) and the flare hid the blow. *Redraw*: the lantern held up beside his
-  hat and its fire climbing out of the cage in four steps (fire 1.4, 1.9, then swung back to run,
-  2.3, 2.6, shaking); the dash a leap on five drawings (`spring` stretched off his front foot,
+  hat and its fire climbing out of the cage in four steps (fire 1.8, 2.3, then up over his hat as he
+  coils to run, 2.7, 3.0, shaking); the dash a leap on five drawings (`spring` stretched off his front foot,
   `fly` with the lantern over his hat, `fly2` coming down on it; lifted 0.35-1.55 m by the
   drawing); `smashed` on `smash` (the lantern broken on the stones, its oil out round it in black
   splashes, burning; squash, lean), `smash2` over it, `smash`, `rise1`, `guard`. His fire is
@@ -90,7 +90,7 @@ What the before film showed (`builds/anim/pass/gatewarden_before.mp4`, sheets
   (`gatewarden.gd`, one line, below).
 - **roar**: `crouch` then `roar`/`roar2` with the lantern at his chest. *Redraw*: down under them
   (`crouch`), thrown up out of them (`roar` stretched), both arms up, the lantern high with its
-  fire 2.0-2.4, boiling `roar`/`roar2`.
+  fire 2.2-2.6, boiling `roar`/`roar2`.
 - **crouch → leap → drop → landed**: `crouch` one drawing; `leap` one drawing rising 18 m; unseen
   from the leap's end to 0.68 of the drop, then 10 m of fall in 0.56 s: he disappeared for a long
   while and arrived as a flicker; `landed` had no weight. *Redraw* (the leap's timing kept, as
@@ -247,11 +247,11 @@ again for each quarter. Triangles and times are the engine's (`--playground-cuts
 | `lunge`, `lunge2` | the spike 8.5 m out, over it | lunged |
 | `recoil`, `recoil2` | back, the point coming up | lunged; hooked (pre-wired) |
 | `spent0`-`spent2` | leaning on it, breathing | spent; knock_rest (pre-wired) |
-| `hoist`, `hoist1` | the lantern up beside his hat, fire 1.4 / 1.9 | lantern, entrance |
-| `hoist2`, `hoist3` | swung back to run, fire 2.3 / 2.6 | lantern |
+| `hoist`, `hoist1` | the lantern up beside his hat, fire 1.8 / 2.3 | lantern, entrance |
+| `hoist2`, `hoist3` | up over his hat as he coils to run, fire 2.7 / 3.0 | lantern |
 | `spring`, `fly`, `fly2` | the dash's leap, the lantern over his hat | dash |
 | `smash`, `smash2`, `rise1` | the lantern broken on the stones, its oil burning; over; up | smashed |
-| `roar`, `roar2` | arms up, the lantern high, fire 2.0 / 2.4 | roar; knock (pre-wired) |
+| `roar`, `roar2` | arms up, the lantern high, fire 2.2 / 2.6 | roar; knock (pre-wired) |
 | `plant` | the butt rammed down, the lantern up | entrance; knock (pre-wired) |
 | `flinch` | bitten | walk |
 | `crouch`, `crouch2` | down on his heels, deeper | roar, crouch |
@@ -259,3 +259,54 @@ again for each quarter. Triangles and times are the engine's (`--playground-cuts
 | `drop_hang`, `drop` | hung at the top, spike first | drop |
 | `plunged`, `plunged2`, `plunged3`, `rise0` | knelt over the spike, over it, breathing, up | landed |
 | `fall0`-`fall3` | his fall, the halberd and the lantern last | death |
+
+## Handover (steps 1, 2, 3 and 5; step 4, cutting the new attacks' poses, comes after the Astra lane)
+
+### Commits on `gods-gate` (from gods `7931a8c3`)
+- `162f55d9` these notes: the pass sheet, his telegraphs measured, the redraw, two new attacks, the Astra spec.
+- `dc050d4d` the redraw (`gatewarden_meshes.gd`): `BLOWS`/`BRACED`, frame-counted timetables, the halberd grown and drawn out to its marks, the prints, 23 new drawings, his fire, the lantern dropped and out last, `DROP_HIGH`/`DROP_SEEN`.
+- `06525eee` `gatewarden.gd`, one line: printed white only by bites on his openings.
+- `06b15672` `playground_duel.gd`: `--playground-cuts`.
+- `0257a6ec` after the first film: the lantern up over his hat in the second half of its tell and his fire bigger (it hid in his hand and behind him); the sweep's returns without its print.
+- this handover.
+
+### What changed
+- Every blow opens on its gather (`cock`, `wind`, `draw`, `hoist`), held growing in steps and shaking at the end, and lands on one drawing with the iron at the end of its mark: the chop in the stones at 5.9 m (the haft 1.75 times, the iron 1.7, the print of its fall over his hat), the sweep past the arc's end with its groove round him, the thrust's spike 8.5 m out; each with a squash and a lean down, one overshoot and two returns; the chop's heave out braced (no flinch).
+- The delayed chop is a held feint: the chop's drawings until the chop would fall, a lurch forward at 1.0 s as if it fell, then the iron laid out behind his hat like a maul (1.6-1.8 times), shaking, until it falls at 1.85 s. Its marks are the chop's.
+- The lantern: held up by his hat, then up over it as he coils to run, his fire climbing out of the cage at every beat; the dash a leap on five drawings (lifted up to 1.55 m) with the lantern over his hat; broken on the stones, its oil burning round it.
+- His fire is his own: black tongues, the enemy's ink up their middles, a bone heart (the Field-Burner's recipe). No red in him now; the lantern's flame was red.
+- No white flood: a glancing bite shows `cleanse_deflect` and no flash; only a bite on an opening prints him white. In the before film he printed white for five drawings over the dash's burn (frames 433-438); in the after, none.
+- The leap and drop: deeper crouch, a spring; seen again from 0.52 of the drop (the ring has stopped following), from 14 m, hung, spike first: 0.84 s of fall on screen (frames 584-611) instead of 0.56 s (595-611); the landing the heaviest squash he has, knelt breathing for the opening.
+- Roar, spent, entrance, walk and death as in the pass sheet: a squash on each landing, the halberd and the lantern last in his fall (the lantern out on `fall3`).
+
+### Telegraphs, before and after
+Unchanged, every one (the code's numbers; no timing, mark, damage or recovery was touched): chop 1.05 s, delayed 1.85 s, sweep 0.95 s, thrust 0.85 s, lantern → dash 1.15 + 0.42 s, drop 1.75 s (r 3.0, follows 0.875 s), crouch 0.55 s + leap 0.5 s, roar 1.6 s; recoveries stuck 0.6, swept 0.45, lunged 0.6, smashed 0.75, landed 1.6 (open), spent 2.5 (open). New attacks (spec only): the Hook 1.1 s, each of the Knock's rings 0.95 s; floor 0.85 s.
+
+### Checks (in this worktree, after the last drawing change, `0257a6ec`)
+| Check | Run | Result |
+|---|---|---|
+| `-Check run_checks` | `20261215-164820-18216-617db1ef` | `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `20261215-164949-14396-0a1c7163` | `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --boss-review --seed=43` | `20261215-165213-49808-508ec51b` | `BOSS_REVIEW checks=216 failed=0` |
+| `--endless-check --first-night=0 --first-night-check --seed=43` (headless) | `20261215-165302-44952-f8fac886` | `FIRST_NIGHT_CHECK checks=61 failed=0` |
+| the same, `-Rendered` | `20261215-170001-9044-546fea29` | `FIRST_NIGHT_CHECK checks=61 failed=4`: `Drunkard: dies to the Lead Rat's Swipes (1)`, `Drunkard: the Pups Mature (7 adults)`, `Gate: kept out of his reach, he leaps at the Lead Rat (0 leaps, landed after 14.3 s)`, `Gate: his leap comes down on the Lead Rat (inf m off)`. The two leap lines are the ones the brief names (another lane's; the leap's timing is untouched here); gods was reported at 5 failures. |
+| playground, every move, `--playground-cuts` | `20261215-165806-29496-87593c19` | `PLAYGROUND PASS reason=limit age=36.02 clock=0.00 rats=0 crowd=0 finds=0`; `PLAYGROUND cuts gatewarden drawings=132 worst_ms=10.97 (smash2@3) most_tris=4361 (smash) within` |
+
+Budget: 66 drawings, 132 with the aimed quarters; the most 4361 triangles (`smash`, the lantern's burning oil), the worst cut 10.97 ms (`smash2@3`), the median 8.9 ms; a standing drawing is about 3450 triangles (`walk0` 3445, 9.0 ms). The burning oil was cut lighter after the first measure (4937 triangles, 12.5 ms): three tongues a fire, not five. Before: 43 drawings, 3107 triangles at most by the previewer (no engine measure of the old drawings).
+
+### Films (1280×720, 30 fps, framed, no rats, seed 43; `builds/anim/pass/`, sheets `builds/pv/gatewarden_<before|after>_NN_<move>.jpg`)
+- `gatewarden_before.mp4` (run `20261215-141536-48532-db190c3e`) and `gatewarden_after.mp4` (run `20261215-164546-43172-09eb9b1c`, the same take): moves at the same frames in both: chop 129, delayed 190, sweep 275, thrust 328, lantern 383, dash 418, roar 464, leap 542, spent 668, walk=2 753, bite 814, death 832.
+- Frames to look at in the after: the chop held 150, struck 161, heaved out 169; the feint 220, the maul 236, its fall 248; the sweep wound 297, struck 303, over it 307; the lunge 356; the lantern 386 → 412; the dash 418 (spring), 421 (over his hat), 426, the burst 431; the roar 466-470; the drop seen from 584, landed 612; the fall 832 on.
+- Frames deleted after each film; C: at 12.3 GB.
+
+### What is left
+- Step 4 (mine, after the Astra lane builds them): cut the Hook's and the Knock's own drawings (`hook0`-`hook2`, `hooked`, `hooked2`, `haul`; `knock_lift0`, `knock_lift1`, `knock1`-`knock3`, `knock_rest0`, `knock_rest1`), and a ring mark for the Knock if the zone has none.
+- The Astra lane: the two new attacks, the dash's and the lunge's carry (no slide), a `gate_blows()` check (all in the spec above).
+- Not mine: the dash's ring of fire (`WeaponComponent.FirePatch`) still prints red and amber among its tongues; the `foe_blow` arcs over the lunge and the chop are the shared effect's.
+- The thrust's tell grows along the line of sight, so its growth hardly reads from ahead (the shake on `coil3` does); and the roar's lantern can sit behind his hat. Both are for a later pass of mine if the owner wants more.
+
+### The owner's eye
+- The delayed chop now throws a feint at 1.0 s, where the chop would land. Its mark is honest (it stays till 1.85 s), but a first boss that baits: is that the lesson you want on the First Night, or should the feint be smaller?
+- The chop's print over his hat is as large as the Executioner's; it reads at the playground's distance. Too much on the First Night's street?
+- No white on him for a glancing bite now; the deflection mark shows why it did nothing. A bite on an opening still flashes him.
+- His fire is black, the enemy's ink and bone, never red; the dash's ring on the ground (not mine) still has red in it.
