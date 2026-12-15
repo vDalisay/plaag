@@ -6,6 +6,92 @@ var game: Node
 var lead: CharacterBody3D
 var move: RefCounted
 var dice := RandomNumberGenerator.new()
+const LAP_FPS := 144
+const LAP_FRAMES := LAP_FPS * 10
+var _extras := {} # injected Crowd member -> seed_value of this recruitment
+
+
+# One or zero ticks per fixed frame. Take wall timestamps at engine boundaries,
+# keeping the native call out of the enclosing callback time. A physics timer
+# runs after the first scene-tree flush. Its deferred call lands in the next
+# flush, after navigation and immediately before the two physics servers step.
+class LapPhases extends Node:
+	var tick := 0
+	var last_node := 0
+	var before_step := 0
+	var idle := 0
+	var draw := 0
+	var native := 0
+	var rows: Array[Array] = []
+
+	func _ready() -> void:
+		process_physics_priority = 1000000
+		get_tree().physics_frame.connect(_tick)
+		get_tree().process_frame.connect(_idle)
+		RenderingServer.frame_pre_draw.connect(_draw_start)
+
+	func _tick() -> void:
+		tick = Time.get_ticks_usec()
+		get_tree().create_timer(0.0, true, true).timeout.connect(_before_step, CONNECT_DEFERRED)
+
+	func _physics_process(_delta: float) -> void:
+		last_node = Time.get_ticks_usec()
+
+	func _before_step() -> void:
+		before_step = Time.get_ticks_usec()
+
+	func _idle() -> void:
+		idle = Time.get_ticks_usec()
+
+	func _draw_start() -> void:
+		draw = Time.get_ticks_usec()
+
+	func record(start: int, ready_at: int, now: int, physics: bool, total: int, costs: Dictionary) -> void:
+		var sim := total - native
+		native = total
+		var callbacks := last_node - tick - sim if physics else 0
+		var flush := before_step - last_node if physics else 0
+		# Upper bound. Also includes the post-step flush and transition to idle.
+		var servers := idle - before_step if physics else 0
+		if physics:
+			costs.callbacks.append(callbacks * 0.001)
+			costs.native.append(sim * 0.001)
+			costs.flush.append(flush * 0.001)
+			costs.servers.append(servers * 0.001)
+		rows.append([now - start, ready_at - start, (tick if physics else idle) - ready_at,
+			callbacks, sim, flush, servers, draw - idle, now - draw, physics])
+
+	# Conditional means add up on the very same frames. Percentiles do not.
+	func report(lap: int, times: Array[float], costs: Dictionary) -> void:
+		var names := ["frame", "driver", "front", "callbacks", "native", "flush", "servers", "process", "draw"]
+		for group: String in ["idle", "tick", "p95", "p99"]:
+			var sums := PackedInt64Array()
+			sums.resize(names.size())
+			var count := 0
+			var ticks := 0
+			var threshold := times[floori((times.size() - 1) * (0.95 if group == "p95" else 0.99))]
+			for row in rows:
+				if group in ["idle", "tick"]:
+					if row[-1] != (group == "tick"):
+						continue
+				elif row[0] / 1000.0 < threshold:
+					continue
+				count += 1
+				ticks += int(row[-1])
+				for k in sums.size():
+					sums[k] += row[k]
+			var line := ""
+			for k in sums.size():
+				line += " %s=%.3f" % [names[k], sums[k] * 0.001 / maxi(count, 1)]
+			print("LAP_PHASE lap=%d group=%s frames=%d ticks=%d mean_ms%s" % [lap, group, count, ticks, line])
+		var line := ""
+		for key in ["crowd", "sim", "targets", "effects", "breeds", "motes", "prey", "residents", "arms", "stream", "bodies"]:
+			var total := 0.0
+			for value: float in costs[key]:
+				total += value
+			line += " %s=%.3f" % [key, total / maxi(1, costs[key].size())]
+		print("LAP_PHASE lap=%d group=components tick_frame_mean_ms%s" % [lap, line])
+		rows.clear()
 
 # Bracket a callback in scene order, before its children run. Keep profiling
 # nodes out of production scenes, including the render-only body batches.
@@ -227,13 +313,17 @@ func wrath() -> void:
 		test.check(not game.sources.count.has(patron) and form not in game.forms and game.patrons == [gods[(i + 1) % gods.size()]], "Renounced " + patron)
 
 ## Reproduce the playtest-three reference separately from the continuous gate stress course.
-## Two ten-second squares, a settled 45 m view and a half-second population top-up.
+## Two ten-second squares and a settled 45 m view. Fixed laps start each
+## frame full. The original wall-clock route replenishes the Crowd every 0.5 s.
 func street_laps() -> void:
 	test.check(DisplayServer.get_name() != "headless", "Street timing requires the rendered Round")
 	if DisplayServer.get_name() == "headless":
 		return
 	var pinned := Run.pinned
-	if "--live-stream" in OS.get_cmdline_user_args():
+	var fixed := "--fixed-laps" in OS.get_cmdline_user_args()
+	if fixed:
+		test.check(pinned and "--live-stream" not in OS.get_cmdline_user_args(), "Fixed laps require pinned streaming")
+	elif "--live-stream" in OS.get_cmdline_user_args():
 		Run.pinned = false
 	var window := game.get_window()
 	window.borderless = true
@@ -267,12 +357,18 @@ func street_laps() -> void:
 	seed(game.world_seed)
 	var began := Time.get_ticks_msec()
 	var next_stock := began
-	while Time.get_ticks_msec() - began < 20000:
+	var warm := 0
+	while (warm < 20 * LAP_FPS if fixed else Time.get_ticks_msec() - began < 20000):
 		await RenderingServer.frame_post_draw
-		if Time.get_ticks_msec() >= next_stock:
+		if fixed:
+			if warm % (LAP_FPS / 2) == 0:
+				_stock_fixed(stock)
+			warm += 1
+		elif Time.get_ticks_msec() >= next_stock:
 			stock_street(stock)
 			next_stock = Time.get_ticks_msec() + 500
-		if Time.get_ticks_msec() - began >= 2500 and game.pending.is_empty() and not game.active and game.crowd.count() >= 384:
+		var settled := warm >= LAP_FPS * 5 / 2 if fixed else Time.get_ticks_msec() - began >= 2500
+		if settled and game.pending.is_empty() and not game.active and game.crowd.count() >= 384:
 			break
 	test.check(game.active == null and game.pending.is_empty() and game.crowd.count() >= 384, "Reference street settled and populated")
 	var pixels := game.get_viewport().get_texture().get_size()
@@ -305,6 +401,20 @@ func street_laps() -> void:
 	}
 	Townsperson.time_laps = true
 	FearComponent.time_laps = true
+	var phases: LapPhases
+	var colony: Colony = game._colony
+	var measuring := colony.measure_native_step
+	if fixed:
+		phases = LapPhases.new()
+		game.add_child(phases)
+		colony.measure_native_step = true
+		# frames(120) resumes *inside* a tick. Start on a full draw boundary.
+		await RenderingServer.frame_post_draw
+		phases.native = colony.native_step_total_us
+		Townsperson.lap_us = 0
+		FearComponent.lap_us = 0
+		print("LAP_FIXED fps=", LAP_FPS, " pinned=", Run.pinned, " warm=", warm,
+			" crowd_target=", game.crowd.CAP, " follower_target=", colony.follower_cap)
 	for lap in 2:
 		var costs := {"render": [], "gpu": [], "crowd": [], "sim": [], "arms": [], "stream": [], "physics": [], "idle": []}
 		for key in timers:
@@ -312,7 +422,16 @@ func street_laps() -> void:
 		costs.phys_engine = []
 		costs.residents = []
 		costs.fear = []
+		if fixed:
+			for key in ["callbacks", "native", "targets", "flush", "servers"]:
+				costs[key] = []
+		var last_snapshot := colony.target_snapshot_total_us
 		var last_tick := Engine.get_physics_frames()
+		var first_tick := last_tick
+		var signature := 0
+		var missed := 0
+		var withdrawn := 0
+		var first_miss := ""
 		var late := 0
 		var origin_metres: float = game.distance
 		var times: Array[float] = []
@@ -322,36 +441,54 @@ func street_laps() -> void:
 		var shown := 0
 		var samples := 0
 		var step := -1
-		while previous - start < 10000000:
-			stock_followers(stock)
-			var heading := mini(3, floori((previous - start) / 2500000.0))
+		while (times.size() < LAP_FRAMES if fixed else previous - start < 10000000):
+			var elapsed := times.size() * 1000000 / LAP_FPS if fixed else previous - start
+			if fixed:
+				withdrawn += _stock_fixed(stock)
+				if game.crowd.count() != game.crowd.CAP or colony.sim.rat_count() != colony.follower_cap:
+					if missed == 0:
+						first_miss = "frame=%d crowd=%d followers=%d" % [times.size(), game.crowd.count(), colony.sim.rat_count()]
+					missed += 1
+			else:
+				stock_followers(stock)
+			var heading := mini(3, floori(elapsed / 2500000.0))
 			if step != heading:
 				steer(directions[heading])
 				step = heading
 			if loaded:
 				lead.aim_override = lead.position + directions[heading] * 13.0
-				if (previous - start) % 1700000 < 1100000:
+				if elapsed % 1700000 < 1100000:
 					Input.action_press("surge")
 				else:
 					Input.action_release("surge")
 			if filming and times.size() in [14, 100]:
 				await test.capture_frame("stress_%d_%03d" % [lap, times.size()])
-			if previous >= next_topup:
-				stock_street(stock)
+			if elapsed >= next_topup - start:
+				if not fixed:
+					stock_street(stock)
 				for person: Node3D in game.crowd.people:
 					shown += int(game.crowd.in_sight(person.position))
 				samples += 1
 				next_topup += 500000
+			var ready_at := Time.get_ticks_usec() if fixed else 0
 			await RenderingServer.frame_post_draw
 			var now := Time.get_ticks_usec()
 			times.append((now - previous) / 1000.0)
 			var physics := Engine.get_physics_frames() != last_tick
 			last_tick = Engine.get_physics_frames()
+			if fixed:
+				phases.record(previous, ready_at, now, physics, colony.native_step_total_us, costs)
+				# Hash before replenishment. Matching caps alone hide different fights.
+				signature = hash([signature, physics, lead.position, game.crowd.count(),
+					colony.sim.rat_count(), game.director.dead_count, game.crowd.dice.state])
 			if now - previous > 8333:
 				late += 1
 			costs.render.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
 			costs.gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
 			if physics:
+				if fixed:
+					costs.targets.append((colony.target_snapshot_total_us - last_snapshot) * 0.001)
+					last_snapshot = colony.target_snapshot_total_us
 				# Godot's periodically refreshed aggregate includes script time.
 				costs.phys_engine.append(1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))
 				costs.residents.append((Townsperson.lap_us + FearComponent.lap_us) * 0.001)
@@ -367,6 +504,12 @@ func street_laps() -> void:
 			costs["physics" if physics else "idle"].append(times.back())
 			previous = now
 		times.sort()
+		var extra := ""
+		if fixed:
+			test.check(missed == 0, "Full population on every input frame (%d misses, %s)" % [missed, first_miss])
+			test.check(last_tick - first_tick == 10 * Engine.physics_ticks_per_second and costs.physics.size() == last_tick - first_tick, "Fixed lap tick cadence")
+			extra = " fixed_fps=%d ticks=%d missed=%d withdrawn=%d signature=%d" % [LAP_FPS, last_tick - first_tick, missed, withdrawn, signature]
+			phases.report(lap + 1, times, costs)
 		var report := ""
 		for key in costs:
 			var rows: Array = costs[key]
@@ -375,13 +518,16 @@ func street_laps() -> void:
 			rows.sort()
 			report += " %s=%.2f/%.2f" % [key, rows[(rows.size()-1)/2], rows[floori((rows.size()-1)*0.95)]]
 		print("LAP_COST late_build=%s over8.33ms=%.1f%% p99=%.2fms median/p95%s" % [loaded, 100.0 * late / times.size(), times[floori((times.size()-1)*0.99)], report])
-		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		print("RITES_STREET rites=%s lap=%d frames=%d wall_ms=%.2f fps=%.2f p95_ms=%.2f followers=%d crowd=%d visible_mean=%.1f metres=%.1f sites=%d primitives=%d draws=%d" % [sites_on, lap + 1, times.size(), (previous - start) / 1000.0, times.size() * 1000000.0 / (previous - start), times[floori((times.size() - 1) * 0.95)], game._colony.sim.rat_count(), game.crowd.count(), float(shown) / samples, game.distance - origin_metres, game.rites.sites.size(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)] + extra)
 	steer(Vector3.ZERO)
 	if loaded:
 		Input.action_release("surge")
 		lead.aim_override = Vector3.INF
 	Townsperson.time_laps = false
 	FearComponent.time_laps = false
+	if fixed:
+		colony.measure_native_step = measuring
+		phases.queue_free()
 	for timer: LapTimer in timers.values():
 		timer.start.queue_free()
 		timer.queue_free()
@@ -395,6 +541,34 @@ func stock_street(stock: Node) -> void:
 		if game.crowd.count() >= 384:
 			break
 		stock._fill_street()
+
+
+func _stock_fixed(stock: Node) -> int:
+	var crowd: Node = game.crowd
+	stock._stock(game._colony.follower_cap, 3.0)
+	# Doors and posts can bring people back above the recruitment cap. Give
+	# them room by sending off only healthy, unattached benchmark recruits.
+	var removed := 0
+	if crowd.count() > crowd.CAP:
+		for i in range(crowd.count() - 1, -1, -1):
+			var p: Node3D = crowd.people[i]
+			if _extras.get(p, -1.0) != p.seed_value or p.held or p.door or p.band.host or p.infection.is_infected():
+				continue
+			_extras.erase(p)
+			crowd.leave(p)
+			removed += 1
+			if crowd.count() == crowd.CAP:
+				break
+	for attempt in 120:
+		var first: int = crowd.count()
+		if first >= crowd.CAP:
+			break
+		stock._fill_street(crowd.CAP)
+		for i in range(first, crowd.count()):
+			var p: Node3D = crowd.people[i]
+			_extras[p] = p.seed_value
+	return removed
+
 
 func stock_followers(stock: Node) -> void:
 	var colony: Colony = game._colony
