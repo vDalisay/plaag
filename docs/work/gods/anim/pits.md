@@ -162,7 +162,7 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
    - New attack "The Censer": `enter("censer", 1.65)`; a ring mark (inner 2.2, outer 4.6) round him; at its end hit 1.0 in the ring, kill followers in it, `stomp` round it; `enter("censer_rest", 1.3, true)`. When the Lead Rat is within 4.5 m at a walk turn and none in the last 6 s. Playground move `censer`.
    - `jet`, `censer`, `jet_rest`, `censer_rest` are in the meshes' `BLOWS` and drawn by `drawing()`; their blow lands as the action ends.
 2. `gravedigger_captain.gd`
-   - Done in this lane, as a key read only: during a Ward, `pose_action()` returns `ward_dig` while a Ward trench is being marked (`pending_dig` with `ward`), and `pose_phase()` its share of the mark, so every Ward trench opens on his blow.
+   - Done in this lane, as a key read only: during a Ward, `pose_action()` returns `ward_dig` while a Ward trench is being marked (`pending_dig` with `ward`), and `pose_phase()` its share of the mark, so every Ward trench opens on his blow; then `ward_dug` for 0.5 s after it opens (the newest trench is a Ward one, `open`, `state_t` under 0.5), heaving on the spade.
    - New attack "Tamp It Down": `enter("tamp", 1.35)`; a circle r 2.8 centred 2.6 m before him; at its end hit 1.0 in it, kill followers in it, `Vfx` `stomp` 2.2 and `topple`, `Impact.land` 0.4; `enter("tamp_rest", 1.3, true)`. When the Lead Rat is within 4 m at a walk turn, not more than once in 6 s. Playground move `tamp`.
    - New attack "The Spadeful": `enter("spadeful", 1.4)`; three circles r 1.8 in a fan 6-8 m before him toward the Lead Rat; the token `clod` (2.0) leaves his blade at 0.45 of the mark and lands on each circle as the mark ends; hit 1.0 in each, kill followers, `topple` at each; `enter("spadeful_rest", 1.3, true)`. One turn in three. Playground move `spadeful`.
    - The cave-in's order: when `_begin_cave_in_warn` starts and his action is `walk`, `enter("cave", warn)` with the warning's length; back to `walk` after. Nothing else changes.
@@ -179,4 +179,120 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
 
 ## Art table
 
-To be filled in with the redraw (below).
+Every drawing is cut by the meshes' own `cut()` (no `work_clothes.gd` any more for the Captain and the Bone-Burner). Triangles from the previewer (`tris.py`); the game's `cut_<kind>` lines are in the checks below.
+
+### The Fumigator (`fumigator_meshes.gd`, 31 drawings, most 5418 triangles; was 23, most 10142)
+
+| Drawing | What it is | Drawn on |
+|---|---|---|
+| `walk0`-`walk3` | his walk; the heel lands (a squash) on `walk0`, `walk2` | walk, walk_in |
+| `stand`, `lift`, `lift1` | standing; the pot held up smoking | entrance, taunt, the cloud's boil |
+| `swing`, `swing1` | the pot swung back, then further and bigger (`pot` 1.0, twist -52) | `flask` (the pot), Ward, `censer` until cut |
+| `heave` | the pot up over him at 1.12 times, held shaking | `flask`, Ward, `censer` |
+| `throw`, `after`, `follow` | the pot leaving his glove; past; up off it | `flask` at 0.6 of the mark; Ward at 0.59-1.0 s |
+| `prime0`-`prime3` | the glove on the valve; the tank swelling 1.32, 1.75, 2.2 times, the cap hissing, the last held shaking | `prime`, `rage`, `jet` until cut |
+| `burst`, `burst1` | arms flung wide, the cap blown off on a standing jet, the gas round him in three banks | `vapour`'s first four drawings; `jet_rest`'s |
+| `bow0`-`bow2` | the cost, bowed | `bow`, `vapour_rest`, `censer_rest`, `jet_rest` |
+| `ward0`, `ward1` | in his own smoke (three banks, coarser: 5085 triangles, was 10142) | Ward |
+| `spent0`, `spent1`, `flinch`, `fall0`-`fall3` | as before; exhaustion and death land with a squash | exhausted, bitten, death |
+
+### The Gravedigger Captain (`gravedigger_captain_meshes.gd`, 29 drawings, most 3087 triangles; own body, was 16 on `work_clothes.gd`)
+
+| Drawing | What it is | Drawn on |
+|---|---|---|
+| `walk0`-`walk3` | a march, the spade carried upright like a staff of office (blade down, as his portrait), planted ahead and swung past | walk, walk_in |
+| `stand`, `present`, `salute0`, `salute1` | halts, stamps the spade in beside him, salutes the street | entrance |
+| `order0`, `order1` | the spade levelled at the swarm like a sword | taunt; `cave` until cut |
+| `raise0`, `raise1`, `raise2` | the spade taken low in both fists; up to his right shoulder, his back turned into it; right up over his head, the blade 1.6 times and high above him, on his toes, held shaking | `mark_dig`, `ward_dig`, rage; `tamp`, `spadeful`, `cave` until cut |
+| `drive`, `drive_past` | over and down into the street at his reach, the blade buried, earth thrown up; deeper | the drawing the trench opens; `recover`'s first; the Barrage's first circle |
+| `lever`, `lever1` | the earth heaved up on the blade, 1.0 and 1.3 heaps | `recover`; the Barrage's line (one heave per circle); `ward_dug` |
+| `back`, `lean0`, `lean1` | out of it; winded on the planted spade | `recover`, `tamp_rest`, `spadeful_rest` |
+| `ward0`, `ward1` | the spade planted, the fist thrown out at where to dig | Ward |
+| `spent0`, `spent1` | on a knee, a hand on the spade where it lies | exhausted |
+| `flinch` | struck back, the helmet jumped | bitten |
+| `fall0`, `fall1`, `fall2`, `fallen` | struck back, the spade flung; to his knees; on his face, the helmet off | death |
+
+### The Bone-Burner (`bone_burner_meshes.gd`, 27 drawings, most 2667 triangles; own body, was 18 on `work_clothes.gd`)
+
+| Drawing | What it is | Drawn on |
+|---|---|---|
+| `walk0`-`walk3` | a heavy shuffle bowed under his hump, the bone burning at his side | walk, walk_in, return_pyre |
+| `stand`, `raise0`, `raise1` | the bone held up blazing over his grate, the other hand clawed at the swarm | entrance, taunt |
+| `rake` | down into the pyre at his right foot, the bone plucked | `draw_bone`'s first drawings; entrance |
+| `lift` | up out of it, the fire caught (1.15 times) | `draw_bone`; Ward's first; `skull` until cut |
+| `cock`, `cock1` | wound back high over his right shoulder, back turned into it, bone 1.4 then 1.55, fire 1.4 then 1.6, the free hand marking; the last held shaking | `draw_bone`, `ward_hurl`, rage; `club`, `skull` until cut |
+| `hurl` | the arm whipped out at the mark, the hand empty, sparks flying on | `hurl_bone`'s first drawing; `ward_hurl` at 0.643; the Barrage's first |
+| `follow`, `back` | past it, over to his left; back up | `hurl_bone`, `recover`'s first |
+| `stoop0`, `stoop1` | bent over, hands hung, heaving | `recover`, `club_rest`, `skull_rest` |
+| `sky0`, `sky1` | both arms flung up as the fire comes down; a jolt as the ring lands (1.35 s) and as its heart does | the Barrage (`hurl_bone` over 1.5 s) |
+| `ward0`, `ward1` | tall over his pyres, the bone up burning | Ward |
+| `spent0`, `spent1`, `flinch`, `fall0`, `kneel`, `collapse`, `fallen` | on his knees, the bone smouldering before him; struck back; down; on his face, the hump flat | exhausted, bitten, death |
+
+His fire (`flame()`): black tongues with the enemy's ink up their middles and a bone heart; never red.
+
+Still to cut (step 4, poses named in the new attacks above): `jet*`, `censer*` (Fumigator); `tamp*`, `load*`, `heave_*`, `order_hit` and the `clod` token (Captain); `club*`, `skull*`, `bowl*` and the `skull` and `bone` tokens (Bone-Burner).
+
+## Handover (steps 1, 2, 3 and 5; step 4, cutting the new attacks' poses, is next)
+
+### Commits on `gods-pits` (from gods `228bf3a0`)
+- `af261e00` Playground: the Plague Pits' ground and its three bosses' moves (`--area=pits`; moves `pot`, `pots`, `fumigate`; `dig`; `hurl`).
+- `1e7e426b` Pits notes: the pass sheet, the new attacks and Astra's spec.
+- `3c362109` Fumigator redrawn (`fumigator_meshes.gd`; `fumigator.gd` `pose_action` key read).
+- `3c67d233` Gravedigger Captain redrawn as his own man (`gravedigger_captain_meshes.gd`; `gravedigger_captain.gd` `pose_action`/`pose_phase` key read).
+- `e37d18e7` Bone-Burner redrawn as his own (`bone_burner_meshes.gd`; `bone_burner.gd` `pose_action`/`pose_phase` key read).
+- the last: this handover, the art table, and the "Pits blows on their drawings" check (`tests/boss_review.gd`).
+
+### What changed, boss by boss
+- **Fumigator.** Every blow timed from its own start (`BLOWS`). The pot: `swing` (first drawing, a jolt), `swing1` bigger (a jolt), `heave` up over him at 1.12 times, held shaking, `throw` on the drawing at 0.6 of the mark, `after`, `follow`. Fumigate: `prime` now his own (glove on the valve, the tank swelling 1.32, 1.75, 2.2 times in steps that land with a jolt, the cap hissing, the last held shaking); `burst` on the cloud's first drawing (arms flung wide, the cap blown off on a standing jet of enemy ink, the gas round him); the cloud's 2.25 s cost drawn as `vapour_rest`, rising back to his walk. His Ward's pots thrown before they land (0.95 s). The walk's heel lands; exhaustion and death land with a squash. His Ward's smoke cut coarser: most triangles 5418 (was 10142).
+- **Gravedigger Captain.** His own posed body (no `work_clothes.gd`): greatcoat, baldric, two rows of bone buttons, bone fringe, the tall ribbed helmet with its curled brim, black beard streaked with bone, the great hooked bone moustache; the spade carried upright like a staff of office, blade down, as in his portrait, its T-grip his badge (the enemy's ink there and on the blade's edge). The dig: taken low, up to his shoulder, right up over his head with the blade 1.6 times, each step a jolt, held shaking; driven into the street at his reach on the drawing the trench opens; `drive_past`, the earth levered up twice, out, winded on the planted spade. The Barrage: driven in as its first circle bites (1.2 s), a heave of earth as each of the others does. Ward trenches dug on their own drawings (`ward_dig`, then `ward_dug`). Entrance salute, taunt with the spade levelled, rage, exhaustion, death (the helmet off) with landings.
+- **Bone-Burner.** His own posed body (no `work_clothes.gd`): the great humped hood bent over like a kiln's dome, seamed and lit along its crown, the barred grate for a face with a glow of enemy ink behind it, three bones racked on his shoulders, a scorched apron, long arms, bare bone hands; his fire black with enemy ink up its tongues and a bone heart. The throw: `rake` (first drawing, a jolt), `lift`, `cock`, `cock1` (bone 1.55 times, fire 1.6), each a jolt, the last held shaking; `hurl` on `hurl_bone`'s first drawing (the bones leave as it begins), sparks flying on; `follow`, `back`; the cost bent over heaving. The Barrage: hurled up, then both arms flung up as the fire comes down, a jolt as the ring lands (1.35 s) and as its heart does (2.5 s). Ward volleys thrown on their own drawings (`ward_hurl`). Entrance (plucks a burning bone from the grate and holds it up), taunt, rage, exhaustion (the bone smouldering before him), death with landings.
+
+### Telegraphs, before and after
+No warning changed; no damage, reach or mark changed. The redraw only reads the actions the bosses already have.
+
+| Boss | Attack | Before | After |
+|---|---|---|---|
+| Fumigator | Pot | 1.15 s | 1.15 s |
+| Fumigator | Fumigate (`prime`) | 1.65 s | 1.65 s |
+| Fumigator | Ward pots | 0.95 s | 0.95 s |
+| Captain | Dig | 1.05 s (0.89 s in a Ward) | the same |
+| Captain | Cave-in | 1.35 s (1.15 s in Ward II) | the same |
+| Captain | Barrage | 1.2 s, then 0.24 s apart | the same |
+| Bone-Burner | Hurl | 0.78 s draw (0.85 s from his entrance), 1.25 s from the throw | the same |
+| Bone-Burner | Barrage | 1.35 s, middle 2.5 s | the same |
+| Bone-Burner | Ward volleys | 1.25 s each | the same |
+
+### Checks (all on the hidden desktop, one at a time)
+
+| Check | Result line |
+|---|---|
+| quick suite | `PASS run_checks 77,32s`, `CHECKS_QUICK checks=138 failures=0` |
+| `--endless-check --seed=43` | `PASS endless 40,12s`, `ENDLESS_FLOW checks=357 failed=0` |
+| `--endless-check --seed=43 --boss-review` | `PASS endless 12,67s`, `PITS blows ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "swing", "raise0", "rake"]`, `BOSS_REVIEW checks=152 failed=0` |
+| `--endless-check --area=pits --pits-hunt-check --seed=43` | `PASS endless 12,02s`, `ENDLESS_PITS_HUNT checks=30 failed=0` |
+| playground `fumigator`, pits, 20 rats, `walk=2,pot,fumigate,pots,ward=2,bite,exhausted,death` | `PASS endless 199,32s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `gravedigger_captain`, pits, 20 rats, `walk=2,dig,barrage,dig,ward=3,bite,exhausted,death` | `PASS endless 60,40s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `bone_burner`, pits, 20 rats, `walk=2,hurl,barrage,hurl,ward=3,bite,exhausted,death` | `PASS endless 53,47s`, `PLAYGROUND PASS reason=limit age=70.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `fumigator:journeyman`, pits, `walk=2,pot,fumigate,pots,ward=2,bite,death` | `PASS endless 42,68s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `gravedigger_captain:journeyman`, pits, `walk=2,dig,barrage,dig,ward=2,bite,death` | `PASS endless 52,12s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| playground `bone_burner:journeyman`, pits, `walk=2,hurl,barrage,hurl,ward=2,bite,death` | `PASS endless 42,57s`, `PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=20 crowd=0 finds=0` |
+| `--endless-probe --seed=43 --journeymen-film` | `PASS endless 19,75s`, `JOURNEYMEN_FILM ok=true`; `cut_fumigator:drawings=31,ms=382.5,worst_ms=13.7,most_tris=5418`, `cut_gravedigger_captain:drawings=29,ms=220.6,worst_ms=8.0,most_tris=3087`, `cut_bone_burner:drawings=27,ms=170.3,worst_ms=7.2,most_tris=2667` |
+
+The new boss review check, "Pits blows on their drawings", asks `drawing()` for the drawing on the page as each blow lands: the pot thrown at 0.6 of its mark, the tank at its fullest as the cloud is let out and the burst on the cloud's first drawing, the spade in as the trench opens (and on the Barrage's first circle, and in a Ward), the bone hurled on `hurl_bone`'s first drawing and at 0.9 s of a Ward volley; and on the first drawing of the pot, the dig and the draw, a wind-up.
+
+### Films (framed `--playground-frame=20`, 1280x720, 30 fps, seed 43, 20 rats, god mode, `--area=pits`, no intro)
+Sheets beside them in `builds/pv/<kind>_<before|after>_NN_<move>.jpg`; the frames are deleted.
+- `builds/anim/pass/fumigator_before.mp4`, `fumigator_after.mp4`: walk=4 frame 86, pot 206, fumigate 333, pots 625, ward=3 752, walk=3 1010, bite 1100, death 1116.
+- `builds/anim/pass/gravedigger_captain_before.mp4`, `gravedigger_captain_after.mp4`: walk=4 86, dig 206, barrage 322, dig 469, ward=3 585, walk=3 843, bite 933, death 949.
+- `builds/anim/pass/bone_burner_before.mp4`, `bone_burner_after.mp4`: walk=4 86, hurl 206, barrage 302, hurl 452, hurl 548, ward=3 644, walk=3 902, bite 992, death 1008.
+
+### What is left
+- **Astra** (the spec above): fly the Fumigator's pot from his glove at 0.6 of the mark (and his Ward's at 0.6 s), oversized; his own `bone` token for the Bone-Burner; the Captain's Barrage splinters oversized; the six new attacks and the cave-in's order; the playground moves for them. **His fire prints red in the world** (the shared `flame` effect along each flight, on each landing and on his pyre, and the FirePatch rings): seen again in the after film's Barrage. That is a performance lane's file or Astra's to ask for.
+- **Opus, step 4**: the new attacks' own drawings (`jet*`, `censer*`, `tamp*`, `load*`, `heave_*`, `order_hit`, `club*`, `skull*`, `bowl*`) and the tokens `clod`, `skull`, `bone`; until then they are drawn on the timetables named in the art table.
+- Optional (`figure.gd`, shared): a flinch in the Captain's and the Bone-Burner's `recover`.
+
+### The owner's eye
+- The Captain reads best: the spade up over his helmet and down into the street at the trench is the Executioner's kind of blow, and the Barrage now heaves a spadeful of earth for every circle. From behind, as his aimed strokes often show him, the helmet and the baldric still say who he is.
+- The Bone-Burner's wind-up reads at once (the burning bone high over his hump), but from behind he is a black dome; his grate shows only when he faces the page. The world's red fire round him spoils his ink more than anything drawn.
+- The Fumigator's pot now goes on a drawing, but it still appears on the street with no flight until Astra flies it; for those 0.46 s it is in neither place. His tank's swelling is behind him and reads mostly as his crouch and the jolts; the burst reads well.
+- God mode's crowd bites them all through the films, so much of each sheet flashes white; the drawings show between.
