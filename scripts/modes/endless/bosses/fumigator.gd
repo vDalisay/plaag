@@ -74,14 +74,17 @@ func runs_during_ward() -> bool:
 	return true
 
 
+## Which drawings he is in (fumigator_meshes.gd): `prime` has its own (the valve turned,
+## the tank swelling), and the recovery after the cloud (2.25 s) is the cloud's cost,
+## not the pot's bow (1.5 s).
 func pose_action() -> String:
 	match action:
-		"mark_pot", "prime":
+		"mark_pot":
 			return "flask"
 		"stokes", "fumigate":
 			return "vapour"
 		"recover":
-			return "bow"
+			return "vapour_rest" if duration > 2.0 else "bow"
 	return action
 
 
