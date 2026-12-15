@@ -76,6 +76,22 @@ Floors for new attacks (the brief: at least his shortest warning for that damage
 **Exhaustion.** `spent0/1`. Fine.
 **Death.** Stagger, knees, face down, the net over him. **Lacks** the landing.
 
+## After: the timetables as drawn
+
+No telegraph changed length: every warning, mark, hit and recovery in the table above is the same, and the drawings are fitted to them. Counts are drawings at 12 a second.
+
+The Master (commit `407a24ee`):
+- `mark_pen` 1.35 s: `gather` 3, `raise0/1` 4, `raise2/3` 4, `raise4/5` 3, `slam` 1, `thump` 2 (the chain closes in the second). `recover` then opens on `thump` squashed, `drive` 2, `jar` 1, and the `stoop0/1` boil.
+- The Barrage's `mark_pen` 1.6 s: the same, with 7 of `raise0/1`; the posts land in the second `thump`.
+- `mark_boat` 1.35 s: `brand`, `brand1`, `aloft`, `aloft1`, one each with the fire growing; `hurl` 2 (the brand leaves in the second); `after` 2; `follow` 1; then `watch0/1` every 3 until the boat goes up. `boat_rest` opens on `watch1` stretched, boils `watch0/1` every 4, and turns to `halt` for its last 0.2 s.
+- `ward`: the pen's blow timed to 1.05 s, when his ward pens close (`thump` in the drawing they do), `drive`, `jar`, then `ward0/1`. A pursued Ward re-marks its pens without a new action and gets no second blow.
+- `exhausted`: `spent1` squashed down onto the stone, then the boil. `death`: `fall0` 0.23 s, `topple` 0.16 s, `fall1` with a thud, `fall2`, `fall3`.
+
+The Net-Caster:
+- `cast_mark` 1.15 s: `measure0`, `measure1`, `measure2` 2, `throw0` 2 (the net leaves in the first), `throw1` 2, `payout/payout1` every 3, `snap0` on the drawing the net lands in. `net_snap` 0.35 s: `snap0` squashed, `snap1` 2, `snap` 2; then `haul` or `recover`.
+- The Barrage's `cast_throw` 1.85 s: `measure0` 2, the low whirl `swing0/1`, the high whirl `swing2/3` for the last 0.6 s, `slam` 2 on the first landing (1.3 s, squashed), `snap1` 2, `swing2/3` 3, `slam` 2 on the second.
+- `recover`: `blown1` squashed, then the boil. `exhausted`: `spent1` squashed. `death`: `fall0`, `fall1` with a jolt, `fall2` with a thud, `fall3`.
+
 ## New attacks (the masters' only; for the Astra lane, then my poses in step 4)
 
 ### The Master: "Order!" (the gavel)
@@ -123,12 +139,14 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
    - Make the brand token fly oversized: `Marks.token(self, "brand", 1.25)` to 2.0.
    - New attack "Order!": when the Lead Rat is within 3.6 m at a walk turn and none has been in the last 6 s, `enter("gavel", 1.45)`; a Barrage-style circle mark r 3.4 round his feet; at its end `Impact.land(lead, at, 0.34, heading)` and `Vfx` `stomp` 1.4, hit 1.0 inside, kill followers inside; then `enter("gavel_rest", 1.3, true)`. Playground move `gavel`.
    - New attack "The Cordon": `enter("cordon", 1.5)`; a `Light.LANE` 9 × 0.9 m from 1.2 m in front of him toward the swarm's focus; at its end hit 1.0 and kill followers in the lane, `Vfx` `topple` along it; then `enter("cordon_rest", 1.4, true)`. One in four turns when no boat has rats aboard. Playground move `cordon`.
-   - Add `"mark_pen", "mark_boat", "recover", "boat_rest", "gavel", "cordon", "gavel_rest", "cordon_rest"` handling as written in `drawing()`; they are already in `BLOWS` there.
+   - Use the action names as written: `gavel`, `cordon`, `gavel_rest`, `cordon_rest` are already in the meshes' `BLOWS` and drawn by `drawing()` (on the pen's drawings until step 4 cuts their own). Their blow lands as the action ends, so the hit must come at the end of `gavel`/`cordon`, not inside it.
 2. `net_caster.gd`
    - Make the net token fly oversized: `net_fly` scale `lerpf(0.45, 1.0, u * u)` to `lerpf(0.7, 1.4, u * u)` for a normal cast.
    - New attack "The Bolas": `enter("bolas", 1.3)`; a ring mark (inner 3.4, outer 5.0) round him; at its end hit 1.0 in the ring, kill followers in it, `stomp` round it; `enter("bolas_rest", 1.2, true)`. Use it when the Lead Rat is within 6 m. Playground move `bolas`.
    - New attack "The Trawl": `enter("trawl", 1.3)`; a lane 8 × 2.2 m toward the swarm; at its end hit 1.0 in the lane and lure every follower in it to his feet (as a net holds, then release at once); `enter("trawl_rest", 1.4, true)`. Playground move `trawl`.
-3. `barrage.gd` (Astra's to touch; nothing needed now). The Master's barrage keeps `mark_pen`/`recover`; the Net-Caster's keeps `cast_throw`/`recover`. `drawing()` tells the barrage's `cast_throw` (longer than 1 s) from the landing's (0.35 s) by its length.
+   - The same for `bolas`, `trawl`, `bolas_rest`, `trawl_rest`: in `BLOWS`, drawn, the blow at the end of `bolas`/`trawl`.
+   - Done in this lane, as a key read only: `pose_action()` shows the 0.35 s `cast_throw` after the net lands as `net_snap`, so `cast_throw` is the Barrage's alone.
+3. `barrage.gd` (nothing needed). The Master's barrage keeps `mark_pen`/`recover`; the Net-Caster's keeps `cast_throw`/`recover`, and `drawing()` takes its two landings from the Barrage's length (the first 0.55 s before the end). If the Net-Caster's waves change, change `drawing()`'s 0.55 with them.
 4. `figure.gd` (shared): a bite in the Master's `recover` or the Net-Caster's `haul` shows no flinch today. If wanted, add `"recover"` to the flinch list for these two kinds only.
 5. Checks: the headless playground of every forced move (above), and a check that no telegraph above got shorter.
 
@@ -145,10 +163,12 @@ Pose keys are what `drawing()` is asked; the drawings are cut or pre-wired (see 
 | `watch0`, `watch1` | Master | cut | pointing his fire home, chin up: the end of `mark_boat` and all of `boat_rest` |
 | `topple` | Master | cut | halfway over backwards, a foot off the stone, the staff going |
 | `gavel*`, `cordon*` | Master | step 4 | "Order!" and "The Cordon": pre-wired to the pen's blow (`gather` … `raise5`, `slam`, `thump`) and their rests to `recover`'s (`thump`, `drive`, `jar`, `stoop`) |
-| `measure2` | Net-Caster | cut | the net swung furthest back before the throw |
-| `snap0`, `snap1` | Net-Caster | cut | the jerk on the rope as the net bites, and back on his heels after it (with `snap`, the return) |
-| `swing0`, `swing1`, `swing2`, `slam` | Net-Caster | cut | the Barrage: the net whirled overhead, growing, and brought down as each pair of weights lands |
-| `whirl0-2`, `lash`, `lash_past`, `coil0`, `coil1` | Net-Caster | step 4 | "The Bolas"; pre-wired to `swing0-2`, `slam`, `snap1`, `blown0/1` |
-| `trawl0`, `trawl1`, `trawl_heave`, `trawl_past`, `trawl_back` | Net-Caster | step 4 | "The Trawl"; pre-wired to `measure0`, `measure1`, `haul2`, `snap1`, `haul1` |
+| `measure2` | Net-Caster | cut | the net swung furthest back and highest, the last drawing before the throw |
+| `payout1` | Net-Caster | cut | the boil of `payout` while the net flies |
+| `snap0`, `snap1` | Net-Caster | cut | the yank as the net bites (on the mark's last drawing and, squashed, the first after), and back on his heels past it; `snap` is the return |
+| `swing0`, `swing1`; `swing2`, `swing3`; `slam` | Net-Caster | cut | the Barrage: the net whirled round his head, low then high and wide (each pair the net on either side), and brought down on the stone as each pair of nets lands; `snap1` between the two |
+| `bolas*`, `trawl*` | Net-Caster | step 4 | "The Bolas" pre-wired to the Barrage's whirl and `slam` at its end, its rest to `snap1` then `blown`; "The Trawl" to `measure0/1/2` and `haul2` (the heave) at its end, its rest the same |
+
+Death and spent need no new drawings: their landings are squashes on drawings that exist (`fall1`, `fall2`, `spent1`, the Master's `fall1` and `spent1`).
 
 Old timetable rows that change: the Master's `mark_pen` (thump moved to its last drawing), `mark_boat` (hold, overshoot, returns), `recover` (overshoot and return first), `ward` (the gavel that closes his ward pens), `exhausted` (the drop), `death` (the topple); the Net-Caster's `cast_mark` (the third swing back), `cast_throw` (snap in three drawings; the Barrage's whirl), `death` (the landing).

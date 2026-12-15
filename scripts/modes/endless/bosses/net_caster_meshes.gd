@@ -23,8 +23,12 @@ const RIM := 0.12
 ## sinks to black, and his beard and his net are what he is known by.
 const FLAT_PALE := true
 ## Strokes that go where their mark is; none is cut again for each quarter.
-const AIMED := {"throw1": false, "payout": false, "snap": false, "haul0": false, "haul1": false, "haul2": false}
-const SHOWN := ["walk0", "shake0", "measure0", "throw1", "haul0", "blown0", "ward0", "spent0"]
+const AIMED := {"throw1": false, "payout": false, "payout1": false, "snap0": false, "snap1": false, "snap": false, "haul0": false, "haul1": false, "haul2": false}
+## Timed from their own start (figure.gd), so the net leaves his hands, bites and
+## falls on the drawings it does. "net_snap" is the landing's `cast_throw` (net_caster.gd
+## pose_action); "bolas", "trawl" and their rests are the new attacks' (harbour.md).
+const BLOWS := ["cast_mark", "net_snap", "cast_throw", "bolas", "trawl", "bolas_rest", "trawl_rest"]
+const SHOWN := ["walk0", "shake0", "measure2", "throw1", "haul0", "blown0", "ward0", "spent0"]
 
 ## bend: waist, chest, shoulders, neck, degrees forward; sway: to his left. rf, lf:
 ## his ankles. right, left: his hands. carry: the net hanging from his left fist, its
@@ -45,10 +49,23 @@ const POSES := {
 	# The cast: the net gathered at his hip and swung back, then flung, the rope paying out.
 	"measure0": {"bend": [12, 18, 24, 6], "twist": 34, "sink": 0.12, "rf": Vector3(-0.80, 0.0, 0.10), "lf": Vector3(0.80, 0.0, 0.25), "right": Vector3(-1.55, 2.20, 0.05), "left": Vector3(-0.80, 2.45, 0.60), "hang": true, "swing": Vector3(-0.40, 0.20, -0.45), "chin": -10},
 	"measure1": {"bend": [14, 20, 26, 8], "twist": 46, "sink": 0.16, "rf": Vector3(-0.80, 0.0, 0.10), "lf": Vector3(0.80, 0.0, 0.25), "right": Vector3(-1.65, 2.35, -0.30), "left": Vector3(-0.95, 2.60, 0.30), "hang": true, "swing": Vector3(-0.55, 0.35, -0.70), "chin": -10},
+	# The last swing back, furthest and highest, before it goes.
+	"measure2": {"bend": [16, 22, 28, 10], "twist": 58, "sink": 0.20, "rf": Vector3(-0.80, 0.0, 0.10), "lf": Vector3(0.80, 0.0, 0.30), "right": Vector3(-1.70, 2.60, -0.70), "left": Vector3(-1.05, 2.75, 0.05), "hang": true, "swing": Vector3(-0.75, 0.55, -1.05), "chin": -14},
 	"throw0": {"bend": [16, 22, 24, 6], "twist": -18, "rf": Vector3(-0.80, 0.0, -0.20), "lf": Vector3(0.80, 0.0, 0.55), "right": Vector3(0.05, 2.95, 1.75), "left": Vector3(1.30, 2.90, 1.15), "open": 0.15, "rope": Vector3(0.6, 3.6, 3.6), "chin": -12},
 	"throw1": {"bend": [24, 30, 30, 8], "rf": Vector3(-0.80, 0.0, -0.30), "lf": Vector3(0.75, 0.0, 0.70), "right": Vector3(-0.40, 2.45, 2.15), "left": Vector3(0.60, 2.45, 2.00), "open": 0.1, "rope": Vector3(-0.2, 2.6, 5.0), "chin": -10},
 	"payout": {"bend": [18, 24, 24, 6], "rf": Vector3(-0.80, 0.0, -0.20), "lf": Vector3(0.75, 0.0, 0.60), "right": Vector3(-0.60, 2.30, 1.65), "left": Vector3(0.85, 2.05, 0.25), "rope": Vector3(-0.3, 1.6, 5.0), "chin": -10},
+	"payout1": {"bend": [17, 23, 23, 6], "bob": 0.04, "rf": Vector3(-0.80, 0.0, -0.20), "lf": Vector3(0.75, 0.0, 0.60), "right": Vector3(-0.55, 2.25, 1.60), "left": Vector3(0.80, 2.15, 0.35), "rope": Vector3(-0.35, 1.3, 5.0), "chin": -12},
+	# The net bites: he yanks the rope home, goes back on his heels past it, and stands.
+	"snap0": {"bend": [-14, -18, -10, 0], "sink": 0.22, "rf": Vector3(-0.70, 0.0, 0.75), "lf": Vector3(0.75, 0.0, -0.45), "right": Vector3(-0.30, 2.05, 0.75), "left": Vector3(0.30, 2.20, 1.25), "rope": Vector3(-0.2, 0.25, 4.8), "jaw": 0.9, "chin": -16},
+	"snap1": {"bend": [-26, -30, -22, -6], "twist": 16, "sink": 0.34, "rf": Vector3(-0.70, 0.0, 0.95), "lf": Vector3(0.75, 0.0, -0.55), "right": Vector3(-0.25, 1.95, 0.45), "left": Vector3(1.50, 2.65, -0.35), "open": 0.7, "rope": Vector3(-0.2, 0.25, 4.8), "jaw": 0.4, "chin": -6},
 	"snap": {"bend": [-4, 0, 8, 2], "rf": Vector3(-0.70, 0.0, 0.55), "lf": Vector3(0.75, 0.0, -0.40), "right": Vector3(-0.40, 2.35, 1.40), "left": Vector3(0.30, 2.20, 0.95), "rope": Vector3(-0.2, 0.3, 4.5), "chin": -10},
+	# The Barrage: the net whirled round his head, low then high and wide (two drawings a
+	# height, the net on either side), and brought down on the stone as the nets land.
+	"swing0": {"bend": [2, 4, 8, -6], "twist": 16, "sink": 0.08, "rf": Vector3(-0.82, 0.0, 0.20), "lf": Vector3(0.82, 0.0, -0.10), "right": Vector3(-0.95, 3.90, 0.35), "left": Vector3(0.85, 2.20, 0.85), "hang": true, "swing": Vector3(-1.4, 2.2, 0.5), "chin": -20},
+	"swing1": {"bend": [0, 2, 6, -6], "twist": 26, "sink": 0.08, "rf": Vector3(-0.82, 0.0, 0.20), "lf": Vector3(0.82, 0.0, -0.10), "right": Vector3(-0.80, 4.00, 0.05), "left": Vector3(0.85, 2.25, 0.80), "hang": true, "swing": Vector3(-0.5, 2.3, -1.6), "chin": -22},
+	"swing2": {"bend": [-6, -4, 2, -10], "twist": -12, "bob": 0.05, "rf": Vector3(-0.86, 0.0, 0.25), "lf": Vector3(0.86, 0.0, -0.15), "right": Vector3(-0.50, 4.55, 0.20), "left": Vector3(1.00, 2.55, 0.70), "hang": true, "swing": Vector3(2.4, 3.4, 0.2), "jaw": 0.6, "chin": -30},
+	"swing3": {"bend": [-6, -4, 2, -10], "twist": 30, "rf": Vector3(-0.86, 0.0, 0.25), "lf": Vector3(0.86, 0.0, -0.15), "right": Vector3(-0.60, 4.60, -0.05), "left": Vector3(1.00, 2.50, 0.75), "hang": true, "swing": Vector3(-2.0, 3.5, -1.1), "jaw": 1.0, "chin": -28},
+	"slam": {"bend": [30, 36, 30, 8], "sink": 0.35, "rf": Vector3(-0.80, 0.0, 0.55), "lf": Vector3(0.80, 0.0, -0.30), "right": Vector3(-0.45, 1.25, 1.85), "left": Vector3(0.60, 1.45, 1.40), "open": 0.2, "hang": true, "swing": Vector3(0.2, -0.05, 1.2), "jaw": 1.0, "chin": -6},
 	# The haul: back on the rope as on a mooring, hand over hand.
 	"haul0": {"bend": [-18, -22, -14, -2], "sink": 0.25, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.20, 2.05, 1.60), "left": Vector3(0.28, 1.85, 0.45), "rope": Vector3(0.0, 0.25, 4.6), "chin": -10},
 	"haul1": {"bend": [-16, -20, -12, 0], "sink": 0.22, "rf": Vector3(-0.62, 0.0, 0.95), "lf": Vector3(0.70, 0.0, -0.50), "right": Vector3(-0.25, 1.85, 0.50), "left": Vector3(0.25, 2.10, 1.55), "rope": Vector3(0.0, 0.25, 4.6), "chin": -6},
@@ -83,23 +100,87 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["shake0" if beat % 4 < 2 else "shake1", 0.0, 0.4]
 			return ["glare1" if t < 0.86 else "walk1", 0.0, 0.4]
 		"cast_mark":
-			# The net leaves his hands at 0.35 (net_caster.gd flies it from there).
-			if t < 0.35:
-				return ["measure0" if beat % 6 < 3 else "measure1", 0.0, 0.8]
-			return ["throw0" if t < 0.52 else "throw1" if t < 0.78 else "payout", 0.0, 1.0]
-		"cast_throw":
-			return ["snap", 0.0, 1.0]
+			# The net leaves his hands at 0.35 (net_caster.gd flies it from there) and
+			# lands as the mark ends: the yank is on the drawing it bites in.
+			var n := floori(since * 12.0)
+			var left := _left(t, since)
+			var at := floori(0.35 * (since + left) * 12.0)
+			if left < 0.09:
+				return ["snap0", 0.0, 1.0]
+			if n < at - 2:
+				return ["measure0" if n < at - 3 else "measure1", 0.0, 0.8]
+			if n < at:
+				return ["measure2", 0.0, 0.8]
+			if n < at + 2:
+				return ["throw0", 0.0, 1.0]
+			if n < at + 4:
+				return ["throw1", 0.0, 1.0]
+			return ["payout" if (n - at - 4) % 6 < 3 else "payout1", 0.0, 1.0]
+		"net_snap":
+			# After the net bites (net_caster.gd's `cast_throw`, read as this by pose_action).
+			var n := floori(since * 12.0)
+			if n < 1:
+				return ["snap0", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05)]
+			return ["snap1" if n < 3 else "snap", 0.0, 1.0]
+		"cast_throw", "bolas":
+			# The Barrage (barrage.gd: two pairs of nets, 0.55 s apart, landing 1.3 s
+			# after each is marked) and "The Bolas" (one ring, at the end; step 4).
+			var n := floori(since * 12.0)
+			var total := since + _left(t, since)
+			var first := total - 0.55 if action == "cast_throw" else -INF
+			for hit: float in [first, total]:
+				if since > hit - 0.11 and since < hit + 0.05:
+					return ["slam", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if since > hit - 0.04 else Vector3.ONE]
+			if since < 0.2:
+				return ["measure0", 0.0, 0.8]
+			if since > first and since < first + 0.17:
+				return ["snap1", 0.0, 1.0]
+			# High and wide for the last 0.6 s before each landing.
+			var high := (first if since < first else total) - since < 0.6
+			return [("swing2" if high else "swing0") if n % 4 < 2 else ("swing3" if high else "swing1"), 0.0, 0.8]
+		"bolas_rest", "trawl_rest":
+			var n := floori(since * 12.0)
+			if n < 2:
+				return ["snap1", 0.0, 0.5]
+			return ["blown%d" % posmod((n - 2) / 5, 2), 0.0, 0.5]
+		"trawl":
+			# "The Trawl" (step 4): set, leaned back, and the heave as the lane bites.
+			var n := floori(since * 12.0)
+			var left := _left(t, since)
+			if left < 0.11:
+				return ["haul2", 0.0, 1.0, 0.0, 0.0, Vector3(1.04, 0.94, 1.04) if left < 0.03 else Vector3.ONE]
+			if left < 0.4:
+				return ["measure2", 0.0, 0.8]
+			return ["measure0" if n % 4 < 2 else "measure1", 0.0, 0.8]
 		"haul":
 			return ["haul%d" % posmod(beat / 3, 3), 0.0, 1.0]
 		"recover":
+			# Down on his knees' hands with a slump, then the boil.
+			if since < 1.0 / 12.0:
+				return ["blown1", 0.0, 0.5, 0.0, 0.0, Vector3(1.04, 0.94, 1.04)]
 			return ["blown%d" % posmod(beat / 5, 2), 0.0, 0.5]
 		"ward":
 			return ["ward%d" % posmod(beat / 4, 2), 0.0, 0.4]
 		"exhausted":
+			if since < 1.0 / 12.0:
+				return ["spent1", 0.0, 0.35, 0.0, 0.0, Vector3(1.07, 0.88, 1.07)]
 			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
 		"death":
-			return ["fall0" if t < 0.20 else "fall1" if t < 0.42 else "fall2" if t < 0.62 else "fall3", 0.0, 0.4]
+			if t < 0.20:
+				return ["fall0", 0.0, 0.4]
+			if t < 0.42:
+				# On his knees with a jolt, then face down with a thud.
+				return ["fall1", 0.0, 0.4, 0.0, 0.0, Vector3(1.05, 0.9, 1.05) if t < 0.26 else Vector3.ONE]
+			if t < 0.62:
+				return ["fall2", 0.0, 0.4, 0.0, 0.0, Vector3(1.06, 0.82, 1.06) if t < 0.48 else Vector3.ONE]
+			return ["fall3", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
+
+
+## What is left of a blow (BLOWS: `t` is the exact phase and `since` the drawing's middle
+## from the blow's start), read back from the two.
+static func _left(t: float, since: float) -> float:
+	return (since - 0.033) / maxf(t, 0.001) - since
 
 
 static func cut(name: String, _quarter := 0) -> Knife:
