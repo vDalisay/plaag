@@ -144,8 +144,8 @@ it by name; the sealed fight works out the action and how far into it it is.
   point down), held (`tuck1`/`tuck0`); dives on `stoop`, stretched; strikes on `land0` (the
   sword in the stones, squashed) and overshoots `land1` (deeper, wings flung out), then bows.
 - **Sweep**: winds the sword back low round its body (`wind0`, still), held (`wind1`/`wind0`);
-  the strike on `sweep0` (the arm thrown straight out after the blade) and the whole figure
-  turns with the blade round the seal, `sweep0`/`sweep1`.
+  the strike on `swing0` (the arm thrown straight out after the blade) and the whole figure
+  turns with the blade round the seal, `swing0`/`swing1` (not `sweep`: `cherub_sweep0` is the burning blade's key in the cast).
 - **Name**: points at the Lead Rat with its left hand and takes the sword back over its
   shoulder (`aim0`, then `aim1`/`aim0`); locked, `throw0` with the sword leaving its hand, then
   `throw1`; the sword flies from its hand to the mark, 1.8 times its size, point first, and
@@ -275,3 +275,34 @@ name and the page shows the fallback.
 
 | Drawing | What it is | Drawn on |
 |---|---|---|
+| `cherub_walk0`, `walk1` | hooves stepping, wings half open, the sword low in its fist | its walk (Wards II, III) |
+| `cherub_land0` | struck down on its hooves, the sword point in the stones, wings flung up | the stoop's strike; the plough's arrival; the entrance |
+| `cherub_land1` | deeper, past it, wings flung out flat | the stoop's overshoot, the first of the Eagle's lowering |
+| `cherub_yoke0`, `yoke1` | the horns lowered at the furrow, the point set in it, straining | the plough's warning |
+| `cherub_inhale0`, `inhale1` | reared, wings swept up, the sword hand back, drawing breath; held | the roar's warning, between breaths |
+| `cherub_roar`, `roar1` | thrown forward, wings flung back, both hands out (redrawn) | the roar's breath |
+| `cherub_tuck0`, `tuck1` | wings snapped up, folded, the sword point down | the stoop's lock |
+| `cherub_wind0`, `wind1` | the sword wound back low round its body | the sweep's warning |
+| `cherub_swing0`, `swing1` | the right arm thrown straight out after the blade, turning with it | the sweep |
+| `cherub_aim0`, `aim1` | the left hand pointing at the Lead Rat, the sword back over its shoulder | the name's warning |
+| `cherub_throw0`, `throw1` | the throw, the sword leaving its hand; the follow-through | the name's lock |
+| `forsworn_set0`, `set1` | turned to the lane, the point dug in behind, leaning into it | the drag's warning |
+| `forsworn_drag1` | the other stride of the drag | the drag |
+| `forsworn_lift` | the blade swung up onto his shoulder | the cut's first drawings |
+| `forsworn_heave2` | overhead, further back, arched (`heave` redrawn with the blade out over his shoulder) | the cut's hold |
+| `forsworn_chop` | the downswing, the blade up before him along the lane | the cut's last warning drawing |
+| `forsworn_cut2`, `wrench` | past the landing, bitten in, helm down; wrenching it out | after the cut |
+| `forsworn_raise0`, `raise1` | the sword lifted high before him point down in both fists | the plant's warning |
+| `forsworn_burst` | doubled over as it tears in him | the split's first drawings |
+| `forsworn_glare0`, `glare1` | hunched, shoulders up, the helm lowered at the lane | the gaze's warning |
+| `forsworn_clench0`, `clench1` | arms locked across his breast, hunched over what is in him | the reach's warning |
+| `forsworn_haul` | hauling the limbs back | the haul |
+| `angel_right_g`, `left_g` | the sword arm drawn up across its breast, bowed into it | the sweep's and fan's gather |
+| `angel_right`, `left` | redrawn: the sword arm out and down under the wings' line | the sweep's and fan's hold |
+| `angel_swing_r`, `swing_l` | swung across and down after the blade, the other arm flung back | the sweep's and fan's strike |
+| `angel_raise_g` | hunched over its fists | the cross's and eyeline's gather |
+| `angel_down_hit` | both arms flung down at the street, bowed | the cross's and eyeline's strike |
+| `angel_call_g` | its hands in to its breast | the rain's, eyes' and judgement's gather |
+| `angel_call_hit` | its arms thrown up and wide, leaning back | their strike |
+| `angel_curse_g` | the raised hand drawn down across it | the wheel's and field's gather |
+| `angel_curse_hit` | the hand thrust out at the street, the other flung back | their strike |

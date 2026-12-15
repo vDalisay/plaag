@@ -759,7 +759,7 @@ func sealed_blows() -> bool:
 	]
 	print("CHURCH_SEALED blows ", seen)
 	return seen == ["land0", "yoke1", "plough0", "inhale0", "inhale1", "roar", "tuck0", "tuck1", "land0",
-		"wind0", "wind1", "sweep0", "aim0", "aim1", "throw0", "tuck0", "stoop", "inhale0", "roar",
+		"wind0", "wind1", "swing0", "aim0", "aim1", "throw0", "tuck0", "stoop", "inhale0", "roar",
 		"set0", "set1", "drag", "lift", "heave2", "chop", "cut", "raise0", "raise1", "plant",
 		"burst", "glare0", "gaze", "clench0", "reach", "heave", "cut", "clench0", "reach",
 		"right_g", "right", "swing_r", "raise_g", "down_hit", "call_g", "call", "call_hit", "curse_g", "curse_hit",

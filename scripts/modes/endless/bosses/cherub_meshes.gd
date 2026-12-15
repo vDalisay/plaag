@@ -35,7 +35,7 @@ const LENS := [0.85, 0.95, 0.75, 0.75]
 const WING := [Vector3(1.75, 1.35, -0.75), Vector3(1.25, 3.35, -0.35), Vector3(0.85, -0.45, -0.25)]
 ## The lower wings, in the frame of the body: they cross over its front.
 const CLOAK := [Vector3(1.25, -1.10, 0.55), Vector3(-0.20, -3.45, 0.85), Vector3(-0.25, -1.0, 0.30)]
-const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "wind0", "wind1", "sweep0", "sweep1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
 const FALLBACK := {"dart0": "tuck0", "dart1": "tuck1", "dash": "stoop", "skid": "land1", "ways0": "inhale0", "ways1": "inhale1", "ways_hit": "roar"}
@@ -84,8 +84,8 @@ const POSES := {
 	# after the blade, the wings streaming, the whole figure turning with it.
 	"wind0": {"hip": 1.92, "bend": [10, 14, 18, 14], "step": -0.5, "wing": [Vector3(2.0, 1.20, -1.0), Vector3(2.30, 3.0, -1.20), Vector3(0.80, -0.40, -0.40)], "cloak": [Vector3(1.50, -0.90, 0.50), Vector3(1.20, -2.90, 0.60), Vector3(-0.10, -1.0, 0.30)], "right": Vector3(-2.30, 2.60, -1.60), "left": Vector3(1.60, 3.40, 1.45), "open": 0.6, "blade": Vector3(-0.50, -0.25, -0.83)},
 	"wind1": {"hip": 1.76, "bend": [15, 19, 23, 18], "step": -0.62, "wing": [Vector3(2.10, 1.0, -1.20), Vector3(2.50, 2.70, -1.60), Vector3(0.80, -0.45, -0.45)], "cloak": [Vector3(1.55, -0.90, 0.50), Vector3(1.30, -2.80, 0.55), Vector3(-0.10, -1.0, 0.30)], "right": Vector3(-2.50, 2.25, -2.0), "left": Vector3(1.80, 3.20, 1.60), "open": 0.5, "blade": Vector3(-0.60, -0.30, -0.74)},
-	"sweep0": {"hip": 1.95, "bend": [6, 10, 14, 16], "step": 0.4, "wing": [Vector3(2.20, 1.0, -1.30), Vector3(2.40, 2.40, -2.40), Vector3(0.80, -0.40, -0.70)], "cloak": [Vector3(1.70, -0.70, -0.20), Vector3(1.80, -2.60, -0.90), Vector3(0.40, -1.0, -0.40)], "right": Vector3(-3.30, 3.40, 0.20), "left": Vector3(1.70, 3.10, -0.80), "open": 0.2},
-	"sweep1": {"hip": 2.02, "bend": [4, 8, 12, 14], "step": -0.4, "wing": [Vector3(2.30, 1.20, -1.10), Vector3(2.60, 2.70, -2.10), Vector3(0.80, -0.35, -0.65)], "cloak": [Vector3(1.80, -0.60, -0.10), Vector3(2.0, -2.50, -0.70), Vector3(0.40, -1.0, -0.35)], "right": Vector3(-3.35, 3.50, 0.0), "left": Vector3(1.80, 3.30, -0.60), "open": 0.2},
+	"swing0": {"hip": 1.95, "bend": [6, 10, 14, 16], "step": 0.4, "wing": [Vector3(2.20, 1.0, -1.30), Vector3(2.40, 2.40, -2.40), Vector3(0.80, -0.40, -0.70)], "cloak": [Vector3(1.70, -0.70, -0.20), Vector3(1.80, -2.60, -0.90), Vector3(0.40, -1.0, -0.40)], "right": Vector3(-3.30, 3.40, 0.20), "left": Vector3(1.70, 3.10, -0.80), "open": 0.2},
+	"swing1": {"hip": 2.02, "bend": [4, 8, 12, 14], "step": -0.4, "wing": [Vector3(2.30, 1.20, -1.10), Vector3(2.60, 2.70, -2.10), Vector3(0.80, -0.35, -0.65)], "cloak": [Vector3(1.80, -0.60, -0.10), Vector3(2.0, -2.50, -0.70), Vector3(0.40, -1.0, -0.35)], "right": Vector3(-3.35, 3.50, 0.0), "left": Vector3(1.80, 3.30, -0.60), "open": 0.2},
 	# The Man names the Lead Rat: its left hand points, the sword is taken back over its
 	# shoulder; held, further back. Then thrown: the arm whipped over and forward as the
 	# sword leaves it, and through, pointing down at where it will stand.
@@ -178,8 +178,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _shown("wind1", shiver)
 		"sweep":
 			if f < 1:
-				return _shown("sweep0", jolt)
-			return _shown("sweep%d" % ((f / 2) % 2))
+				return _shown("swing0", jolt)
+			return _shown("swing%d" % ((f / 2) % 2))
 		"aim":
 			if f < 3:
 				return _shown("aim0")

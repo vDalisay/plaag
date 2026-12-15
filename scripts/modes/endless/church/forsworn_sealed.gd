@@ -1902,6 +1902,9 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 	if over or state == DIE or state == EXHAUSTED:
 		tip = _flat(hand) + Vector3(cos(yaw + 1.2), 0.0, sin(yaw + 1.2)) * 6.5 * BIG
 		hand = _flat(hand) + Vector3.UP * 0.3 * BIG
+	elif pose.begins_with("set"):
+		# Dug in at his sword side and behind, out where the page sees it past him.
+		tip = _flat(hand) - (ahead * 2.4 + left * 5.4) * BIG + Vector3.UP * 0.1
 	elif p.has("hilt"):
 		# Lifted before him, point down, in both fists, to be driven in.
 		hand = body * (p["hilt"] as Vector3)
