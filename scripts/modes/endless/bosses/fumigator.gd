@@ -1,4 +1,4 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## The Fumigator (Plague Pits Exterminator).
 ## Sets down smoking pots of sulphur and herbs. Smoke drifts downwind along a
 ## single wind direction that turns between Wards. Rats inside smoke lose health;
@@ -7,10 +7,11 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## docs/reference/woodcut/fumigator_*.webp); the pots he sets are his own pot (token_meshes.gd "pot"),
 ## and his smoke drifting down the lanes is green ("gas"), as all he lets out.
 
-const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Wind := preload("res://scripts/modes/endless/bosses/wind.gd")
+const Drawings := preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd")
+var _next_censer := 0.0
 
 # Two pots between fumigations. He plants his feet and lets the pressure
 # out where he stood, leaving the edge and the way back in predictable.
@@ -120,13 +121,20 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover":
+		"entrance", "recover", "jet_rest", "censer_rest":
 			enter("walk", 1.55)
 		"walk":
 			if flat_dist(global_position, target_at) > 15.0:
 				enter("walk", 0.5)
 				return
+			var distance := flat_dist(global_position, lead.global_position)
+			if not has_meta("journeyman") and distance <= 4.5 and age >= _next_censer:
+				_censer(lead)
+				return
 			beat_count += 1
+			if not has_meta("journeyman") and beat_count % 3 == 1 and distance >= 5.0 and distance <= 10.0:
+				_jet(lead)
+				return
 			if beat_count % 3 == 2:
 				aim(target_at)
 				enter("prime", CLOUD_WARN)
@@ -144,6 +152,37 @@ func advance(lead: Node3D) -> void:
 		"mark_pot":
 			_land_pending_marks(false)
 			enter("recover", 1.5, true)
+		"jet", "censer":
+			var at := zone.danger_center
+			strike_mark(lead, zone)
+			land(lead, at, 0.3, heading)
+			if action == "jet":
+				for i in 19:
+					Vfx.play(get_tree(), &"herb", at + heading * (i - 9) * 0.5, heading, 0.42)
+				enter("jet_rest", 1.4, true)
+			else:
+				var radius := (zone.danger_radius + (zone as HarbourMark).inner) * 0.5
+				for i in 8:
+					var dir := heading.rotated(Vector3.UP, i * TAU / 8.0)
+					Vfx.play(get_tree(), &"stomp", at + dir * radius, dir)
+				enter("censer_rest", 1.3, true)
+
+
+func _jet(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("jet", 1.65)
+	zone = HarbourMark.new().lane(self, 1.0, 9.0, 1.6)
+
+
+func _censer(lead: Node3D) -> bool:
+	aim(lead.global_position)
+	enter("censer", 1.65)
+	zone = HarbourMark.new().ring(self, 2.2, 4.6)
+	if not zone:
+		enter("walk", 0.5)
+		return false
+	_next_censer = age + 6.0
+	return true
 
 
 ## Dev (playground.gd): `pot` and `pots` mark one or two pots where his turn would;
@@ -151,6 +190,15 @@ func advance(lead: Node3D) -> void:
 func playground_move(move_name: String) -> bool:
 	var lead := lead_rat()
 	match move_name:
+		"jet":
+			if has_meta("journeyman") or not playground_in_range(10.0, 5.0):
+				return false
+			_jet(lead)
+			return true
+		"censer":
+			if has_meta("journeyman") or not playground_in_range(4.5):
+				return false
+			return _censer(lead)
 		"pot", "pots":
 			if not playground_in_range(15.0):
 				return false
@@ -167,6 +215,7 @@ func playground_move(move_name: String) -> bool:
 
 
 func _release(at: Vector3) -> void:
+	land(lead_rat(), at, 0.3, heading)
 	_cloud = world_zone("Sulphur", at)
 	_cloud.set_meta(&"priority_telegraph", true)
 	_cloud.set_circle(at, CLOUD_RADIUS, -1.0)
@@ -376,7 +425,7 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 	pots.append(pot)
 	pots_placed += 1
 	if DisplayServer.get_name() != "headless":
-		Impact.land(lead_rat(), spot, 0.19, wind_dir)
+		land(lead_rat(), spot, 0.19, wind_dir)
 		Vfx.play(get_tree(), &"herb", spot, wind_dir, 1.4)
 	return pot
 
@@ -461,6 +510,8 @@ func _point_in_pot_smoke(pt: Vector3, p: Dictionary) -> bool:
 
 
 func during(delta: float, lead: Node3D) -> void:
+	if zone is HarbourMark:
+		zone.warn(1.0 - maxf(remaining - delta, 0.0) / duration)
 	if _cloud:
 		if _vapour:
 			(_vapour.material_override as ShaderMaterial).set_shader_parameter("age", CLOUD_LIFE - remaining)
@@ -471,6 +522,26 @@ func during(delta: float, lead: Node3D) -> void:
 				colony.kill_followers_in_circle(_cloud.danger_center, CLOUD_RADIUS)
 	_step_pending_marks(delta)
 	_step_pots(delta, lead)
+
+
+func fly() -> void:
+	if pending_marks.is_empty():
+		return
+	var ward := _ward_phase_active > 0
+	var span := WARD_MARK_TIME if ward else POT_MARK_TIME
+	var left := _ward_mark_left if ward else remaining
+	var release := 0.6 if ward else span * Drawings.THROW_AT
+	if span - left + 0.000001 < release:
+		return
+	if flights.is_empty():
+		released_at = figure.block.to_global(Drawings.POSES[figure.pose_key].right)
+		for m in pending_marks:
+			flights.append(Marks.thrown(self, "pot", 1.8 * figure.scale_by))
+	var t := maxf(0.0, 1.0 - left / (span - release))
+	for i in flights.size():
+		var at: Vector3 = pending_marks[i].pos + Vector3.UP * 0.42
+		flights[i].global_position = Marks.toss(released_at, at, t, released_at.y + 2.0)
+		flights[i].rotation.z = -TAU * t
 
 
 func _step_pending_marks(delta: float) -> void:
@@ -598,6 +669,9 @@ func ward_begin(phase_num: int) -> void:
 		_ward_pot_spots.append(spot)
 		_add_pending_mark(spot, max_len, rad, WARD_MARK_TIME)
 	_ward_mark_left = WARD_MARK_TIME
+	if figure:
+		# Start his drawing with the marks, before the first Ward tick.
+		figure.pose(global_position, heading, age, "ward", 0.0, 0.0)
 
 
 func ward_tick(delta: float) -> bool:
@@ -605,6 +679,7 @@ func ward_tick(delta: float) -> bool:
 		_ward_mark_left -= delta
 		if _ward_mark_left <= 0.0:
 			_ward_pots_live = true
+			clear_zone()
 			_land_pending_marks(true)
 		return false
 	return _active_ward_pots() == 0

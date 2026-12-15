@@ -93,6 +93,16 @@ static func token(parent: Node3D, key: String, size: float) -> Token:
 	return art
 
 
+## Throws use the token's life size. Keep the existing block until the
+## foundry has both the drawing and its scale.
+static func thrown(parent: Node3D, key: String, factor: float, fallback := "splinter") -> Token:
+	if not Tokens.POSES.has(key) or not Tokens.ASKED.has(key):
+		key = fallback
+	var art := token(parent, key, Tokens.ASKED[key])
+	art.scale = Vector3.ONE * factor
+	return art
+
+
 ## Parabola through both heights with its vertex at the given height.
 static func toss(from: Vector3, to: Vector3, t: float, apex: float) -> Vector3:
 	var at := from.lerp(to, t)

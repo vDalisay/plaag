@@ -1,4 +1,4 @@
-extends "res://scripts/modes/endless/bosses/hunt.gd"
+extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 ## The Bone-Burner (Plague Pits Exterminator).
 ## Keeps a pyre of the dead and returns to it between throws. Hurls burning bones
 ## in parabolic arcs; every landing spot is marked in enemy ink before impact and
@@ -6,7 +6,9 @@ extends "res://scripts/modes/endless/bosses/hunt.gd"
 ## Wards: breaking/scattering his blazing pyre (1 in Ward I, 2 in Ward II) breaks
 ## the Ward and leaves him exhausted.
 
-const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Drawings := preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd")
+const BOWL_AT := 0.55
+const BOUNCE := 0.25
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 
@@ -35,6 +37,8 @@ class RingPatch extends WeaponComponent.FirePatch:
 
 	func _ready() -> void:
 		super()
+		flame_effect = &"enemy_flame"
+		_light.light_color = Dress.TRIM
 		energy = _light.base_energy
 		calm = Settings.reduce_motion
 		# FirePatch adds its random rim immediately before the light.
@@ -77,6 +81,7 @@ class RingPatch extends WeaponComponent.FirePatch:
 		_light._step = -1
 		var wobble := _light.flicker
 		_light._ready()
+		_light.light_color = Dress.TRIM
 		_light.flicker = wobble
 		scale = Vector3(0.3, 1.0, 0.3)
 		create_tween().tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -84,6 +89,8 @@ class RingPatch extends WeaponComponent.FirePatch:
 
 
 var _spares: Array[RingPatch] = []
+var _draw_turn := 0
+var _scripted_hurl := false
 var pyre_pos := Vector3.ZERO
 var pyre_ready := false
 var bone_flights: Array[Dictionary] = []
@@ -99,7 +106,7 @@ var ring_burns := 0
 var ward_pyres_broken := 0
 
 var _pyre_block: Node3D
-var _pyre_lantern: Node3D
+var _pyre_brand: Node3D
 var _pyre_ring: Light.Patch
 var _pyre_fx_left := 0.0
 var _burn_tick_left := 0.0
@@ -187,10 +194,10 @@ func establish_pyre(spot: Vector3) -> void:
 			_pyre_block = Marks.token(self, "block", 0.095)
 		_pyre_block.global_position = pyre_pos + Vector3.UP * 0.28
 		_pyre_block.show()
-		if _pyre_lantern == null or not is_instance_valid(_pyre_lantern):
-			_pyre_lantern = Marks.token(self, "lantern", 1.05)
-		_pyre_lantern.global_position = pyre_pos + Vector3.UP * 0.55
-		_pyre_lantern.show()
+		if _pyre_brand == null or not is_instance_valid(_pyre_brand):
+			_pyre_brand = Marks.token(self, "torch_brand", 1.05)
+		_pyre_brand.global_position = pyre_pos + Vector3.UP * 0.55
+		_pyre_brand.show()
 
 
 func _clear_home_pyre() -> void:
@@ -201,9 +208,9 @@ func _clear_home_pyre() -> void:
 	if _pyre_block != null and is_instance_valid(_pyre_block):
 		_pyre_block.queue_free()
 	_pyre_block = null
-	if _pyre_lantern != null and is_instance_valid(_pyre_lantern):
-		_pyre_lantern.queue_free()
-	_pyre_lantern = null
+	if _pyre_brand != null and is_instance_valid(_pyre_brand):
+		_pyre_brand.queue_free()
+	_pyre_brand = null
 
 
 func travel(delta: float, lead: Node3D) -> void:
@@ -241,6 +248,17 @@ func advance(lead: Node3D) -> void:
 			aim(target_at)
 			enter("draw_bone", 0.78, true)
 		"draw_bone":
+			# Keep every third actual hurl a pair. Barrages have already
+			# taken their turn, and a forced hurl stays a hurl.
+			if not has_meta("journeyman") and not _scripted_hurl:
+				_draw_turn += 1
+				var distance := flat_dist(global_position, lead.global_position)
+				if _draw_turn % 3 == 0 and distance <= 6.0:
+					_club(lead)
+					return
+				if _draw_turn % 3 == 2 and distance >= 1.9 and distance <= 11.1:
+					_skull(lead)
+					return
 			beat_count += 1
 			aim(target_at)
 			enter("hurl_bone", 0.65)
@@ -248,7 +266,18 @@ func advance(lead: Node3D) -> void:
 			hurl_bones(target_at, count)
 		"hurl_bone":
 			enter("recover", 1.25, true)
-		"recover":
+		"club":
+			var at := zone.danger_center
+			strike_mark(lead, zone)
+			land(lead, at, 0.4, heading)
+			Vfx.play(get_tree(), &"stomp", at, heading, 2.0)
+			Vfx.play(get_tree(), &"enemy_flame", at, heading, 1.5)
+			enter("club_rest", 1.3, true)
+		"skull":
+			# On one knee watching it go. Its last two marks remain live.
+			_bounce(lead)
+			enter("skull_rest", 1.2, true, true)
+		"recover", "club_rest", "skull_rest":
 			if playground_turn.is_valid():
 				# Scripted (playground.gd): back to a walk, where the next move is taken.
 				enter("walk", 0.5)
@@ -258,9 +287,75 @@ func advance(lead: Node3D) -> void:
 				enter("return_pyre", 3.8)
 
 
+func clear_zone() -> void:
+	_scripted_hurl = false
+	super()
+
+
+func _club(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("club", 1.4)
+	circle(global_position + heading * 3.0, 2.6)
+
+
+func _skull(lead: Node3D) -> void:
+	aim(lead.global_position)
+	enter("skull", 1.4)
+	for i in 3:
+		mark_landing(global_position + heading * (3.5 + 3.0 * i), 1.6, BOUNCE * i)
+
+
+func _bounce(lead: Node3D) -> void:
+	var mark: DangerZone = landings.pop_front()
+	var at := mark.danger_center
+	strike_mark(lead, mark)
+	land(lead, at, 0.3, heading)
+	Vfx.play(get_tree(), &"enemy_flame", at, heading, 1.25)
+	mark.retire()
+	released_at = at
+	if landings.is_empty():
+		clear_zone()
+
+
+func fly() -> void:
+	# Ward volleys are launched before Hunt poses the throw. Take the
+	# hand on that drawing once, then leave the arc locked in the world.
+	for bone in bone_flights:
+		if bone.erase("leaving"):
+			var hand := figure.block.to_global(Drawings.POSES[figure.pose_key].right)
+			bone.from = hand
+			bone.pos = hand
+			bone.token.global_position = hand
+			Vfx.play(get_tree(), &"enemy_flame", hand, heading, 0.9)
+	if landings.is_empty():
+		return
+	var first := action == "skull"
+	var span := duration * (1.0 - BOWL_AT) if first else BOUNCE
+	if first and remaining > span:
+		return
+	if flights.is_empty():
+		var pose: Dictionary = Drawings.POSES[figure.pose_key]
+		released_at = figure.block.to_global(pose.right)
+		flights.append(Marks.thrown(self, "skull", 2.0, "torch_brand"))
+	var t := clampf(1.0 - landings[0].danger_time_left / span, 0.0, 1.0)
+	var peak := released_at.y + 0.6 if first else 1.25
+	flights[0].global_position = Marks.toss(released_at, landings[0].danger_center, t, peak)
+	flights[0].global_basis = Basis(Vector3.UP.cross(heading), TAU * t).scaled(Vector3.ONE * 2.0)
+
+
 ## Dev (playground.gd): `hurl` draws a bone from his pyre and throws it where his
 ## turn would; every third is two. A scripted hurl is never turned into his Barrage.
 func playground_move(move_name: String) -> bool:
+	if move_name == "club":
+		if has_meta("journeyman") or not playground_in_range(6.0):
+			return false
+		_club(lead_rat())
+		return true
+	if move_name == "skull":
+		if has_meta("journeyman") or not playground_in_range(11.1, 1.9):
+			return false
+		_skull(lead_rat())
+		return true
 	if move_name != "hurl":
 		return super(move_name)
 	if not playground_in_range(19.0):
@@ -270,6 +365,7 @@ func playground_move(move_name: String) -> bool:
 	aim(defence.target(lead_rat().global_position))
 	turns_to_barrage = maxi(turns_to_barrage, 1)
 	enter("draw_bone", 0.78, true)
+	_scripted_hurl = true
 	return true
 
 
@@ -318,7 +414,7 @@ func launch_burning_bone(spot: Vector3, flight_time := BONE_FLIGHT_TIME) -> Dict
 	dz.set_circle(target, FIRE_RING_RADIUS + FIRE_RING_HALF, flight_time)
 	var bone_tok: Node3D = null
 	if figure != null:
-		bone_tok = Marks.token(self, "splinter", 0.075)
+		bone_tok = Marks.thrown(self, "bone", 1.8 * figure.scale_by)
 		bone_tok.global_position = launch_from
 	var flight := {
 		"from": launch_from,
@@ -329,12 +425,12 @@ func launch_burning_bone(spot: Vector3, flight_time := BONE_FLIGHT_TIME) -> Dict
 		"ring_patch": ring_patch,
 		"zone": dz,
 		"token": bone_tok,
-		"fx_left": 0.0,
+		"fx_left": 0.12 if bone_tok and action in ["hurl_bone", "ward"] else 0.0,
 	}
 	bone_flights.append(flight)
 	bones_thrown += 1
-	if DisplayServer.get_name() != "headless":
-		Vfx.play(get_tree(), &"flame", launch_from, (target - launch_from).normalized(), 0.9)
+	if bone_tok and action in ["hurl_bone", "ward"]:
+		flight["leaving"] = true
 	return flight
 
 
@@ -379,12 +475,12 @@ func _spawn_ringed_fire(center: Vector3) -> Dictionary:
 		ground_ring.gaps(0, [])
 		ground_ring.burn()
 	if DisplayServer.get_name() != "headless":
-		Impact.land(lead_rat(), center, 0.33, heading)
-		Vfx.play(get_tree(), &"flame", center, Vector3.ZERO, 1.5)
+		land(lead_rat(), center, 0.33, heading)
+		Vfx.play(get_tree(), &"enemy_flame", center, Vector3.ZERO, 1.5)
 		for k in FIRE_RING_PATCHES:
 			var ang: float = TAU * float(k) / float(FIRE_RING_PATCHES)
 			var at := center + Vector3(cos(ang), 0.0, sin(ang)) * FIRE_RING_RADIUS
-			Vfx.play(get_tree(), &"flame", at, Vector3.ZERO, 1.0)
+			Vfx.play(get_tree(), &"enemy_flame", at, Vector3.ZERO, 1.0)
 	var ring_data := {
 		"center": center,
 		"radius": FIRE_RING_RADIUS,
@@ -450,7 +546,15 @@ func is_in_fire_ring(pt: Vector3) -> bool:
 	return false
 
 
-func during(delta: float, _lead: Node3D) -> void:
+func during(delta: float, lead: Node3D) -> void:
+	if not landings.is_empty():
+		# Count from the first impact, so the two hops never accumulate
+		# independent rounding delays.
+		var left := maxf(0.0, remaining - delta) if action == "skull" else remaining - delta - duration
+		for i in landings.size():
+			landings[i].danger_time_left = left + (3 - landings.size() + i) * BOUNCE
+		while action == "skull_rest" and not landings.is_empty() and landings[0].danger_time_left <= 0.00001:
+			_bounce(lead)
 	_step_flights(delta)
 	_step_fire_rings(delta)
 	_step_pyre_vfx(delta)
@@ -464,10 +568,10 @@ func _step_pyre_vfx(delta: float) -> void:
 		return
 	_pyre_fx_left = 0.24 if Settings.effects_level > 0 else 0.45
 	if pyre_ready:
-		Vfx.play(get_tree(), &"flame", pyre_pos + Vector3.UP * 0.45, Vector3.UP, 0.95)
+		Vfx.play(get_tree(), &"enemy_flame", pyre_pos + Vector3.UP * 0.45, Vector3.UP, 0.95)
 	for wp: Dictionary in ward_pyres:
 		var pos: Vector3 = wp["pos"] as Vector3
-		Vfx.play(get_tree(), &"flame", pos + Vector3.UP * 0.55, Vector3.UP, 1.25)
+		Vfx.play(get_tree(), &"enemy_flame", pos + Vector3.UP * 0.55, Vector3.UP, 1.25)
 
 
 func _step_flights(delta: float) -> void:
@@ -496,7 +600,7 @@ func _step_flights(delta: float) -> void:
 		if fx_left <= 0.0:
 			fx_left = 0.12
 			if DisplayServer.get_name() != "headless":
-				Vfx.play(get_tree(), &"flame", pos, Vector3.UP, 0.65)
+				Vfx.play(get_tree(), &"enemy_flame", pos, Vector3.UP, 0.65)
 		f["fx_left"] = fx_left
 		if t >= dur:
 			bone_flights.remove_at(i)
@@ -524,7 +628,7 @@ func _step_fire_rings(delta: float) -> void:
 				var radius: float = float(r["radius"])
 				var ang: float = _rng.randf_range(0.0, TAU)
 				var pt := center + Vector3(cos(ang), 0.0, sin(ang)) * radius
-				Vfx.play(get_tree(), &"flame", pt, Vector3.UP, 0.85)
+				Vfx.play(get_tree(), &"enemy_flame", pt, Vector3.UP, 0.85)
 		r["fx_left"] = fx_left
 	# Burn Follower rats along any active ring circumference (mirrors pits_folk.gd Pit Watch fire ring).
 	if fire_rings.is_empty():
@@ -590,18 +694,18 @@ func _spawn_ward_pyre(spot: Vector3) -> void:
 		ring_patch.gaps(0, [])
 		ring_patch.warn(1.0)
 	var tok_block: Node3D = null
-	var tok_lantern: Node3D = null
+	var tok_brand: Node3D = null
 	if figure != null:
 		tok_block = Marks.token(self, "block", 0.11)
 		tok_block.global_position = spot + Vector3.UP * 0.30
-		tok_lantern = Marks.token(self, "lantern", 1.15)
-		tok_lantern.global_position = spot + Vector3.UP * 0.65
+		tok_brand = Marks.token(self, "torch_brand", 1.15)
+		tok_brand.global_position = spot + Vector3.UP * 0.65
 	ward_pyres.append({
 		"pos": spot,
 		"target": target,
 		"ring": ring_patch,
 		"block": tok_block,
-		"lantern": tok_lantern,
+		"brand": tok_brand,
 	})
 
 
@@ -631,7 +735,7 @@ func _retire_ward_pyre(idx: int) -> void:
 	var b: Node3D = wp.get("block") as Node3D
 	if b != null and is_instance_valid(b):
 		b.queue_free()
-	var l: Node3D = wp.get("lantern") as Node3D
+	var l: Node3D = wp.get("brand") as Node3D
 	if l != null and is_instance_valid(l):
 		l.queue_free()
 	var target: Node3D = wp.get("target") as Node3D
@@ -691,7 +795,7 @@ func ward_pursue(next: Vector3, _shift: Vector3) -> void:
 		var b: Node3D = wp.get("block") as Node3D
 		if b != null and is_instance_valid(b):
 			b.global_position = spot + Vector3.UP * 0.30
-		var l: Node3D = wp.get("lantern") as Node3D
+		var l: Node3D = wp.get("brand") as Node3D
 		if l != null and is_instance_valid(l):
 			l.global_position = spot + Vector3.UP * 0.65
 

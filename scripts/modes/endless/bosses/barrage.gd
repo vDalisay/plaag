@@ -123,8 +123,8 @@ func prepare(boss, lead: Node3D) -> bool:
 			var ring := PackedVector3Array()
 			for i in 5:
 				ring.append(at + dir.rotated(Vector3.UP, TAU * i / 5.0) * 4.4)
-			_wave(0.0, 1.35, ring, 2.05, "fire0", &"flame")
-			_wave(1.0, 1.5, [at], 2.85, "fire1", &"flame")
+			_wave(0.0, 1.35, ring, 2.05, "bone", &"enemy_flame")
+			_wave(1.0, 1.5, [at], 2.85, "bone", &"enemy_flame")
 		"field_burner":
 			for row in 2:
 				var line := PackedVector3Array()
@@ -170,7 +170,10 @@ func _show(boss, lead: Node3D, wave: Wave) -> void:
 			z.set_circle(p, wave.radius, wave.warn)
 		wave.zones.append(z)
 		if boss.figure and wave.token != "":
-			wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
+			if wave.token == "bone":
+				wave.art.append(Marks.thrown(boss, "bone", 1.8 * boss.figure.scale_by, "torch_brand"))
+			else:
+				wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
 
 
 func _fall(boss, wave: Wave, t: float) -> void:
@@ -188,7 +191,7 @@ func _fall(boss, wave: Wave, t: float) -> void:
 				prop.global_position = at + wave.dir * (0.8 + 14.0 * t) + Vector3.UP * (1.0 + sin(PI * t))
 			"splinter":
 				prop.global_position = at + Vector3.UP * (0.05 + 1.4 * t * t)
-				prop.scale = Vector3.ONE * (0.1 + t)
+				prop.scale = Vector3.ONE * (0.1 + t) * 1.6
 			_:
 				prop.global_position = at + Vector3.UP * (0.2 + 8.0 * (1.0 - t * t))
 				if wave.token != "post":
@@ -219,7 +222,7 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 		Impact.land(lead, nearest, 0.35, wave.dir)
 	else:
 		Impact.land(lead, nearest, 0.27 + 0.02 * wave.points.size(), boss.heading)
-	if boss.kind in ["catcher", "doctor", "piper", "quarantine_master", "net_caster"]:
+	if boss.kind in ["catcher", "doctor", "piper", "quarantine_master", "net_caster", "gravedigger_captain", "bone_burner"]:
 		Impact.jolt(lead, nearest, 0.7)
 	wave.clear()
 
