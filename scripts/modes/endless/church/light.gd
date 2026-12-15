@@ -65,6 +65,15 @@ class Patch extends RefCounted:
 		if ink:
 			ink.set_shader_parameter("hole", r)
 
+	## Its body cut, not poured: strokes of bone with the street between, the Church's ink
+	## round its edge (the street foes' light; shaders/church/light.gdshader `cut_body`).
+	## Nothing in it is whiter than bone.
+	func cut() -> Patch:
+		if ink:
+			ink.set_shader_parameter("white", Cast.K_BONE)
+			ink.set_shader_parameter("cut_body", 1.0)
+		return self
+
 	func warn(t: float) -> void:
 		_mode(WARN)
 		_fill(clampf(t, 0.0, 1.0))
@@ -121,6 +130,8 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Pa
 		p.ink.set_shader_parameter("hole", 1.2)
 		p.ink.set_shader_parameter("slab_reach", 0.0)
 		p.ink.set_shader_parameter("eyed", 0.0)
+		p.ink.set_shader_parameter("white", Color.WHITE)
+		p.ink.set_shader_parameter("cut_body", 0.0)
 		node.show()
 	p.put(at, dir, size)
 	p.warn(0.0)
