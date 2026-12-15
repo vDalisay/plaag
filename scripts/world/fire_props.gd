@@ -3,10 +3,20 @@
 ## an ink-drawn flame (shaders/ink/ink_flame.gdshader), a small FireLight and
 ## a smoke vent that the chimney smoke (scripts/world/chimney_smoke.gd) picks
 ## up with add_vents(). `k` is the prop kit (scripts/town_props.gd).
+##
+## Torchlight is the one orange in the street (the owner's ask of 2026-12-16): the
+## flame is printed after the page so it keeps its orange (vfx_layers.gd TORCH).
+## A standing torch, a brazier and a burning barrel also cast a pool on the page:
+## their lights join POOL_GROUP, and parchment_overlay.gd hands the nearest to the
+## page pass, which lets a faint share of the street's own colour through inside
+## each, warmed orange. A torch by a door flickers orange and casts no pool.
 class_name FireProps
 extends RefCounted
 
+const VfxLayers := preload("res://scripts/vfx/vfx_layers.gd")
 const VENT_GROUP := &"fire_smoke_vents"
+## The lights whose fire casts a pool of colour on the page (parchment_overlay.gd).
+const POOL_GROUP := &"torch_pools"
 const INK := Color(0.06, 0.05, 0.04)
 const IRON := Color(0.14, 0.13, 0.13)
 const WOOD := Color(0.50, 0.42, 0.33)
@@ -26,6 +36,7 @@ static func flame(parent: Node3D, base: Vector3, size: Vector2, smoke_size := 0.
 	if _flame_mat == null:
 		_flame_mat = ShaderMaterial.new()
 		_flame_mat.shader = preload("res://shaders/ink/ink_flame.gdshader")
+		_flame_mat.render_priority = VfxLayers.TORCH
 		_flame_quad = QuadMesh.new()
 		_flame_quad.size = Vector2(1.0, 1.0)
 		_flame_quad.center_offset = Vector3(0, 0.5, 0)
@@ -51,8 +62,10 @@ static func flame(parent: Node3D, base: Vector3, size: Vector2, smoke_size := 0.
 	return mi
 
 
-static func _light(parent: Node3D, at: Vector3, light: FireLight) -> void:
+static func _light(parent: Node3D, at: Vector3, light: FireLight, pool := false) -> void:
 	light.position = at
+	if pool:
+		light.add_to_group(POOL_GROUP)
 	parent.add_child(light)
 
 
@@ -87,7 +100,7 @@ static func standing_torch(k, parent: Node3D, pos: Vector3) -> void:
 	k.part(parent, k.cyl(0.17, 0.08, 0.26, 8), PITCH, pos + Vector3(0, h + 0.1, 0))
 	k.part(parent, k.cyl(0.18, 0.18, 0.035, 8), IRON, pos + Vector3(0, h + 0.22, 0))
 	flame(parent, pos + Vector3(0, h + 0.14, 0), Vector2(0.72, 1.25), 0.9, 0.85)
-	_light(parent, pos + Vector3(0, h + 0.6, 0), FireLight.pole_torch())
+	_light(parent, pos + Vector3(0, h + 0.6, 0), FireLight.pole_torch(), true)
 
 
 ## An iron fire bowl on three legs.
@@ -100,7 +113,7 @@ static func brazier(k, parent: Node3D, pos: Vector3) -> void:
 	k.part(parent, k.cyl(0.45, 0.45, 0.04, 10), INK, pos + Vector3(0, 1.07, 0))
 	k.part(parent, k.cyl(0.38, 0.38, 0.05, 10), EMBER, pos + Vector3(0, 1.06, 0))
 	flame(parent, pos + Vector3(0, 1.0, 0), Vector2(1.25, 1.6), 1.15, 0.7)
-	_light(parent, pos + Vector3(0, 1.7, 0), FireLight.brazier())
+	_light(parent, pos + Vector3(0, 1.7, 0), FireLight.brazier(), true)
 
 
 ## A barrel with a fire burning in it (the poor quarters' brazier).
@@ -108,4 +121,4 @@ static func fire_barrel(k, parent: Node3D, pos: Vector3) -> void:
 	k.barrel(parent, pos)
 	k.part(parent, k.cyl(0.38, 0.38, 0.04, 10), EMBER, pos + Vector3(0, 1.13, 0))
 	flame(parent, pos + Vector3(0, 1.08, 0), Vector2(1.1, 1.4), 1.15, 0.7)
-	_light(parent, pos + Vector3(0, 1.75, 0), FireLight.brazier())
+	_light(parent, pos + Vector3(0, 1.75, 0), FireLight.brazier(), true)
