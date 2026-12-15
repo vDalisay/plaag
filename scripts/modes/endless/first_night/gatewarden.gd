@@ -22,6 +22,9 @@ signal came_down
 const Figure := preload("res://scripts/modes/endless/bosses/figure.gd")
 const Prey := preload("res://scripts/modes/endless/prey.gd")
 const Drawn := preload("res://scripts/modes/endless/bosses/gatewarden_meshes.gd")
+const HarbourMark := preload("res://scripts/modes/endless/bosses/harbour_mark.gd")
+const Light := preload("res://scripts/modes/endless/church/light.gd")
+const FRAME := 1.0 / 12.0
 const KIND := "gatewarden"
 ## He strikes from here, and walks in from farther.
 const NEAR := 8.5
@@ -30,6 +33,11 @@ const PACE := 1.7
 const CHOP := [6.2, 0.20]
 const SWEEP := [4.9, 1.30]
 const THRUST := [9.0, 0.13]
+const HOOK := [9.0, 0.16]
+const PULL_TIME := 0.25
+const KNOCK_RADII := [2.5, 4.5, 6.5]
+const KNOCK_SHAKE := [0.30, 0.35, 0.45]
+const KNOCK_WARN := 0.95
 ## The burning oil round where his lantern comes down.
 const RING := 2.6
 const DASH := 7.0
@@ -68,7 +76,8 @@ const GUARDED_CAP := 0.7
 const OPEN_CAP := 9.0
 ## His rounds: blows, then he leans on his halberd.
 const ROUNDS := [["chop", "sweep"], ["sweep", "chop"], ["chop", "chop", "sweep"]]
-const ROUNDS_TWO := [["lantern", "delayed", "thrust"], ["thrust", "lantern", "sweep"], ["delayed", "thrust", "lantern"]]
+const ROUNDS_TWO := [["lantern", "delayed", "thrust"], ["thrust", "lantern", "sweep"],
+	["delayed", "thrust", "lantern"], ["thrust", "hook"], ["delayed", "knock"]]
 
 var figure: Figure
 var colony: Colony
@@ -84,7 +93,10 @@ var zone: DangerZone
 var _round := 0
 var _blow := 0
 var _from := Vector3.ZERO
-var _lunge := Vector3.ZERO
+var _lunge_again := false
+var _pull_to := Vector3.INF
+var _knocks: Array[DangerZone] = []
+var _knock_hit := false
 var _light: FireLight
 var _page: ShaderMaterial
 var _lamp := 0.0
@@ -160,7 +172,15 @@ func _physics_process(delta: float) -> void:
 		# Printed white only by the bites that go in, on his openings: a glancing bite
 		# shows its deflection, and his blows are never lost under a flash.
 		figure.infection = infection if weak else null
-		figure.pose(global_position, heading, age, action, t, clampf(velocity.length() / 3.0, 0.0, 1.0))
+		var elapsed := duration - remaining
+		# The third contact starts the opening. Keep its two drawings on
+		# screen while the first two frames of that opening tick away.
+		if action == "knock" or (action == "knock_rest" and elapsed < 2.0 * FRAME):
+			if action == "knock_rest":
+				elapsed += Drawn.KNOCKS[-1]
+			figure.pose(global_position, heading, age - elapsed + knock_clock(elapsed), "knock", minf(elapsed / Drawn.KNOCKS[-1], 1.0), 0.0)
+		else:
+			figure.pose(global_position, heading, age, action, t, clampf(velocity.length() / 3.0, 0.0, 1.0))
 	_glow(delta)
 
 
@@ -212,11 +232,17 @@ func _step(delta: float, lead: Node3D) -> void:
 					_strike(lead)
 			return
 		"dash":
-			var t := smoothstep(0.0, 1.0, 1.0 - remaining / duration)
+			var t := smoothstep(FRAME, duration, duration - remaining)
 			global_position = _from.lerp(focus, t) + Vector3.UP * global_position.y
 		"lunged":
-			if duration - remaining < 0.2:
-				move_and_collide(_lunge * delta / 0.2)
+			if _lunge_again and duration - remaining >= FRAME - 0.000001:
+				_lunge_again = false
+				move_and_collide(heading * 0.6)
+		"hooked":
+			if _pull_to.is_finite():
+				_haul(lead, delta)
+		"knock":
+			_knock()
 		"away":
 			velocity = Vector3.ZERO
 			if remaining <= 0.0 or (duration - remaining >= AWAY_LEAST and _watch_beaten()):
@@ -237,7 +263,8 @@ func _step(delta: float, lead: Node3D) -> void:
 
 ## The next blow of his round, or, the round done, the opening.
 func _strike(lead: Node3D) -> void:
-	if colony and int(colony.adult_count) <= LOW and age - _down_at > CALL_GAP:
+	# Even if the Hook took the last Adult, finish its opening before the Watch.
+	if action != "hooked" and colony and int(colony.adult_count) <= LOW and age - _down_at > CALL_GAP:
 		_crouch()
 		return
 	var rounds: Array = ROUNDS if phase == 1 else ROUNDS_TWO
@@ -272,6 +299,13 @@ func _swing(lead: Node3D, move: String) -> void:
 		"thrust":
 			enter("thrust", 0.85)
 			arc(THRUST)
+		"hook":
+			enter("hook", 1.1)
+			arc(HOOK)
+		"knock":
+			enter("knock", Drawn.KNOCKS[-1])
+			_knock_hit = false
+			_knock()
 		"lantern":
 			_from = flat(global_position)
 			focus = _from + flat(lead.global_position - _from).limit_length(DASH)
@@ -282,7 +316,7 @@ func _swing(lead: Node3D, move: String) -> void:
 			circle(focus, RING + 0.6)
 
 
-func _land(_lead: Node3D) -> void:
+func _land(lead: Node3D) -> void:
 	match action:
 		"entrance":
 			enter("walk", 0.4)
@@ -294,7 +328,7 @@ func _land(_lead: Node3D) -> void:
 		"crouch":
 			enter("leap", 0.5)
 			Vfx.play(get_tree(), &"giant_land", global_position, Vector3.ZERO, 1.1)
-			GameFeel.shake_camera(get_tree(), 0.25)
+			Impact.shake(lead, global_position, 0.25)
 		"leap":
 			_hide(true)
 			if _pouncing:
@@ -316,8 +350,23 @@ func _land(_lead: Node3D) -> void:
 			enter("swept", 0.45)
 		"thrust":
 			_hit(THRUST)
-			_lunge = heading * 2.2
+			_lunge_again = move_and_collide(heading * 1.6) == null
 			enter("lunged", 0.6)
+		"hook":
+			_hit(HOOK)
+			enter("hooked", 0.8)
+		"knock":
+			enter("knock_rest", 0.9, true)
+			infection.gain_cap = OPEN_CAP
+		"hooked", "knock_rest":
+			_close()
+			if playground_turn.is_valid():
+				enter("walk", 0.35)
+			elif _blow == 0:
+				# The last forced playground blow had no round of its own.
+				_spent()
+			else:
+				_strike(lead)
 		"lantern":
 			_from = flat(global_position)
 			var keep := zone
@@ -336,11 +385,103 @@ func _land(_lead: Node3D) -> void:
 
 
 ## A blow costs the Colony the few it catches, at most MOST of them; the rest
-## are thrown. A lesson must never take every rat, or the yard is lost for good.
+## are thrown, or pulled in by the Hook.
 func _hit(shape: Array) -> void:
+	if action == "hook" and colony:
+		var wounded := Impact.marked_boom(colony, zone, _wound(), MOST, 0.58)
+		_catch(lead_rat(), wounded)
 	clear_zone()
-	if colony:
+	if action != "hook" and colony:
 		Impact._blow(colony, global_position, shape[0], shape[0] + 1.2, 6.0, _wound(), MOST, heading, shape[1], false)
+
+
+func _catch(lead: Node3D, wounded: bool) -> void:
+	_pull_to = Vector3.INF
+	if lead and (wounded or lead.god_mode) and zone.danger_contains(lead.global_position) and flat_dist(global_position, lead.global_position) > 2.5:
+		_pull_to = _inside(zone.danger_center + heading * 2.5)
+		# His chase bounds extend west along the road. A rat already in
+		# the yard must stay inside it even if he swung from that road.
+		var night: Node = get_parent().get("first_night")
+		if night:
+			var yard: Rect2 = night.yard.fight_rect()
+			if yard.has_point(Vector2(lead.global_position.x, lead.global_position.z)):
+				_pull_to.x = maxf(_pull_to.x, yard.position.x)
+	var sim := colony.sim
+	if sim:
+		for id in sim.rat_ids():
+			var p := sim.rat_position(id)
+			if sim.rat_state(id) < ColonySim.STATE_FUNNEL_IN and zone.danger_contains(p):
+				var to := _inside(p.move_toward(zone.danger_center, 2.0))
+				if _clear(p, to):
+					sim.set_rat_position(id, to)
+
+
+func _haul(lead: Node3D, delta: float) -> void:
+	var left := PULL_TIME - (duration - remaining) + delta
+	if left <= 0.0 or (lead.movement and lead.movement.untouchable()):
+		_pull_to = Vector3.INF
+		return
+	var shift := flat(_pull_to - lead.global_position) * minf(delta / left, 1.0)
+	# His line is gone. Stop short of another live warning or lingering oil.
+	for mark in get_tree().get_nodes_in_group(DangerZone.GROUP):
+		if mark is DangerZone and mark.danger_contains(lead.global_position + shift):
+			_pull_to = Vector3.INF
+			return
+	if lead.move_and_collide(shift) or left <= delta:
+		_pull_to = Vector3.INF
+
+
+## Figure samples the middle of a drawing. Start a fresh drawing at each
+## knock, never showing the first plant at 11/12 s or missing the last.
+static func knock_clock(elapsed: float) -> float:
+	var clock := elapsed
+	for at: float in Drawn.KNOCKS:
+		var strike := roundf(at / FRAME) * FRAME
+		if elapsed < at:
+			return minf(clock, strike - FRAME * 0.5)
+		clock = strike + elapsed - at
+	return clock
+
+
+func _light_mgr() -> Light:
+	return get_parent().church.light
+
+
+## Overlapping tells, disjoint ground. Each mark keeps its own deadline.
+func _knock() -> void:
+	var elapsed := duration - remaining
+	for i in Drawn.KNOCKS.size():
+		var left: float = Drawn.KNOCKS[i] - elapsed
+		if left > KNOCK_WARN + 0.000001:
+			break
+		if i == _knocks.size():
+			var mark: DangerZone
+			if i == 0:
+				mark = world_zone("WardenKnock", global_position)
+				mark.set_meta(&"priority_telegraph", true)
+				mark.set_circle(global_position, KNOCK_RADII[i], left)
+			else:
+				var ring := HarbourMark.new()
+				ring.name = "WardenKnock%d" % (i + 1)
+				mark = ring.ring(self, KNOCK_RADII[i - 1], KNOCK_RADII[i])
+				if not mark:
+					# Never land an unprinted ring if the Light pool is full.
+					enter("walk", 0.35)
+					return
+			_knocks.append(mark)
+		var z := _knocks[i]
+		if not z:
+			continue
+		z.danger_time_left = maxf(0.0, left)
+		if z is HarbourMark:
+			z.warn(1.0 - left / KNOCK_WARN)
+		if left <= 0.0:
+			if colony:
+				var wound := 0.0 if _knock_hit else _wound()
+				if Impact.marked_boom(colony, z, wound, MOST, KNOCK_SHAKE[i]):
+					_knock_hit = true
+			z.retire()
+			_knocks[i] = null
 
 
 ## A blow that lands takes a third of the Lead Rat.
@@ -362,7 +503,6 @@ func _burn() -> void:
 		fp.setup(_props, 0.95, FIRE_TIME + 0.25 * (i % 3), 0.3, 2.5)
 		fp.position = focus + Vector3(cos(a), 0.0, sin(a)) * RING
 		host.add_child(fp)
-	GameFeel.shake_camera(get_tree(), 0.3)
 
 
 ## Half-bitten, he throws the rats off him and takes up his lantern.
@@ -381,7 +521,8 @@ func _on_infection_changed(value: float) -> void:
 	var lead := lead_rat()
 	if lead and flat_dist(lead.global_position, here) < 6.0:
 		lead.call("knockback", here, 3.0)
-	GameFeel.shake_camera(get_tree(), 0.4)
+	Impact.shake(lead, here, 0.4)
+	Impact.jolt(lead, here, 0.8)
 	Vfx.play(get_tree(), &"foe_ward", global_position, Vector3.ZERO, 3.6)
 
 
@@ -536,7 +677,6 @@ func _come_down() -> void:
 		lead.call("knockback", focus, 3.5)
 	Vfx.play(get_tree(), &"giant_land", focus, Vector3.ZERO, 2.0)
 	Vfx.play(get_tree(), &"endless_crater", focus, Vector3.ZERO, 1.2)
-	GameFeel.shake_camera(get_tree(), 0.5)
 	# A leap at a Lead Rat that kept away is not a coming back from the Watch: the
 	# Watch's clock and its line are left alone.
 	if not _pouncing:
@@ -641,6 +781,10 @@ func circle(at: Vector3, radius: float) -> void:
 
 
 func clear_zone() -> void:
+	for mark in _knocks:
+		if is_instance_valid(mark):
+			mark.retire()
+	_knocks.clear()
 	if is_instance_valid(zone):
 		zone.retire()
 	zone = null

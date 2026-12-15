@@ -2,9 +2,9 @@
 ## in group "vfx" under the current scene, made on first use by get_vfx().
 ## Everything is pooled, opaque geometry that the parchment post-process inks:
 ##   burst(kind, pos, dir, scale, extra): one-shot particles (vfx_recipes.gd
-##     lists the kinds), drawn by three CPU-updated MultiMesh pools: pale /
+##     lists the kinds), drawn by CPU-updated MultiMesh pools: pale /
 ##     ink / red / green spheres (puffs, droplets), boxes (strokes, ticks,
-##     straw, chips) and AMBER emissive cones (flame tongues);
+##     straw, chips), emissive cones and the Field-Burner's fire;
 ##   decal(kind, pos, rot, size, life): flat ground marks (vfx_decals.gd):
 ##     blot, splat, drop, crack, scorch;
 ##   attach(kind, node) / detach(kind, node): flies on a node (vfx_flies.gd):
@@ -59,6 +59,7 @@ var puffs: Particles
 var strokes: Particles
 var grit: Particles
 var flames: Particles
+var enemy_flames: Particles
 var decals: Decals
 var flies: Flies
 var areas: Areas
@@ -157,6 +158,11 @@ func _build(scene: Node) -> void:
 	strokes = Particles.new(self, "Strokes", Meshes.sliver(), vc, STROKE_CAP, true)
 	grit = Particles.new(self, "Grit", Meshes.grit(), vc, GRIT_CAP, true)
 	flames = Particles.new(self, "Flames", Meshes.flame(), fire, FLAME_CAP, false)
+	# Reuse the torch's own cut and vertex inks, without the emissive cone material.
+	const Burner := preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd")
+	var torch := Burner.Knife.new()
+	Burner.flame(torch, Vector3.ZERO, 1.0, Vector3.ZERO)
+	enemy_flames = Particles.new(self, "EnemyFlames", torch.commit([vc, vc, vc]), vc, FLAME_CAP, false)
 	decals = Decals.new(self)
 	flies = Flies.new(self, ink, Meshes.puff())
 	areas = Areas.new(self)
@@ -168,7 +174,7 @@ func _build(scene: Node) -> void:
 
 func _ready() -> void:
 	_build(get_parent())
-	for pool: Particles in [puffs, strokes, flames, grit]:
+	for pool: Particles in [puffs, strokes, flames, enemy_flames, grit]:
 		RenderingServer.frame_pre_draw.connect(pool.flush)
 	_test = OS.get_cmdline_user_args().has("--vfx-test")
 	_grid = OS.get_cmdline_user_args().has("--vfx-grid")
@@ -201,6 +207,7 @@ func _apply_settings() -> void:
 	strokes.set_full(full)
 	grit.set_full(full)
 	flames.set_full(full)
+	enemy_flames.set_full(full)
 	decals.set_full(full)
 	areas.set_full(full)
 	recipes.full = full
@@ -307,6 +314,7 @@ func _process(delta: float) -> void:
 	if not wide or floori(previous) != floori(_drawing_clock):
 		puffs.update(_puff_elapsed)
 		flames.update(_puff_elapsed)
+		enemy_flames.update(_puff_elapsed)
 		_puff_elapsed = 0.0
 	if not wide or floori(previous + 0.5) != floori(_drawing_clock + 0.5):
 		strokes.update(_detail_elapsed)
@@ -326,7 +334,7 @@ func _process(delta: float) -> void:
 		if _perf_left <= 0.0:
 			_perf_left = 2.0
 			print("vfx: update=%.2fms puffs=%d strokes=%d grit=%d flames=%d decals=%d flies=%d" % [
-				_perf_us / 1000.0 / maxf(1.0, _perf_frames), puffs.n, strokes.n, grit.n, flames.n, decals.count(), flies.count()])
+				_perf_us / 1000.0 / maxf(1.0, _perf_frames), puffs.n, strokes.n, grit.n, flames.n + enemy_flames.n, decals.count(), flies.count()])
 			_perf_us = 0
 			_perf_frames = 0
 	if _test or _grid:

@@ -7,8 +7,8 @@
 ##   club:  the same with a wide double ring: a slow, heavy stomp.
 ##   broom: an ink arc in front of the host; Pups in it get `hit()`, everything
 ##          else `knockback(from, strength)` (if the rat has the method).
-##   torch: an ink landing circle at the rat; on impact a FirePatch (an AMBER
-##          emissive disc) burns there and hits rats that stand in it.
+##   torch: an ink landing circle at the rat; on impact a FirePatch burns
+##          there and hits rats that stand in it.
 ## The telegraph and the fire patch are DangerZones (group "danger_zones")
 ## while they are live, so rats can see them coming.
 ## Impacts are pooled Vfx bursts (scripts/vfx/vfx.gd): stomp = a ring of dust
@@ -388,7 +388,7 @@ static func warm_fire_patch(r: float) -> void:
 		_ring_mesh(r, v)
 
 
-## The torch's fire: an AMBER emissive disc with an ink rim (Endless cuts its own). Flickering amber
+## The enemy's fire: black tongues edged in his ink. Flickering
 ## flame tongues and pale smoke rise off it from the Vfx pools (FLAME_RATE /
 ## SMOKE_RATE a second), and it leaves a scorch mark when it goes out. It burns
 ## `burn_time` s and calls `hit()` once on every rat that has stood in it for
@@ -407,7 +407,7 @@ class FirePatch extends DangerZone:
 	var _inside := {}       # rat instance id -> seconds inside without leaving
 	var _burned := {}       # rat instance id -> true once hit
 	var _flame_left := 0.0
-	var flame_effect := &"flame"
+	var flame_effect := &"enemy_flame"
 	var _smoke_left := 0.1
 	var _light: FireLight
 	const FLAME_RATE := 22.0
@@ -426,7 +426,7 @@ class FirePatch extends DangerZone:
 		activate()
 		if _props == null:
 			_props = Props.new(23)
-		if Contact.applies(self):
+		if flame_effect == &"enemy_flame":
 			_tongues()
 			_props.part(self, WeaponComponent._ring_mesh(radius, randi() % 4), Props.INK, Vector3(0, 0.12, 0), Vector3.ZERO,
 				Vector3(radius, 1.0, radius))
@@ -437,6 +437,8 @@ class FirePatch extends DangerZone:
 		_light = FireLight.fire(radius)
 		_light.position = Vector3(0, 0.5, 0)
 		add_child(_light)
+		if flame_effect == &"enemy_flame":
+			_light.light_color = Dress.TRIM
 		var tw := create_tween()
 		scale = Vector3(0.3, 1.0, 0.3)
 		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -448,9 +450,32 @@ class FirePatch extends DangerZone:
 		for i in 2:
 			var mi := MeshInstance3D.new()
 			mi.mesh = meshes[i]
-			mi.material_override = Dress._plain(Dress.TRIM if i == 0 else Dress.BLACK)
+			mi.material_override = Dress._plain(Dress.BLACK if i == 0 else Dress.TRIM)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+
+	## The Burners lay a separate Light print across several patches. Only
+	## the first patch of each fire dresses that print, after the whole
+	## ring or line has been placed. Light.open resets both inks on reuse.
+	func _ink_ground() -> void:
+		for hunter in get_tree().get_nodes_in_group(&"exterminator"):
+			if "fire_rings" in hunter:
+				for ring: Dictionary in hunter.fire_rings:
+					if ring.patches[0] == self:
+						_cut_fire(ring.light)
+						return
+			if "fire_lines" in hunter:
+				for line: Dictionary in hunter.fire_lines:
+					if not line.patches.is_empty() and line.patches[0].patch == self:
+						for lane in line.seg_lanes:
+							_cut_fire(lane)
+						return
+
+	## Keep bone scratches and a black edge. The tongues carry the colour.
+	func _cut_fire(patch) -> void:
+		if patch and patch.ink:
+			patch.cut()
+			patch.ink.set_shader_parameter("bright", Dress.BLACK)
 
 	func _physics_process(delta: float) -> void:
 		_age += delta
@@ -495,6 +520,9 @@ class FirePatch extends DangerZone:
 		var left := burn_time - _age
 		var k := clampf(left / 0.5, 0.0, 1.0)
 		var tree := get_tree()
+		# Also the first tongue after a pooled Bone-Burner ring is relit.
+		if _flame_left == 0.0 and flame_effect == &"enemy_flame":
+			_ink_ground()
 		_flame_left -= delta * k
 		while _flame_left <= 0.0:
 			_flame_left += 1.0 / FLAME_RATE

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Gatewarden := preload("res://scripts/modes/endless/first_night/gatewarden.gd")
+
 var f: Node
 var g: Node
 var lead: Node3D
@@ -567,6 +569,7 @@ func run(flow: Node) -> void:
 	f.check(harbour_blows(), "Harbour blows on their drawings")
 	f.check(pits_blows(), "Pits blows on their drawings")
 	f.check(country_blows(), "Countryside blows on their drawings")
+	f.check(gate_blows(), "Gatewarden blows on their drawings")
 	f.check(church_blows(), "Church blows on their drawings")
 	f.check(preload("res://tests/church_cuts.gd").new().run(g.church.cast), "Church drawings within their budget")
 	f.check(sealed_blows(), "Church sealed blows on their drawings")
@@ -650,6 +653,7 @@ func run(flow: Node) -> void:
 		await pits_tells()
 		church_tells()
 		await country_tells()
+		await gate_tells()
 	await defend()
 	await inquisitor()
 	if not film:
@@ -855,6 +859,121 @@ func country_blows() -> bool:
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
 		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
 		"gather", "back", "gather", "back", "hold0", "drop", "brace", "sweep", "rake0", "grab", "gather", "brace"]
+
+
+func gate_blows() -> bool:
+	const TELLS := {"chop": [1.05, "cock"], "delayed": [1.85, "cock"], "sweep": [0.95, "wind"],
+		"thrust": [0.85, "draw"], "hook": [1.1, "draw"], "lantern": [1.15, "hoist"],
+		"dash": [0.42, "spring"], "drop": [1.75, "drop_hang"]}
+	const HITS := {"stuck": "smite", "swept": "swept", "lunged": "lunge", "smashed": "smash",
+		"landed": "plunged", "hooked": "recoil"}
+	for move: String in TELLS:
+		var length: float = TELLS[move][0]
+		for i in ceili(length * 12.0):
+			var key := struck_at("gatewarden", move, length, i / 12.0 + 0.01)
+			if (i == 0 and key != TELLS[move][1]) or key in HITS.values() or key in ["bury", "plant"]:
+				return false
+	for move: String in HITS:
+		if struck_at("gatewarden", move, 0.6, 0.01) != HITS[move]:
+			return false
+	for at: float in [0.95, 1.55, 2.15]:
+		if struck_at("gatewarden", "knock", 2.15, at) == "plant" or struck_at("gatewarden", "knock", 2.15, at + 0.01) != "plant":
+			return false
+	return true
+
+
+func gate_tells() -> void:
+	reset()
+	var b: Gatewarden = preload("res://scenes/modes/endless/first_night/gatewarden.tscn").instantiate()
+	var start := home - Vector3.RIGHT * 7.0
+	b.position = start
+	b._down_at = INF
+	g.add_child(b)
+	b.set_physics_process(false)
+	var sim: ColonySim = g._colony.sim
+	var wound: float = lead.max_health / 3.0
+	for turn: Array in [["chop", 1.05, 6.2, 0.20], ["delayed", 1.85, 6.2, 0.20], ["sweep", 0.95, 4.9, 1.30],
+			["thrust", 0.85, 9.0, 0.13], ["lantern", 1.15, 3.2, 0.0]]:
+		b._swing(lead, turn[0])
+		f.check(b.duration >= turn[1] and b.zone.danger_time_left >= turn[1] and is_equal_approx(b.zone.danger_radius, turn[2])
+			and b.zone.arc_half == turn[3], "Gate tell and mark " + turn[0])
+	b._physics_process(b.remaining)
+	b._physics_process(0.08)
+	f.check(b.action == "dash" and b.duration >= 0.42 and b.position.is_equal_approx(start) and b.zone.is_active(), "Gate springs in place")
+	b._physics_process(b.remaining)
+	var fires := 0
+	for patch in g.get_tree().get_nodes_in_group("fire_patches"):
+		if patch.name.begins_with("WardenOil_"):
+			if patch.flame_effect == &"enemy_flame" and is_equal_approx(patch.position.distance_to(home), 2.6):
+				fires += 1
+			patch.retire()
+	f.check(b.action == "smashed" and b.position.is_equal_approx(home) and fires == 10, "Gate lands in his ring of enemy fire")
+	b._pounce()
+	var crouch := b.duration
+	b._physics_process(b.remaining)
+	var leap := b.duration
+	b._physics_process(b.remaining)
+	f.check(crouch >= 0.55 and leap >= 0.5 and b.action == "drop" and b.duration >= 1.75
+		and b.zone.danger_radius == 3.0 and b.DROP_TRACK == 0.5, "Gate leap and drop")
+	b._physics_process(b.remaining)
+	reset()
+	b.position = start
+	b.phase = 2
+	b._round = b.ROUNDS_TWO.find(["thrust", "hook"])
+	b._strike(lead)
+	b._physics_process(b.remaining)
+	var first := b.position.distance_to(start)
+	b._physics_process(1.0 / 12.0)
+	f.check(b.action == "lunged" and is_equal_approx(first, 1.6) and is_equal_approx(b.position.distance_to(start), 2.2), "Gate lunge in two drawings")
+	reset()
+	b._strike(lead)
+	f.check(b.action == "hook" and b.zone.danger_time_left >= 1.1 and b.zone.danger_radius == 9.0
+		and b.zone.arc_half == 0.16 and not b.zone.danger_contains(home + Vector3.BACK), "Hook line")
+	for i in 3:
+		sim.add_rat(false, home)
+	var pup := sim.add_rat(true, home)
+	b._physics_process(1.09)
+	f.check(lead.health == lead.max_health and sim.rat_count() == 4 and b.zone.is_active(), "Hook waits")
+	b._physics_process(b.remaining)
+	f.check(b.action == "hooked" and b.duration == 0.8 and is_equal_approx(lead.max_health - lead.health, wound)
+		and sim.rat_count() == 2 and is_equal_approx(sim.rat_position(pup).distance_to(home), 2.0), "Hook wounds and hauls survivors")
+	b._physics_process(0.125)
+	var midway := lead.position.distance_to(b.position)
+	b._physics_process(0.125)
+	f.check(is_equal_approx(midway, 3.65) and is_equal_approx(lead.position.distance_to(b.position), 2.5), "Hook pulls over a quarter second")
+	b._physics_process(b.remaining)
+	f.check(b.action == "spent" and b.weak and b.duration == 2.5, "Hook ends on the opening")
+	clear_rats()
+	reset()
+	b.position = home - Vector3.RIGHT * 3.5
+	b._strike(lead)
+	f.check(b.action == "delayed", "Knock follows the feint")
+	b._strike(lead)
+	f.check(b.action == "knock" and b.duration >= 2.15, "Knock round")
+	for i in 3:
+		var radius: float = [1.5, 3.5, 5.5][i]
+		var at := b.position + Vector3.RIGHT * radius
+		if i == 2:
+			# Running out with the blows cannot take a second wound.
+			lead.position = at
+			lead._invulnerable_left = 0.0
+		for j in 3:
+			sim.add_rat(false, at)
+		var z := b._knocks[i]
+		f.check(is_equal_approx(z.danger_time_left, 0.95 if i == 0 else 0.6) and z.danger_radius == radius + 1.0 and z.danger_contains(at)
+			and (i == 0 or not z.danger_contains(at - Vector3.RIGHT * 1.01)), "Knock band " + str(i))
+		if i < 2:
+			b._physics_process(0.6 if i == 0 else 0.25)
+			f.check(b._knocks.size() == i + 2 and is_equal_approx(b._knocks[i + 1].danger_time_left, 0.95), "Next band opens " + str(i))
+		b._physics_process(z.danger_time_left - 0.01)
+		f.check(z.is_active() and sim.rat_count() == i + 3, "Knock waits " + str(i))
+		b._physics_process(z.danger_time_left)
+		f.check(not z.is_active() and sim.rat_count() == i + 1 and is_equal_approx(lead.max_health - lead.health, 0.0 if i == 0 else wound), "Knock lands " + str(i))
+	f.check(b.action == "knock_rest" and b.duration == 0.9 and b.weak and b.infection.gain_cap == b.OPEN_CAP, "Knock opens him")
+	b.queue_free()
+	clear_rats()
+	reset()
+	await frames(3)
 
 
 ## The Church's street foes on their drawings (docs/work/gods/anim/church.md), every 60th of
@@ -1114,7 +1233,8 @@ func struck_at(kind: String, action: String, length: float, at: float) -> String
 	var k := 0
 	while k / 60.0 < at - 0.00001:
 		var e := k / 60.0
-		var tick := floori(e * 12.0 + 0.00001)
+		var clock := Gatewarden.knock_clock(e) if kind == "gatewarden" and action == "knock" else e
+		var tick := floori(clock * 12.0 + 0.00001)
 		if tick != last:
 			last = tick
 			key = meshes.drawing(action, e / length, (tick + 0.5) / 12.0, e, 0.0)[0]
