@@ -172,6 +172,11 @@ var _strides := 0.0
 var _hit := 0.0
 var _trace := "--church-trace" in OS.get_cmdline_user_args()
 var _trace_t := 0.0
+# Only for the drawing: when it came down at the furrow's end, touched the street, and
+# last let out a breath.
+var _yoke_at := -1.0
+var _touch_at := -1.0
+var _breath_at := -1.0
 
 
 func begin() -> void:
@@ -1432,6 +1437,7 @@ func _push_roar(b: Blow, delta: float) -> void:
 func _on_blow_end(b: Blow) -> void:
 	match b.kind:
 		"roar":
+			_breath_at = clock
 			if state == FIGHT and act == "roar" and not _has_blow_besides("roar", b):
 				_lower("lion")
 		"stoop":
@@ -1708,21 +1714,24 @@ func _body_xf() -> Transform3D:
 
 
 ## Where a face is drawn. A face put out hangs from the neck the way it hung when
-## it went dark, whatever the neck does after.
-func _face_xf(kind: String, pose: String, body: Transform3D) -> Transform3D:
+## it went dark, whatever the neck does after. `drawn_yaw`: the way the body is drawn
+## facing, if not its heading (the sweep turns it with its blade).
+func _face_xf(kind: String, pose: String, body: Transform3D, drawn_yaw := INF) -> Transform3D:
 	var cluster := body * Meshes.anchor(pose)
 	if put_out.has(kind) and out_yaw.has(kind):
 		var hang := Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, float(out_yaw[kind])) * Basis.from_scale(Vector3.ONE * BIG), cluster.origin)
 		return Meshes.face_at(hang, 0.0, Meshes.TILT, OUT_DROOP)
 	var body_yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	if drawn_yaw != INF:
+		body_yaw = drawn_yaw
 	var turn := wrapf(head_yaw + float(Meshes.TURN[kind]) - body_yaw, -PI, PI)
 	return Meshes.face_at(cluster, turn, Meshes.TILT, 0.0)
 
 
 ## Where a face is printed: where it hangs, or on the stones when the neck is bowed to
 ## them (cherub_meshes.on_stones). Its Soul stays where it hangs.
-func _printed_xf(kind: String, pose: String, body: Transform3D) -> Transform3D:
-	var xf := _face_xf(kind, pose, body)
+func _printed_xf(kind: String, pose: String, body: Transform3D, drawn_yaw := INF) -> Transform3D:
+	var xf := _face_xf(kind, pose, body, drawn_yaw)
 	if Meshes.ON_STONES.has(pose):
 		xf = Meshes.on_stones(kind, xf, state == LOWERED and kind == lowered, Meshes.FACES.find(kind))
 	return xf
@@ -1734,8 +1743,9 @@ func _face_state(kind: String) -> String:
 	if state == LOWERED and lowered == kind or state == EXHAUSTED:
 		return "low"
 	if kind == "lion" and act == "roar":
+		# Its mouth opens as the breath comes, not before.
 		for b in blows:
-			if b.kind == "roar" and (b.live() or b.until() < 0.5):
+			if b.kind == "roar" and b.live():
 				return "roar"
 	return "up"
 
@@ -1773,6 +1783,113 @@ func _pose() -> String:
 	return "stand%d" % frame(clock, 2.0, 2)
 
 
+## What is drawn (cherub_meshes.gd drawing): [drawing, squash, the way it is drawn
+## facing]. Only the drawing: `_pose()` still says where its faces are bitten.
+func _drawing() -> Array:
+	var got := _drawn_action()
+	var d: Array = Meshes.drawing(String(got[0]), float(got[1]), float(got[2]), clock, _strides)
+	var yaw := heart.yaw if heart != null and is_instance_valid(heart) else 0.0
+	if got.size() > 3:
+		yaw = float(got[3])
+	return [d[0], d[1], yaw]
+
+
+## The action drawn, how much of it has gone and how long since it began: each blow
+## from its warning, its strike from the moment it lands.
+func _drawn_action() -> Array:
+	if state != FIGHT or act != "fly":
+		_yoke_at = -1.0
+	match state:
+		ENTER:
+			if lift > 0.5:
+				return ["enter", 0.0, 0.0]
+			if _touch_at < 0.0:
+				_touch_at = clock
+			return ["land", 0.0, clock - _touch_at] if clock - _touch_at < 0.6 else ["stand", 0.0, 0.0]
+		LOWERED:
+			var low := float(LOWER_TIME[clampi(ward, 1, 3) - 1]) - left
+			if lowered == "eagle" and low < 0.45:
+				# Still down where it struck, past it, before it bows.
+				return ["land", 0.0, STOOP_BURN + low]
+			return ["lowered", 0.0, low]
+		EXHAUSTED:
+			return ["spent", 0.0, 0.0]
+		DIE:
+			return ["fall", 0.0, _fell]
+		LULL:
+			return ["stand", 0.0, 0.0]
+	match act:
+		"fly":
+			if _fly_to.is_finite() and position.distance_to(_fly_to) > 0.3:
+				return ["fly", 0.0, 0.0]
+			if _yoke_at < 0.0:
+				_yoke_at = clock
+			return ["yoke", 0.0, clock - _yoke_at]
+		"plough":
+			if _mid_furrow != null:
+				return ["plough", 0.0, _mid_furrow.t - _mid_furrow.warn]
+			return ["plough", 0.0, 1.0]
+		"roar":
+			var live: Blow = null
+			var next: Blow = null
+			for b in blows:
+				if b.kind != "roar" or b.done:
+					continue
+				if b.live():
+					if live == null or b.t - b.warn < live.t - live.warn:
+						live = b
+				elif next == null or b.until() < next.until():
+					next = b
+			if live != null:
+				return ["roar", 0.0, live.t - live.warn]
+			if next != null:
+				# A breath drawn again between two roars.
+				if _breath_at >= 0.0 and clock - _breath_at < next.t:
+					var gap := clock - _breath_at
+					return ["roar_warn", gap / maxf(0.01, gap + next.until()), gap]
+				return ["roar_warn", next.t / maxf(0.01, next.warn), next.t]
+			return ["roar_gap", 0.0, 0.0]
+		"rise":
+			return ["rise", 0.0, 0.0]
+		"hunt", "stoop":
+			for b in blows:
+				if b.kind != "stoop" or b.done:
+					continue
+				if b.live():
+					return ["land", 0.0, b.t - b.warn]
+				var lock_at := (LOCK_TIME + STOOP_TIME) / haste()
+				var dive := STOOP_TIME / haste()
+				if act == "stoop" or b.until() <= dive:
+					return ["stoop", 0.0, dive - b.until()]
+				if b.until() <= lock_at:
+					return ["tuck", 0.0, lock_at - b.until()]
+			return ["hunt", 0.0, 0.0]
+		"sweep":
+			for b in blows:
+				if b.kind != "sweep" or b.done:
+					continue
+				if b.live():
+					var into := b.t - b.warn
+					# Its right arm out along the blade, the whole of it turning with it.
+					return ["sweep", 0.0, into, PI - (b.angle + b.spin * into)]
+				return ["wind", b.t / maxf(0.01, b.warn), b.t]
+			return ["wind", 1.0, 1.0]
+		"name":
+			for b in blows:
+				if b.kind != "mark" or b.done:
+					continue
+				if b.live():
+					return ["name", 0.0, b.t - b.warn]
+				var lock := MARK_LOCK / haste()
+				if b.until() <= lock:
+					return ["throw", 0.0, lock - b.until()]
+				return ["aim", b.t / maxf(0.01, b.warn - lock), b.t]
+			return ["name", 0.0, 1.0]
+	if position.distance_to(_home()) > 0.4 and ward > 1:
+		return ["walk", 0.0, 0.0]
+	return ["stand", 0.0, 0.0]
+
+
 func _draw_ring_kit() -> void:
 	if ring_kit.is_empty():
 		return
@@ -1799,8 +1916,11 @@ func _draw_boss() -> void:
 	if over or state == DIE:
 		_draw_fall()
 		return
-	var pose := _pose()
-	var body := _body_xf()
+	var drawn := _drawing()
+	var pose: String = drawn[0]
+	var yaw: float = drawn[2]
+	var body := stand(position + Vector3.UP * lift, yaw, BIG)
+	body.basis = body.basis * Basis.from_scale(drawn[1])
 	var now := Run.now_ms()
 	var flash := heart.infection.flashing(now) if heart != null and is_instance_valid(heart) else false
 	var beat := floori(clock * 12.0)
@@ -1814,7 +1934,7 @@ func _draw_boss() -> void:
 		# not, or on the paper street it would be gone half the time it is bitten (its bar
 		# and its biters show the bites), nor one put out, which stays dark.
 		lit = lit and _face_state(kind) in ["up", "roar"]
-		cast.place("cherub_%s_%s" % [kind, _face_state(kind)], _printed_xf(kind, pose, body), lit)
+		cast.place("cherub_%s_%s" % [kind, _face_state(kind)], _printed_xf(kind, pose, body, yaw), lit)
 	_draw_sword(pose, body)
 
 
@@ -1828,7 +1948,13 @@ func _draw_sword(pose: String, body: Transform3D) -> void:
 		cast.place("cherub_sword%d" % f, Transform3D(Basis(Vector3.UP, heart.yaw + 1.2) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * SWORD * BIG), at))
 		return
 	if _struck_t > 0.0 or act == "name" and _mark_locked():
-		_draw_thrown_sword(f)
+		_draw_thrown_sword(f, body)
+		return
+	if p.has("blade") and not (state == EXHAUSTED or pose.begins_with("spent")):
+		# Held still, as the drawing says: the wheel of it stopped for the blow.
+		var y: Vector3 = (p["blade"] as Vector3).normalized()
+		var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+		cast.place("cherub_sword%d" % f, body * Transform3D(Basis(x, y, x.cross(y)) * Basis.from_scale(Vector3.ONE * SWORD), hand))
 		return
 	for b in blows:
 		if b.kind == "sweep" and b.live():
@@ -1866,20 +1992,32 @@ func _mark_locked() -> bool:
 	return false
 
 
-## The sword leaves the hand for the Man's mark: it falls point first into it,
-## late, and stands there a while.
-func _draw_thrown_sword(f: int) -> void:
+## The sword leaves the hand for the Man's mark on the drawing that throws it: it
+## flies, larger than it is, over and down, point first into the mark as the mark
+## strikes, and stands there a while.
+const THROWN := 1.8
+
+
+func _draw_thrown_sword(f: int, body: Transform3D) -> void:
 	var at := _struck_at
-	var h := 0.0
+	var long := 3.6 * SWORD * BIG
 	for b in blows:
 		if b.kind == "mark" and not b.live():
-			at = _flat(b.at)
-			var u := clampf(b.until() / maxf(0.01, MARK_LOCK / haste()), 0.0, 1.0)
-			h = 14.0 * u * u
+			var lock := maxf(0.01, MARK_LOCK / haste())
+			var u := clampf(1.0 - b.until() / lock, 0.0, 1.0)
+			var to := _flat(b.at) + Vector3(0.0, long - 0.9, 0.0)
+			var from := body * (Meshes.POSES["throw0"]["right"] as Vector3)
+			var path := func(v: float) -> Vector3: return from.lerp(to, v) + Vector3.UP * 4.5 * sin(PI * v)
+			var p: Vector3 = path.call(u)
+			var y: Vector3 = (path.call(minf(1.0, u + 0.04)) - path.call(maxf(0.0, u - 0.04))).normalized()
+			var page := Vector3(0.0, 0.47, 0.88)
+			var z := (page - y * page.dot(y)).normalized()
+			var size := lerpf(THROWN, 1.0, smoothstep(0.85, 1.0, u)) * SWORD * BIG
+			cast.place("cherub_sword%d" % f, Transform3D(Basis(z.cross(y), y, z) * Basis.from_scale(Vector3.ONE * size), p))
+			return
 	if not at.is_finite():
 		return
-	var long := 3.6 * SWORD * BIG
-	cast.place("cherub_sword%d" % f, Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3.ONE * SWORD * BIG), at + Vector3(0.0, long - 0.9 + h, 0.0)))
+	cast.place("cherub_sword%d" % f, Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3.ONE * SWORD * BIG), at + Vector3(0.0, long - 0.9, 0.0)))
 
 
 func _draw_kit() -> void:
@@ -1951,7 +2089,7 @@ func _draw_furrow(b: Blow, fb: int) -> void:
 
 ## Its fall: it rears, sinks, goes over and lies there, every face dark.
 func _draw_fall() -> void:
-	var pose := _pose()
+	var pose: String = _drawing()[0]
 	var body := _body_xf()
 	cast.place("cherub_" + pose, body, _fell < 0.4 and floori(_fell * 12.0) % 2 == 0)
 	for kind: String in Meshes.FACES:
