@@ -222,9 +222,9 @@ static func _smoke(k: Knife, from: Vector3, look: Vector3, size: float, w: int) 
 	var way := (look.normalized() * 0.45 + Vector3.UP * 0.85).normalized()
 	var side: Vector3 = way.cross(eye).normalized() * float([1.0, -1.0, 0.7][w])
 	var s := 0.9 * size
-	var line: Array = [from, from + way * 0.3 * s + side * 0.1 * s, from + way * 0.62 * s + side * 0.26 * s, from + way * 0.92 * s + side * 0.16 * s, from + way * 1.02 * s - side * 0.08 * s, from + way * 0.86 * s - side * 0.2 * s]
-	k.dark.tube(line, [0.03, 0.12 * s, 0.2 * s, 0.24 * s, 0.18 * s, 0.05], INK, 5)
-	k.sliver((line[1] as Vector3) + eye * 0.1 * s, (line[3] as Vector3) + eye * 0.16 * s, 0.06 * s, eye, BONE, side * 0.1 * s)
+	var line: Array = [from, from + way * 0.34 * s + side * 0.12 * s, from + way * 0.74 * s + side * 0.22 * s, from + way * 1.0 * s - side * 0.04 * s, from + way * 0.84 * s - side * 0.2 * s]
+	k.dark.tube(line, [0.03, 0.15 * s, 0.24 * s, 0.17 * s, 0.05], INK, 4)
+	k.sliver((line[1] as Vector3) + eye * 0.1 * s, (line[2] as Vector3) + eye * 0.16 * s, 0.06 * s, eye, BONE, side * 0.1 * s)
 
 
 ## Deep at the brisket and drawn up under the loin; a hump of muscle at the withers.
