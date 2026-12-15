@@ -45,6 +45,8 @@ var _swing_turn := 0
 var _whirl_ready := 0.0
 var _knot_action := ""
 var _knot_cord: MeshInstance3D
+## The knot itself, cut (token_meshes.gd `knot`), at the cord's end, the tied rats round it.
+var _knot_art: Node3D
 var _sweep_trail: MeshInstance3D
 var _knot_nodes: Array[Node3D] = []
 var _knot_pos := Vector3.ZERO
@@ -66,6 +68,7 @@ func _build() -> void:
 		_knot_cord = Marks.band(self)
 		_sweep_trail = Marks.band(self)
 		_sweep_trail.hide()
+		_knot_art = Marks.token(self, "knot", 1.0)
 
 
 func runs_during_ward() -> bool:
@@ -564,16 +567,22 @@ func _update_knot_visuals() -> void:
 		var mid: Vector3 = hand.lerp(_knot_pos, 0.5) - Vector3.UP * 0.35
 		Marks.stroke(_knot_cord, PackedVector3Array([hand, mid, _knot_pos]), 1.6 * (0.085 + 0.008 * float(knot_size())), Color("191512"), lift)
 		_knot_cord.show()
+	if _knot_art != null and is_instance_valid(_knot_art):
+		# As big as his reach asks of it: a metre bare, half as much again with four tied.
+		_knot_art.global_position = _knot_pos + lift * 0.2
+		_knot_art.scale = Vector3.ONE * (0.8 + 0.12 * float(knot_size())) * figure.scale_by
+		_knot_art.rotation.z = 0.35 * sin(age * 3.0)
+		_knot_art.show()
 	for i in _knot_nodes.size():
 		var n: Node3D = _knot_nodes[i]
 		if n == null or not is_instance_valid(n):
 			continue
 		var a: float = TAU * float(i) / float(maxi(1, _knot_nodes.size())) + age * 4.0
-		var ring_r: float = 0.24 + 0.04 * float(knot_size())
+		var ring_r: float = 0.45 + 0.09 * float(knot_size())
 		var offset := Vector3(cos(a) * ring_r, 0.14 * sin(a * 2.0 + float(i)), sin(a) * ring_r)
 		n.global_position = _knot_pos + offset + lift * 0.25
 		n.rotation = Vector3(0.0, a + PI * 0.5, 0.35 * sin(age * 6.0 + float(i)))
-		n.scale = Vector3.ONE * 1.25
+		n.scale = Vector3.ONE * 1.5
 	if _sweep_trail != null and is_instance_valid(_sweep_trail):
 		_sweep_trail.visible = _trail_left > 0.0
 		if _sweep_trail.visible:
@@ -651,6 +660,8 @@ func _on_beaten() -> void:
 	release_knot()
 	if _knot_cord != null and is_instance_valid(_knot_cord):
 		_knot_cord.hide()
+	if _knot_art != null and is_instance_valid(_knot_art):
+		_knot_art.hide()
 	if _sweep_trail != null and is_instance_valid(_sweep_trail):
 		_sweep_trail.hide()
 	super()

@@ -13,7 +13,7 @@ const LINEN := Knife.LINEN
 const TRIM := Knife.TRIM
 const RIM := 0.10
 ## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"crouch": false, "reach0": false, "reach1": false, "grab": false, "pull": false, "brace": false, "wind0": false, "wind1": false, "sweep": false, "drag": false, "whirl0": false, "whirl1": false}
+const AIMED := {"crouch": false, "reach0": false, "reach1": false, "grab": false, "pull": false, "brace": false, "wind0": false, "wind1": false, "sweep": false, "drag": false, "whirl0": false, "whirl1": false, "flail_hit": false, "flail_past": false}
 const SHOWN := ["walk0", "wind1", "sweep", "walk2", "spent0", "whirl1", "grab", "tie0"]
 ## Timed from their own start (figure.gd), so each blow lands on its drawing; the Ward's swings
 ## (rat_knotter.gd pose_action), his Barrage (barrage.gd TURNS) and the new moves too.
@@ -66,6 +66,11 @@ const POSES := {
 	# The Barrage and his Ward: the knot whirled round over his cap.
 	"whirl0": {"bend": [0, -2, -4, 0], "twist": 20, "rf": Vector3(-0.48, 0.20, 0.35), "lf": Vector3(0.48, 0.20, -0.20), "right": Vector3(-1.40, 2.55, 0.95), "open": 0.9, "left": Vector3(0.95, 5.05, 0.40), "chin": 26, "look": -10},
 	"whirl1": {"bend": [-4, -6, -8, -2], "twist": -10, "bob": 0.08, "rf": Vector3(-0.48, 0.26, 0.35), "lf": Vector3(0.48, 0.22, -0.20), "right": Vector3(-1.50, 2.75, 0.80), "open": 1.0, "left": Vector3(0.10, 5.25, -0.45), "chin": 30, "look": 6},
+	# The Flail lands: brought down overhead before him on the drawing the circle bites, thrown
+	# after it, the fist driven down the cord at the knot in the dirt, the grab on the cord
+	# behind it; then leant back hauling it out of the dirt.
+	"flail_hit": {"bend": [46, 56, 52, 26], "twist": -6, "sink": 0.60, "rf": Vector3(-0.48, 0.44, -0.90), "lf": Vector3(0.46, 0.20, 0.95), "right": Vector3(-0.35, 1.70, 2.20), "open": 0.1, "left": Vector3(0.30, 1.15, 3.05), "chin": 34},
+	"flail_past": {"bend": [-8, -6, -2, 4], "twist": 22, "sink": 0.42, "rf": Vector3(-0.48, 0.20, 0.85), "lf": Vector3(0.46, 0.20, -0.40), "right": Vector3(-0.25, 2.05, 1.70), "open": 0.05, "left": Vector3(0.95, 1.85, -0.55), "chin": 8, "look": 6},
 	# Spent: down on his hunkers, the fist in the dirt.
 	"spent0": {"kneel": true, "bend": [30, 42, 48, 36], "rf": Vector3(-0.38, 0.12, -0.85), "lf": Vector3(0.40, 0.55, 0.55), "right": Vector3(-0.90, 0.70, 1.20), "open": 0.6, "left": Vector3(0.75, 0.35, 1.30), "chin": 2},
 	"spent1": {"kneel": true, "bend": [34, 46, 54, 42], "rf": Vector3(-0.38, 0.12, -0.85), "lf": Vector3(0.40, 0.55, 0.55), "right": Vector3(-0.92, 0.62, 1.22), "open": 0.4, "left": Vector3(0.75, 0.30, 1.32), "chin": -4},
@@ -123,12 +128,12 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				return ["whirl%d" % posmod(beat / 2, 2), 0.0, 1.0, 0.0, 0.0, JOLT if n == 1 else Vector3.ONE]
 			return ["wind1", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
 		"flail_rest":
-			# Brought down before him on the drawing the circle bites (the grab's, until the
-			# flail's own are cut), up, and hauling the knot out of the dirt.
+			# Brought down before him on the drawing the circle bites, leant back hauling it
+			# out of the dirt, and hauling the knot in.
 			if n < 2:
-				return ["grab", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
+				return ["flail_hit", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
 			if n < 4:
-				return ["pull", 0.0, 1.0]
+				return ["flail_past", 0.0, 1.0, 0.0, 0.0, JOLT if n == 2 else Vector3.ONE]
 			if _left(t, since) < 0.17:
 				return ["back", 0.0, 0.6]
 			return ["haul%d" % posmod((n - 4) / 3, 2), 0.0, 0.5]
@@ -357,6 +362,32 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			var knot := to + way * 0.30 - lit * 0.05
 			k.marks.tube([knot - way * 0.10, knot + way * 0.14], [0.20, 0.18], TRIM, 7)
 			k.set_meta("knot_hand", knot + way * 0.18)
+
+## The living knot (token_meshes.gd `knot`; rat_knotter.gd hangs it at the cord's end, grown
+## with every rat tied in, the rats round it): a black fist of cord a metre across, cut to the
+## page (+Z), its turns lit in bone where they cross over, the eye the cord runs into in the
+## enemy's ink, its loose ends and the tied rats' tails hanging out under it.
+static func knot(k: Knife) -> void:
+	k.dark.tube([Vector3(0.0, -0.46, 0.0), Vector3(-0.04, -0.24, 0.06), Vector3(0.03, 0.14, 0.08), Vector3(0.0, 0.44, 0.0)], [0.20, 0.47, 0.50, 0.24], INK, 10)
+	# The turns of cord round it, each a tilted loop proud of the mass, lit along its near half.
+	for c: Array in [[0.0, 0.56, 0.30, 0.11], [1.05, 0.54, 0.27, 0.10], [2.15, 0.58, 0.29, 0.11], [0.55, 0.42, 0.46, 0.09], [2.65, 0.40, 0.44, 0.08]]:
+		var tilt := Basis(Vector3.BACK, float(c[0]))
+		var ring := []
+		for i in 14:
+			var a := TAU * i / 13.0
+			ring.append(tilt * Vector3(cos(a) * float(c[1]), sin(a) * float(c[2]) * 0.55, sin(a) * float(c[2])))
+		k.dark.tube(ring, Knife.taper(float(c[3]), float(c[3]), 14), INK, 5)
+		var lit := tilt * Vector3(0.0, 0.25, 1.0).normalized()
+		k.sliver(ring[1] + lit * float(c[3]) * 0.8, ring[5] + lit * float(c[3]) * 0.8, float(c[3]) * 0.6, lit, BONE, lit * 0.06)
+	# The eye at its crown, where the cord from his fist runs in.
+	k.marks.tube([Vector3(0.02, 0.36, 0.16), Vector3(0.0, 0.52, 0.14), Vector3(-0.03, 0.66, 0.08)], [0.15, 0.16, 0.12], TRIM, 7)
+	# Loose ends of cord, and the tails of the tied, hanging out under it.
+	for c: Array in [[-0.30, 0.62, -0.25, 0.07], [0.05, 0.80, 0.20, 0.05], [0.32, 0.70, 0.35, 0.05], [-0.12, 0.55, 0.40, 0.045]]:
+		var root := Vector3(float(c[0]), -0.36, 0.10)
+		var hang := float(c[1])
+		k.whip(k.dark, [root, root + Vector3(float(c[2]) * 0.3, -hang * 0.4, 0.04), root + Vector3(-float(c[2]) * 0.2, -hang * 0.75, 0.06), root + Vector3(float(c[2]), -hang, 0.08)], float(c[3]), 0.015, INK)
+	k.sliver(Vector3(-0.38, 0.30, 0.42), Vector3(-0.12, 0.44, 0.44), 0.06, Vector3(0.0, 0.4, 1.0).normalized())
+
 
 ## A hank of spare cord over his right shoulder, two uneven loops down to the hip.
 static func _hank(k: Knife, h: Knife.Hide) -> void:
