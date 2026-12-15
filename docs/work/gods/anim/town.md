@@ -387,3 +387,94 @@ All ran through the runner, headless, with `-LockWaitSeconds 600`:
   - There are no before films of the Doctor and the Piper. Their before drawings are in `builds/pv/doctor_all.png` and `piper_all.png`, printed by `preview.py`.
   - There are no rendered films of the Journeymen or of the Wards.
 - A sweep's strike was not caught on film; the camera follows the Lead Rat and he stood at the frame's edge. The playground moves in the spec (`sweep`, `walk=<s>`) would film it.
+
+## Handover, step 4 (2026-12-15)
+
+The poses the behaviour asks for ("Art the behaviour will ask for") are cut, wired in `drawing()` and filmed in the street on Astra's behaviour (`gods` at `ea47e72c`, merged into `gods-anim`). The two extras the coordinator gave are done too: the Lead Rat's figure shows the Swipe's beat, and the Swipe's mark is recut as one cut of the teeth.
+
+### Commits on `gods-anim`
+
+- `0344a714` Rat-catcher: the cage drop, the pole snare, the trap row's fling and the shrug.
+- `2b0b6e7d` Plague Doctor: the coat's bite, the lancet's lunge, the four bottles and the shrug.
+- `f75fb514` Piper: the chord, the Ward's song, the reel, the jeté and the shrug.
+- `ca24b64b` The drawings that strike the stones far out lean less, as the Executioner's sweeps do.
+- `a3f2c4e1` Merge of `gods` (Astra's Town behaviour).
+- `89cb6e5e` The leap's drawings add no height: `piper.gd` lifts him (up to 2.6 m, 0.35-1.40 s).
+- `ab1ffbbf` The chord's blasts land on the strikes (1.35, 1.90, 2.45 s), and the drawings add no turn: `barrage.gd` turns him onto each arc.
+- `e71920d4` The Lead Rat's figure shows the Swipe's beat, and the Swipe's mark is one cut of the teeth (the two extras).
+- `80c6c34e` This handover.
+
+### What was drawn
+
+Most triangles of any drawing, from `preview.py`: Rat-catcher 4467 (73 drawings), Plague Doctor 3176 (65), Piper 3453 (56). All under the boss budget of 6000. The gallery cuts all three masters' drawings in 60 ms.
+
+- Rat-catcher (`catcher_meshes.gd`):
+  - `drop`: `drop_gather` (the squash), `drop_heave`, the cage held overhead in two sizes, two boil drawings each (`drop_hold0`/`0b` at 1.3 times, `drop_hold1`/`1b` at 1.6). `drop_rest`: `drop_slam`, the cage on its mouth 3.2 m ahead, 2.1 by 2.6 times its size, its bars bowed out, the stones heaved and cracked round its foot, he bent over it with his hands on its back; `drop_bounce`; `haul0`, `haul1` by the straps, which drag; `hitch`.
+  - `snare`: `snare_gather`, then a low pike guard in two steps with boils (`snare_cock0`/`0b`, `snare_cock1`/`1b`), the jaws ahead and gaping wider. `snare_rest`: `snare_thrust`, the pole drawn out until the jaws bite 7.5 m away, his back foot kicked up; `reel0`-`reel2`, the pole shorter at each.
+  - `fling`: `fling_gather`, `fling_heave` (the cage swung down), `fling` (up, the lid open), `flung`, `cram0`, `cram1` (the lid shut, shouldered). `fling_rest` keeps the taunt.
+  - `shrug`: `shrug0` (on a knee, bare-headed, your rats on him), `shrug1` (the pole snatched up, the hat flying, the rats flung off).
+- Plague Doctor (`doctor_meshes.gd`):
+  - `gape`: `bud`, `bud1`, then the coat spread in three steps to the 4.6 m edge with boils (`gape0`/`0b` to `gape2`/`2b`, his glint on `gape2`). `gape_rest`: `gape_shut` (the skirts snapped together ahead of him, his hands crossed at 4.4 m), `tangle0`, `tangle1`, `shake`, the bow.
+  - `lance`: `draw`, then `lance_cock0`/`0b` and `lance_cock1`/`1b` (glint on `lance_cock1`). `lance_rest`: `lance_lunge`, the blade drawn to the end of the 6.5 m cut; `lance_back0`, `lance_back1`, `wipe`.
+  - `dose`: `dose_reach`, `dose_aloft` (the bottle at 1.6 times), `dose_throw` and `dose_throw1` alternating, a throw on each release (0, 0.46, 0.92, 1.38 s). `dose_rest`.
+  - `shrug`: `shrug0`, `shrug1`.
+- Piper (`piper_meshes.gd`):
+  - `chord`: `note0`, the breath (`breath0`(b), then `chord_breath`(b), the bell fuller), then `chord_blast0`, `1`, `2` on the three strikes, the bell 1.5, 1.8 and 2.1 times and the legs changed at each, the note held between. `chord_rest`: bent double over the pipe, then the curtsy.
+  - `ward_tell`: `ward_tell0`-`2` on one toe, the pipe straight up and the bell fuller at each. `ward_blow`: `ward_blast`, the bell twice its size to the sky.
+  - `reel`: `reel_coil`, then the pipe held out to his side on one toe in two lengths with boils (`reel_hold0`/`0b`, `reel_hold1`/`1b`), the bell over the 4.2 m ring at 4.4 m. `reel_rest`: `reel_spin` (round, the ring the bell swept cut at its height), `dizzy0`, `dizzy1`, `spent0`.
+  - `leap`: `leap_plie` (the squash), then `leap_air0` and `leap_air1` (split side to side so it reads from above). `leap_rest`: `leap_land` on one toe, the other leg flung back, the stones split under him; then the curtsy.
+  - `shrug`: `shrug0`, `shrug1`.
+- `SHOWN` has eight entries for all three. In step 3 I left ten and nine, and `gallery.gd` `_beside` places eight. That was a slip, and it is now fixed.
+- Every cage takes new uneven rows (`-0.70, -0.36, 0.20, 0.62`), and its front face is missing a bar.
+
+### The extras
+
+- The Lead Rat's beat (`lead_figure.gd`, `rat_meshes.gd` `lead_glare`): in Endless the Swipe cuts the moment its charge is full, so the rig's "ready" and its flare almost never show. The figure reads `eye_charge()` instead. From 0.62 of the charge until the cut, both eyes burn red: each slit is filled red down to a bone lower lid, and the red runs back down the neck to nothing on either side of the crown, the right longer. As they catch, a red star with a bone heart in an ink line is struck off the right eye, out beside the head and clear of the crown badge. It takes five drawings at twelve a second (0.8, 1.55, 1.2, 0.8 and 0.42 of its size, its longest ray 0.48 m at the peak), faces the page and is skipped under reduced motion. At the cut the eyes go out. Each pose's eyes are cut over that pose's own head, so they hold through the run and the bite. From the game's camera the crown badge covers most of the head and the rat is already lined in red, so the burning eyes barely show. The star carries the beat: in the films it shows for the third of a second before every cut.
+- The Swipe's mark (`vfx_area.gdshader` `teeth()`, kind `TEETH` in `vfx_areas.gd`, used by the `swipe` recipe only when the Lead Rat passes its half arc): it was four claws raked aslant. Simulated at 1.6 m against the hit, they reached 0.9 of the reach, left one side of the 144-degree arc empty and trailed behind the other flank. It is now four tooth cuts dragged round the whole arc from one side to the other. The outer cut sits on the edge of the reach and the inner ones come in a beat late, each round its own centre and none as long as another (spacing 0.12 to 0.20 of the reach, lengths 1:2.5). Red shows in the first and third where they land. The other moves that print the claws (the Glutton, the Pale Rider, the folk) are unchanged.
+
+### Where the drawings differ from the table
+
+- The bottles are thrown overhand and sidearm in turn, one hand to a throw, not with two hands: four releases 0.46 s apart leave no time to bring both hands up.
+- The snare's guard is low, a pike held at the hip, and not the jaws by the ear: from above, a pole by the ear hides under the hat.
+- The cage overhead is 1.3 and 1.6 times its size, not 1.35 and 1.8. At 1.8 it covered him to the knees from above.
+- He hauls the cage back twice, not three times, to fit `drop_rest`.
+- The fling draws no traps in the air. Astra's tokens are the traps, so drawn ones would double them. `fling_rest` keeps the taunt.
+- The leap's height and the chord's turns belong to the behaviour (`piper.gd` lifts him, `barrage.gd` turns him onto each arc). The drawings add neither.
+
+### Checks run (all through the runner, one at a time, after the merge unless marked)
+
+- Quick suite: PASS, `CHECKS_QUICK checks=138 failures=0` (before the merge and again with the Lead Rat's work).
+- `--endless-check --seed=43`: PASS, `ENDLESS_FLOW checks=357 failed=0`.
+- `--endless-check --boss-review --seed=43`: PASS, `BOSS_REVIEW checks=63 failed=0`. Before the merge it was 28 checks, all passed.
+- `--endless-probe --seed=43 --journeymen-film`: PASS, `JOURNEYMEN_FILM ok=true`. The Town's Journeymen cut in 100 to 145 ms, worst drawing 13.6 ms, most triangles 2251.
+- Gallery, rendered at 1920x1080 (`--boss-gallery=catcher,doctor,piper --gallery-tag=s4`, before the merge): PASS, every drawing cut in 60 ms. Sheets: `builds/shots/s4_*_sheet0-2.png`.
+- Headless playground, Piper (`--rats=32 --steady`, every move): PASS, `PLAYGROUND PASS reason=limit`.
+- Rendered playground films, 1280x720, fixed fps, `--god`: Rat-catcher, Plague Doctor, Piper twice, and two short runs of the Lead Rat's star. All PASS, with no script errors in the logs.
+
+### Films (contact sheets in `builds/pv/`; the frames are deleted)
+
+- Rat-catcher, `--rats=30`, moves `walk=1,drop,snare,barrage,bite,ward,exhausted,death` (`cf_moves.txt`).
+  - `cf_drop.jpg`: the cage grows overhead in steps, slams on the circle with the rats thrown off, and is hauled and hitched.
+  - `cf_snare.jpg`: the guard, then the pole run out across the circle to the jaws, then reeled back shorter at each step.
+  - `cf_fling.jpg`: the cage swung down and up with the lid open, the tokens flying, then crammed and shouldered.
+  - `cf_shrug.jpg` and `cf_shrug2.jpg`: the shrug (on a knee, bare-headed, then the pole snatched up) before the death.
+- Plague Doctor, `--rats=30`, moves `walk=1,gape,lance,barrage,bite,ward,exhausted,death` (`df_moves.txt`).
+  - `df_gape.jpg`: the coat spread to the edge, then snapped shut ahead of him on the rats.
+  - `df_lance.jpg`: the blade drawn out the length of the cut, then recovered and wiped.
+  - `df_dose.jpg`: the throws alternate on the releases.
+  - `df_shrug.jpg`: the shrug.
+  - `df_teeth.jpg`: the recut Swipe at full size.
+- Piper, first `--rats=0`, moves `walk=1,reel,leap,barrage,bite,ward,exhausted,death` (`pf1_moves.txt`; `pf_over`, `pf_reel`, `pf_leap`, `pf_lead`, `pf_swipe`). Then `--rats=30`, moves `walk=1,reel,barrage,ward,exhausted,death` (`pf2_moves.txt`).
+  - `pf2_reel.jpg`: the bell held out over the ring, then the swept ring cut black at bell height as the rats are yanked in, then dizzy.
+  - `pf2_chord.jpg`: the breath, then three blasts, the bell bigger at each and pointing along each arc as it strikes. Then he is bent double.
+  - `pf_leap.jpg`: the split in the air, and the landing on one toe with the stones split.
+  - `pf2_shrug.jpg`: the Ward's song.
+- The Lead Rat's star, `--rats=0` (`lf_spark.jpg`, `lf_spark3.jpg`): five drawings beside the head, then the teeth.
+
+### Not done
+
+- The Journeymen's shrug is not cut. Their `*_journeyman_meshes.gd` (Astra's wiring) shows it with poses they already have: the Rat-catcher's man uses `bait` and `call0`, the Doctor's `spent` and `flinch`, the Piper's `spent` and `skip0`. To cut one: two drawings each, on a knee with your rats on him, then flinging them off, at the Journeyman's own size.
+- In the playground the camera follows the Lead Rat, and the bosses stand about 4 m north of it, at the top edge under the boss bar. The reel's hold, the Ward's song and the Piper's shrug were filmed there, partly under the bar. `--rats=30` widens the page but does not move him. A playground camera framed on the boss would need a change in `playground.gd`, which is Astra's.
+- The burning eyes barely show under the crown badge (see the extras). If they should read on their own, the badge or the rat's red line would have to give way. Both belong to other lanes.
+- The Doctor's bottles are small in flight at the playground's range when he stands over the Lead Rat. The throws read, but I did not film him at range.
+- No sound (as briefed). Nothing was sent to the owner.

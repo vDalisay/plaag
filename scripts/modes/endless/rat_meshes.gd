@@ -458,6 +458,54 @@ static func _glare(b: Block, bone: Block, sp: Spine, flank: float) -> void:
 	_lens(b, mid - along * 0.030 - up * 0.004 + face * 0.004, face, along, up, 0.048, 0.013, 0.023, RED)
 
 
+## The Lead Rat's eyes when its Swipe is ready (lead_figure.gd), cut over the
+## pose's own head: each slit burning red under its brow but for a bone lower lid,
+## the red run back from the outer corner over the temple to nothing, the right
+## longer than the left; from over its head a red V inside the brows' black one.
+## Where each eye is, left then right, is kept on the mesh as "eyes".
+static func lead_glare(figures: Node, pose: Dictionary, coat: Dictionary, rim: float, lift: float) -> ArrayMesh:
+	var b := Block.new()
+	var sp := Spine.new(pose, coat)
+	_lead_snout(sp)
+	var eyes := PackedVector3Array()
+	for flank: float in [-1.0, 1.0]:
+		var mid := sp.hide(9.40, PI * 0.5 - flank * 0.76, 0.010)
+		var face := sp.out(9.40, PI * 0.5 - flank * 0.76)
+		var along := sp.hide(8.94, PI * 0.5 - flank * 0.96) - sp.hide(9.86, PI * 0.5 - flank * 0.56)
+		along = (along - face * along.dot(face)).normalized()
+		var up := face.cross(along).normalized()
+		if up.dot(sp.hide(9.40, PI * 0.5) - mid) < 0.0:
+			up = -up
+		_lens(b, mid + face * 0.005, face, along, up, 0.104, 0.013, 0.025, RED)
+		eyes.append(mid + face * 0.02)
+		# The run back: in at the outer corner, widest soon after, out to nothing
+		# down the neck past the crown, sliding down the flank as it goes, so that
+		# from over the head it shows either side of the crown.
+		var long := 1.0 if flank > 0.0 else 0.78
+		var path: Array[Vector3] = [mid + along * 0.07 + up * 0.004 + face * 0.006]
+		var wide: Array[float] = [0.016]
+		var at: Array[Vector2] = [Vector2(9.40, 0.76)]
+		for t: float in [0.16, 0.34, 0.52, 0.70, 0.86, 1.0]:
+			at.append(Vector2(9.30 - 2.1 * long * t, 0.80 + 0.42 * t))
+			path.append(sp.hide(at[-1].x, PI * 0.5 - flank * at[-1].y, 0.016))
+			wide.append(0.048 * sin(PI * minf(1.0, 0.3 + 0.85 * t)) * (1.0 - 0.3 * t))
+		for k in path.size() - 1:
+			var n := sp.out(at[k].x, PI * 0.5 - flank * at[k].y)
+			var side_a := n.cross(path[k + 1] - path[k]).normalized()
+			var side_b := side_a if k + 2 >= path.size() else n.cross(path[k + 2] - path[k + 1]).normalized()
+			b.quad(path[k] + side_a * wide[k], path[k + 1] + side_b * wide[k + 1], path[k + 1] - side_b * wide[k + 1], path[k] - side_a * wide[k], RED, sp.middle(at[k].x))
+	var mesh := ArrayMesh.new()
+	var ink: ShaderMaterial = figures.ink(Color.WHITE, INK, rim * 0.42)
+	ink.set_shader_parameter("flat_tones", true)
+	var pass_ink := ink
+	while pass_ink and lift > 0.0:
+		pass_ink.set_shader_parameter("lift", lift)
+		pass_ink = pass_ink.next_pass as ShaderMaterial
+	b.commit(mesh, ink)
+	mesh.set_meta("eyes", eyes)
+	return mesh
+
+
 ## A lens cut flat on a surface: `half` long either way along `along`, its upper
 ## lid `high` and its lower `low` at the widest, both coming to a point.
 static func _lens(b: Block, at: Vector3, n: Vector3, along: Vector3, up: Vector3, half: float, high: float, low: float, ink: Color) -> void:
