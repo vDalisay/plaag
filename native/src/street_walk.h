@@ -81,6 +81,34 @@ public:
 	bool fights() const { return may_fight && task != 0; }
 };
 
+// Shared by the Crowd and its reusable meals. Neither the living order nor
+// the order of landings may change when a fresh death reuses a meal.
+class StreetFalls : public RefCounted {
+	GDCLASS(StreetFalls, RefCounted)
+	friend class StreetWalk;
+	struct Fall {
+		String role;
+		Vector3 pos, vel;
+		double t = 0, turn = 0, yaw, size, seed, spin, throe;
+		uint64_t meal;
+		int64_t generation, flash_from;
+		bool swollen;
+	};
+	std::vector<Fall> flights;
+	std::vector<int64_t> order;
+	int limit = 0;
+
+protected:
+	static void _bind_methods();
+
+public:
+	void setup(int capacity, int meals);
+	void release_meal(int slot);
+	int next_meal(int64_t tick);
+	int size() const { return int(flights.size()); }
+	void launch(StreetWalker *person, Vector3 at, Vector3 velocity, double roll, bool swollen, Node3D *meal);
+};
+
 class StreetWalk : public RefCounted {
 	GDCLASS(StreetWalk, RefCounted)
 
@@ -184,7 +212,7 @@ public:
 	bool clear_of_fire(StreetWalker *p, double pace, const PackedVector3Array &incoming, Object *colony) const;
 	void flee(StreetWalker *p, Node3D *lead, Object *colony, const Ref<RandomNumberGenerator> &dice, Vector3 threat);
 	void scare(StreetWalker *p, Object *minds);
-	void step_flung(Array flung, double delta, bool redraw, bool calm, int64_t after, Object *crowd);
+	void step_flung(const Ref<StreetFalls> &pool, double delta, bool redraw, bool calm, int64_t after, Object *crowd);
 	void flash(StreetWalker *p, Vector3 offset, int64_t pose, double clock, bool calm, Callable work);
 	void refresh_cells(const Array &people);
 	static PackedInt32Array street_distances(const PackedByteArray &solid, Vector2i origin, Vector2i size,

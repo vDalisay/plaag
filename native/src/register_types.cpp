@@ -13,12 +13,14 @@
 #include "effect_slots.h"
 #include "ink_motes.h"
 #include "town_targets.h"
+#include "street_strikes.h"
 #include "crowd_infection_sim.h"
 #include "street_copies.h"
 #include "street_walk.h"
 #include "street_pose_buffer.h"
 #include "prey_walker.h"
 #include "street_body.h"
+#include "street_heap.h"
 #include "blight_field.h"
 
 using namespace godot;
@@ -33,10 +35,13 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(AreaSheet);
 	GDREGISTER_CLASS(EffectSlots);
 	GDREGISTER_CLASS(InkMotes);
+	GDREGISTER_CLASS(StreetStrikes);
 	GDREGISTER_CLASS(TownTargets);
 	GDREGISTER_CLASS(CrowdInfectionSim);
 	GDREGISTER_CLASS(StreetCopies);
 	GDREGISTER_CLASS(StreetWalker);
+	GDREGISTER_CLASS(StreetFalls);
+	GDREGISTER_CLASS(StreetHeap);
 	GDREGISTER_CLASS(StreetWalk);
 	GDREGISTER_CLASS(StreetPoseBuffer);
 	GDREGISTER_CLASS(PreyWalker);

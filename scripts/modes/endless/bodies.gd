@@ -61,36 +61,27 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	var body: Body = list[n]
 	if body.lies:
 		_lift(body)
-	body.xf = xf
-	body.age = 0.0
-	body.until = lerpf(KEEP.x, KEEP.y, fposmod(seed_value * 7.31, 1.0))
-	body.going = SINK
-	# One body lies over another, not through it; a heap never gets deeper than a few.
-	var deep: float = colony.body_field.depth(xf * (_middle[role][0] as Vector3)) if colony.body_field else 0.0
-	body.lift = minf(deep, CROWDED) * STACK
+	var life := lerpf(KEEP.x, KEEP.y, fposmod(seed_value * 7.31, 1.0))
+	var going := SINK
+	# Compute the two supports just once. Remove the old stamp before
+	# sampling the new lift, then add the new halves in the same order.
+	var halves: Array = _middle[role]
+	var head := xf * (halves[0] as Vector3)
+	var feet := xf * (halves[1] as Vector3)
+	var deep: float = colony.body_field.depth(head) if colony.body_field else 0.0
 	if deep > CROWDED:
-		body.until = 2.5 + 2.0 * fposmod(seed_value * 3.1, 1.0)
-		body.going = 1.4
-	body.gone = 0.0
-	body.wear = 0.0
-	body.seed = seed_value
-	body.custom = Color(Figures.LYING, 0.12, seed_value, 0.0)
-	body.lies = true
-	body.dirty = true
-	body.meal = meal
-	body.generation = meal.generation if meal else 0
-	body.halves.clear()
-	for half: Vector3 in _middle[role]:
-		var at := xf * half
-		body.halves.append(at)
-		if colony.body_field:
-			colony.body_field.stamp(at, 1.0)
+		life = 2.5 + 2.0 * fposmod(seed_value * 3.1, 1.0)
+		going = 1.4
+	body.place(xf, life, going, minf(deep, CROWDED) * STACK, seed_value,
+			Color(Figures.LYING, 0.12, seed_value, 0.0), meal, head, feet)
+	if colony.body_field:
+		colony.body_field.stamp(head, 1.0)
+		colony.body_field.stamp(feet, 1.0)
 	lying += 1
+	var middle := (head + feet) * 0.5
 	if is_instance_valid(meal):
-		var mid: Vector3 = (body.halves[0] + body.halves[1]) * 0.5
-		meal.position = Vector3(mid.x, 0.0, mid.z)
+		meal.position = Vector3(middle.x, 0.0, middle.z)
 	figures.total_bodies += 1
-	var middle: Vector3 = (body.halves[0] + body.halves[1]) * 0.5
 	stains.add(middle, seed_value, 1.15)
 	# The batch comes round: whoever it takes next goes under in time.
 	var next: Body = list[(n + AHEAD) % list.size()]

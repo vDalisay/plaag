@@ -581,60 +581,115 @@ PackedInt64Array StreetWalk::last_split() const {
 
 // Keep the reverse landing order and the airborne pose on the landing tick.
 // Script owns the meal generation check and the synchronous impact effects.
-void StreetWalk::step_flung(Array flung, double delta, bool redraw, bool calm, int64_t after, Object *crowd) {
-	ERR_FAIL_NULL(crowd);
+void StreetFalls::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("setup", "capacity", "meals"), &StreetFalls::setup);
+	ClassDB::bind_method(D_METHOD("release_meal", "slot"), &StreetFalls::release_meal);
+	ClassDB::bind_method(D_METHOD("next_meal", "tick"), &StreetFalls::next_meal);
+	ClassDB::bind_method(D_METHOD("launch", "person", "at", "velocity", "roll", "swollen", "meal"), &StreetFalls::launch);
+	ClassDB::bind_method(D_METHOD("size"), &StreetFalls::size);
+}
+
+void StreetFalls::setup(int capacity, int meals) {
+	ERR_FAIL_COND(capacity < 0 || meals <= 0);
+	limit = capacity;
+	flights.clear();
+	flights.reserve(limit);
+	order.assign(meals, 0);
+}
+
+void StreetFalls::release_meal(int slot) {
+	ERR_FAIL_INDEX(slot, int(order.size()));
+	order[slot] = 0;
+}
+
+int StreetFalls::next_meal(int64_t tick) {
+	ERR_FAIL_COND_V(order.empty(), -1);
+	// A finished meal sorts before every tick. min_element keeps the first
+	// slot on equal ages, including multiple falls within a single tick.
+	auto oldest = std::min_element(order.begin(), order.end());
+	*oldest = tick;
+	return int(oldest - order.begin());
+}
+
+void StreetFalls::launch(StreetWalker *person, Vector3 at, Vector3 velocity, double roll, bool swollen, Node3D *meal) {
+	ERR_FAIL_COND(size() >= limit || !person || !meal || !person->meter);
+	static const StringName gen("generation"), flash("flash_from");
+	auto &f = flights.emplace_back();
+	f.role = person->role;
+	f.pos = at;
+	f.vel = velocity;
+	f.yaw = person->yaw;
+	f.size = person->size;
+	f.seed = person->seed_value;
+	f.spin = velocity == Vector3() ? 0 : roll;
+	f.throe = velocity == Vector3() ? roll : 0;
+	f.meal = meal->get_instance_id();
+	f.generation = meal->get(gen);
+	f.flash_from = person->meter->get(flash);
+	f.swollen = swollen;
+}
+
+void StreetWalk::step_flung(const Ref<StreetFalls> &pool, double delta, bool redraw, bool calm, int64_t after, Object *crowd) {
+	ERR_FAIL_COND(!crowd || pool.is_null());
+	auto &flung = pool->flights;
+	// _land can append another fall. setup reserved the hard limit, so
+	// additions cannot move the current record or enter this reverse pass.
 	enum { DEATH = 16 };
 	const Vector3 one(1, 1, 1);
-	for (int i = flung.size() - 1; i >= 0; --i) {
-		Dictionary f = flung[i];
-		const double throe = f["throe"];
+	for (int i = pool->size() - 1; i >= 0; --i) {
+		auto &f = flung[i];
+		const double throe = f.throe;
 		auto draw = [&](Transform3D xf, int pose, double sick, bool swollen) {
-			if (auto *body = batch(f["role"])) {
-				body->put(xf, Color(pose, sick, double(f["seed"]), int64_t(f["flash_from"]) > after ? 1 : 0));
+			if (auto *body = batch(f.role)) {
+				body->put(xf, Color(pose, sick, f.seed, f.flash_from > after ? 1 : 0));
 			}
 			if (swollen) {
 				if (auto *buboes = batch(sores)) buboes->put(xf.scaled_local(one * 1.3), Color());
 			}
 		};
 		if (throe > 0) {
-			f["throe"] = throe - delta;
+			f.throe = throe - delta;
 			if (redraw) {
 				const int beat = int((throe - delta) * 12.0) % 2;
-				const Basis seized = Basis::from_euler(Vector3(-0.16 + 0.3 * beat, double(f["yaw"]), 0.14 - 0.28 * beat));
-				draw(Transform3D(seized.scaled(Vector3(1.06, 0.95, 1.06) * double(f["size"])), f["pos"]), DEATH, 1, true);
+				const Basis seized = Basis::from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat));
+				draw(Transform3D(seized.scaled(Vector3(1.06, 0.95, 1.06) * f.size), f.pos), DEATH, 1, true);
 			}
 			continue;
 		}
-		double t = double(f["t"]) + delta;
-		Vector3 vel = f["vel"];
+		double t = f.t + delta;
+		Vector3 vel = f.vel;
 		const bool airborne = vel != Vector3();
 		if (airborne) {
 			vel.y -= 26.0 * delta;
-			Vector3 pos = Vector3(f["pos"]) + vel * delta;
-			f["turn"] = double(f["turn"]) + double(f["spin"]) * delta;
+			Vector3 pos = f.pos + vel * delta;
+			f.turn = f.turn + f.spin * delta;
 			if (pos.y <= 0 && vel.y < 0) {
 				pos.y = 0;
 				vel = Vector3();
 				t = 0.30;
 				crowd->call("_land", pos, i);
 			}
-			f["vel"] = vel;
-			f["pos"] = pos;
+			f.vel = vel;
+			f.pos = pos;
 		}
-		f["t"] = t;
+		f.t = t;
 		if (!redraw && (airborne || t < 0.36)) continue;
-		const double step = airborne && !calm ? std::floor(double(f["turn"]) * 3.0) / 3.0 : 0;
-		const Basis basis = Basis::from_euler(Vector3(step, double(f["yaw"]), 0)).scaled(one * double(f["size"]));
-		Transform3D xf(basis, f["pos"]);
+		const double step = airborne && !calm ? std::floor(f.turn * 3.0) / 3.0 : 0;
+		const Basis basis = Basis::from_euler(Vector3(step, f.yaw, 0)).scaled(one * f.size);
+		Transform3D xf(basis, f.pos);
 		if (airborne) {
 			xf.origin += Vector3(0, 1.1, 0) - basis.get_column(1) * 1.1;
 			if (calm) xf.origin.y = 0;
-			draw(xf, DEATH + 1, 0.4, f["swollen"]);
+			draw(xf, DEATH + 1, 0.4, f.swollen);
 		} else if (t < 0.36) {
 			draw(xf, DEATH + std::min(3, int(t / 0.09)), 0.4, false);
 		} else {
-			flung.remove_at(i);
-			crowd->call("_settle", f, xf);
+			static const StringName gen("generation"), rest("_rest");
+			const auto finished = f;
+			flung.erase(flung.begin() + i);
+			auto *meal = static_cast<Node3D *>(ObjectDB::get_instance(finished.meal));
+			if (meal && int64_t(meal->get(gen)) != finished.generation) meal = nullptr;
+			crowd->call(rest, finished.role, xf, finished.seed, meal, true);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-extends Node
+extends StreetStrikes
 ## The street weapons: what they hit, what that sets off, and the budgets that
 ## bound both. Each Abomination has its own body (titan.gd). A Rat King Perk
 ## lets births beyond the threshold feed Giants (giants.gd).
@@ -70,11 +70,7 @@ var limbs := preload("res://scripts/modes/endless/tentacles.gd").new()
 var deep: Node3D               # deep_figures.gd, when there is a page
 var calamities := preload("res://scripts/modes/endless/calamities.gd").new(self)
 var active := false
-var depth := 0
-var cause := ""
-## Where the blow being dealt came from, and how far it throws a body.
-var blast_at := Vector3.ZERO
-var blast_force := 0.0
+# StreetStrikes keeps live tests, hits, depth, cause, blast and proc counters.
 var jobs: Array[Dictionary] = []
 var flights: Array[Dictionary] = []
 var stitches: Array[Dictionary] = []
@@ -98,19 +94,15 @@ var fallen := 0.0
 ## Every tier the Chain has reached in this Round adds to the weapons for good.
 var fury := 0
 var intake := 0
-var tests := 0
-var hits := 0
 var launches := 0
 var peak_jobs := 0
 var peak_flights := 0
-var peak_depth := 0
 var peak_tests := 0
 var peak_hits := 0
 var last_us := 0
 var peak_us := 0
 var total_us := 0
 var ticks := 0
-var proc_hits := 0
 var dropped := 0
 
 func _exit_tree() -> void:
@@ -121,6 +113,9 @@ func setup(owner_effects: Node) -> void:
 	add_to_group("street_arms")
 	effects = owner_effects
 	targets = effects.colony._targets
+	setup_hits(Run, InfectionComponent, BiteComponent, WorldOverlay.Hit, WorldOverlay.NUMBER_HEIGHT,
+			InfectionComponent.HIT_MS, InfectionComponent.FLASH_GAP_MS, InfectionComponent.CALM_GAP_MS)
+	targets.set_strikes(self)
 	scene = effects.round_node
 	lead = effects.lead
 	trail.assign([lead.position])
@@ -401,23 +396,13 @@ func any(pos: Vector3, span: float) -> Node3D:
 	return _nearest(pos, span)
 
 func _hit(target: Node3D, power: float, kind: String, generation: int) -> void:
-	if hits >= HIT_BUDGET or not is_instance_valid(target):
-		return
-	if kind == "deep" and target.global_position.distance_squared_to(lead.position) > well.reach() * well.reach():
-		return
-	var inf := infection_of(target)
-	if inf.is_dead():
-		return
-	hits += 1
-	if kind == "dancer" and forms.has("clock"):
-		power *= forms.clock.twelfth(target.global_position)
-	depth = generation
-	peak_depth = maxi(peak_depth, depth)
-	proc_hits += int(depth > 0)
-	cause = kind
-	inf.bite(power, 0.3)
-	depth = 0
-	cause = ""
+	if is_instance_valid(target):
+		land(target, power, kind, generation, HIT_BUDGET)
+
+
+func _deep_reach(target: Node3D) -> bool:
+	return target.global_position.distance_squared_to(lead.position) <= well.reach() * well.reach()
+
 
 func _sweep(pos: Vector3, radius: float, power: float, kind: String, gen := 0, force := 5.0, lead_limit := INF) -> int:
 	blast_at = pos
@@ -655,6 +640,8 @@ func _process(delta: float) -> void:
 	if not active and giants.mass <= 0:
 		return
 	var started := Time.get_ticks_usec()
+	if PerfCounters.on:
+		profile_strikes(true)
 	tests = 0
 	hits = 0
 	launches = 0
@@ -740,6 +727,9 @@ func _process(delta: float) -> void:
 	if PerfCounters.on:
 		PerfCounters.add(&"arms_body_us", last_us)
 		PerfCounters.add(&"arms_hits", hits * 1000)
+		PerfCounters.add(&"strike_us", strike_time())
+		PerfCounters.add(&"strike_numbers", strike_numbers() * 1000)
+		profile_strikes(false)
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
 	ticks += 1

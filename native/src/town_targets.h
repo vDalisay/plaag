@@ -36,6 +36,8 @@ class TownTargets : public RefCounted {
 	plaag::TargetGrid grid;
 	Dictionary cells;
 	int tested = 0;
+	int reached_count = 0;
+	uint64_t strikes_id = 0;
 	void append_targets(const Array &people, const Vector3 &origin, double range_sq, int cap, Array &prey);
 	template<class Visit> void query(const Vector3 &pos, double radius, Visit visit) const;
 
@@ -43,12 +45,15 @@ protected:
 	static void _bind_methods();
 
 public:
+	void set_strikes(Node *arms) { strikes_id = arms ? arms->get_instance_id() : 0; }
 	void index_arms(const Array &street, const Array &indoors, const Vector3 &origin, double reach, int cap, Array prey);
 	Dictionary arm_cells();
 	Array around(const Vector3 &pos, double radius, Array out) const;
 	Node3D *nearest(const Vector3 &pos, double radius, int64_t exclude, int budget);
 	int last_tests() const { return tested; }
-	bool pulse(const Vector3 &pos, double radius, double power, double rate) const;
+	bool pulse(const Vector3 &pos, double radius, double power, double rate);
+	int pulse_hits() const { return reached_count; }
+	PackedInt64Array tick_areas(Object *effects, Object *lead, Array areas, double now, int budget, bool measure);
 	int sweep(const Vector3 &pos, double radius, const Vector3 &lead, double limit, Object *arms,
 			int hit_budget, int test_budget, double power, const String &kind, int generation) const;
 	static int nearest_slot(const PackedVector3Array &points, const Vector3 &at);

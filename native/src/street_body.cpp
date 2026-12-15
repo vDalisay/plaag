@@ -12,10 +12,29 @@ void StreetBody::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::variant, #name), "set_" #name, "get_" #name);
 	BODY_FIELDS(BIND_FIELD)
 #undef BIND_FIELD
+	ClassDB::bind_method(D_METHOD("place", "transform", "life", "sink", "height", "seed_value",
+			"data", "meal", "head", "feet"), &StreetBody::place);
 	ClassDB::bind_method(D_METHOD("get_meal"), &StreetBody::get_meal);
 	ClassDB::bind_method(D_METHOD("set_meal", "node"), &StreetBody::set_meal);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "meal"), "set_meal", "get_meal");
 	ClassDB::bind_static_method("StreetBody", D_METHOD("advance", "ring", "end", "buffer", "view", "owner", "lead", "eaten", "sim"), &StreetBody::advance);
+}
+
+void StreetBody::place(Transform3D transform, double life, double sink, double height, double seed_value,
+		Color data, Node3D *meal, Vector3 head, Vector3 feet) {
+	static const StringName gen("generation");
+	xf = transform;
+	age = gone = wear = 0;
+	until = life;
+	going = sink;
+	lift = height;
+	seed = seed_value;
+	custom = data;
+	lies = dirty = true;
+	set_meal(meal);
+	generation = meal ? int64_t(meal->get(gen)) : 0;
+	halves[0] = head;
+	halves[1] = feet;
 }
 
 void StreetBody::gnaw(Object *owner, Node3D *lead, Node3D *eaten, ColonySim *sim) {
