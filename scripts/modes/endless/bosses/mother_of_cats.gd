@@ -94,6 +94,20 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.45, true)
 
 
+## Dev (playground.gd): `pour` rings her skirts and pours out two cats (three every
+## third), as her turn would. While six of hers live it waits, as she does.
+func playground_move(move_name: String) -> bool:
+	if move_name != "pour":
+		return super(move_name)
+	var room: int = MAX_NORMAL_CATS - living_cats(false)
+	if room <= 0 or not playground_in_range(16.0):
+		return false
+	beat_count += 1
+	aim(defence.target(lead_rat().global_position))
+	begin_skirt_pour(mini(3 if beat_count % 3 == 0 else 2, room), false)
+	return true
+
+
 func _light_mgr() -> Light:
 	var parent_node := get_parent()
 	if parent_node != null:

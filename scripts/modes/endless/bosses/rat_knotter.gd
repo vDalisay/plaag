@@ -119,6 +119,24 @@ func advance(lead: Node3D) -> void:
 			_land_swing()
 
 
+## Dev (playground.gd): `snatch` marks the grab where his turn would (in the swarm's
+## nearest edge, or on the Lead Rat's spot); `swing` swings the knot at the Lead Rat,
+## its reach and width by the rats in it.
+func playground_move(move_name: String) -> bool:
+	match move_name:
+		"snatch", "swing":
+			if not playground_in_range(maxf(9.5, swing_reach() + 3.0) if move_name == "swing" else 9.5):
+				return false
+			beat_count += 1
+			var target_at := defence.target(lead_rat().global_position)
+			if move_name == "swing":
+				begin_swing_mark(target_at, false)
+			else:
+				begin_snatch_mark(target_at if defence.knot.is_finite() else _pick_snatch_spot(target_at))
+			return true
+	return super(move_name)
+
+
 func _light_mgr() -> Light:
 	var parent_node := get_parent()
 	if parent_node != null:

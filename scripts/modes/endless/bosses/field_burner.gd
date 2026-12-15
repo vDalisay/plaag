@@ -108,6 +108,18 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 1.35, true)
 
 
+## Dev (playground.gd): `line` marks one line of fire upwind of the Lead Rat where his
+## turn would, `pincer` the two that close on him from either side. A layout that
+## would seal him in is refused, and the move waits for the next turn.
+func playground_move(move_name: String) -> bool:
+	if move_name not in ["line", "pincer"]:
+		return super(move_name)
+	if not playground_in_range(16.0):
+		return false
+	beat_count += 1
+	return begin_fire_lines(defence.target(lead_rat().global_position), move_name == "pincer", false)
+
+
 func _light_mgr() -> Light:
 	var parent_node := get_parent()
 	if parent_node != null:

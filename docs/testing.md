@@ -66,18 +66,21 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--endless-probe` | Hold position. Without a frame recording the probe runs for at least 45 seconds, allowing 10 seconds per listed move. Override the duration with `--limit=<seconds>`. |
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
 | `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
-| `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. `--area=pits` stands on the Plague Pits' square: its trenches, great pyre, gibbet and bell, with no buildings. Any other Area keeps the Town's square. |
+| `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. `--area=pits` stands on the Plague Pits' square: its trenches, great pyre, gibbet and bell, with no buildings. `--area=countryside` stands on the Countryside's stubble: its rows and the road's ruts, with no hedges, stooks or buildings. Any other Area keeps the Town's square. |
 | `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first hunter (an Elite too), so a film keeps both in the picture; with a number, the view is at least that many metres high (13 with no rats, 23.5 with a hundred). |
 
 | Hunter | Moves | Master only |
 |---|---|---|
-| All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `ward=<seconds>` (a Ward broken after that long, as `exhausted` breaks one at once), `exhausted`, `death`, `barrage` (except Fumigator) | |
+| All | `walk=<seconds>` (stand briefly, then walk), `bite` (show one flinch while open), `ward`, `ward=<seconds>` (a Ward broken after that long, as `exhausted` breaks one at once), `exhausted`, `death`, `barrage` (those with one: not the Fumigator) | |
 | Quarantine Master | `pen` (a pen marked where his turn would put it), `boat` (the nearest moored deck set alight, rats aboard or not; needs `--area=harbour`) | `gavel` (Order! strikes within 3.4 m), `cordon` (a 9 × 0.9 m chain lane starting 1.2 m ahead, leaving no wall) |
 | Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | `bolas` (the ring from 3.4 to 5 m, safe inside), `trawl` (an 8 × 2.2 m lane that pulls followers to his feet and releases them immediately) |
 | Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
 | Fumigator | `pot`, `pots` (one or two pots marked where his turn would put them, their smoke down the wind), `fumigate` (the cloud primed round him, then released); he has no `barrage` | |
 | Gravedigger Captain | `dig` (a trench marked where his turn would put it; it caves in 4.55 s after it opens) | |
 | Bone-Burner | `hurl` (a bone drawn from his pyre and thrown where his turn would; every third throw is two) | |
+| Field-Burner | `line` (one line of fire marked upwind of the Lead Rat where his turn would put it, with its gap), `pincer` (the two that close on him from either side); a layout that would seal him in waits for the next turn | |
+| Mother of Cats | `pour` (her skirts ringed, then two cats poured out, three every third; it waits while six of hers live) | |
+| Rat-Knotter | `snatch` (the grab marked in the swarm's nearest edge; it catches only with `--rats=`), `swing` (the knot swung at the Lead Rat, its reach and width by the rats in it) | |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
 | Piper | `note`, `curtsy` | `reel`, `leap` |
