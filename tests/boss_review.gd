@@ -466,9 +466,21 @@ func harbour_blows() -> bool:
 		struck_at("net_caster", "cast_mark", 1.15, 1.15),
 		struck_at("net_caster", "cast_throw", 1.85, 1.3),
 		struck_at("net_caster", "cast_throw", 1.85, 1.85),
+		# The four new attacks on their own blows as their ring or strip bites, and none of
+		# them (nor the pen) on its blow in its first drawing.
+		struck_at("quarantine_master", "gavel", 1.45, 1.45),
+		struck_at("quarantine_master", "cordon", 1.5, 1.5),
+		struck_at("net_caster", "bolas", 1.3, 1.3),
+		struck_at("net_caster", "trawl", 1.3, 1.3),
+		struck_at("quarantine_master", "mark_pen", 1.35, 0.01),
+		struck_at("quarantine_master", "gavel", 1.45, 0.01),
+		struck_at("quarantine_master", "cordon", 1.5, 0.01),
+		struck_at("net_caster", "bolas", 1.3, 0.01),
+		struck_at("net_caster", "trawl", 1.3, 0.01),
 	]
 	print("HARBOUR blows ", seen)
-	return seen == ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam"]
+	return seen == ["thump", "thump", "hurl", "throw0", "snap0", "slam", "slam",
+		"gavel_hit", "cordon_hit", "lash", "trawl_heave", "gather", "gather", "cordon0", "whirl0", "measure1"]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
