@@ -5,6 +5,7 @@ extends "res://scripts/modes/endless/church/encounter.gd"
 ## his knees, and only then is he open. Halberdiers walk with him.
 
 const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd")
+const Meshes := preload("res://scripts/modes/endless/church/inquisitor_meshes.gd")
 const BIG := 3.1                # a boss at the Church's usual 55-70 m view (8-14 % of its height)
 const PACE := 2.9
 const ARM := 9.5                # of a burning cross
@@ -68,6 +69,14 @@ var _fell := 0.0
 var _broken: Array = []         # links flying apart are bits; this is the slack left
 var _strides := 0.0
 var _hit := 0.0
+# What is drawn (inquisitor_meshes.gd): how long he has been doing what he does, why he
+# reels, when a cross last lit, and the drawing on the page and where.
+var _was := -1
+var _in := 0.0
+var _reel_kind := ""
+var _struck := -INF
+var _drawn := "inq_bide"
+var _drawn_xf := Transform3D()
 
 
 func begin() -> void:
@@ -114,7 +123,7 @@ func step(delta: float) -> void:
 		RAISE:
 			him.yaw = lerp_angle(him.yaw, face, 1.0 - exp(-7.0 * delta))
 			if left <= 0.0:
-				_reel(1.5)
+				_reel(1.5, "brand")
 		CASTING:
 			if left > CAST_LOCK / haste():
 				aim = aim.lerp(off.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
@@ -140,13 +149,18 @@ func step(delta: float) -> void:
 				state = STALK
 		PRAY:
 			if left <= 0.0 and him.infection.ward_left <= 0.0:
-				_reel(1.2)
+				_reel(1.2, "pray")
 		GREAT:
 			_step_great(delta, face)
 	him.global_position = position
 	_escort(delta, face)
 	if thrown >= 0.0 and state != HAUL and state != CASTING:
 		thrown -= delta * 4.0
+	if state != _was:
+		_was = state
+		_in = 0.0
+	else:
+		_in += delta
 
 
 # ------------------------------------------------------------------ crosses
@@ -192,6 +206,7 @@ func _step_crosses(delta: float) -> void:
 				c.t = BURN
 				c.quota = float(share(TAKES, 3))
 				c.patch.burn()
+				_struck = clock
 				colony.knockback_rats_in_circle(c.at, 3.4, 8.0, false, 0.0)
 				c.quota -= sear(c.inside, ceili(c.quota * 0.6), LEAD_DAMAGE)
 				for k in 4:
@@ -267,7 +282,7 @@ func _end_great() -> void:
 	if great != null and great.active():
 		great.cancel()
 	if state == GREAT:
-		_reel(1.2)
+		_reel(1.2, "vigil")
 
 
 func _great_cross_zones(when: float) -> void:
@@ -326,7 +341,7 @@ func _throw() -> void:
 		end = position + aim * LENGTH
 		thrown = 1.0
 		_drop_links(6)
-		_reel(2.2)          # the weight of it turns him round
+		_reel(2.2, "miss")  # the weight of it turns him round
 		return
 	state = HAUL
 	chained = true
@@ -383,7 +398,7 @@ func _light_pyre(at: Vector3) -> void:
 	var gone := pyre
 	pyre = null
 	get_tree().create_timer(1.0, false).timeout.connect(gone.close)
-	_reel(1.6)
+	_reel(1.6, "pyre")
 
 
 ## Outrun, or bitten through: it flies apart and he is thrown on his knees.
@@ -421,9 +436,11 @@ func _hand() -> Vector3:
 	return position + Basis(Vector3.RIGHT, -LEAN) * (Basis(Vector3.UP, him.yaw) * Vector3(0.0, 1.45, 0.55) * BIG)
 
 
-func _reel(time: float) -> void:
+func _reel(time: float, why := "") -> void:
 	state = REEL
 	left = time / haste()
+	_reel_kind = why
+	_was = -1
 
 
 func raid_open() -> bool:
@@ -527,49 +544,75 @@ func _come_down(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ drawn
-func draw() -> void:
-	var beat := floori(clock * 12.0)
-	var pose := "inq_stand"
+## What he is doing for inquisitor_meshes.gd `drawing()`: [action, since, length].
+func _doing() -> Array:
+	if over:
+		return ["death", _fell, 30.0]
+	if bearing() != "":
+		return [bearing(), 0.0, 1.0]
 	match state:
-		STALK:
-			pose = "inq_walk%d" % frame(_strides, 0.75) if _strides > 0.0 else "inq_stand"
-		RAISE:
-			pose = "inq_raise0" if left > CROSS_WARN * 0.6 else "inq_raise1" if left > 0.1 else "inq_strike"
-		CASTING:
-			pose = "inq_cast0" if left > 0.12 else "inq_cast1"
+		RAISE, CASTING, OPEN:
+			return [{RAISE: "raise", CASTING: "cast", OPEN: "open"}[state], _in, _in + left]
 		HAUL:
-			pose = "inq_cast1" if hooked < 0.2 else "inq_pull1" if fmod(hooked, 0.75) < 0.4 else "inq_pull0"
-		OPEN:
-			pose = "inq_stagger0" if left > 4.25 else "inq_stagger1" if frame(clock, 2.5, 2) == 0 else "inq_stagger2"
-		REEL:
-			pose = "inq_strike" if left > 1.2 else "inq_stagger1" if left > 0.35 else "inq_stand"
+			return ["haul", hooked, 6.0]
 		PRAY:
-			pose = "inq_pray%d" % frame(clock, 2.0, 2)
+			return ["pray", _in, _in + left]
+		REEL:
+			var why := _reel_kind if _reel_kind != "" else "brand_end"
+			return [why, _in, _in + left]
 		GREAT:
 			if great != null and great.charging():
-				pose = "inq_raise0" if great.charge_progress() < 0.2 else "inq_raise1"
-			elif great != null and great.striking():
-				pose = "inq_strike" if great.elapsed < 0.55 else "inq_pray%d" % frame(clock, 2.0, 2)
-			else:
-				pose = "inq_raise1"
-	if bearing() != "":
-		pose = "inq_%s%d" % [bearing(), frame(clock, 2.0, 2)]
+				return ["great", great.elapsed, GreatBlow.CHARGE_TIME]
+			if great != null and great.striking():
+				return ["great_strike", great.elapsed, GREAT_BURN]
+			return ["great", GreatBlow.CHARGE_TIME, GreatBlow.CHARGE_TIME]
+	return ["walk", 0.0, 1.0]
+
+
+## The drawing on the page now: [key, cross grown, squash].
+func pose_now() -> Array:
+	var doing := _doing()
+	var more := false
+	for c in crosses:
+		more = more or not c.lit and c.t < 0.6
+	var struck := clock - _struck
+	if doing[0] == "great_strike":
+		struck = doing[1]
+	if doing[0] == "brand_end":
+		doing[0] = "brand"
+		struck = INF
+	return Meshes.drawing(doing[0], doing[1], doing[2], clock, struck, more, _strides)
+
+
+func draw() -> void:
+	var beat := floori(clock * 12.0)
+	var shown := pose_now()
+	var key: String = Meshes.STAND_IN.get(shown[0], shown[0])
+	var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
+	var xf := stand(position + jolt, him.yaw, BIG)
+	if not UiKit.reduce_motion():
+		xf.basis = xf.basis * Basis.from_scale(shown[2])
+	_drawn = key
+	_drawn_xf = xf
 	if over:
-		if _fell < 1.25:
-			cast.place("inq_stagger1" if beat % 4 < 2 else "inq_stagger2", stand(position, him.yaw, BIG))
-			if not UiKit.reduce_motion() and beat % 2 == 0:
-				church.bits.spear(position + Vector3(0, 1.5 + _fell, -0.6), dice.randf() * TAU, 1.5 + 3.0 * _fell, 0.16)
-		cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN - 0.1) * Basis(Vector3.BACK, 0.12 if _fell < 1.25 else 0.5) * Basis.from_scale(Vector3.ONE * BIG), position + Vector3(0.9, 0, -0.4)))
-		if _fell > 1.25:
-			# What is left: the hood and the robe, flat.
-			cast.place("fall_cone", Transform3D(Basis(Vector3.UP, him.yaw + 2.0) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3(BIG, BIG, BIG * 0.35)), position + Vector3(0, 0.2, 0)))
-	else:
-		var jolt := Vector3(0.10 * (1.0 if beat % 2 else -1.0), 0, 0) if _hit > 0.0 and not UiKit.reduce_motion() else Vector3.ZERO
-		cast.place(pose, stand(position + jolt, him.yaw, BIG), him.infection.flashing(Run.now_ms()))
-		if state in [OPEN, REEL, HAUL] and pose != "inq_strike" and bearing() == "":
-			# The cross stands where he dropped it.
-			cast.place("staff", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, 0.35) * Basis.from_scale(Vector3.ONE * BIG * 0.9), position + Basis(Vector3.UP, him.yaw) * Vector3(1.7, 0, 0.5)))
-		_draw_chain()
+		cast.place(key, xf)
+		if _fell < 1.25 and not UiKit.reduce_motion() and beat % 2 == 0:
+			church.bits.spear(position + Vector3(0, 1.5 + _fell, -0.6), dice.randf() * TAU, 1.5 + 3.0 * _fell, 0.16)
+		# The cross flung from him as he is struck, and down flat on the street.
+		# It turns over in the air and lies across the street, not standing.
+		var t := clampf(_fell / 0.4, 0.0, 1.0)
+		var flung := floorf(t * 5.0) / 5.0
+		var arc := 4.0 * flung * (1.0 - flung)
+		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, him.yaw + lerpf(0.4, 2.1, flung)) * Basis(Vector3.RIGHT, lerpf(-0.5, -1.5, flung)) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + Basis(Vector3.UP, him.yaw) * Vector3(2.6, 0.0, -0.8) * flung + Vector3(0, 1.4 * BIG * (1.0 - flung) + 1.2 * arc, 0)))
+		return
+	cast.place(key, xf, him.infection.flashing(Run.now_ms()))
+	var held: Variant = Meshes.cross_at(key, xf, BIG, shown[1])
+	if held != null:
+		cast.place("inq_cross", held)
+	elif state in [OPEN, REEL, HAUL]:
+		# The cross lies where he dropped it, across the street behind him, clear of him.
+		cast.place("inq_cross", Transform3D(Basis(Vector3.UP, him.yaw + PI * 0.5 + 0.25) * Basis(Vector3.RIGHT, -1.5) * Basis.from_scale(Vector3.ONE * BIG * 0.85), position + Basis(Vector3.UP, him.yaw) * Vector3(1.9, 0.05, -2.3)))
+	_draw_chain()
 	for s in souls:
 		if s == him:
 			continue
@@ -578,14 +621,50 @@ func draw() -> void:
 			put(s, "pike_up" if since >= 0.0 and since < 0.12 else "pike_cut" if since >= 0.0 and since < 0.4 else "pike%d" % frame(clock + s.post.x, 6.0) if s.moving else "pike1")
 
 
+## His left fist on the page, which the chain runs from.
+func _fist() -> Vector3:
+	return _drawn_xf * Meshes.hand(Meshes.pose(_drawn), 1.0)
+
+
 func _draw_chain() -> void:
+	if state == CASTING:
+		var fist := _fist()
+		var u := clampf(_in / maxf(0.01, _in + left), 0.0, 1.0)
+		if _drawn == "inq_coil":
+			# Coiled in his fist.
+			for k in 7:
+				var a := TAU * k / 7.0
+				_link(fist + Vector3(cos(a) * 0.55, -0.35 + 0.08 * sin(a * 2.0), sin(a) * 0.55), Vector3(-sin(a), 0.2, cos(a)), k)
+			return
+		if _drawn == "inq_wound":
+			# Wound back over his shoulder, hanging behind him, its end swung out.
+			var back := Basis(Vector3.UP, him.yaw) * Vector3(0.35, 0.0, -1.0)
+			var last := fist
+			for k in 9:
+				var v := (k + 1) / 9.0
+				var p := fist + back * BIG * 1.5 * v + Vector3(0, -BIG * 0.9 * v * v + 0.2 * sin(v * PI), 0)
+				_link((last + p) * 0.5, p - last, k)
+				last = p
+			return
+		# Whirled over his hood in a loop that grows as the aim is taken.
+		var r := lerpf(0.6, 1.1, u) * BIG
+		var mid := fist + Vector3(0, 0.6 * BIG, 0)
+		var turn := floorf(clock * 12.0) * 1.1
+		var n := clampi(roundi(TAU * r * 0.86 / 0.62), 6, 30)
+		var last := fist
+		for k in n + 1:
+			var a := turn + TAU * 0.86 * k / n
+			var p := mid + Vector3(cos(a) * r, 0.12 * r * sin(a * 2.0), sin(a) * r)
+			_link((last + p) * 0.5, p - last, k)
+			last = p
+		return
 	if thrown <= 0.0 and state != HAUL:
 		# It hangs from his belt in loops.
 		for k in 9:
 			var a := PI * k / 8.0
 			_link(position + Basis(Vector3.RIGHT, -LEAN) * (Basis(Vector3.UP, him.yaw) * Vector3(0.52 + 0.12 * sin(a * 2.0), 1.15 - 0.55 * sin(a), 0.5 - 0.5 * cos(a)) * BIG), Vector3(0.2, 1.0 if k < 4 else -1.0, 0.3), k)
 		return
-	var from := _hand()
+	var from := _fist() if Meshes.pose(_drawn).has("left") else _hand()
 	var to := from.lerp(end + Vector3(0, 0.45, 0), clampf(thrown, 0.0, 1.0))
 	var length := from.distance_to(to)
 	var n := clampi(roundi(length / 0.62), 2, 42)
@@ -594,7 +673,7 @@ func _draw_chain() -> void:
 	for k in n:
 		var u := (k + 1.0) / n
 		var p := from.lerp(to, u) - Vector3(0, sin(u * PI) * slack * length * 0.14, 0)
-		if state == CASTING or thrown < 1.0:
+		if thrown < 1.0:
 			p += Vector3(0, 0, 1) * sin(u * 9.0 + floorf(clock * 12.0)) * 0.3
 		_link((last + p) * 0.5, p - last, k)
 		last = p
