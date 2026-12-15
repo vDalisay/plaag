@@ -17,8 +17,10 @@ var _limit := INF
 var _first: Node3D
 ## The Elites it brings, if any (elites/playground_elites.gd).
 var _elites: RefCounted
-## --playground-frame: the view holds the first hunter and the Lead Rat together.
+## --playground-frame[=<metres>]: the view holds the first hunter and the Lead Rat
+## together, at least so many metres high.
 var _frame := false
+var _frame_view := 0.0
 ## A forced `ward=<seconds>` is broken after so long, as `exhausted` breaks one at once.
 var _ward_left := INF
 
@@ -47,9 +49,11 @@ func _init(roster: String, args: PackedStringArray) -> void:
 	_respawn = args.has("--playground-respawn")
 	_probe = args.has("--endless-probe")
 	_circle = _probe and args.has("--playground-lead=circle")
-	_frame = args.has("--playground-frame")
 	for arg in args:
-		if arg.begins_with("--playground-moves="):
+		if arg == "--playground-frame" or arg.begins_with("--playground-frame="):
+			_frame = true
+			_frame_view = maxf(0.0, float(arg.get_slice("=", 1))) if "=" in arg else 0.0
+		elif arg.begins_with("--playground-moves="):
 			_moves = arg.trim_prefix("--playground-moves=").split(",")
 		elif arg.begins_with("--rats="):
 			_rats = clampi(int(arg.trim_prefix("--rats=")), 0, ColonySim.MAX_RATS)
@@ -219,9 +223,11 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(_first) and _first.raid.active:
 				_first.raid.finish_ward()
 	if _frame and is_instance_valid(_first) and not _first.is_queued_for_deletion():
-		# Halfway between the Lead Rat it follows and the hunter.
-		game._camera.hold_at = _first.global_position
+		# Halfway between the Lead Rat it follows and the hunter's middle, a
+		# standing figure's height north of his feet as the view sees it.
+		game._camera.hold_at = _first.global_position + Vector3.FORWARD * 2.5
 		game._camera.hold = 0.5
+		game._camera.least_view = _frame_view
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
 	if _elites:

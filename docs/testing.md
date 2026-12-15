@@ -67,7 +67,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
 | `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
 | `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. Any other Area keeps the square. |
-| `--playground-frame` | Hold the view halfway between the Lead Rat and the first hunter, so a film keeps both in the picture. |
+| `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first hunter, so a film keeps both in the picture; with a number, the view is at least that many metres high (13 with no rats, 23.5 with a hundred). |
 
 | Hunter | Moves | Master only |
 |---|---|---|
