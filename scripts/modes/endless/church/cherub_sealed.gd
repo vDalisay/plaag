@@ -1861,6 +1861,11 @@ func _face_state(kind: String) -> String:
 		for b in blows:
 			if b.kind == "roar" and b.live():
 				return "roar"
+	if act == "ways" and state == FIGHT:
+		# The Four Ways: every face breathes down its way as the four lanes burn.
+		for b in blows:
+			if b.kind == "ways" and b.live():
+				return "roar"
 	return "up"
 
 
@@ -1958,9 +1963,9 @@ func _drawn_action() -> Array:
 			for b in blows:
 				if b.kind == "ways" and not b.done:
 					if b.live():
-						return ["ways", 0.0, b.t - b.warn]
+						return ["ways", 0.0, b.t - b.warn, _ways_drawn_yaw(b.angle)]
 					var since := maxf(0.0, b.t - WAYS_BURN) if b.reversed else b.t
-					return ["ways_warn", since / (since + b.until()), since]
+					return ["ways_warn", since / (since + b.until()), since, _ways_drawn_yaw(b.angle)]
 			return ["lowered", 0.0, clock - _ways_bow]
 		"roar":
 			var live: Blow = null
@@ -2021,6 +2026,14 @@ func _drawn_action() -> Array:
 	if position.distance_to(_home()) > 0.4 and ward > 1:
 		return ["walk", 0.0, 0.0]
 	return ["stand", 0.0, 0.0]
+
+
+## The Four Ways are the same whichever of its lanes it faces: it is drawn facing the
+## one nearest the page, so that its four wings are seen flung out to the quarters and
+## never edge on. Its faces still look down their own ways (_face_xf).
+func _ways_drawn_yaw(a: float) -> float:
+	var yaw := _yaw_of_angle(a)
+	return yaw - roundf(yaw / (PI * 0.5)) * PI * 0.5
 
 
 func _draw_ring_kit() -> void:

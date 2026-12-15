@@ -81,8 +81,8 @@ static func list() -> Dictionary:
 		all["cherub_" + name] = Cut.new(Meshes.body(name), true, RIM, BACK)
 	for kind: String in Meshes.FACES:
 		var states: Array = Meshes.STATES.duplicate()
-		if kind == "lion":
-			states.append("roar")
+		# The lion's roar, and every face's breath in the Four Ways.
+		states.append("roar")
 		for state: String in states:
 			var k := Knife.new()
 			Meshes.face(k, kind, state, Transform3D.IDENTITY)

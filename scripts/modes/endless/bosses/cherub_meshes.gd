@@ -35,10 +35,10 @@ const LENS := [0.85, 0.95, 0.75, 0.75]
 const WING := [Vector3(1.75, 1.35, -0.75), Vector3(1.25, 3.35, -0.35), Vector3(0.85, -0.45, -0.25)]
 ## The lower wings, in the frame of the body: they cross over its front.
 const CLOAK := [Vector3(1.25, -1.10, 0.55), Vector3(-0.20, -3.45, 0.85), Vector3(-0.25, -1.0, 0.30)]
-const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "dart0", "dart1", "dash", "skid", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "dart0", "dart1", "dash", "skid", "ways0", "ways1", "ways_hit", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
-const FALLBACK := {"ways0": "inhale0", "ways1": "inhale1", "ways_hit": "roar"}
+const FALLBACK := {}
 
 ## hip: its height; bend: loin, chest, shoulders and neck, degrees ahead; step;
 ## kneel; air: the legs hang; wing, cloak: as WING and CLOAK; right, left: the
@@ -90,6 +90,13 @@ const POSES := {
 	# The far end: braking, the hooves dug in before it, thrown back on its heels, the
 	# sword's point driven into the stones to stop it and the wings flung forward.
 	"skid": {"hip": 1.35, "fore": -0.45, "bend": [-30, -22, -12, 6], "feet": [Vector3(0.55, 0.12, 2.05), Vector3(-0.55, 0.12, 1.10)], "hooves": [Vector3(0, 0.45, 0.9), Vector3(0, 0.3, 0.95)], "wing": [Vector3(2.0, 1.25, 0.55), Vector3(2.75, 3.15, 1.55), Vector3(0.65, -0.35, 0.65)], "cloak": [Vector3(1.75, -0.55, 0.95), Vector3(2.35, -2.05, 1.65), Vector3(0.45, -1.0, 0.55)], "right": Vector3(-1.30, 1.40, 1.55), "left": Vector3(1.75, 4.35, -0.85), "open": 0.9, "turn": 0.0, "blade": Vector3(-0.15, -0.80, 0.58)},
+	# The Four Ways: reared up on its hooves, the sword raised over the four faces in both
+	# hands, point to the sky, the upper wings standing up with it; held, higher, on the
+	# tips of its hooves. Then driven down into the stones before it, every face
+	# breathing out its way and the four wings flung out flat to the four quarters.
+	"ways0": {"hip": 2.25, "bend": [-4, -8, -10, -8], "step": 0.35, "wing": [Vector3(1.30, 1.85, -0.75), Vector3(0.95, 4.35, -0.70), Vector3(0.60, -0.30, -0.45)], "cloak": [Vector3(1.35, -1.0, 0.45), Vector3(0.40, -3.30, 0.70), Vector3(-0.15, -1.0, 0.25)], "right": Vector3(-0.22, 6.45, 0.55), "left": Vector3(0.22, 6.35, 0.62), "open": 0.15, "blade": Vector3(0.0, 1.0, 0.06)},
+	"ways1": {"hip": 2.42, "bend": [-8, -14, -17, -14], "step": 0.25, "feet": [Vector3(0.50, 0.30, 0.30), Vector3(-0.50, 0.30, -0.25)], "hooves": [Vector3(0, -0.8, 0.6), Vector3(0, -0.8, 0.6)], "wing": [Vector3(1.20, 2.05, -0.85), Vector3(0.80, 4.75, -0.95), Vector3(0.60, -0.25, -0.50)], "cloak": [Vector3(1.50, -0.95, 0.45), Vector3(0.85, -3.25, 0.65), Vector3(-0.05, -1.0, 0.25)], "right": Vector3(-0.20, 6.95, 0.20), "left": Vector3(0.20, 6.85, 0.28), "open": 0.1, "blade": Vector3(0.0, 1.0, -0.05)},
+	"ways_hit": {"hip": 1.62, "bend": [16, 26, 30, 6], "step": 0.7, "wing": [Vector3(2.45, 1.65, -0.35), Vector3(4.35, 3.25, 0.0), Vector3(0.35, -0.45, -0.80)], "cloak": [Vector3(2.15, -0.55, 0.25), Vector3(3.55, -2.30, 0.40), Vector3(0.30, -0.55, -0.80)], "right": Vector3(-0.22, 2.95, 1.75), "left": Vector3(0.22, 3.05, 1.70), "open": 0.15, "blade": Vector3(0.0, -1.0, 0.14), "breath": true},
 	# The Man's sweep: the sword taken back low round behind it, still, the other hand
 	# out before it; held, further round and lower. Then the arm thrown straight out
 	# after the blade, the wings streaming, the whole figure turning with it.
@@ -221,9 +228,16 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# Brought up short at the far end: squashed back on its heels.
 			return _shown("skid", Vector3(1.1, 0.9, 0.84) if f == 0 and not still else Vector3.ONE)
 		"ways_warn":
-			return _shown("ways0" if f < 3 else "ways1", Vector3.ONE if f < 3 else shiver)
+			if f < 3:
+				return _shown("ways0")
+			# Held over the four faces, swelling as the breath comes.
+			var rise := 1.0 + 0.05 * clampf(t, 0.0, 1.0)
+			return _shown("ways1", Vector3(rise, rise, rise) * shiver)
 		"ways":
-			return _shown("ways_hit", jolt if f == 0 else Vector3.ONE)
+			# Driven down; it shudders with the breath while the four ways burn.
+			if f < 2:
+				return _shown("ways_hit", jolt if f == 0 else Vector3(1.05, 0.95, 1.05))
+			return _shown("ways_hit", shiver)
 	return _shown("stand%d" % posmod(floori(clock * 2.0), 2))
 
 
@@ -493,7 +507,8 @@ static func _feather(k: Knife, root: Vector3, way: Vector3, across: Vector3, len
 ## light cut on its one great feature, the eyes narrow), "low" (set down to be bitten:
 ## cut LOW_GROW larger and turned the other way round, a face of bone in its black
 ## mane, horns or hair, the eyes wide), "out" (bitten out: no light left in it, the
-## sockets ash), and for the lion "roar". Every size is cut at the scale of `xf`, so
+## sockets ash), and "roar": the lion's roar, and every face's breath down its way in
+## the Four Ways, the mouth open on the enemy's ink. Every size is cut at the scale of `xf`, so
 ## the contact sheet is the face the game sets on the neck.
 static func face(k: Knife, kind: String, state: String, xf: Transform3D) -> void:
 	if state == "low":
@@ -617,6 +632,10 @@ static func _ox(k: Knife, state: String, xf: Transform3D) -> void:
 	var snout := Knife.Hide.new([xf * Vector3(0, -0.28, 0.25), xf * Vector3(0, -0.43, 0.28), xf * Vector3(0, -0.57, 0.25)],
 		[Vector2(0.27, 0.18) * m, Vector2(0.31, 0.20) * m, Vector2(0.27, 0.13) * m], 0.0, 2, Callable(), xf.basis * Vector3.BACK)
 	k.skin(k.pale if lit else k.dark, snout, 12, BONE if lit else (DARK if dead else INK))
+	if state == "roar":
+		# Its breath: the jaw dropped under the muzzle, the enemy's inside it.
+		k.dark.tube([xf * Vector3(0, -0.50, 0.22), xf * Vector3(0, -0.74, 0.34), xf * Vector3(0, -0.86, 0.40)], [0.20 * m, 0.16 * m, 0.08 * m], INK, 7)
+		k.plate(k.pale, [Vector2(-0.18 * m, 0.0), Vector2(0.18 * m, 0.0), Vector2(0.13 * m, 0.30 * m), Vector2(-0.13 * m, 0.30 * m)], Knife.set_to(xf * Vector3(0, -0.56, 0.47), (xf.basis * Vector3(0, -0.8, 0.6)).normalized(), xf.basis * Vector3.RIGHT), 0.04 * m, TRIM)
 	if not dead:
 		var cut := INK if lit else BONE
 		for s: float in [-1.0, 1.0]:
@@ -722,7 +741,12 @@ static func _eagle(k: Knife, state: String, xf: Transform3D) -> void:
 	for q: Vector3 in [Vector3(0, 0.07, 0.26), Vector3(0, 0.10, 0.56), Vector3(0, 0.04, 0.86), Vector3(0, -0.16, 1.02), Vector3(0, -0.40, 0.97)]:
 		beak.append(xf * q)
 	k.whip(k.pale if lit else k.dark, beak, 0.21 * m, 0.02 * m, BONE if lit else (DARK if dead else INK), 7)
-	k.dark.tube([xf * Vector3(0, -0.07, 0.34), xf * Vector3(0, -0.13, 0.58), xf * Vector3(0, -0.17, 0.70)], [0.11 * m, 0.08 * m, 0.02 * m], INK, 5)
+	if state == "roar":
+		# Its breath: the lower bill dropped wide, the enemy's tongue up out of it.
+		k.dark.tube([xf * Vector3(0, -0.10, 0.30), xf * Vector3(0, -0.34, 0.56), xf * Vector3(0, -0.46, 0.70)], [0.12 * m, 0.08 * m, 0.02 * m], INK, 5)
+		k.plate(k.pale, [Vector2(-0.12 * m, 0.0), Vector2(0.12 * m, 0.0), Vector2(0.07 * m, 0.30 * m), Vector2(0.0, 0.42 * m), Vector2(-0.07 * m, 0.30 * m)], Knife.set_to(xf * Vector3(0, -0.08, 0.40), (xf.basis * Vector3(0, -0.55, 0.85)).normalized(), xf.basis * Vector3.RIGHT), 0.04 * m, TRIM)
+	else:
+		k.dark.tube([xf * Vector3(0, -0.07, 0.34), xf * Vector3(0, -0.13, 0.58), xf * Vector3(0, -0.17, 0.70)], [0.11 * m, 0.08 * m, 0.02 * m], INK, 5)
 	if lit:
 		# The gape, black along the bone of the bill.
 		for s: float in [-1.0, 1.0]:
@@ -757,8 +781,12 @@ static func _man(k: Knife, state: String, xf: Transform3D) -> void:
 	# Set down, the face is broader than the hair round it: the bone is what is found
 	# under the swarm, and a man's face is narrower than a beast's.
 	var w := 1.3 if low else 1.0
+	var roar := state == "roar"
 	_skull(k, xf, [Vector3(0, -0.06, -0.05), Vector3(0, 0.02, 0.16), Vector3(0, 0.0, 0.34), Vector3(0, -0.05, 0.42)],
 		[Vector2(0.26 * w, 0.36), Vector2(0.28 * w, 0.38 + 0.2 * (w - 1.0)), Vector2(0.24 * w, 0.33), Vector2(0.15 * w, 0.20)], low)
+	if roar:
+		# Its breath: the mouth thrown open under the nose, the enemy's inside it.
+		k.plate(k.pale, [Vector2(-0.15 * m, 0.0), Vector2(0.15 * m, 0.0), Vector2(0.11 * m, 0.30 * m), Vector2(-0.11 * m, 0.30 * m)], Knife.set_to(xf * Vector3(0, -0.14, 0.55), (xf.basis * Vector3(0, -1.0, 0.30)).normalized(), xf.basis * Vector3.RIGHT), 0.04 * m, TRIM)
 	k.dark.tube([xf * Vector3(0, 0.12, -0.16), xf * Vector3(0, 0.30, 0.02), xf * Vector3(0, 0.31, 0.22)], [0.31 * m * w, 0.28 * m * w, 0.12 * m * w], INK, 8)
 	if low:
 		# Seen from the brow as it lies, the hair comes down over the forehead, parted
@@ -769,7 +797,7 @@ static func _man(k: Knife, state: String, xf: Transform3D) -> void:
 		var x := (float(i) - 3.0) / 3.0
 		_lock(k, xf, Vector3(x * 0.28 * w, 0.26 - 0.10 * absf(x), 0.10 - 0.15 * absf(x)), Vector3(x * 0.24, -1.0, -0.28).normalized(), (0.80 + 0.16 * float(i % 2)) / w, 0.13, lit and i == 1)
 	# The beard: one long blade, forked at the end.
-	var bxf := Knife.set_to(xf * Vector3(0, -0.22, 0.40), (xf.basis * Vector3(0, -1.0, 0.18)).normalized(), xf.basis * Vector3.RIGHT)
+	var bxf := Knife.set_to(xf * Vector3(0, -0.40 if roar else -0.22, 0.40), (xf.basis * Vector3(0, -1.0, 0.18)).normalized(), xf.basis * Vector3.RIGHT)
 	k.plate(k.dark, [Vector2(-0.22 * m, 0.0), Vector2(0.22 * m, 0.0), Vector2(0.17 * m, 0.40 * m), Vector2(0.11 * m, 0.66 * m), Vector2(0.03 * m, 0.48 * m), Vector2(-0.05 * m, 0.64 * m), Vector2(-0.14 * m, 0.40 * m)], bxf, 0.08 * m, INK)
 	if lit:
 		k.sliver(bxf * Vector3(0.15 * m, 0.06 * m, 0.05 * m), bxf * Vector3(0.09 * m, 0.58 * m, 0.05 * m), 0.11 * m, bxf.basis.z)
@@ -918,7 +946,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		var state := "up"
 		if p.get("low", "") == kind:
 			state = "low"
-		if p.get("roar", false) and kind == "lion":
+		if p.get("roar", false) and kind == "lion" or p.get("breath", false):
 			state = "roar"
 		var xf := face_at(c, float(TURN[kind]) + turn, TILT, 0.0)
 		if name in ON_STONES:
