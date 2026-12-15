@@ -351,13 +351,15 @@ func setup(owner_scene: Node) -> void:
 		elite_art = preload("res://scripts/modes/endless/elites/stage.gd").new()
 		add_child(elite_art)
 		elite_art.setup(self)
-		minds.walk.set_batches(figures._buffers)
+		var plates := volleys.archers.figures
+		minds.walk.set_batches(figures._buffers, plates._pools, plates._counts, plates._drawn)
 	if "--town-probe" in OS.get_cmdline_user_args():
 		var town_probe := preload("res://scripts/modes/endless/town_probe.gd").new()
 		add_child(town_probe)
 		town_probe.setup(scene)
-	_calls = {"act": minds.act, "leave": leave, "unwall": minds.unwall, "resolve": _resolve, "stuck": minds.stuck,
-		"give_way": minds.give_way, "draw_held": _draw_held, "plate": _draw_plate}
+	_calls = {"leave": leave, "resolve": _resolve, "at_work": siege.at_work,
+		"archer": volleys.archers.draw_person if figures else Callable(),
+		"elite": elite_art.draw if figures else Callable(), "held_elite": elite_art.held if figures else Callable()}
 	for i in MEALS:
 		var corpse := Corpse.new()
 		_meal_order.append(0)
@@ -1318,19 +1320,12 @@ func _physics_process(delta: float) -> void:
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
 	var drawn_view := view.grow(4.0)
-	minds.prepare_room(delta)
-	# Decisions may withdraw or recruit a person. Keep this tick's original order.
-	_calls.make_room = minds.make_room.bind(delta)
-	_calls.draw = _draw_person.bind(pose_clock)
-	var copy_at := Time.get_ticks_usec() if PerfCounters.on else 0
-	var snapshot := people.duplicate()
-	if PerfCounters.on:
-		PerfCounters.add(&"people_copy_us", Time.get_ticks_usec() - copy_at)
-	var far := minds.walk.advance(snapshot, {"measure": PerfCounters.on,"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
+	var far := minds.walk.advance(people, {"measure": PerfCounters.on, "crowd": self, "room_delta": delta,
+		"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
 		"period": HELD_PERIOD if held else THINK, "lead": lead,
 		"heading": colony.heading, "clock": _clock, "pose_clock": pose_clock, "touch_gap": _touch_gap,
 		"invulnerable": lead._invulnerable_left, "behind": behind, "kept": kept, "view": drawn_view, "redraw": redraw,
-		"rooms": minds.any_room(), "calm": Settings.reduce_motion, "bosses": not held and not bosses.is_empty()}, _calls)
+		"calm": Settings.reduce_motion}, _calls)
 	if PerfCounters.on:
 		var split := minds.walk.last_split()
 		PerfCounters.add(&"act_calls", split[0] * 1000)
@@ -1339,6 +1334,7 @@ func _physics_process(delta: float) -> void:
 		PerfCounters.add(&"draw_us", split[3])
 		PerfCounters.add(&"other_cb_us", split[4])
 		PerfCounters.add(&"cpp_walk_us", split[5])
+		PerfCounters.add(&"people_copy_us", split[6])
 	if not held:
 		_stand_in_the_way(delta)
 	for p: Person in far:
@@ -1371,17 +1367,6 @@ func _physics_process(delta: float) -> void:
 	peak_us = maxi(peak_us, last_us)
 	total_us += last_us
 	ticks += 1
-
-
-func _draw_held(p: Person) -> void:
-	if p.band.kind == "elite":
-		elite_art.held(p)
-	elif p.held_pose >= 0:
-		figures.draw(p.role, p.held_xf, p.held_pose, 0.35, p.seed_value)
-
-
-func _draw_plate(cracked: int, xf: Transform3D) -> void:
-	volleys.archers.figures.place("plate%d" % cracked, xf)
 
 
 ## The Lead Rat is dead: everyone left in the street holds up what they have.
@@ -2046,52 +2031,21 @@ func _fall_now(p: Person) -> void:
 
 
 func _step_flung(delta: float, redraw: bool) -> void:
-	var now := Run.now_ms()
-	for i in range(_flung.size() - 1, -1, -1):
-		var f := _flung[i]
-		# The blow that killed them flashes like any other.
-		var white := InfectionComponent.lit(int(f.flash_from), now)
-		if f.throe > 0.0:
-			# Seized, black with it, before they go down.
-			f.throe -= delta
-			if redraw:
-				var beat := int(f.throe * 12.0) % 2
-				var seized := Basis.from_euler(Vector3(-0.16 + 0.3 * beat, f.yaw, 0.14 - 0.28 * beat)).scaled(Vector3(1.06, 0.95, 1.06) * f.size)
-				figures.draw(f.role, Transform3D(seized, f.pos), Figures.DEATH, 1.0, f.seed, white)
-				figures.draw_prop("buboes", Transform3D(seized.scaled_local(Vector3.ONE * 1.3), f.pos))
-			continue
-		f.t += delta
-		var airborne: bool = f.vel != Vector3.ZERO
-		if airborne:
-			f.vel.y -= 26.0 * delta
-			f.pos += f.vel * delta
-			f.turn += f.spin * delta
-			if f.pos.y <= 0.0 and f.vel.y < 0.0:
-				f.pos.y = 0.0
-				f.vel = Vector3.ZERO
-				f.t = 0.30
-				if effects.amount("flung"):
-					effects.flung(f.pos)
-				elif i % 3 == 0:
-					InkEffects.play(get_tree(), &"topple", f.pos)
-		var step := 0.0 if Settings.reduce_motion else floorf(f.turn * 3.0) / 3.0
-		var basis := Basis.from_euler(Vector3(step if airborne else 0.0, f.yaw, 0.0)).scaled(Vector3.ONE * f.size)
-		var xf := Transform3D(basis, f.pos)
-		if airborne:
-			xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
-			if Settings.reduce_motion:
-				xf.origin.y = 0.0
-			if redraw:
-				figures.draw(f.role, xf, Figures.DEATH + 1, 0.4, f.seed, white)
-				if f.get("swollen", false):
-					# The Swollen Dead fly swollen with it, the buboes ripe to burst.
-					figures.draw_prop("buboes", Transform3D(xf.basis.scaled_local(Vector3.ONE * 1.3), xf.origin))
-		elif f.t < 0.36:
-			if redraw:
-				figures.draw(f.role, xf, Figures.DEATH + mini(3, int(f.t / 0.09)), 0.4, f.seed, white)
-		else:
-			_flung.remove_at(i)
-			_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null, bool(f.get("gnaw", false)))
+	if _flung.is_empty():
+		return
+	var duration := InfectionComponent.CALM_FLASH_MS if InfectionComponent.calm else InfectionComponent.FLASH_MS
+	minds.walk.step_flung(_flung, delta, redraw, Settings.reduce_motion, Run.now_ms() - duration, self)
+
+
+func _land(pos: Vector3, i: int) -> void:
+	if effects.amount("flung"):
+		effects.flung(pos)
+	elif i % 3 == 0:
+		InkEffects.play(get_tree(), &"topple", pos)
+
+
+func _settle(f: Dictionary, xf: Transform3D) -> void:
+	_rest(f.role, xf, f.seed, f.meal if f.generation == f.meal.generation else null, f.gnaw)
 
 
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
@@ -2148,87 +2102,4 @@ func _flash_struck(pose_clock: int, drawn_view: Rect2) -> void:
 		if p.state == Person.AWAY or p.infection.is_dead() or not p.infection.flashing(now):
 			_flashed.erase(p)
 		elif not p.held and p.role != "archer" and p.band and p.band.kind != "elite" and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
-			_draw_person(p, pose_clock, toward)
-
-
-## The native step draws most of them the same way (street_walk.cpp, draw_person).
-## `white`: only the paper copy of a struck body, this far towards the page.
-func _draw_person(p: Person, pose_clock: int, white := Vector3.ZERO) -> void:
-	var copy := white != Vector3.ZERO
-	var pose := Figures.IDLE
-	var moving := p.velocity.length_squared()
-	var lean := 0.0
-	var lift := 0.0
-	match p.state:
-		Person.STRIKE:
-			pose = Figures.ATTACK + clampi(int((1.0 - (p.wait - 0.2) / STRIKE_TIME) * 4.0), 0, 3)
-		Person.SWING:
-			pose = Figures.ATTACK + clampi(int((1.0 - p.wait / SWING_TIME) * 4.0), 0, 3)
-			lean = -0.22 if p.wait > 0.18 else 0.3
-		Person.JAB:
-			pose = Figures.ATTACK + clampi(int((1.0 - p.wait / JAB_TIME) * 4.0), 0, 3)
-			lean = -0.4 if p.wait > 0.14 else 0.5
-		Person.REEL:
-			pose = Figures.DEATH
-			lean = -0.5
-			if p.flight > 0.0 and not Settings.reduce_motion:
-				# Over on their back in the air, then on the ground.
-				var u := clampf((_clock - p.flown) / p.flight, 0.0, 1.0)
-				pose = Figures.DEATH + (1 if u < 1.0 else 3 if p.wait > 0.25 else 0)
-				lean = -TAU * floorf(u * p.flight * 12.0) / 12.0 / p.flight if u < 1.0 else 0.0
-				lift = 4.0 * p.flight * 1.9 * u * (1.0 - u)
-		Person.PANIC, Person.SHELTER:
-			pose = Figures.RUN + (pose_clock + p.order) % 6
-		Person.ARM:
-			pose = Figures.ATTACK
-		Person.POST when p.band.kind == "crew" and moving <= 0.06:
-			pose = siege.at_work(p, pose_clock)
-		Person.STEP:
-			pose = (Figures.RUN if p.inward else Figures.WALK) + (pose_clock + p.order) % 6
-			if not p.inward and p.wait > 0.5:
-				pose = Figures.IDLE
-				lean = 0.25
-		_:
-			if moving > 4.8:
-				pose = Figures.RUN + (pose_clock + p.order) % 6
-			elif moving > 0.04:
-				pose = Figures.WALK + (pose_clock * 2 / 3 + p.order) % 6
-	if p.role == "archer" and not copy:
-		volleys.archers.draw_person(p, pose_clock)
-	elif moving > 0.04 and p.state != Person.REEL and not copy:
-		p.yaw = lerp_angle(p.yaw, atan2(p.velocity.x, p.velocity.z), 0.2)
-	if p.band.kind == "elite":
-		if not copy:
-			elite_art.draw(p)
-		return
-	var basis := Basis(Vector3.UP, p.yaw)
-	if p.band.kind == "flagellants":
-		lean += 0.12 + 0.26 * float((pose_clock / 3 + p.order) % 3)
-	var sick := p.infection.value
-	var plague := 0.0
-	if sick > 0.0:
-		if p.bitten_at < 0.0:
-			p.bitten_at = _clock
-		# The Bite shows at once and black, then settles to how far gone they are.
-		plague = maxf(0.42 + sick * 0.0055, 0.95 - (_clock - p.bitten_at) * 2.0)
-		lean += 0.07 * sin(pose_clock * 1.3 + p.seed_value) * sick * 0.02
-	if lean != 0.0:
-		basis = basis * Basis(Vector3.RIGHT, lean)
-	var xf := Transform3D(basis.scaled(Vector3.ONE * p.size), p.position + Vector3.UP * lift)
-	if lift > 0.0:
-		xf.origin += Vector3.UP * 1.1 - basis.y * 1.1
-	if copy:
-		if p.role != "archer":
-			figures.draw(p.role, xf.translated(white), pose, plague, p.seed_value, true)
-		return
-	if p.role != "archer":
-		figures.draw(p.role, xf, pose, plague, p.seed_value)
-	if sick > 0.0:
-		# Cut a little larger with every Bite, in steps.
-		figures.draw_prop("buboes", xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * ceilf(sick / 34.0))))
-	if p.infection.has_meta("plated"):
-		volleys.archers.figures.place("plate%d" % int(sick >= Armour.CRACKS), xf)
-	if p.prop != "":
-		figures.draw_prop(p.prop, xf)
-	if p.warned > 0.0:
-		figures.draw_prop("shout", Transform3D(Basis.from_scale(Vector3.ONE * (1.25 if pose_clock % 4 < 2 else 1.0)), p.position))
+			minds.walk.flash(p, toward, pose_clock, _clock, Settings.reduce_motion, siege.at_work)

@@ -15,9 +15,9 @@ void StreetPoseBuffer::_bind_methods() {
 }
 
 void StreetPoseBuffer::setup(const Ref<MultiMesh> &target) {
-	ERR_FAIL_COND(target.is_null() || target->get_transform_format() != MultiMesh::TRANSFORM_3D || target->is_using_colors());
+	ERR_FAIL_COND(target.is_null() || target->get_transform_format() != MultiMesh::TRANSFORM_3D || (target->is_using_colors() && target->is_using_custom_data()));
 	mesh = target;
-	stride = mesh->is_using_custom_data() ? 16 : 12;
+	stride = (mesh->is_using_custom_data() || mesh->is_using_colors()) ? 16 : 12;
 	data.resize(int64_t(stride) * mesh->get_instance_count());
 	data.fill(0.0f);
 	count = 0;

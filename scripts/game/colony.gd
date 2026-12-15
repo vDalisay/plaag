@@ -29,9 +29,9 @@ const GorgeMouth := preload("res://scripts/modes/endless/gorge_mouth.gd")
 ## reach (seen in every mode; only a Colony that has learnt to Feed breeds by it).
 const FEAST_SEEK := 7.0
 const FEAST_LEAD := 10.0
-const FAR_OFF := Vector3(1e5, 0.0, 0.0)
 ## Only feasting, a follower takes its time over a body.
 const FEAST_SLOW := 2.4
+const FAR_OFF := Vector3(1e5, 0.0, 0.0)
 ## An Adult killed this near the Lead Rat stops the world for a blink, at most
 ## every FELL_GAP s (the longer gap for a big Colony).
 const FELL_NEAR := 3.5
@@ -505,17 +505,32 @@ func step_sim(delta: float) -> void:
 	sim.set_lead(lead_position(), lead_velocity, max_speed, frenzy_mult())
 	_send_surge()
 	if sim.rat_count() > 0:
-		var before_targets := Time.get_ticks_usec() if measure_native_step else 0
-		_send_townsfolk()
-		if measure_native_step:
-			target_snapshot_total_us += Time.get_ticks_usec() - before_targets
-		_send_corpses()
 		_send_houses()
 		_send_zones()
-	var started := Time.get_ticks_usec() if measure_native_step else 0
-	sim.step(delta)
-	if measure_native_step:
-		native_step_total_us += Time.get_ticks_usec() - started
+		# The Follow, flow field and neighbour pass need no street targets.
+		# Sample the live scene while they run, then join before moving or biting.
+		var before := Time.get_ticks_usec() if measure_native_step else 0
+		sim.begin_step(delta, _targets, PerfCounters.on)
+		var launched := Time.get_ticks_usec() if measure_native_step else 0
+		_targets.sample(get_tree().get_nodes_in_group("townsfolk"), _find_infection)
+		if measure_native_step:
+			target_snapshot_total_us += Time.get_ticks_usec() - launched
+		var corpses_at := Time.get_ticks_usec() if PerfCounters.on else 0
+		_send_corpses()
+		if PerfCounters.on:
+			PerfCounters.add(&"corpses_us", Time.get_ticks_usec() - corpses_at)
+		var joining := Time.get_ticks_usec() if measure_native_step else 0
+		var waited := sim.finish_step()
+		if measure_native_step:
+			var end := Time.get_ticks_usec()
+			native_step_total_us += launched - before + end - joining
+			if PerfCounters.on:
+				PerfCounters.add(&"step_wall_us", end - before)
+				PerfCounters.add(&"finish_us", end - joining)
+				PerfCounters.add(&"worker_us", sim.last_prepare_us())
+				PerfCounters.add(&"wait_us", waited)
+	else:
+		sim.step(delta)
 	if _apply_sim_events():
 		_emit_counts_changed()
 
@@ -529,11 +544,6 @@ func _send_surge() -> void:
 			var ok := t != null and is_instance_valid(t) and t.is_inside_tree()
 			targets[k] = t.global_position if ok else Vector3.INF
 	sim.set_surge(surging, targets)
-
-
-## Living townsfolk (the only ones a rat can Bite).
-func _send_townsfolk() -> void:
-	_targets.send(sim, get_tree().get_nodes_in_group("townsfolk"), _find_infection)
 
 
 func _find_infection(person: Node3D) -> InfectionComponent:
@@ -550,51 +560,10 @@ func _forget_infection(id: int) -> void:
 	_folk_infs.erase(id)
 
 
-var _corpses: Array[Node3D] = []
-
-
-# The Crowd and Prey recycle nodes. Membership can change with no change in
-# count, so also check the retained entries before using their scene order.
-func _current_corpses() -> Array[Node3D]:
-	var tree := get_tree()
-	var refresh := tree.get_node_count_in_group(&"corpses") != _corpses.size()
-	if not refresh:
-		for corpse in _corpses:
-			if not is_instance_valid(corpse) or not corpse.is_inside_tree() or not corpse.is_in_group(&"corpses"):
-				refresh = true
-				break
-	if refresh:
-		_corpses.clear()
-		for node in tree.get_nodes_in_group(&"corpses"):
-			if node is Node3D:
-				_corpses.append(node)
-	return _corpses
-
-
 func _send_corpses() -> void:
-	var handles := PackedInt64Array()
-	var positions := PackedVector3Array()
-	var meals := PackedInt32Array()
-	var max_meals := PackedInt32Array()
-	# What the Lead Rat is eating is the Lead Rat's.
 	var taken: Variant = lead.get("feeding_corpse") if _lead_ok() else null
-	for c in _current_corpses():
-		if c == taken:
-			continue
-		var mm_v: Variant = c.get("max_meals")
-		handles.append(c.get_instance_id())
-		positions.append(c.global_position)
-		meals.append(meals_left(c))
-		max_meals.append(maxi(1, int(mm_v) if mm_v is int else 3))
-	# Feasting, the followers spread over everything that lies there: a follower
-	# looks for the nearest of every third body, another third each tick. (The sim
-	# reads a body's place only to look for it.)
-	if handles.size() > 4 and is_feasting():
-		var turn := Engine.get_physics_frames() % 3
-		for i in positions.size():
-			if i % 3 != turn:
-				positions[i] += FAR_OFF
-	sim.set_corpses(handles, positions, meals, max_meals)
+	var turn := Engine.get_physics_frames() % 3 if is_feasting() else -1
+	_targets.sample_corpses(get_tree(), taken if is_instance_valid(taken) else null, turn)
 
 
 func _send_houses() -> void:
@@ -650,6 +619,19 @@ func _track_house(h: House) -> void:
 		_sim_houses.append(h)
 
 
+func _landed(breed: int, person: int, at: Vector3, dir: Vector3, bitten: float) -> void:
+	var tree := get_tree()
+	bites_landed += 1
+	if breed != 0:
+		breed_bit.emit(breed, person, at, dir)
+	bit_grown = 0
+	if _bite_vfx_used < BITE_VFX_CAP:
+		_bite_vfx_used += 1
+		Vfx.play(tree, &"bite", at, dir, bitten / 3.0)
+		if _bite_vfx_used < BITE_MARKS:
+			Vfx.play(tree, &"bitten", at + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.0)
+
+
 ## Applies the sim's queued events; true when the rat counts changed.
 func _apply_sim_events() -> bool:
 	if not sim.has_events():
@@ -658,29 +640,11 @@ func _apply_sim_events() -> bool:
 	var tree := get_tree()
 	var chunk: float = ev["bite_chunk"]
 	var rate: float = ev["bite_rate"]
-	var folk: PackedInt64Array = ev["bite_folk"]
-	if not folk.is_empty():
-		var at: PackedVector3Array = ev["bite_at"]
-		var dirs: PackedVector3Array = ev["bite_dir"]
-		var breeds: PackedByteArray = ev.get("bite_breed", PackedByteArray())
-		var grown: PackedByteArray = ev.get("bite_grown", PackedByteArray())
-		for k in folk.size():
-			var inf: Variant = _folk_infs.get(folk[k])
-			if not is_instance_valid(inf) or (inf as InfectionComponent).is_dead():
-				continue
-			var breed := int(breeds[k]) if k < breeds.size() else 0
-			bit_grown = int(grown[k]) if k < grown.size() else 0
-			var bitten := chunk * breed_bite[breed] * (1.0 + grown_bite * bit_grown)
-			(inf as InfectionComponent).bite(bitten, rate)
-			bites_landed += 1
-			if breed != 0:
-				breed_bit.emit(breed, folk[k], at[k], dirs[k])
-			bit_grown = 0
-			if _bite_vfx_used < BITE_VFX_CAP:
-				_bite_vfx_used += 1
-				Vfx.play(tree, &"bite", at[k], dirs[k], bitten / 3.0)
-				if _bite_vfx_used < BITE_MARKS:
-					Vfx.play(tree, &"bitten", at[k] + Vector3(0.0, 0.0, -0.5), Vector3.ZERO, 1.0)
+	if not (ev["bite_folk"] as PackedInt64Array).is_empty():
+		var started := Time.get_ticks_usec() if PerfCounters.on else 0
+		_targets.apply_bites(self, ev, _folk_infs)
+		if PerfCounters.on:
+			PerfCounters.add(&"bites_us", Time.get_ticks_usec() - started)
 	for handle: int in ev["house_bites"]:
 		var h := instance_from_id(handle) as House
 		if h == null:
@@ -801,7 +765,7 @@ func _update_gorging(delta: float) -> void:
 func _spray_feeder() -> void:
 	var at := lead_position()
 	var near: Array[Node3D] = []
-	for n in _current_corpses():
+	for n in get_tree().get_nodes_in_group(&"corpses"):
 		var c := n as Node3D
 		if c != null and c != lead.get("feeding_corpse") and c.global_position.distance_squared_to(at) < FEAST_LEAD * FEAST_LEAD \
 				and sim.feed_progress(c.get_instance_id()) > 0.0:
@@ -1585,18 +1549,7 @@ func clear_line(a: Vector3, b: Vector3) -> bool:
 
 # ---------------------------------------------------------------------- feeding
 func find_corpse(p: Vector3, radius: float) -> Node3D:
-	var best: Node3D = null
-	var best_d2 := radius * radius
-	for n in _current_corpses():
-		var c := n as Node3D
-		if c == null or meals_left(c) <= 0:
-			continue
-		var d := c.global_position - p
-		var d2 := d.x * d.x + d.z * d.z
-		if d2 <= best_d2:
-			best_d2 = d2
-			best = c
-	return best
+	return _targets.find_corpse(get_tree(), p, radius)
 
 
 static func meals_left(corpse: Node3D) -> int:

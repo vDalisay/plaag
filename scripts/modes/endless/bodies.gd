@@ -9,9 +9,7 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 
 const KEEP := Vector2(90.0, 98.0)   # how long a body lies
 const SINK := 2.6                   # how long it takes to go under
-const GNAW := 0.5                   # the last of an eaten one
 const AHEAD := 18                   # bodies sent under early when a trade's batch is full
-const FLAT := 0.40
 const STEP := 1.0 / 12.0
 const BLED := 0.88
 const CROWDED := 2.4               # this deep already: the next body on top goes under soon
@@ -19,22 +17,8 @@ const STACK := 0.11
 const PALE := Color(0.90, 0.85, 0.74)
 const GORE_PER_SECOND := 14.0
 
-class Body:
-	var xf: Transform3D
-	var age := 0.0
-	var until := 0.0
-	var going := 0.0                # how fast it goes under once its time is up
-	var gone := 0.0
-	var lift := 0.0
-	var wear := 0.0
-	var seed := 0.0
-	var lies := false
-	var dirty := true
-	var drawn: Transform3D
-	var custom: Color
-	var generation := 0
-	var meal: Node3D
-	var halves: Array[Vector3] = []
+class Body extends StreetBody:
+	pass
 
 ## Bled pale meshes and lying-pose halves cached per role across Runs in one session.
 ## Body materials are never mutated during play (Drowned God's wet() only touches _live).
@@ -139,7 +123,9 @@ func _process(delta: float) -> void:
 	if _left > 0.0 or colony == null:
 		return
 	_left = STEP
-	var eaten: Node = colony.lead.get("feeding_corpse") if is_instance_valid(colony.lead) else null
+	var lead := colony.lead if is_instance_valid(colony.lead) else null
+	var eaten: Variant = lead.get("feeding_corpse") if lead else null
+	var before := Time.get_ticks_usec() if PerfCounters.on else 0
 	var view: Rect2 = get_parent().view.grow(3.0)
 	# Preserve the original role order even if death first requests a role.
 	for role: String in _end:
@@ -149,53 +135,22 @@ func _process(delta: float) -> void:
 		var mm: MultiMesh = figures._bodies[role]
 		var list: Array = _batches[role]
 		var upload := _uploads[role]
-		upload.begin()
-		var last := 0
-		for index in end:
-			var body: Body = list[index]
-			if not body.lies:
-				continue
-			body.age += STEP
-			if body.meal != null:
-				_gnaw(body, eaten)
-			if body.age >= body.until:
-				body.gone = minf(1.0, (body.age - body.until) / body.going)
-				if body.gone >= 1.0:
-					_lift(body)
-					continue
-			last = index + 1
-			if not view.has_point(Vector2(body.xf.origin.x, body.xf.origin.z)):
-				continue
-			if body.dirty or body.wear > 0.0 or body.gone > 0.0:
-				body.drawn = _transform(body)
-				body.dirty = false
-			upload.put(body.drawn, body.custom)
-		_end[role] = last
+		_end[role] = StreetBody.advance(list, end, upload, view, self, lead,
+			eaten if is_instance_valid(eaten) else null, colony.sim)
 		# StreetPoseBuffer compares rows and calls set_buffer only on change.
 		figures.show_count(mm, upload.flush())
+	if PerfCounters.on:
+		PerfCounters.add(&"bodies_us", Time.get_ticks_usec() - before)
+		PerfCounters.add(&"body_frames", 1000)
 
 
-## Rats at a body: it shakes, wears down, bleeds, and is gone when they are done.
-func _gnaw(body: Body, eaten: Node) -> void:
-	if not is_instance_valid(body.meal) or body.meal.generation != body.generation:
-		body.meal = null
-		return
-	if body.meal.get("eaten"):
-		body.meal = null
-		body.until = body.age
-		body.going = GNAW
-		var at := _mid(body)
-		Vfx.play(get_tree(), &"gnawed", at, Vector3.ZERO, 1.1)
-		stains.add(at, body.seed + 0.31, 1.55)
-		return
-	if not body.meal.is_in_group("corpses"):
-		body.meal = null
-		return
-	var progress: float = colony.sim.feed_progress(body.meal.get_instance_id()) if colony.sim else 0.0
-	if eaten == body.meal:
-		progress = maxf(progress, float(colony.lead.call("meal_progress")))
-	if progress <= 0.0:
-		return
+func _eaten(body: Body) -> void:
+	var at := _mid(body)
+	Vfx.play(get_tree(), &"gnawed", at, Vector3.ZERO, 1.1)
+	stains.add(at, body.seed + 0.31, 1.55)
+
+
+func _gnaw(body: Body, progress: float) -> void:
 	if body.wear == 0.0:
 		stains.add(_mid(body), body.seed + 0.17, 1.2)
 	body.wear = maxf(body.wear, progress)
@@ -215,19 +170,6 @@ func _lift(body: Body) -> void:
 	if colony.body_field:
 		for at in body.halves:
 			colony.body_field.stamp(at, -1.0)
-
-
-func _transform(body: Body) -> Transform3D:
-	var wide := (1.0 - 0.24 * body.wear) * (1.0 - 0.45 * body.gone)
-	var high := FLAT * (1.0 - 0.35 * body.wear) * (1.0 - body.gone)
-	var mid := _mid(body)
-	var basis := Basis(body.xf.basis.x * wide, body.xf.basis.y * maxf(high, 0.02), body.xf.basis.z * wide)
-	var at := mid + (body.xf.origin - mid) * wide
-	at.y = body.xf.origin.y + body.lift * (1.0 - body.gone) - 0.10 * body.gone
-	if body.wear > 0.0 and body.gone == 0.0:
-		var shake := floorf(body.age * 12.0) * 2.4 + body.seed * 9.0
-		at += Vector3(sin(shake), 0.0, cos(shake * 1.7)) * 0.07
-	return Transform3D(basis, at)
 
 
 ## A role's first death: its batch gets a bled copy of the mesh, and the lying

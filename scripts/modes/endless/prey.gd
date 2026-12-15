@@ -141,35 +141,14 @@ class Stampede extends DangerZone:
 			colony.settle()
 
 
-class Creature extends Node3D:
+class Creature extends PreyWalker:
 	var lane: Stampede
 	var infection := CrowdInfection.new()
-	var kind := ""
-	var flock := 0
-	var state := AWAY
-	var velocity := Vector3.ZERO
-	var yaw := 0.0
-	var wait := 0.0
-	var gap := 0.0              # until it can strike again
-	var spot := Vector3.ZERO
 	var landing := Vector3.ZERO   # Locked on the warning, independent of the flock’s home.
-	var size := 1.0
-	var turn := 0.0
-	var order := 0
 	var hens := 0
-	var enraged := false
-	var fury := 0.0               # the rooster's outburst at his last hen, drawn down to 0
 	var mother: Creature        # a chick's
-	var chicks := 0             # a hen's, still alive
 	var scan := 0.0
 	var threat := Vector3.INF   # where the nearest rat is, if one is near
-	var hurt := 0.0
-	var nick := 0.0
-	var peck := 0.0
-	var knock := Vector3.ZERO
-	var aloft := 0.0            # a pigeon's: how long it has flown, or been back down
-	var bank := 0.0             # radians a second it turns, as flown
-	var cruise := 0.0           # how steeply it climbs once it is away
 
 	func _init() -> void:
 		infection.name = "Infection"
@@ -475,10 +454,11 @@ func _physics_process(delta: float) -> void:
 		if not bold() and _kick_gap <= 0.0:
 			_kick()
 	_step_strikes(delta)
-	for c: Creature in creatures.duplicate():
-		if c.state == AWAY:
-			continue
-		_step(c, delta)
+	# Keep flock order and apply exits and pounces before the next creature.
+	var before := Time.get_ticks_usec() if PerfCounters.on else 0
+	PreyWalker.advance(self, creatures, lead, colony, delta, _tick, _forget, POUNCE_REACH, COWED)
+	if PerfCounters.on:
+		PerfCounters.add(&"prey_move_us", Time.get_ticks_usec() - before)
 	for meal in _meals:
 		if meal.meals_left > 0:
 			meal.age += delta
@@ -493,57 +473,6 @@ func _physics_process(delta: float) -> void:
 		figures.begin()
 		_draw(step)
 		figures.finish(step)
-
-
-func _step(c: Creature, delta: float) -> void:
-	var to := lead.position - c.position
-	to.y = 0.0
-	var gap := to.length()
-	c.wait -= delta
-	c.gap -= delta
-	c.hurt = maxf(0.0, c.hurt - delta)
-	c.nick -= delta
-	c.peck = maxf(0.0, c.peck - delta)
-	if c.state != FLY and gap > _forget:
-		_leave(c)
-		return
-	if c.state != FLY and gap < POUNCE_REACH * (0.7 + 0.35 * c.size) and _pounce <= 0.0 and not lead.is_dead:
-		_pounce_on(c)
-		if c.state == AWAY:
-			return
-	match c.kind:
-		"pigeon": _pigeon(c, to, gap, delta)
-		"hen":
-			if c.state == SPRING or (c.chicks > 0 and colony.adult_count < COWED):
-				_guard(c, to, gap, delta)
-			else:
-				_hen(c, to, gap)
-		"rooster":
-			if c.enraged or c.state == SPRING or colony.adult_count < COWED:
-				_guard(c, to, gap, delta)
-			else:
-				_hen(c, to, gap)
-		"chick": _chick(c, to, gap)
-		"cat": _cat(c, to, gap, delta)
-		"pig":
-			_pig(c, to, gap, delta)
-			if c.lane != null:
-				return
-		"rat": _rival(c, to, gap)
-		"dog": _dog(c, to, gap)
-	if c.state == AWAY:
-		return
-	c.position += (c.velocity * (2.0 if c.enraged and c.state != SPRING else 1.0) + c.knock) * delta
-	c.knock *= exp(-9.0 * delta)
-	if c.state != FLY:
-		c.position.y = maxf(0.0, c.position.y - 6.0 * delta) if c.position.y > 0.0 else 0.0
-		if (_tick + c.order) % 3 == 0:
-			var flat := colony.nav.resolve_xy(Vector2(c.position.x, c.position.z))
-			c.position.x = flat.x
-			c.position.z = flat.y
-	var flat_speed := Vector2(c.velocity.x, c.velocity.z).length_squared()
-	if flat_speed > 0.04:
-		c.yaw = lerp_angle(c.yaw, atan2(c.velocity.x, c.velocity.z), 1.0 - exp(-12.0 * delta))
 
 
 ## Where the nearest rat is, the Lead Rat or one of its Adults, within `reach`.
@@ -622,21 +551,6 @@ func _guard(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 				c.gap = dice.randf_range(1.2, 1.9)
 
 
-## Runs after its mother, and behind her when she stands up for it; alone it scatters.
-func _chick(c: Creature, to: Vector3, gap: float) -> void:
-	if c.mother == null:
-		_hen(c, to, gap)
-		return
-	var hen := c.mother
-	var back := -Vector3(sin(hen.yaw), 0, cos(hen.yaw))
-	if hen.state in [STARTLE, SPRING]:
-		back = -to.normalized()
-	var place := hen.position + back.rotated(Vector3.UP, 0.5 * float(c.order % 3 - 1)) * (0.55 + 0.22 * float(c.order % 4))
-	place.y = 0.0
-	var off := place - c.position
-	c.velocity = off.limit_length(1.0) * 4.0 if off.length_squared() > 0.06 else Vector3.ZERO
-
-
 ## Stalks the nearest rat and springs. Before a Colony it runs.
 func _cat(c: Creature, to: Vector3, gap: float, delta: float) -> void:
 	var near := _rat_near(c, to, gap, 10.0, delta)
@@ -697,109 +611,38 @@ func _alarm(base: float) -> float:
 
 
 func _wander(c: Creature, pace: float, reach: float) -> void:
-	if c.wait > 0.0:
-		return
-	c.wait = dice.randf_range(0.5, 2.2)
-	if c.velocity == Vector3.ZERO and dice.randf() < 0.6:
-		var goal := c.spot + Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)) * reach
-		c.velocity = (goal - c.position).limit_length(1.0) * pace
-		c.wait = dice.randf_range(0.3, 0.9)
-	else:
-		c.velocity = Vector3.ZERO
+	c.wander(dice, pace, reach)
 
 
-## Pecks, looks up, and is gone; but a moment too late for one of them. In the air
-## the flock peels off: one side for all of them, and nobody's arc like another's.
-func _pigeon(c: Creature, to: Vector3, gap: float, delta: float) -> void:
-	c.aloft += delta
-	match c.state:
-		GRAZE:
-			_wander(c, 0.9, 1.6)
-			if gap < _alarm(1.9):
-				c.state = STARTLE
-				c.velocity = Vector3.ZERO
-				c.wait = dice.randf_range(0.10, 0.62)
-		STARTLE:
-			if c.wait <= 0.0:
-				c.state = FLY
-				c.remove_from_group("townsfolk")
-				var out := (-to.normalized()).rotated(Vector3.UP, dice.randf_range(-0.9, 0.9))
-				c.velocity = out * dice.randf_range(4.0, 6.5) + Vector3.UP * dice.randf_range(4.5, 7.0)
-				c.wait = dice.randf_range(1.5, 2.3)
-				c.aloft = 0.0
-				var own := float(c.order * 37 % 10) / 9.0
-				c.cruise = lerpf(0.9, 2.7, own)
-				c.turn = (1.0 if c.flock % 2 else -1.0) * lerpf(0.55, 1.15, float(c.order * 23 % 7) / 6.0)
-				if c.order % 7 == 3:
-					c.turn *= -0.6
-				if figures:
-					figures.puff(c.position, 2)
-		FLY:
-			# A burst, and then away at its own height.
-			if not c.has_meta("down"):
-				c.velocity.y = lerpf(c.velocity.y, c.cruise, 1.0 - exp(-1.9 * delta * smoothstep(0.25, 0.7, c.aloft)))
-			var arc := smoothstep(0.30, 0.75, c.aloft) * smoothstep(2.1, 1.4, c.aloft)
-			c.bank = c.turn * arc if not c.has_meta("down") else lerpf(c.bank, c.turn * 0.55 * smoothstep(1.5, 4.0, c.position.y), 1.0 - exp(-3.0 * delta))
-			c.velocity = c.velocity.rotated(Vector3.UP, c.bank * delta)
-			if c.wait <= 0.0:
-				# Some come down again further on.
-				if c.position.distance_to(lead.position) > 11.0 and not c.has_meta("down") and dice.randf() < 0.4:
-					c.set_meta("down", true)
-				if c.has_meta("down"):
-					# Down in a glide, braking over the last of it; never into a house.
-					var low := smoothstep(2.6, 0.6, c.position.y)
-					var sink := lerpf(-2.9, -1.5, low)
-					if c.position.y < 9.0 and c.wait > -9.0 and colony.nav.is_blocked_xy(c.position.x, c.position.z):
-						sink = 0.0
-					else:
-						var slow := exp(-delta * (0.35 + 2.4 * low))
-						c.velocity.x *= slow
-						c.velocity.z *= slow
-					c.velocity.y = lerpf(c.velocity.y, sink, 1.0 - exp(-4.0 * delta))
-					if c.position.y <= 0.1 and sink < 0.0:
-						c.remove_meta("down")
-						c.aloft = 0.0
-						c.bank = 0.0
-						c.position.y = 0.0
-						c.velocity = Vector3.ZERO
-						c.state = GRAZE
-						c.spot = c.position
-						c.wait = 1.0
-						c.add_to_group("townsfolk")
-				elif c.wait < -1.4:
-					if figures and _gone.size() < 16:
-						_gone.append({"pos": c.position, "vel": c.velocity, "yaw": c.yaw, "size": c.size, "order": c.order, "t": c.aloft})
-					_leave(c)
-
-
-func _hen(c: Creature, to: Vector3, gap: float) -> void:
-	# A mother losing the last chick during her wind-up can still flee.
-	if c.state == STARTLE:
-		c.state = GRAZE
-	match c.state:
-		GRAZE:
-			_wander(c, 1.0, 1.8)
-			if gap < _alarm(3.0):
-				c.state = FLEE
-				c.wait = 0.0
-				c.gap = dice.randf_range(2.2, 3.6)
-				if figures:
-					figures.puff(c.position, 2)
-		FLEE:
-			if c.wait <= 0.0:
-				# Never straight away from anything.
-				c.wait = dice.randf_range(0.25, 0.55)
-				c.velocity = (-to.normalized()).rotated(Vector3.UP, dice.randf_range(-1.25, 1.25)) * dice.randf_range(3.6, 5.0)
-			if c.gap <= 0.0:
-				if gap > 7.0:
-					c.state = GRAZE
-					c.spot = c.position
-					c.velocity = Vector3.ZERO
-				else:
-					# Out of breath.
-					c.gap = dice.randf_range(1.6, 2.6)
-					c.wait = 0.5
-					c.velocity *= 0.25
+func _glide(c: Creature, delta: float) -> void:
+	# Some come down again further on.
+	if c.position.distance_to(lead.position) > 11.0 and not c.has_meta("down") and dice.randf() < 0.4:
+		c.set_meta("down", true)
+	if c.has_meta("down"):
+		# Down in a glide, braking over the last of it; never into a house.
+		var low := smoothstep(2.6, 0.6, c.position.y)
+		var sink := lerpf(-2.9, -1.5, low)
+		if c.position.y < 9.0 and c.wait > -9.0 and colony.nav.is_blocked_xy(c.position.x, c.position.z):
+			sink = 0.0
+		else:
+			var slow := exp(-delta * (0.35 + 2.4 * low))
+			c.velocity.x *= slow
+			c.velocity.z *= slow
+		c.velocity.y = lerpf(c.velocity.y, sink, 1.0 - exp(-4.0 * delta))
+		if c.position.y <= 0.1 and sink < 0.0:
+			c.remove_meta("down")
+			c.aloft = 0.0
+			c.bank = 0.0
+			c.position.y = 0.0
+			c.velocity = Vector3.ZERO
+			c.state = GRAZE
+			c.spot = c.position
+			c.wait = 1.0
+			c.add_to_group("townsfolk")
+	elif c.wait < -1.4:
+		if figures and _gone.size() < 16:
+			_gone.append({"pos": c.position, "vel": c.velocity, "yaw": c.yaw, "size": c.size, "order": c.order, "t": c.aloft})
+		_leave(c)
 
 
 ## Run the strip that was shown, even if the player sidesteps. A stop
@@ -1322,132 +1165,10 @@ func _draw(delta: float) -> void:
 	var view: Rect2 = scene.crowd.view.grow(3.0)
 	var cam := get_viewport().get_camera_3d()
 	var wide := cam != null and cam.size >= 38.0
-	for c in creatures:
-		if not view.grow(c.position.y).has_point(Vector2(c.position.x, c.position.z)):
-			continue
-		var pose := 0
-		var pos := c.position
-		var tilt := Vector3.ZERO
-		var size := c.size
-		var phase := beat + c.order * 5
-		var squash := Vector3.ONE
-		match c.kind:
-			"pigeon":
-				if c.state == FLY:
-					_fly(pos, c.velocity, c.yaw, size, int(c.aloft * 12.0), c.order, c.bank, c.has_meta("down"))
-					continue
-				elif c.state == GRAZE:
-					if c.aloft < 0.17:
-						# Its feet take the weight of it.
-						pose = Birds.CROUCH
-					elif c.velocity != Vector3.ZERO:
-						pose = Birds.STAND
-						pos.y += 0.06 * float(phase / 2 % 2)
-						tilt.x = 0.14 * float(phase / 2 % 2)
-					else:
-						var rest := (phase + c.order * 11) % 41
-						pose = Birds.LOOK if rest > 33 else (Birds.PECK if rest % 13 in [1, 2, 4, 5] else Birds.STAND)
-				elif c.wait > 0.17:
-					# Up comes the head.
-					pose = Birds.LOOK
-				else:
-					pose = Birds.CROUCH
-					squash = Vector3(1.08, 0.84, 1.08)
-			"rooster" when c.fury > 0.0:
-				# Up off his feet, wings high, every feather on end.
-				c.fury -= delta
-				pose = Birds.H_UP if beat % 2 else Birds.H_PUFFED
-				squash = Vector3(1.2, 1.12, 1.2)
-				pos.y += 0.18 * float(beat % 2)
-			"rooster" when c.peck > 0.0:
-				pose = Birds.H_FOLD
-				squash.y = 0.78
-			"hen" when c.peck > 0.0:
-				pose = Birds.H_PECK
-				tilt.x = 0.18
-			"hen", "rooster" when c.state == STARTLE:
-				# He lifts his wings high, she spreads hers across the brood.
-				pose = Birds.H_UP if c.kind == "rooster" and c.wait < 0.33 else Birds.H_PUFFED
-				squash = Vector3(1.16, 0.76 if c.wait < 0.14 else 1.16, 1.16)
-			"rooster" when c.state == SPRING:
-				pose = Birds.H_DOWN if c.wait > 0.32 else Birds.H_KICK
-				tilt.x = -0.21 if c.wait > 0.15 else 0.06
-			"hen" when c.state == SPRING:
-				pose = Birds.H_FOLD if c.wait > 0.14 else Birds.H_PECK
-				tilt.x = 0.16
-			"chick":
-				if c.velocity.length_squared() > 0.2 or c.state == FLEE:
-					pose = 1 + (phase / 2) % 2
-					pos.y += 0.10 * float(phase / 2 % 2)
-				elif phase % 17 < 4:
-					tilt.x = 0.5
-			"cat":
-				pose = _cat_pose(c, phase)
-			"hen", "rooster":
-				if c.enraged and c.state != FLEE:
-					# Hackles up, he never settles: he stamps where he stands, bounds at you.
-					pose = Birds.H_RAGE
-					pos.y += (0.05 if c.velocity.length_squared() < 4.0 else 0.14) * float(phase / 2 % 2)
-				elif c.state == FLEE or c.velocity.length_squared() > 4.0:
-					# Half a flight: up on the stroke, down on the fold, never level.
-					var stroke := phase & 3
-					pose = Birds.HEN_BEAT[stroke]
-					pos.y += [0.02, 0.14, 0.26, 0.12][stroke]
-					tilt.z = [0.10, 0.18, -0.02, -0.14][stroke] * (1.0 if phase / 4 % 2 else -1.0)
-				else:
-					pose = 1 if phase % 13 < 5 and c.velocity == Vector3.ZERO else 0
-			"pig":
-				match c.state:
-					STARTLE:
-						# Head down, forefeet braced. The snout never re-aims.
-						pose = 0
-						var lean := 1.0 - clampf(c.wait / PIG_WINDUP, 0.0, 1.0)
-						squash = Vector3(1.09, 1.0 - lean * 0.22, 1.0 - lean * 0.09)
-						tilt.x = lean * 0.12
-					SPRING:
-						pose = 1 + phase % 2
-						squash = Vector3(1.0, 0.92, 1.07)
-						if not UiKit.reduce_motion():
-							pos.y += [0.0, 0.13, 0.04, 0.09][phase % 4]
-					REST:
-						pose = 0
-						squash.y = 0.74 if UiKit.reduce_motion() else [0.72, 0.76, 0.83, 0.78][(phase / 2) % 4]
-					_:
-						if c.velocity != Vector3.ZERO:
-							pose = 1 + (phase / 4) % 2
-			"dog":
-				if c.state == STARTLE:
-					pose = Figures.Dogs.SNARL if c.wait > 0.42 else Figures.Dogs.CROUCH
-				elif c.state == SPRING:
-					pose = Figures.Dogs.LEAP if c.wait > 0.06 else Figures.Dogs.LAND
-				elif c.peck > 0.0:
-					pose = Figures.Dogs.LAND
-				elif c.velocity != Vector3.ZERO:
-					pose = Figures.Dogs.BOUND + (phase / 2) % 2
-			"rat":
-				# A gallop, or gathered where it stands.
-				pose = phase & 3 if c.velocity != Vector3.ZERO else 0
-				if c.state == STARTLE:
-					pose = Figures.Rats.RUN.size()
-				elif c.state == SPRING:
-					pose = Figures.Rats.RUN.size() + (1 if c.wait > 0.08 else 2)
-				elif c.infection.value > 60.0:
-					tilt.z = 0.25 * float(phase / 3 % 2 * 2 - 1)
-		# Across a whole ward the small flock shares its standing drawing;
-		# attacks, flight, injuries and the large beasts keep their own poses.
-		if wide and c.kind in ["chick", "pigeon", "hen"] and c.state in [GRAZE, FLEE] and c.hurt <= 0.0 and c.peck <= 0.0:
-			pose = 0
-		# Printed in paper for two drawings when a hit lands (InfectionComponent.flashing).
-		var struck := c.infection.flashing(Run.now_ms())
-		if c.hurt > 0.0:
-			var drawing := int((HURT - c.hurt) * 12.0)
-			if not UiKit.reduce_motion():
-				squash = [Vector3(1.30, 0.62, 1.30), Vector3(0.86, 1.22, 0.86), Vector3(1.08, 0.94, 1.08)][mini(drawing, 2)]
-				tilt.z += [0.0, 0.30, -0.18][mini(drawing, 2)]
-		if c.enraged:
-			# Raging, he is drawn a quarter larger than his own size.
-			size *= 1.25
-		figures.draw(c.kind, pose, pos, c.yaw, size, tilt, squash, struck)
+	var before := Time.get_ticks_usec() if PerfCounters.on else 0
+	PreyWalker.pack(self, creatures, figures, view, wide, beat, delta, UiKit.reduce_motion(), Run, Figures.Rats.RUN.size())
+	if PerfCounters.on:
+		PerfCounters.add(&"prey_pack_us", Time.get_ticks_usec() - before)
 	for i in range(_gone.size() - 1, -1, -1):
 		var g := _gone[i]
 		g.t += delta

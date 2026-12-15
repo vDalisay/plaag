@@ -162,6 +162,7 @@ const CLAWS := [[[3.55, 0.30], [3.42, 0.85], [3.30, 1.30]], [[3.12, 0.24], [2.98
 const BLIND := [[9.70, -0.20], [9.36, -0.66], [9.02, -1.02]]
 
 static var _baked := {}
+static var _with_rim: Dictionary[Mesh, ArrayMesh] = {}
 
 
 ## The cut, each corner with a second place a pull may take it to (by default
@@ -868,9 +869,37 @@ static func bake(kind: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_INDEX] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Keep every body triangle and every pose column. Only the rim is
+	# shortened, to the triangles passing the shader's role < 1.5 test.
+	var edge := PackedInt32Array()
+	for i in range(0, corners, 3):
+		if tags[i].x <= LIMB or tags[i + 1].x <= LIMB or tags[i + 2].x <= LIMB:
+			edge.append(order[i])
+			edge.append(order[i + 1])
+			edge.append(order[i + 2])
+	var split := mesh.duplicate() as ArrayMesh
+	arrays[Mesh.ARRAY_INDEX] = edge
+	split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_with_rim[mesh] = split
 	var out := [mesh, texture]
 	_baked[key] = out
 	return out
+
+
+## Install the Round's actual materials on a private copy. Never attach a
+## live body field, Rage or a Breed's settings to a cached mesh.
+static func split_rim(mmi: MultiMeshInstance3D) -> void:
+	var source := mmi.material_override as ShaderMaterial
+	if source == null or source.shader != BODY:
+		return
+	var mesh := _with_rim[mmi.multimesh.mesh].duplicate() as ArrayMesh
+	# Keep the original material resources and their draw order. The
+	# override belongs to this batch after the Round's tint pass.
+	mesh.surface_set_material(0, source)
+	mesh.surface_set_material(1, source.next_pass)
+	source.next_pass = null
+	mmi.multimesh.mesh = mesh
+	mmi.material_override = null
 
 
 static func _w(v: Vector3, w: float) -> Vector4:

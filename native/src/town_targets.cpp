@@ -1,4 +1,5 @@
 #include "town_targets.h"
+#include "colony_sim.h"
 #include "street_walk.h"
 #include <godot_cpp/core/class_db.hpp>
 
@@ -13,13 +14,16 @@ void TownTargets::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pulse", "pos", "radius", "power", "rate"), &TownTargets::pulse);
 	ClassDB::bind_method(D_METHOD("sweep", "pos", "radius", "lead", "limit", "arms", "hit_budget", "test_budget", "power", "kind", "generation"), &TownTargets::sweep);
 	ClassDB::bind_static_method("TownTargets", D_METHOD("nearest_slot", "points", "at"), &TownTargets::nearest_slot);
-	ClassDB::bind_method(D_METHOD("send", "sim", "people", "find_infection"), &TownTargets::send);
+	ClassDB::bind_method(D_METHOD("sample", "people", "find_infection"), &TownTargets::sample);
+	ClassDB::bind_method(D_METHOD("sample_corpses", "tree", "taken", "turn"), &TownTargets::sample_corpses);
+	ClassDB::bind_method(D_METHOD("clear_corpses"), &TownTargets::clear_corpses);
+	ClassDB::bind_method(D_METHOD("find_corpse", "tree", "position", "radius"), &TownTargets::find_corpse);
+	ClassDB::bind_method(D_METHOD("apply_bites", "colony", "events", "meters"), &TownTargets::apply_bites);
 	ClassDB::bind_method(D_METHOD("matches", "ids", "positions"), &TownTargets::matches);
 	ClassDB::bind_method(D_METHOD("forget", "id"), &TownTargets::forget);
 }
 
-void TownTargets::send(const Ref<ColonySim> &sim, const Array &people, const Callable &find_infection) {
-	ERR_FAIL_COND(sim.is_null());
+void TownTargets::sample(const Array &people, const Callable &find_infection) {
 	const int size = people.size();
 	handles.resize(size);
 	positions.resize(size);
@@ -49,7 +53,118 @@ void TownTargets::send(const Ref<ColonySim> &sim, const Array &people, const Cal
 	}
 	handles.resize(n);
 	positions.resize(n);
+}
+
+void TownTargets::submit(ColonySim *sim) {
 	sim->set_townsfolk(handles, positions);
+	if (send_meals) {
+		sim->set_corpses(meals, places, left, maximum);
+		send_meals = false;
+	}
+}
+
+void TownTargets::refresh_bodies(SceneTree *tree) {
+	static const StringName group("corpses");
+	bool refresh = tree->get_node_count_in_group(group) != bodies.size();
+	for (int i = 0; !refresh && i < bodies.size(); ++i) {
+		auto *node = static_cast<Node3D *>(bodies[i].get_validated_object());
+		refresh = !node || !node->is_inside_tree() || !node->is_in_group(group);
+	}
+	if (!refresh) return;
+	const auto members = tree->get_nodes_in_group(group);
+	bodies.clear();
+	for (int i = 0; i < members.size(); ++i) {
+		if (auto *node = Object::cast_to<Node3D>(members[i])) bodies.push_back(node);
+	}
+}
+
+static int portions(Node3D *node) {
+	static const StringName key("meals_left");
+	const Variant value = node->get(key);
+	return value.get_type() == Variant::INT ? int(value) : int(node->get_meta(key, 3));
+}
+
+Node3D *TownTargets::find_corpse(SceneTree *tree, Vector3 pos, double radius) {
+	ERR_FAIL_NULL_V(tree, nullptr);
+	refresh_bodies(tree);
+	Node3D *best = nullptr;
+	double closest = radius * radius;
+	for (int i = 0; i < bodies.size(); ++i) {
+		auto *node = static_cast<Node3D *>(static_cast<Object *>(bodies[i]));
+		if (portions(node) <= 0) continue;
+		const Vector3 d = node->get_global_position() - pos;
+		const double dist = double(d.x) * d.x + double(d.z) * d.z;
+		if (dist <= closest) {
+			closest = dist;
+			best = node;
+		}
+	}
+	return best;
+}
+
+void TownTargets::clear_corpses() {
+	meals.clear();
+	places.clear();
+	left.clear();
+	maximum.clear();
+	send_meals = true;
+}
+
+void TownTargets::sample_corpses(SceneTree *tree, Node3D *taken, int turn) {
+	ERR_FAIL_NULL(tree);
+	static const StringName max_meals("max_meals");
+	refresh_bodies(tree);
+	const int count = bodies.size();
+	meals.resize(count);
+	places.resize(count);
+	left.resize(count);
+	maximum.resize(count);
+	int n = 0;
+	for (int i = 0; i < count; ++i) {
+		auto *node = static_cast<Node3D *>(static_cast<Object *>(bodies[i]));
+		if (node == taken) continue;
+		const Variant limit = node->get(max_meals);
+		meals.set(n, node->get_instance_id());
+		places.set(n, node->get_global_position());
+		left.set(n, portions(node));
+		maximum.set(n, limit.get_type() == Variant::INT ? std::max(1, int(limit)) : 3);
+		++n;
+	}
+	meals.resize(n);
+	places.resize(n);
+	left.resize(n);
+	maximum.resize(n);
+	if (turn >= 0 && n > 4) {
+		auto *pos = places.ptrw();
+		for (int i = 0; i < n; ++i) {
+			if (i % 3 != turn) pos[i].x += 1e5f;
+		}
+	}
+	send_meals = true;
+}
+
+// flush_events detached this batch before its first callback. A bite may
+// synchronously kill its target, change stats or cause a nested flush.
+void TownTargets::apply_bites(Object *colony, const Dictionary &ev, const Dictionary &meters) {
+	ERR_FAIL_NULL(colony);
+	static const StringName is_dead("is_dead"), bite("bite"), bit_grown("bit_grown"), landed("_landed");
+	const PackedInt64Array folk = ev["bite_folk"];
+	const PackedVector3Array at = ev["bite_at"], dirs = ev["bite_dir"];
+	const PackedByteArray breeds = ev["bite_breed"], grown = ev["bite_grown"];
+	const double chunk = ev["bite_chunk"], rate = ev["bite_rate"];
+	ERR_FAIL_COND(at.size() != folk.size() || dirs.size() != folk.size());
+	for (int i = 0; i < folk.size(); ++i) {
+		Object *inf = meters.get(folk[i], Variant()).get_validated_object();
+		if (!inf || bool(inf->call(is_dead))) continue;
+		const int breed = i < breeds.size() ? breeds[i] : 0;
+		const int size = i < grown.size() ? grown[i] : 0;
+		const PackedFloat32Array power = colony->get("breed_bite");
+		ERR_CONTINUE(breed >= power.size());
+		colony->set(bit_grown, size);
+		const double amount = chunk * power[breed] * (1.0 + double(colony->get("grown_bite")) * size);
+		inf->call(bite, amount, rate);
+		colony->call(landed, breed, folk[i], at[i], dirs[i], amount);
+	}
 }
 
 // Masked slots have an infinite position. Equal distances keep the first slot.
