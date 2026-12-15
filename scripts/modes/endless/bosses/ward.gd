@@ -586,6 +586,11 @@ func finish_ward() -> void:
 
 func _break_ward() -> void:
 	active = false
+	# The playground can break a Ward in the middle of a cast.
+	waiting_for_cast = false
+	if cast:
+		cast.close()
+		cast = null
 	if is_in_group("raid_people"):
 		remove_from_group("raid_people")
 	cleared += 1

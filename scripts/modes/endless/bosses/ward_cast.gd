@@ -164,6 +164,8 @@ func tick(delta: float) -> bool:
 	elif not hit:
 		hit = true
 		Impact.land(game._rat, origin, 0.45, axis)
+		if kind == "piper":
+			Impact.jolt(game._rat, origin, 0.9)
 		for mark in marks:
 			if UiKit.reduce_motion() or (kind == "judgement" and Settings.effects_level == 0):
 				mark.warn(1.0)

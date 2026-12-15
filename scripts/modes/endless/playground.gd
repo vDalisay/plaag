@@ -13,6 +13,19 @@ var _probe := false
 var _circle := false
 var _centre := Vector3.ZERO
 var _limit := INF
+var _first: Node3D
+
+const MOVES := {
+	"executioner": ["arc", "block", "dash"],
+	"catcher": ["whistle", "bait", "sweep", "rage"],
+	"doctor": ["flask", "vapour", "bleed"],
+	"piper": ["note", "curtsy"],
+}
+const MASTER_MOVES := {
+	"catcher": ["drop", "snare"],
+	"doctor": ["gape", "lance"],
+	"piper": ["reel", "leap"],
+}
 
 
 func _init(roster: String, args: PackedStringArray) -> void:
@@ -71,12 +84,20 @@ func _start() -> void:
 		if not game.hunters.SCENES.has(kind) or entry not in [kind, kind + ":journeyman"]:
 			_fail("Unknown playground hunter '%s'. Known hunters: %s" % [entry, ", ".join(game.hunters.SCENES.keys())])
 			return
-	var known := ["barrage", "ward"]
-	if _roster[0].get_slice(":", 0) == "executioner":
-		known.append_array(["arc", "block", "dash"])
+	var first := _roster[0].get_slice(":", 0)
+	var known := ["ward", "bite", "exhausted", "death"]
+	if first != "fumigator":
+		known.append("barrage")
+	known.append_array(MOVES.get(first, []))
+	if _roster[0] == first:
+		known.append_array(MASTER_MOVES.get(first, []))
 	for move_name in _moves:
+		if move_name.begins_with("walk="):
+			var seconds := move_name.trim_prefix("walk=")
+			if seconds.is_valid_float() and is_finite(float(seconds)) and float(seconds) > 0.0:
+				continue
 		if move_name not in known:
-			_fail("Unknown playground move '%s' for %s. Known moves: %s" % [move_name, _roster[0], ", ".join(known)])
+			_fail("Unknown playground move '%s' for %s. Known moves: walk=<seconds>, %s" % [move_name, _roster[0], ", ".join(known)])
 			return
 	_centre = game._rat.position - Vector3.RIGHT * 5.0
 	_stock()
@@ -101,6 +122,7 @@ func _spawn(slot: int) -> void:
 		return
 	boss.wander_bounds = Rect2()
 	if slot == 0 and not _moves.is_empty():
+		_first = boss
 		boss.playground_turn = _turn
 	if _respawn:
 		boss.beaten.connect(_fallen.bind(slot), CONNECT_ONE_SHOT)
@@ -115,7 +137,8 @@ func _fallen(slot: int) -> void:
 func _turn(boss: Node3D) -> void:
 	# A short normal walk retries an out-of-range turn without offering
 	# the hunter an unscripted attack in the meantime.
-	boss.enter("walk", 0.1)
+	if not boss.raid.active:
+		boss.enter("walk", 0.1)
 	var move_name := _moves[0]
 	if not boss.playground_move(move_name):
 		return
@@ -141,6 +164,9 @@ func _stock() -> void:
 func _physics_process(delta: float) -> void:
 	age += delta
 	_stock()
+	# A scripted break can also end a Ward with player-only objectives.
+	if not _moves.is_empty() and _moves[0] == "exhausted" and is_instance_valid(_first) and _first.raid.active:
+		_turn(_first)
 	# The crowd normally supplies the camera bounds used by the charge lane.
 	game.crowd.view = game.view_rect()
 	if _circle:

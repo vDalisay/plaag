@@ -41,6 +41,8 @@ const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 var kind: String
 ## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
 var drawn: String
+var _blows: Array
+var _braced: Array
 var struck := -2.0
 var block := MeshInstance3D.new()
 var glint := MeshInstance3D.new()
@@ -64,6 +66,9 @@ var scale_by := 1.0
 func setup(id: String, journeyman := false) -> void:
 	kind = id
 	drawn = id + "_journeyman" if journeyman and Foundry.KINDS.has(id + "_journeyman") else id
+	var poses := (Foundry.KINDS[drawn] as Script).get_script_constant_map()
+	_blows = poses.get("BLOWS", [])
+	_braced = poses.get("BRACED", [])
 	top_level = true
 	block.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(block)
@@ -79,9 +84,9 @@ func setup(id: String, journeyman := false) -> void:
 
 
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
-	# The headsman's contact starts a fresh exposure, even halfway through
+	# Contact starts a fresh exposure, even halfway through
 	# the street's beat. Otherwise a single drawing can be lost altogether.
-	var blow := drawn == "executioner" and action in ["arc", "dash", "turn", "stuck", "dash_rest", "block", "land"]
+	var blow := action in _blows
 	if action != _action:
 		_action = action
 		_since = clock
@@ -116,10 +121,12 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var rise: float = now[1]
 	var keeps: float = now[2]
 	var hurt := clock - struck < 0.17
-	# A bite still prints its flash and rim, but cannot take the axe out of his
-	# hands, nor shake him while it is in the stone and he fights it out.
-	var braced := blow and action in ["stuck", "dash_rest", "land", "dash"]
-	if hurt and not calm and not braced and action in ["walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy"]:
+	# Braced drawings keep the flash and rim without a flinch or shake.
+	var braced := action in _braced
+	if hurt and not calm and not braced and action in [
+		"walk", "walk_in", "exhausted", "stuck", "land", "bow", "curtsy",
+		"flask_rest", "bleed_rest", "vapour_rest", "dose_rest", "chord_rest",
+	]:
 		key = "flinch" if action != "exhausted" else key
 	# A stroke goes where its mark lies, though it show the page his back.
 	var want := atan2(dir.x, dir.z)
@@ -179,6 +186,9 @@ func _twinkle(key: String, tick: int) -> void:
 	var names: Array = (Foundry.KINDS[drawn] as Script).get_script_constant_map().get("GLINT", [])
 	var eye: Variant = block.mesh.get_meta("eye") if block.mesh and block.mesh.has_meta("eye") else null
 	var on := eye != null and key.get_slice("@", 0) in names
+	# A fresh exposure can restart the drawing clock before the last glint.
+	if tick < _glint_from:
+		_glint_from = -100
 	if on and tick - _glint_from >= TWINKLE_AGAIN:
 		_glint_from = tick
 	var f := tick - _glint_from
