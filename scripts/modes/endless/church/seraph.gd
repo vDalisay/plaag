@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Archangel's pieces, flat to the page: X to the right, Y up the page, Z out of
-## it. Black: wings of a few great dagged blades on arms of bone-cut black, a black
+## it. Black: wings of a few broad dagged blades on black arms, three cuts in all, a black
 ## robe with one strip of bone down it, a black wheel behind its head with the Church's
 ## ink round the inside. Bone: a calm fair mask, the claws, the sword's leaf. What is
 ## wrong with it is in the count: eyes where there should be none, limbs too long,
@@ -54,18 +54,19 @@ static func _cut(s: Cut, from: Vector2, to: Vector2, width: float, z: float, ink
 ## that falls: bone, an ink edge; 2 a covert, broad and round; 3 a great one cut down
 ## its shaft; 4 a flight feather, barbs torn out of it; 5 a black scythe; 6 a great
 ## black blade of a wing, dagged, no cut in it; 7 the black mass over a wing's roots;
-## 8 one shed from the black wings: black, dagged, one bone cut down its shaft.
+## 8 one shed from the black wings: black, dagged, one bone cut down its shaft; 9 the
+## great blade (6) that carries one of the wings' three cuts, down its shaft.
 ## `way` -1 is the mirror of it.
 static func feather(kind: int, way := 1.0) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var n := 9
-	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22, 0.17][kind]
-	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04, 0.14][kind]
+	var half: float = [0.135, 0.15, 0.23, 0.145, 0.16, 0.135, 0.13, 0.22, 0.17, 0.13][kind]
+	var bend: float = [0.22, 0.06, 0.06, 0.20, 0.12, 0.22, 0.16, 0.04, 0.14, 0.16][kind]
 	var tear: Array = [[0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
 		[0.0, 0.0, 0.12, 0.0, 0.0, 0.40, 0.0, 0.10, 0.45, 0.0], [0.0, 0.0, 0.0, 0.38, 0.0, 0.0, 0.44, 0.0, 0.2, 0.0], [0.0, 0.0, 0.0, 0.10, 0.45, 0.0, 0.05, 0.42, 0.0, 0.0],
 		[0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0], [0.0, 0.0, 0.30, 0.0, 0.42, 0.0, 0.0, 0.0, 0.36, 0.0],
-		[0.0, 0.0, 0.0, 0.22, 0.0, 0.55, 0.0, 0.18, 0.62, 0.0]][kind]
+		[0.0, 0.0, 0.0, 0.22, 0.0, 0.55, 0.0, 0.18, 0.62, 0.0], [0.0, 0.0, 0.16, 0.0, 0.52, 0.0, 0.12, 0.58, 0.0, 0.0]][kind]
 	var left := []
 	var right := []
 	var shaft := []
@@ -110,6 +111,10 @@ static func feather(kind: int, way := 1.0) -> Cut:
 			# short one on the leading edge's turn.
 			_cut(s, shaft[1].lerp(left[1], 0.25), shaft[8].lerp(left[8], 0.1), 0.15, z, BONE, Vector2(-0.03 * way, 0.0))
 			_cut(s, left[3].lerp(shaft[3], 0.2), left[5].lerp(shaft[5], 0.3), 0.08, z)
+		9:
+			# One long sliver from the root along the leading side of the shaft, gone
+			# before the tip.
+			_cut(s, shaft[1].lerp(left[1], 0.3), shaft[8].lerp(left[8], 0.2), 0.085, z, BONE, Vector2(-0.025 * way, 0.0))
 	return s
 
 
@@ -118,8 +123,9 @@ static func _at(p: Vector2, z: float) -> Vector3:
 
 
 ## A bone of the arm, unit long along X: thick at the joint, its upper edge lit
-## (`way` -1: its lower one, for the left).
-static func pinion(way := 1.0) -> Cut:
+## (`way` -1: its lower one, for the left); unlit, black (`lit` false), on the bones
+## that do not carry one of the wings' three cuts.
+static func pinion(way := 1.0, lit := true) -> Cut:
 	var s := Cut.new()
 	s.throws = false
 	var top := [Vector2(-0.10, 0.30), Vector2(0.05, 0.80), Vector2(0.26, 0.92), Vector2(0.50, 0.62), Vector2(0.78, 0.52), Vector2(1.0, 0.72), Vector2(1.10, 0.30)]
@@ -128,6 +134,8 @@ static func pinion(way := 1.0) -> Cut:
 		top[k].y *= way
 		low[k].y *= way
 	_blade(s.dark, top, low, 0.06, INK)
+	if not lit:
+		return s
 	# Wide enough to hold at 1080p in the widest view (a bone is ~27-44 px thick there),
 	# and inside the black, so the page's edge does not pare it to a hair.
 	_cut(s, Vector2(0.04, 0.44 * way), Vector2(0.90, 0.10 * way), 1.0, 0.075, BONE, Vector2(0, -0.04 * way))
@@ -633,7 +641,8 @@ static func sword_hand(key: String) -> Vector3:
 
 
 static func list() -> Dictionary:
-	var sets := {"pinion": pinion(), "pinionm": pinion(-1.0), "iris": iris(), "hoop": hoop(), "maw0": maw(0), "maw1": maw(1),
+	var sets := {"pinion": pinion(), "pinionm": pinion(-1.0), "pinion_dark": pinion(1.0, false), "pinion_darkm": pinion(-1.0, false),
+		"feather9": feather(9), "iris": iris(), "hoop": hoop(), "maw0": maw(0), "maw1": maw(1),
 		"halo": halo(), "halo_l": halo_half(-1.0), "halo_r": halo_half(1.0), "sword0": sword(0), "sword1": sword(1)}
 	for k in 3:
 		sets["eye%d" % k] = eye(k)
@@ -648,4 +657,4 @@ static func list() -> Dictionary:
 
 ## What lies flat to the page, and has no shade on it.
 const FLAT := ["pinion", "feather", "eye", "iris", "halo", "hoop", "sword", "mask", "maw"]
-const SLOTS := {"pinion": 14, "pinionm": 14, "feather0": 14, "feather0m": 14, "feather1": 40, "feather1m": 1, "feather2": 48, "feather2m": 48, "feather3": 14, "feather3m": 14, "feather4": 34, "feather4m": 34, "feather5": 12, "feather5m": 12, "feather6": 12, "feather6m": 12, "feather7": 2, "feather7m": 2, "eye0": 40, "eye1": 40, "eye2": 40, "iris": 40, "hoop": 2, "maw0": 1, "maw1": 1, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}
+const SLOTS := {"pinion": 14, "pinionm": 14, "pinion_dark": 4, "pinion_darkm": 4, "feather9": 2, "feather0": 14, "feather0m": 14, "feather1": 40, "feather1m": 1, "feather2": 48, "feather2m": 48, "feather3": 14, "feather3m": 14, "feather4": 34, "feather4m": 34, "feather5": 12, "feather5m": 12, "feather6": 12, "feather6m": 12, "feather7": 2, "feather7m": 2, "eye0": 40, "eye1": 40, "eye2": 40, "iris": 40, "hoop": 2, "maw0": 1, "maw1": 1, "halo": 1, "halo_l": 1, "halo_r": 1, "sword0": 3, "sword1": 3, "mask0": 1, "mask1": 1, "mask2": 1}

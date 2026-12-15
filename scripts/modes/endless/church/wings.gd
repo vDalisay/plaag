@@ -41,14 +41,23 @@ const SMALL := [[0.30, 0.62, false], [0.66, 0.86, true], [0.98, 1.0, false]]
 ## The rows: which feather, how many, how long, how broad, how far turned, how far out.
 const ROWS := [["feather4", 15, 0.400, 1.05, 2.0, 0.0], ["feather2", 14, 0.262, 1.12, 6.0, 0.15], ["feather2", 18, 0.150, 1.36, 11.0, 0.30]]
 const SMALL_ROWS := [["feather4", 6, 0.48, 1.25, 4.0, 0.0], ["feather2", 5, 0.30, 1.45, 8.0, 0.15]]
-## The wing as it is cut now: great black dagged blades, few, one mass over their
-## roots; the three bones of the arm carry its only cuts.
-const MASS := [[0.30, 0.60], [0.55, 0.84], [0.78, 1.0], [0.99, 1.10]]
-const MASS_LEFT := [[0.26, 0.70], [0.50, 0.76], [0.76, 1.04], [0.98, 0.94]]
-const SMALL_MASS := [[0.52, 0.78], [0.98, 1.0]]
-## Its eyes on a great wing: two, unequal.
-const MASS_EYES := [[0.40, 0.50, 1.40], [0.74, 0.36, 1.00]]
-const MASS_EYES_LEFT := [[0.47, 0.44, 1.20], [0.82, 0.42, 0.90]]
+## The wings as they are cut now, no lace: all six in eleven or twelve large black
+## shapes. A great wing is its arm and the mass over the roots (one shape) and three
+## broad dagged blades, none as long as the next; a small one is a single blade. Three
+## cuts in all of them: the right arm's forearm, the left arm's hand, and down the
+## right wing's longest blade.
+const MASS := [[0.40, 0.72], [0.70, 0.98], [0.99, 1.14]]
+const MASS_LEFT := [[0.36, 0.80], [0.66, 0.90], [0.98, 1.02]]
+const SMALL_MASS := [[0.98, 0.94]]
+## How broad a blade is cut, on a great wing and a small one.
+const BROAD := 1.35
+const SMALL_BROAD := 1.45
+## Which bone of the arm is cut, on the right wing and the left.
+const CUT_BONE := 1
+const CUT_BONE_LEFT := 2
+## Its eye on a great wing: one, the right's the larger.
+const MASS_EYES := [[0.56, 0.46, 1.5]]
+const MASS_EYES_LEFT := [[0.70, 0.44, 1.1]]
 ## Where the eyes stand: along the arm, down the feathers (of the first row), size.
 const EYES := [[0.09, 0.40, 0.80], [0.20, 0.74, 1.15], [0.29, 0.34, 0.74], [0.40, 0.66, 0.95], [0.53, 0.40, 1.40], [0.64, 0.80, 0.80], [0.76, 0.42, 1.0], [0.87, 0.74, 0.74], [0.96, 0.38, 0.66]]
 const EYES_LEFT := [[0.12, 0.66, 1.05], [0.22, 0.34, 0.72], [0.33, 0.74, 0.86], [0.45, 0.40, 1.25], [0.56, 0.78, 0.78], [0.67, 0.36, 1.10], [0.81, 0.68, 0.88], [0.92, 0.40, 0.68]]
@@ -124,9 +133,9 @@ static func lay(cast: Node, shoulder: Vector2, side: float, long: float, pose: A
 			_feather(cast, row[0], suffix, shoulder, side, along(pose, long, u), _way(pose, u, i + r * 5, tick, seed_value) + float(row[4]), size, float(row[3]), z + float(row[5]) + 0.008 * i)
 
 
-## A wing as a few large black shapes: on a great wing the arm's three bones (each
-## with its one cut), four blades and the mass over their roots; on a small one two
-## blades and nothing else.
+## A wing as a few large black shapes: on a great wing the arm's three bones (one of
+## them cut), three broad blades and the mass over their roots; on a small one one
+## broad blade and nothing else.
 static func mass(cast: Node, shoulder: Vector2, side: float, long: float, pose: Array, z: float, tick: int, shed := 0.0, seed_value := 0, small := false) -> void:
 	pose = sided(pose, side)
 	long = reach(long, side)
@@ -138,21 +147,24 @@ static func mass(cast: Node, shoulder: Vector2, side: float, long: float, pose: 
 			var start := along(pose, long, [0.0, 0.26, 0.60][k])
 			var end := along(pose, long, [0.26, 0.60, 1.0][k])
 			var d := end - start
-			var basis := Basis(Vector3.BACK, atan2(d.y, side * d.x)) * Basis.from_scale(Vector3(d.length() * 1.04, long * [0.060, 0.050, 0.036][k], 1))
-			cast.place("pinion" + suffix, Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z + 0.10)))
+			var basis := Basis(Vector3.BACK, atan2(d.y, side * d.x)) * Basis.from_scale(Vector3(d.length() * 1.04, long * [0.072, 0.060, 0.046][k], 1))
+			var bone := "pinion" if k == (CUT_BONE if side > 0.0 else CUT_BONE_LEFT) else "pinion_dark"
+			cast.place(bone + suffix, Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z + 0.10)))
 	var rows: Array = SMALL_MASS if small else (MASS if side > 0.0 else MASS_LEFT)
 	for i in rows.size():
 		var u: float = rows[i][0]
 		if _gone(u, i, shed, seed_value):
 			continue
-		var size: float = long * float(rows[i][1]) * (0.62 if not small else 0.80)
-		_feather(cast, "feather6", suffix, shoulder, side, along(pose, long, u * 0.985), _way(pose, u, i, tick, seed_value), size, 1.0, z - 0.4 + 0.03 * i)
+		var size: float = long * float(rows[i][1]) * (0.66 if not small else 0.80)
+		# The right wing's longest blade carries the third cut.
+		var key := "feather9" if not small and side > 0.0 and i == rows.size() - 1 else "feather6"
+		_feather(cast, key, suffix, shoulder, side, along(pose, long, u * 0.985), _way(pose, u, i, tick, seed_value), size, BROAD if not small else SMALL_BROAD, z - 0.4 + 0.03 * i)
 	if not small and not _gone(0.3, 7, shed, seed_value):
 		# The coverts: one mass laid along the arm under its bones, over the blades' roots.
 		var root := along(pose, long, 0.03)
 		var d := (along(pose, long, 0.62) - root).normalized()
 		var below := Vector2(d.y, -d.x)
-		_feather(cast, "feather7", suffix, shoulder, side, root + below * long * 0.12, rad_to_deg(atan2(d.y, d.x)) - 8.0, long * 0.60, 1.0, z + 0.02)
+		_feather(cast, "feather7", suffix, shoulder, side, root + below * long * 0.12, rad_to_deg(atan2(d.y, d.x)) - 8.0, long * 0.66, 1.0, z + 0.02)
 
 
 ## Where its two eyes stand on a great wing drawn by mass().
