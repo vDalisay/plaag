@@ -15,7 +15,7 @@ const RIM := 0.10
 ## Strokes that go where their mark is; all are cut again for each quarter, his hood turned
 ## over his shoulder to the page that sees him (the owner's eye, 2026-12-15: seen from
 ## behind, the page saw only the black dome of his hump and never his grate).
-const AIMED := {"lift": true, "cock": true, "cock1": true, "hurl": true, "follow": true, "club0": true, "club1": true, "club2": true, "club_hit": true, "club_past": true, "club_back": true}
+const AIMED := {"lift": true, "cock": true, "cock1": true, "hurl": true, "follow": true, "club0": true, "club1": true, "club2": true, "club_hit": true, "club_past": true, "club_back": true, "skull0": true, "skull1": true, "skull2": true, "bowl": true, "bowl_past": true, "bowl_back": true}
 const SHOWN := ["walk0", "cock", "hurl", "walk2", "spent0", "ward1", "rake", "follow"]
 ## Timed from their own start (figure.gd), so the bone leaves his hand on the drawing it
 ## is thrown; the new moves (pits.md) too.
@@ -29,6 +29,9 @@ const HIP := 1.7
 const WARD_THROW := 0.9 / 1.4
 ## The Barrage's ring of fire lands 1.35 s in, its heart at the end (2.5 s).
 const RING_LANDS := 1.35
+## "Bowl the Skull" (bone_burner.gd BOWL_AT): the skull leaves his hand at this share of
+## the warning.
+const BOWL_AT := 0.55
 ## Where the page sees him from, in his own frame before he is turned (figure.gd LEAN).
 const EYE := Vector3(0, 0.583, 0.812)
 
@@ -37,7 +40,7 @@ const EYE := Vector3(0, 0.583, 0.812)
 ## burning bone in his right fist, its way up from the fist; size: its length; fire: its
 ## flame (none: out); snap: its far end broken off. lie: [where, way, fire] a bone lying
 ## loose. chin: the grate bowed so many degrees; look: turned (more than nought is to his
-## left). The new moves' own (both, strike, smash, broken) are told where they are
+## left). The new moves' own (both, strike, smash, broken, skull) are told where they are
 ## first drawn.
 const POSES := {
 	# A heavy shuffle, bowed under his hump, the bone carried burning at his side.
@@ -82,6 +85,16 @@ const POSES := {
 	"club_back": {"bend": [24, 36, 44, 42], "twist": 8, "sink": 0.12, "rf": Vector3(-0.45, 0.20, 0.3), "lf": Vector3(0.45, 0.20, -0.2), "right": Vector3(-0.95, 2.1, 1.25), "bone": Vector3(-0.05, 0.92, 0.38), "size": 1.25, "snap": true, "fire": 0.5, "left": Vector3(1.15, 1.75, 0.9), "open": 1.0, "spread": 1.0, "broken": [Vector3(0.35, 0.16, 3.25), Vector3(0.85, 0.0, 0.5), 0.7, 1.2], "chin": 10},
 	"club_rest0": {"bend": [16, 28, 38, 40], "rf": Vector3(-0.42, 0.20, 0.2), "lf": Vector3(0.42, 0.20, -0.1), "right": Vector3(-1.0, 3.25, 0.7), "bone": Vector3(-0.6, 0.62, -0.5), "size": 1.25, "snap": true, "fire": 0.5, "left": Vector3(1.25, 2.05, 0.95), "open": 1.0, "spread": 1.0, "chin": 6, "look": 10},
 	"club_rest1": {"bend": [17, 29, 39, 42], "bob": 0.03, "rf": Vector3(-0.42, 0.20, 0.2), "lf": Vector3(0.42, 0.20, -0.1), "right": Vector3(-1.0, 3.2, 0.7), "bone": Vector3(-0.62, 0.6, -0.5), "size": 1.25, "snap": true, "fire": 0.6, "left": Vector3(1.05, 1.6, 0.6), "open": 0.7, "spread": 0.6, "chin": 10, "look": 4},
+	# "Bowl the Skull": a skull plucked burning out of his pyre (skull: in the right hand, so
+	# big); held up over his grate; swung back low like a bowler's, held shaking; bowled
+	# along the street on the drawing it leaves his hand (bone_burner.gd flies it from his
+	# hand there); down on one knee after it; a fist shaken up at each bounce.
+	"skull0": {"bend": [34, 50, 58, 52], "twist": -16, "sink": 0.30, "rf": Vector3(-0.50, 0.20, 0.55), "lf": Vector3(0.44, 0.20, -0.45), "right": Vector3(-1.1, 0.8, 2.0), "skull": 1.2, "fire": 0.6, "left": Vector3(0.75, 1.55, 0.95), "open": 0.4, "chin": 20},
+	"skull1": {"bend": [0, 8, 16, 18], "rf": Vector3(-0.44, 0.20, 0.25), "lf": Vector3(0.44, 0.20, -0.15), "right": Vector3(-0.85, 4.15, 1.15), "skull": 1.45, "fire": 1.0, "left": Vector3(1.35, 2.90, 1.10), "open": 0.95, "chin": -12},
+	"skull2": {"bend": [28, 40, 48, 44], "twist": -38, "sink": 0.22, "rf": Vector3(-0.5, 0.26, -0.6), "lf": Vector3(0.5, 0.20, 0.95), "right": Vector3(-1.35, 1.25, -1.35), "skull": 1.6, "fire": 1.2, "left": Vector3(1.2, 2.3, 1.5), "open": 0.9, "spread": 0.9, "chin": 4, "look": 30},
+	"bowl": {"bend": [40, 52, 58, 50], "twist": 22, "sink": 0.36, "rf": Vector3(-0.5, 0.36, -0.75), "lf": Vector3(0.5, 0.20, 1.1), "right": Vector3(-0.3, 0.7, 2.1), "left": Vector3(1.3, 2.0, -0.6), "open": 0.95, "spread": 1.0, "chin": 6, "sparks": Vector3(0.0, 0.08, 1.0)},
+	"bowl_past": {"kneel": true, "bend": [18, 28, 36, 34], "rf": Vector3(-0.36, 0.12, -0.85), "lf": Vector3(0.42, 0.22, 0.75), "right": Vector3(-0.55, 1.05, 1.9), "left": Vector3(0.75, 1.15, 0.85), "open": 0.8, "spread": 0.8, "chin": -6},
+	"bowl_back": {"kneel": true, "bend": [10, 18, 26, 26], "rf": Vector3(-0.36, 0.12, -0.85), "lf": Vector3(0.42, 0.22, 0.75), "right": Vector3(-0.95, 3.1, 1.15), "left": Vector3(0.75, 1.15, 0.85), "open": 0.1, "spread": 0.3, "chin": -10},
 	# The cost: bent over with his hands hung down, heaving.
 	"stoop0": {"bend": [34, 48, 56, 56], "sink": 0.22, "rf": Vector3(-0.44, 0.20, 0.30), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-0.80, 0.95, 1.30), "left": Vector3(0.80, 1.05, 1.20), "open": 0.4, "spread": 0.5, "chin": 24},
 	"stoop1": {"bend": [38, 52, 60, 62], "sink": 0.28, "rf": Vector3(-0.44, 0.20, 0.30), "lf": Vector3(0.44, 0.20, -0.10), "right": Vector3(-0.78, 0.80, 1.35), "left": Vector3(0.78, 0.92, 1.25), "open": 0.3, "spread": 0.5, "chin": 30},
@@ -133,7 +146,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"club":
 			return _club(t, since)
 		"skull":
-			return _throw(t, since, 0.55)
+			return _bowl(t, since)
 		"ward_hurl":
 			return _throw(t, since, WARD_THROW)
 		"hurl_bone":
@@ -153,7 +166,15 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if _left(t, since) < 0.17:
 				return ["back", 0.0, 0.6]
 			return ["club_rest%d" % posmod((n - 6) / 3, 2), 0.0, 0.6]
-		"recover", "skull_rest":
+		"skull_rest":
+			# On one knee watching it go, a fist shaken up as it bounces (bone_burner.gd
+			# BOUNCE, 0.25 s); up at the last.
+			if n > 0 and _left(t, since) < 0.17:
+				return ["back", 0.0, 0.6]
+			if (n >= 3 and n < 5) or (n >= 6 and n < 8):
+				return ["bowl_back", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 or n == 6 else Vector3.ONE]
+			return ["bowl_past", 0.0, 1.0]
+		"recover":
 			# The cost, open: past the throw, then bent over heaving; up again at the last.
 			if n < 1:
 				return ["follow", 0.0, 0.8, 0.0, 0.0, Vector3(1.05, 0.92, 1.05)]
@@ -210,9 +231,8 @@ static func _wind(n: int, left: float) -> Array:
 	return ["rake", 0.0, 1.0]
 
 
-## A whole throw on one blow (his Ward's volleys on `ward_hurl`; "Bowl the Skull" until
-## its own drawings are cut): plucked, wound back, hurled on the drawing it leaves his
-## hand (`at` of the blow), past, back.
+## A whole throw on one blow (his Ward's volleys on `ward_hurl`): plucked, wound back,
+## hurled on the drawing it leaves his hand (`at` of the blow), past, back.
 static func _throw(t: float, since: float, at: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
@@ -249,6 +269,26 @@ static func _club(t: float, since: float) -> Array:
 			step = i
 	var first := floori(float(steps[step][1]) * 12.0)
 	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
+
+
+## "Bowl the Skull" (bone_burner.gd: `skull`, 1.4 s; the skull leaves his hand at BOWL_AT
+## of it and lands as it ends): plucked burning out of his pyre, held up over his grate,
+## swung back low like a bowler's and held shaking (each step with a jolt); bowled on the
+## drawing it leaves his hand; down on one knee after it.
+static func _bowl(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		return ["skull0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var at := floori((since + _left(t, since)) * BOWL_AT * 12.0)
+	if n < at - 6:
+		return ["skull0", 0.0, 1.0]
+	if n < at - 3:
+		return ["skull1", 0.0, 1.0, 0.0, 0.0, JOLT if n == at - 6 else Vector3.ONE]
+	if n < at:
+		return ["skull2", 0.0, 1.0, 0.0, 0.0, JOLT if n == at - 3 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
+	if n < at + 2:
+		return ["bowl", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.9, 1.08) if n == at else Vector3.ONE]
+	return ["bowl_past", 0.0, 1.0]
 
 
 ## The bone hurled (bone_burner.gd: `hurl_bone`, 0.65 s, the bones away as it begins):
@@ -430,9 +470,10 @@ static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary, quarter :=
 
 
 ## Long arms in ragged black sleeves and bare bone hands; the bone in the right fist (both:
-## the left fist on it too, so far up it). strike: the bone brought down with its far end
-## on the street there, set down for the quarter the page sees him from (_ground), its way
-## `bone` on the street; the fists go where that leaves them.
+## the left fist on it too, so far up it), or a skull (skull: so big). strike: the bone
+## brought down with its far end on the street there, set down for the quarter the page
+## sees him from (_ground), its way `bone` on the street; the fists go where that leaves
+## them.
 static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 	var f := h.turn(4.6)
 	var eye := _eye(quarter)
@@ -469,6 +510,11 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, quarter := 0) -> void:
 				flame(k, to + axis * (0.1 + 0.95 * size), float(p.fire), axis * 0.25, size, eye)
 		elif s == 1 and p.has("both"):
 			k.hand(k.pale, to + way * 0.06, way, lit, 0.9, 0.9, BONE, 0.1, side)
+		elif s == 0 and p.has("skull"):
+			# Clawed round the back of it, held out to the page.
+			var big := float(p.skull)
+			k.hand(k.pale, to + way * 0.06, way, lit, 1.0, 0.55, BONE, 0.6, side)
+			skull(k, to + way * 0.36 * big + eye * 0.12 * big, eye, big, float(p.get("fire", 0.0)))
 		else:
 			k.hand(k.pale, to + way * 0.06, way, lit, 1.0, 1.0 - float(p.get("open", 0.6)), BONE, float(p.get("spread", 0.35)), side)
 
@@ -546,3 +592,38 @@ static func _smash(k: Knife, at: Vector3, big: float, q: int) -> void:
 		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
 		k.marks.gem(_ground(foot + dir * float(c[1]) * big + Vector3.UP * 0.12, q), eye, float(c[2]) * big, TRIM)
 	flame(k, _ground(foot, q), 0.75 * big, Vector3.ZERO, big, eye)
+
+
+## A skull out of his pyre ("Bowl the Skull"; the token `skull`, flown at twice life): bone
+## in its ink line, 0.65 across at `size` 1, glaring out of slanted sockets lit in the
+## enemy's ink, a crack over its brow, its jaw clenched on its teeth; burning at the crown
+## with his black fire (`fire` so much). It faces `face`.
+static func skull(k: Knife, at: Vector3, face: Vector3, size: float, fire: float) -> void:
+	var s := 0.65 * size
+	face = face.normalized()
+	var up := (Vector3.UP - face * face.y).normalized()
+	var across := up.cross(face).normalized()
+	var xf := Transform3D(Basis(across * s, up * s, face * s), at)
+	k.plate(k.pale, [Vector2(-0.48, 0.08), Vector2(-0.46, 0.30), Vector2(-0.36, 0.48), Vector2(-0.20, 0.59), Vector2(0.0, 0.62), Vector2(0.21, 0.58), Vector2(0.37, 0.47), Vector2(0.47, 0.29), Vector2(0.49, 0.06), Vector2(0.44, -0.12),
+		Vector2(0.36, -0.20), Vector2(0.28, -0.25), Vector2(0.24, -0.36), Vector2(0.20, -0.46), Vector2(0.0, -0.49), Vector2(-0.20, -0.46), Vector2(-0.24, -0.36), Vector2(-0.28, -0.25), Vector2(-0.36, -0.20), Vector2(-0.44, -0.12)], xf, 0.5, BONE)
+	var jaw := Transform3D(xf.basis, xf * Vector3(0.0, 0.0, -0.06))
+	k.plate(k.pale, [Vector2(-0.30, -0.30), Vector2(-0.27, -0.54), Vector2(-0.16, -0.70), Vector2(0.0, -0.75), Vector2(0.16, -0.70), Vector2(0.27, -0.54), Vector2(0.30, -0.30), Vector2(0.20, -0.32), Vector2(0.16, -0.50), Vector2(0.0, -0.55), Vector2(-0.16, -0.50), Vector2(-0.20, -0.32)], jaw, 0.36, BONE)
+	var front := Transform3D(xf.basis, xf * Vector3(0.0, 0.0, 0.26))
+	for m: float in [-1.0, 1.0]:
+		var hole := []
+		for v: Vector2 in [Vector2(0.38, 0.08), Vector2(0.30, 0.17), Vector2(0.08, 0.06), Vector2(0.07, -0.04), Vector2(0.13, -0.13), Vector2(0.27, -0.15), Vector2(0.37, -0.07)]:
+			hole.append(Vector2(v.x * m, v.y))
+		k.plate(k.marks, hole, front, 0.04, INK, INK)
+		k.marks.gem(xf * Vector3(0.21 * m, -0.02, 0.29), face, 0.06 * s, TRIM)
+	k.plate(k.marks, [Vector2(-0.07, -0.16), Vector2(0.0, -0.13), Vector2(0.07, -0.16), Vector2(0.04, -0.27), Vector2(0.0, -0.30), Vector2(-0.04, -0.27)], front, 0.04, INK, INK)
+	for x: float in [-0.15, -0.075, 0.0, 0.075, 0.15]:
+		k.sliver(xf * Vector3(x, -0.35, 0.27), xf * Vector3(x * 1.05, -0.47, 0.27), 0.022 * s, face, INK)
+		k.sliver(xf * Vector3(x * 0.95, -0.52, 0.14), xf * Vector3(x * 0.9, -0.62, 0.14), 0.02 * s, face, INK)
+	k.sliver(xf * Vector3(-0.23, -0.49, 0.27), xf * Vector3(0.23, -0.49, 0.27), 0.03 * s, face, INK)
+	# A crack down from the crown; the shade under the cheek on his unlit side, cut.
+	k.sliver(xf * Vector3(0.06, 0.62, 0.26), xf * Vector3(0.17, 0.40, 0.27), 0.03 * s, face, INK)
+	k.sliver(xf * Vector3(0.17, 0.40, 0.27), xf * Vector3(0.10, 0.26, 0.27), 0.025 * s, face, INK)
+	k.sliver(xf * Vector3(0.44, 0.30, 0.25), xf * Vector3(0.45, -0.06, 0.25), 0.05 * s, face, INK, xf.basis.x * 0.02)
+	k.sliver(xf * Vector3(0.40, -0.14, 0.26), xf * Vector3(0.24, -0.27, 0.26), 0.035 * s, face, INK)
+	if fire > 0.0:
+		flame(k, xf * Vector3(0.0, 0.5, -0.05), 0.45 * fire * size, Vector3.ZERO, size, face)
