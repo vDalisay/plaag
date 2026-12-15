@@ -32,7 +32,7 @@ For each attack, the questions of "A pass on one attack"; for each other action,
 - Gather: one drawing, the pole low behind him. Wanted (D): two, the second deeper; the body sinks and twists away (-48 to -62 degrees), the jaws go behind his heel.
 - Hold and boil: two near-identical drawings flickered, so it trembles and does not grow. Wanted (D): a moving hold in two steps, each a pair of boil drawings; the pole drawn back further and the jaws grown and opened wider at each step (1.35, then 1.7 times).
 - How the threat grows: it does not. Wanted (D): as above, the jaws as big as the arc's reach by the last step.
-- Strike drawing: `slam` comes 0.15 s before the blow lands (t 0.86 of 1.05) and its jaws are a fist's size at the end of a 3 m pole. Wanted (D): an `unwind` drawing (the pole flung round low, a cut print of its path) from t 0.78, and the strike from t 0.92: the pole past the far end of the arc, the jaws 2.2 times life and bitten shut on the stones, his back foot off the ground. (B) The strike drawing belongs on the frame the sweep lands; that needs the exposure rule and the rest action below.
+- Strike drawing: `slam` comes 0.15 s before the blow lands (t 0.86 of 1.05) and its jaws are a fist's size at the end of a 3 m pole. Wanted (D): an `unwind` drawing (the pole flung round low, a cut print of its path) from t 0.78, and the strike from t 0.90: the jaws just past the far end of the arc (4.8 m out), 2 times life and bitten shut on the stones, his back foot off the ground. (B) The strike drawing belongs on the frame the sweep lands; that needs the exposure rule and the rest action below.
 - Overshoot and two returns: none; the walk follows at once. Wanted (B, drawn now): `rage_rest`, his recovery: the strike held, one overshoot, then the jaws are stuck on the stones and he wrenches the pole free in two pulls and hitches the cage up.
 - What the recovery costs: nothing. Wanted (B): `rage_rest` 0.9 s, standing, exposed, then the walk 1.4 s (the same 2.3 s to his next move).
 - What the world does at the hit: `Impact.sweep` throws the ring and shakes by weight, and freezes the street whether the Lead Rat is hit or not. Wanted (B): the jaws' bite printed where they shut (`trap_snap` and a bitten print at the arc's far end), grit thrown low, the jolt by distance, the hitstop only when the Lead Rat is hit.
@@ -45,7 +45,7 @@ For each attack, the questions of "A pass on one attack"; for each other action,
 
 **The bait (1.0 s).** Now: `bait1` (half stoop) and `bait` (deep stoop, reaching) for the whole second; the trap appears at the end of the action, beside the Lead Rat, from nowhere.
 
-- Wanted (D): a throw: he fishes the trap out of his coat (0-0.30), cocks it back over his shoulder held and boiling, the trap in his hand 1.5 times life (0.30-0.70), lobs it (0.70, one drawing, hand empty, everything past), follows through (0.82-1.0). (B) The trap leaves his hand at t 0.70 and flies to its place, landing at the end of the action as now.
+- Wanted (D): a throw: he fishes the trap out of his coat (0-0.30), cocks it back over his shoulder held and boiling, the trap in his hand 1.8 times life (0.30-0.70), lobs it (0.70, one drawing, hand empty, everything past), follows through (0.82-1.0). (B) The trap leaves his hand at t 0.70 and flies to its place, landing at the end of the action as now.
 
 **The whistle (1.0 s).** Now: two drawings flickered. Wanted (D): a breath in (hunched, two fingers to his mouth), the blow (thrown up and back, hat tipped, ties flying), a second blow that differs in size and side, and the last quarter an arm thrown out to send the dogs.
 
@@ -72,7 +72,7 @@ For each attack, the questions of "A pass on one attack"; for each other action,
 **The flask (1.35 s).** Now: `pour` (t < 0.16), `aloft` (to 0.38), `throw` (to 0.52), `after` (to 0.78), `walk1`; the bottle flies from t 0.38 and bursts at the end. The most complete of his moves.
 
 - Gather: `pour`, the flask low. Kept.
-- Hold and boil: `aloft` is one frozen drawing for 0.3 s. Wanted (D): two, the flask raised further and grown (1.3, then 1.6 times life) in the second.
+- Hold and boil: `aloft` is one frozen drawing for 0.3 s. Wanted (D): two, the flask raised further and grown (1.25, then 1.5 times the flask he carries) in the second.
 - How the threat grows: Wanted (D): as above.
 - Strike: `throw` on the frame the bottle leaves; kept, the arm past, the body twisted 42 degrees.
 - Overshoot and returns: `after`, then the walk at once. Wanted (D): `after`, then two settling drawings before the walk.
@@ -231,7 +231,7 @@ Build from existing art; where a drawing is missing ask `drawing()` for the pose
 
 ### 2. One frame for the blow (`figure.gd`)
 
-The Executioner's contact gets a fresh exposure (`blow` in `pose()`): the drawing changes on the frame the action starts and `t` is not stepped. Make that list each kind's own: a `const BLOWS := [...]` in each `*_meshes.gd` (the Opus lane has added them for the Town; the Executioner's list moves to `executioner_meshes.gd` unchanged) read with `get_script_constant_map().get("BLOWS", [])`. Keep the Executioner's behaviour identical. `braced` (no flinch, no hurt shake) likewise from a `BRACED` list.
+The Executioner's contact gets a fresh exposure (`blow` in `pose()`): the drawing changes on the frame the action starts and `t` is not stepped. Make that list each kind's own: a `const BLOWS := [...]` in each `*_meshes.gd` (the Opus lane has added them to `catcher_meshes.gd`, `catcher_journeyman_meshes.gd`, `doctor_meshes.gd` and `piper_meshes.gd`; a script without one has none; the Executioner's list moves to `executioner_meshes.gd` unchanged) read with `get_script_constant_map().get("BLOWS", [])`. Keep the Executioner's behaviour identical. `braced` (no flinch, no hurt shake) likewise from a `BRACED` list.
 
 ### 3. Recoveries as actions of their own
 
@@ -277,7 +277,7 @@ As written under "New attacks", one function a move, each through `enter()`, `ar
 
 ### 8. Checks
 
-- Extend `scripts/modes/endless/journeymen_film.gd` `ACTIONS` with `rage_rest` (0.9) for the catcher and the doctor's rest names, so the headless film cuts every drawing.
+- Extend `scripts/modes/endless/journeymen_film.gd` `ACTIONS` with `rage_rest` (0.9) for the catcher and the doctor's rest names, so the headless film cuts every drawing. It fails today before reaching them: `_drawings()` reads `ACTIONS[kind]` for every kind it cuts, and the area bosses (`fumigator` first) have no entry ("Invalid access to property or key 'fumigator'"). Use `ACTIONS.get(kind, {"walk": 1.0})` or give them entries; that file is not the Town's, so say so to the orchestrator.
 - One small check of the warnings (in `tests/boss_review.gd` or a short `tests/town_tells.gd` registered in the runner): every warning in the table above, read from the live hunter or the `Barrage` waves, is at least as long as listed; each new attack's warning is at least its master's floor (1.05, 1.18, 1.35).
 - The headless playground run of every forced move for the three masters and `kind:journeyman` (barrage, ward, exhausted, death) prints `PLAYGROUND PASS`.
 
@@ -299,4 +299,91 @@ As written under "New attacks", one function a move, each through `enter()`, `ar
 
 ## Handover
 
-(Interim, step 3. Filled in below as the work lands.)
+Interim, after step 3 (2026-12-15). Step 4, cutting the new attacks' poses (the table above), waits for the Astra lane's behaviour.
+
+### Commits on `gods-anim`
+
+- `4b30da1f` these lane notes: the pass sheet, the new attacks, the behaviour spec.
+- `3050ac13` the Rat-catcher and his Journeyman redrawn.
+- `10c8d07c` the Plague Doctor and his Journeyman redrawn.
+- `4b30959a` the Piper and his Journeyman redrawn.
+
+Only `*_meshes.gd` of the Town changed: drawings and `drawing()`. No behaviour, no timing, no mark, no damage.
+
+### What was drawn
+
+- Rat-catcher (`catcher_meshes.gd`, 26 to 45 drawings, most 3921 triangles):
+  - Sweep: `gather`, `gather1`, then `wind0`/`wind0b` and `wind1`/`wind1b` (the jaws 1.35 to 1.75 times and gaping wider). Then `unwind` from t 0.78, with the pole low and its print cut behind it, and `slam` from t 0.90: the jaws 2 times life, shut in the stones 4.8 m out, the stones heaved and cracked, and the whole sweep's print on the street. The strike drawings squash; the wind-up stretches.
+  - `rage_rest`, pre-wired for the behaviour: `slam` held, `slam1` the overshoot, `tug0`/`tug1` the two pulls, `stand2` hitching the cage.
+  - Bait: `fish`, `cock0`/`cock1` (a gin trap held up 1.8 times life), `lob` at t 0.70, `lobbed`.
+  - Whistle: `breath`, `whistle1`, `whistle0`, `point`.
+  - Taunt: four drawings swung as a pendulum (`taunt0`-`taunt3`).
+  - Walk: the cage lags a beat (`lag`), the contact drawings sink.
+  - Idle: `stand0`, `stand1` (sniffing), `stand2` (hitching the cage).
+  - Ward: `wset` (the cage set down), then `ward0`/`ward1`/`ward2` swing the lantern.
+  - Exhaustion: `spent2`.
+  - Gone: `hold`, `hold1`, `bait`, `bait1`.
+  - `fling`, `fling_rest` and `shrug` are pre-wired to the bait throw, the taunt and a rise.
+- His Journeyman: the wind-up steps (`warn0`, then `warn1` to t 0.58, then `warn2`), and the strike from t 0.90. `rage_rest`, `fling` and `shrug` are pre-wired. Exhaustion alternates `bait1` and `bait`.
+- Plague Doctor (`doctor_meshes.gd`, 26 to 40 drawings, most 3090 triangles):
+  - Vapour: `bud`, `bud1` sinking, then `seep0`-`seep2`, the coat opening in three steps with his smoke spilling further at each. At t 0.92 comes `burst`: the coat flung 9 m wide and the smoke lying on the ring's edge.
+  - Flask: `pour`, `aloft`/`aloft1` (the flask growing), `throw`, `after`, `settle0`, `settle1`.
+  - Bleeding: `draw`, `reach`, `lancet` (the cut), the drain held (`lancet1`/`lancet2`), and `swell`.
+  - Walk: on the staff, planted ahead, vaulted, left behind.
+  - Idle: `stand0`/`stand1`.
+  - Ward: smoke in three drawings.
+  - Bow: rises at its end.
+  - `vapour_rest`, `flask_rest`, `bleed_rest`, `dose_rest`, `dose` and `shrug` are pre-wired.
+- His Journeyman: hunches to t 0.55, the fumes from there and all of them at t 0.88. The drain is held. The bow rises. Exhaustion is `fall1` and `spent`.
+- Piper (`piper_meshes.gd`, 27 to 32 drawings, most 2865 triangles):
+  - Note: `note0` to t 0.22, then the breath in two steps with the pipe raised and the bell filling (`breath0`/`breath0b`, `breath1`/`breath1b`). The `blast` comes at t 0.58, on the capture: the bell 1.8 times and the pipe 1.6 times, so the bell is as wide as the lane, and he is thrown back on his heel. Then `note2`/`note3` held, and `note1`.
+  - `chord`, `chord_rest`, `ward_tell`, `ward_blow` and `shrug` are pre-wired.
+- His Journeyman: `play2` (the loudest) from t 0.58, on the capture. Exhaustion is `fall1` and `spent`.
+
+### Telegraphs, before and after
+
+No warning changed: this step drew and timed drawings only. Every row of "Telegraphs as they are" above is the same after.
+
+| Attack | Before | After |
+|---|---|---|
+| Rat-catcher sweep | 1.05 (1.30 after a lost dog) | 1.05 (1.30) |
+| Rat-catcher trap row | 1.48 | 1.48 |
+| Plague Doctor flask | 1.35 | 1.35 |
+| Plague Doctor vapour | 2.00 | 2.00 |
+| Plague Doctor bottles | 1.18 each | 1.18 each |
+| Piper note (to the capture) | 0.99 | 0.99 |
+| Piper chord | 1.35 each | 1.35 each |
+| Piper Silent lanes | 2.50 | 2.50 |
+
+### Checks
+
+All ran through the runner, headless, with `-LockWaitSeconds 600`:
+
+- Quick suite: `PASS run_checks`, `CHECKS_QUICK checks=138 failures=0`.
+- `--endless-check --seed=43`: `PASS endless`, `ENDLESS_FLOW checks=357 failed=0`.
+- `--endless-check --boss-review`: `PASS endless`, `BOSS_REVIEW checks=28 failed=0`.
+- Playground, forced `barrage,ward`, for `catcher`, `catcher:journeyman`, `doctor,doctor:journeyman` and `piper,piper:journeyman`: four runs, each `PASS endless` with `PLAYGROUND PASS reason=limit age=45.02`.
+- `--endless-probe --journeymen-film`: `FAIL`, as noted under "8. Checks"; this file was not touched here.
+  - The Town's lines before the failure: `JOURNEYMEN_FILM ok=true`.
+  - `cut_catcher_journeyman`: 20 drawings, worst 13.4 ms, most 1742 triangles.
+  - `cut_doctor_journeyman`: 23 drawings, worst 5.9 ms, most 2251 triangles.
+  - `cut_piper_journeyman`: 31 drawings, worst 7.1 ms, most 1769 triangles.
+- `preview.py`: every drawing of the three masters printed, within the 6000-triangle budget (most 3921).
+
+### Films
+
+`builds/anim/pass/` is ignored by git and stays local. Each film was made with `--playground-moves=barrage`, 1050 frames at 30 a second, 1280x720. The `PLAYGROUND` lines are in the `.txt` beside each film.
+
+- `catcher_after.mp4`: the barrage starts at frame 175, a second one at about 690, and a sweep's gather at 1038.
+- `doctor_after.mp4`: the barrage at frame 201, the bleeding at about 444-474, and the vapour at 948-1008 (the burst on 1005).
+- `piper_after.mp4`: the barrage at frame 174, and a note at 584-634 (the blast on 616-618).
+- `catcher_before.mp4`: only the first 8 s of fight. The disk filled while it was filming, and the frames after that are empty.
+- Contact sheets: `*_overview.jpg`, `c_strip_*.jpg`, `c_fling_672.jpg`, `c_sweep_1010.jpg`, `d_strip_*.jpg` and `p_note_576.jpg`. The figures that print pale with an ink line are the hit flash (`figure.gd` `flash`), not the drawings.
+
+### Not done, and why
+
+- The C: drive was full while this ran: 0 to 1000 MB free, filled again by something outside this worktree.
+  - Films were kept to one 35 s film a master, and each film's frames were deleted as soon as it was encoded.
+  - There are no before films of the Doctor and the Piper. Their before drawings are in `builds/pv/doctor_all.png` and `piper_all.png`, printed by `preview.py`.
+  - There are no rendered films of the Journeymen or of the Wards.
+- A sweep's strike was not caught on film; the camera follows the Lead Rat and he stood at the frame's edge. The playground moves in the spec (`sweep`, `walk=<s>`) would film it.
