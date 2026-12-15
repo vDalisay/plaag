@@ -18,7 +18,7 @@ const KINDS := {
 const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 ## Drawn this much larger than they were cut, so that all eight stand over the Crowd.
 const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14}
-## Local top-of-head Y of each Elite before SIZE[kind], so world bars clear
+## Local top-of-head Y of each Elite before SIZE[kind], so numbers clear
 ## heads, hats, sacks and coifs without sitting inside the body.
 const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80}
 const LEAN := 0.46

@@ -98,8 +98,11 @@ A lesser **Exterminator**, smaller than his master, with no **Ward**: the Journe
 _Avoid_: Mini-boss, apprentice, lesser boss, champion
 
 **Infection**:
-A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. For ordinary townsfolk it only rises when they are Bitten, hit by **Miasma** or caught by **Contagion**; it never climbs on its own.
+A person's plague meter, from 0 to 100%. Anyone above 0% is infected, and it shows as dark ink blotches spreading over them; the person dies at 100%. A **Bite**, a **Swipe**, **Miasma**, **Contagion**, **Perks** and **Abominations** can all spread it. Contagion keeps adding to it after the first hit.
 _Avoid_: Health, HP, Resistance, damage
+
+**Damage number**:
+The rising percentage over someone hit in the street. It sums the **Infection** dealt to that person in a short time. A sum that includes a **Swipe** prints larger and in bone. In a press one number speaks for its neighbours. The **Damage numbers** switch in Settings turns them on or off.
 
 **Cleanse**:
 Lowering a person's Infection. Only Exterminators (the Plague Doctor among them) can Cleanse; ordinary townsfolk never recover.

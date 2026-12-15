@@ -10,7 +10,7 @@
 ## * Centre: the run's title card, the Exterminator's arrival banner and the
 ##   once-a-session Surge prompt; at the run's end the ResultsPanel. The `pause`
 ##   action opens the gnawed pause menu (menus/gnaw_menu.gd), never after the end.
-## The WorldOverlay (bars over heads, Bite numbers, flying payouts, the boss
+## The WorldOverlay (Damage numbers, boss emblems, flying payouts, the boss
 ## arrow, the hit vignette) sits under the panels, unscaled; the panel root
 ## scales by Settings.hud_scale. A Lead Rat hit flashes the vignette, shakes
 ## the camera (follow_camera.shake), hit-stops (Engine.time_scale) and punches
@@ -148,7 +148,6 @@ func _find_director() -> void:
 	_director.round_ended.connect(_on_round_ended)
 	_director.payout.connect(func(kind: String, n: int, at: Vector3) -> void:
 		if news: _overlay.add_payout(kind, n, at))
-	_director.bite_landed.connect(_overlay.add_bite)
 	_director.house_fallen.connect(func(_h: Node3D) -> void:
 		if news: toast("house"))
 	_director.vigilance_step.connect(_on_vigilance_step)

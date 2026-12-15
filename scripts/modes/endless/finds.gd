@@ -401,7 +401,8 @@ func _censer() -> Dictionary:
 			continue
 		met[meter] = true
 		var big := _strong(body, inf)
-		meter.apply_direct(CENSER_STRONG if big else CENSER)
+		# Keep one hit per meter, located on the bearer the Censer reached.
+		inf.apply_direct(CENSER_STRONG if big else CENSER)
 		strong += int(big)
 		common += int(not big)
 	Vfx.play(get_tree(), &"endless_wave", lead.position, Vector3.ZERO, 14.0)

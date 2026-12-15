@@ -2,6 +2,7 @@ extends StreetWalker
 ## One of the Crowd: a place, an Infection and what they are doing. The Crowd
 ## moves and draws them all, and calls the same node back for someone new.
 
+const ElitePlay := preload("res://scripts/modes/endless/elites/play.gd")
 const CrowdInfection := preload("res://scripts/modes/endless/crowd_infection.gd")
 ## Villager roles whose hands are full: they never fight and flee sooner, farther and faster.
 const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller", "abbey_nun"]
@@ -49,6 +50,16 @@ func _init() -> void:
 	meter = infection
 	infection.name = "Infection"
 	add_child(infection)
+
+
+## Use the same place as the figure, including archers on roofs and people carried away.
+func number_anchor(height: float) -> Vector3:
+	if state == AWAY:
+		return Vector3.INF  # Indoors or back in the pool.
+	var feet := held_xf.origin if held and held_pose >= 0 else global_position + perch
+	if kind == "elite" and band.company:
+		return ElitePlay.head_anchor(feet, band.company.kind, band.company.anointed)
+	return feet + Vector3.UP * height
 
 
 func fleeing_role() -> bool:

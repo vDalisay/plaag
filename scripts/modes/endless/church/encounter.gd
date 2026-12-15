@@ -40,9 +40,9 @@ class Soul extends Node3D:
 		add_child(infection)
 		add_to_group("townsfolk")
 
-	## World-space point directly above this figure's leaned head so world bars
+	## World-space point directly above this figure's leaned head so numbers
 	## never sit inside tall Church bosses or followers.
-	func bar_anchor() -> Vector3:
+	func number_anchor(_height: float) -> Vector3:
 		match role:
 			"inquisitor":
 				var h := 2.45 * size

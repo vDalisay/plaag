@@ -1,16 +1,11 @@
 ## World feedback drawn over the 3D view and under the HUD panels: the HUD adds
 ## it as its first child, full screen and unscaled, so world points map 1:1
-## through camera.unproject_position. The Crowd bars follow their pose sheet.
-## * Infection bars: a 30x4 bar cut as a black block (cut_bar.gd) over the head
-##   of every living, infected, outdoor, on-screen townsperson (group "townsfolk";
-##   Exterminators and their pets excluded, they have the boss bar). It fades
-##   in on infection; above PULSE_AT % a skull stands by it and the fill changes
-##   ink in steps. Every bar over the enemy fills in the enemy's ink (bright on the
-##   black block, the flat mark for what is drawn on the paper itself); red is the
-##   Colony's own.
-## * Bite numbers (Settings.damage_numbers): add_bite() sums each target's
-##   Bites over NUMBER_WINDOW s, then "+7" in sepia rises 20 px and fades over
-##   0.7 s. At most NUMBER_MAX alive (the oldest is reused).
+## through camera.unproject_position.
+## * Damage numbers (Settings.damage_numbers) sum street Infection per person
+##   over NUMBER_WINDOW. One number speaks for close neighbours. A Swipe makes
+##   the sum larger and bone, with the usual rise and rim. Resisted hits keep
+##   their own style. At most NUMBER_MAX alive, oldest replaced first.
+## * Boss emblems, including the Journeyman's bar, and siege engine wear.
 ## * Flying payouts (Nodebuster): add_payout() pops a currency icon at the
 ##   world point and flies it on a curve to `target_for.call(kind)` (the
 ##   HUD's wallet counter) in FLY_TIME s, then emits `landed(kind, amount)`.
@@ -31,29 +26,15 @@ const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
 signal landed(kind: String, amount: int)
 
-const BAR_SIZE := Vector2(30, 4)
-## The black of a bar's block round its slot.
 const BAR_RIM := 1.5
-## Bar height above a townsperson's feet (u).
-const HEAD_HEIGHT := 2.75
-const BAR_FADE := 0.3
-## The Crowd: a bar each for the bitten round the Lead Rat, one for a whole Band
-## further off.
-const CROWD_BAR := Vector2(20, 3)
-const CROWD_BARS := 30
-const CROWD_NEAR := 9.0
-const ELITE_BAR := Vector2(44, 5)
-const ANOINTED_BAR := Vector2(54, 6)
 const JOURNEYMAN_BAR := Vector2(54, 6)
-const BAND_BAR := Vector2(74, 7)
-const BAND_BARS := 6
-const PULSE_AT := 80.0
+const SIEGE_BAR := Vector2(74, 7)
 const NUMBER_WINDOW := 0.35
 const NUMBER_RISE := 20.0
 const NUMBER_TIME := 0.7
 const NUMBER_MAX := 24
-## The page prints the Lead Rat's own Bites, and others from this size (%).
-const BURST := 40.0
+const SWIPE_SIZE := roundi(UiKit.SIZE_BODY * 1.3)
+const SWIPE_INK := Color("f4e6c3")
 const NUMBER_HEIGHT := 3.1
 const FLY_TIME := 0.6
 const FLY_POP := 0.12
@@ -73,54 +54,38 @@ var top_inset := 0.0
 
 var _time := 0.0
 var _last_drawing := -1
-var _crowd_paper: Node2D
-var _crowd_pose := -1
-var _crowd_zoom := -1.0
-var _crowd_origin := Vector2.ZERO
-var _crowd_size := Vector2.ZERO
-var _crowd_strips := preload("res://scripts/ui/crowd_strips.gd").new(CROWD_BAR, BAR_RIM, CROWD_BARS)
-var _bar_age := {}          # instance id -> time the bar appeared
-var _bites := {}            # instance id -> [sum: float, left: float, node: Node3D, resisted: bool]
-var _numbers: Array = []    # [world: Vector3, text: String, age: float, color: Color]
+var _pending: Dictionary[int, Hit] = {}   # life_id -> one open window
+var _closing: Array[int] = []
+var _numbers: Array[Hit] = []
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
 var _vignette := 0.0
 var _font: Font
-var _bite_flash := 0.0      # brief ring pop when Lead Rat Bite comes off cooldown
-var _prev_bite_prog := 1.0
+@onready var _settings := UiKit.settings()
+
+
+class Hit:
+	var meter: InfectionComponent
+	var world: Vector3
+	var amount := 0.0
+	var swipe := false
+	var resisted := false
+	var started: float
+	var text: String
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_font = UiKit.body_font()
-	_crowd_paper = Node2D.new()
-	_crowd_paper.show_behind_parent = true
-	_crowd_paper.draw.connect(_print_crowd)
-	add_child(_crowd_paper)
+	add_to_group(&"infection_feedback")
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	if _vignette > 0.0:
 		_vignette = maxf(0.0, _vignette - delta)
-	_bite_flash = maxf(0.0, _bite_flash - delta)
-	# Close the Bite windows into floating numbers.
-	for id: int in _bites.keys():
-		var b: Array = _bites[id]
-		b[1] -= delta
-		if b[1] <= 0.0:
-			_bites.erase(id)
-			if is_instance_valid(b[2]) and b[2].is_inside_tree():
-				var n: Node3D = b[2]
-				_spawn_number(n.global_position + Vector3.UP * NUMBER_HEIGHT, float(b[0]), bool(b[3]))
+	_step_numbers()
 	var i := 0
-	while i < _numbers.size():
-		_numbers[i][2] += delta
-		if _numbers[i][2] >= NUMBER_TIME:
-			_numbers.remove_at(i)
-		else:
-			i += 1
-	i = 0
 	while i < _flights.size():
 		var f: Array = _flights[i]
 		f[3] += delta
@@ -134,44 +99,37 @@ func _process(delta: float) -> void:
 	if cam == null or cam.size < 55.0 or drawing != _last_drawing:
 		queue_redraw()
 	_last_drawing = drawing
-	if cam:
-		# At street scale people hold each pose across several video frames.
-		# Slide the previous print with the parallel camera between poses.
-		# Reproject while zooming. Attack warnings stay on the main canvas.
-		var host := get_tree().get_first_node_in_group(&"crowd_host")
-		var pose := int(host.get("_last_drawing")) if host else -1
-		var origin := cam.unproject_position(Vector3.ZERO)
-		if cam.size < 36.0 or pose != _crowd_pose or cam.size != _crowd_zoom or size != _crowd_size:
-			_crowd_origin = origin
-			_crowd_pose = pose
-			_crowd_zoom = cam.size
-			_crowd_size = size
-			_crowd_paper.queue_redraw()
-		_crowd_paper.position = origin - _crowd_origin
-	_crowd_paper.visible = cam != null
 
 
 # ---------------------------------------------------------------------- API
-## A Bite of `chunk` Infection landed on `target` (summed per target).
-func add_bite(target: Node3D, chunk: float) -> void:
-	if target == null or not is_instance_valid(target) or not _numbers_on():
+## Called by the meter before death, even for the Crowd's pooled members.
+func add_hit(meter: InfectionComponent, amount: float) -> void:
+	if not _numbers_on():
 		return
-	if not target.is_in_group("townsfolk"):
-		return  # indoors: the house shows the Bite
-	# The bars and buboes tell the rest.
-	if not BiteComponent.lead_biting and chunk < BURST and get_tree().get_first_node_in_group("crowd_host") != null:
+	var world := _number_anchor(meter.get_parent() as Node3D)
+	if not world.is_finite():
 		return
-	var resisted := false
-	if target.is_in_group("exterminator"):
-		var inf := target.get_node_or_null("Infection")
-		if inf != null and inf.has_method("is_overwhelmed"):
-			resisted = not bool(inf.call("is_overwhelmed"))
-	var id := target.get_instance_id()
-	if _bites.has(id):
-		_bites[id][0] += chunk
-		_bites[id][3] = resisted
-	else:
-		_bites[id] = [chunk, NUMBER_WINDOW, target, resisted]
+	var hit: Hit = _pending.get(meter.life_id)
+	if hit == null:
+		hit = Hit.new()
+		hit.meter = meter
+		hit.started = _time
+		_pending[meter.life_id] = hit
+	hit.amount += amount
+	hit.swipe = hit.swipe or BiteComponent.lead_biting
+	hit.resisted = not meter.is_overwhelmed() and meter.get_parent().is_in_group(&"exterminator")
+	hit.world = world
+
+
+func _number_anchor(target: Node3D) -> Vector3:
+	if not target or target.is_in_group(&"indoors"):
+		return Vector3.INF  # The house shows its own Bites.
+	# An Abomination can hold someone out of reach of the townsfolk targeting group.
+	if not target.is_in_group(&"townsfolk") and not target.is_in_group(&"crowd"):
+		return Vector3.INF
+	if target.has_method(&"number_anchor"):
+		return target.number_anchor(NUMBER_HEIGHT)
+	return target.global_position + Vector3.UP * NUMBER_HEIGHT
 
 
 ## A currency payout earned at `world_pos`: flies an icon to the wallet.
@@ -229,31 +187,58 @@ func blow_side(origin: Vector3, feet: Vector3) -> Vector2:
 
 
 func _numbers_on() -> bool:
-	var s := UiKit.settings()
-	return s == null or bool(s.get("damage_numbers"))
+	return _settings == null or _settings.damage_numbers
 
 
-func _spawn_number(world: Vector3, amount: float, resisted := false) -> void:
-	# In a press one number speaks for its neighbours.
-	if get_tree().get_first_node_in_group("crowd_host") != null:
-		for num: Array in _numbers:
-			if num[2] < 0.3 and (num[0] as Vector3).distance_squared_to(world) < 1.7:
-				return
+func _step_numbers() -> void:
+	if _pending.is_empty() and _numbers.is_empty():
+		return
+	if not _numbers_on():
+		_pending.clear()
+		_numbers.clear()
+		return
+	while not _numbers.is_empty() and _time - _numbers[0].started >= NUMBER_TIME:
+		_numbers.pop_front()
+	for id: int in _pending:
+		# Windows open in insertion order. Further hits never extend them.
+		if _time - _pending[id].started < NUMBER_WINDOW:
+			break
+		_closing.append(id)
+	if _closing.is_empty():
+		return
+	var crowd := get_tree().get_first_node_in_group(&"crowd_host") != null
+	for id in _closing:
+		var hit := _pending[id]
+		_pending.erase(id)
+		# Follow a moving person until print time. If gone or replaced, use
+		# the last impact, even when the killing blow was the only hit.
+		if is_instance_valid(hit.meter) and hit.meter.life_id == id and hit.meter.is_inside_tree() and not hit.meter.is_dead():
+			var world := _number_anchor(hit.meter.get_parent() as Node3D)
+			if world.is_finite():
+				hit.world = world
+		hit.meter = null
+		_spawn_number(hit, crowd)
+	_closing.clear()
+
+
+func _spawn_number(hit: Hit, crowd: bool) -> void:
+	if hit.resisted and hit.amount < 0.8:
+		return  # The shield already shows Cleanse resisting.
+	if crowd:
+		# In a press one number speaks for its neighbours. Give the Swipe
+		# the spot even if a nearby Adult's window closed first.
+		for i in _numbers.size():
+			var other := _numbers[i]
+			if _time - other.started < 0.3 and other.world.distance_squared_to(hit.world) < 1.7:
+				if not hit.swipe or other.swipe:
+					return
+				_numbers.remove_at(i)
+				break
 	if _numbers.size() >= NUMBER_MAX:
-		_numbers.remove_at(0)
-	var text := ""
-	var col := UiKit.RED
-	if resisted:
-		if amount < 0.8:
-			return  # world-space Shield emblem already shows Cleanse resisting without text spam
-		text = "+%.1f%%" % amount
-		col = UiKit.SAGE
-	elif amount < 1.0:
-		text = "+%.1f%%" % amount
-		col = UiKit.SEPIA
-	else:
-		text = "+%d%%" % roundi(amount)
-	_numbers.append([world, text, 0.0, col])
+		_numbers.pop_front()
+	hit.text = "+%.1f%%" % hit.amount if hit.resisted or hit.amount < 1.0 else "+%d%%" % roundi(hit.amount)
+	hit.started = _time
+	_numbers.append(hit)
 
 
 func _target(kind: String) -> Vector2:
@@ -269,7 +254,7 @@ func _draw() -> void:
 	if cam != null:
 		_draw_music(cam)
 		_draw_hide_prompt(cam)
-		_draw_bars(cam)
+		_draw_siege(cam)
 		_draw_boss_emblem(cam)
 		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
@@ -325,7 +310,7 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 			var jval: float = float(inf.get("value")) if inf.get("value") is float else 0.0
 			var jstruck: int = int(inf.get("struck_until")) if inf.get("struck_until") is int else 0
 			if jval > 0.0 or jstruck > RunClock.now_ms():
-				_cut_bar(c + Vector2(0.0, 4.0), JOURNEYMAN_BAR, jval * 0.01, 1.0, jstruck)
+				_cut_bar(c + Vector2(0.0, 4.0), JOURNEYMAN_BAR, jval * 0.01, jstruck)
 				c.y -= 18.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
@@ -416,167 +401,42 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 		draw_arc(Vector2(px + i * 10.0, py), 3.6, 0.0, TAU, 12, UiKit.INK, 1.0, true)
 
 
-func _draw_bars(cam: Camera3D) -> void:
-	var view := Rect2(Vector2.ZERO, size).grow(-4.0)
-	var seen := {}
-	var group := &"bitten_townsfolk"
-	for n: Node in get_tree().get_nodes_in_group(group):
-		if n.is_in_group("indoors") or n.is_in_group("exterminator") or n.is_in_group("exterminator_pets") or n.is_in_group("terrier") or n.is_in_group("crowd") or n.is_in_group("prey"):
-			continue
-		var body := n as Node3D
-		if body == null:
-			continue
-		var inf := body.get_node_or_null("Infection")
-		if inf == null:
-			continue
-		var v: Variant = inf.get("value")
-		var struck := int(inf.struck_until) > RunClock.now_ms()
-		if not (v is float) or float(v) <= 0.0 or (not struck and inf.has_method("is_dead") and inf.call("is_dead")):
-			continue
-		var custom_head := body.has_method("bar_anchor")
-		var head: Vector3 = body.call("bar_anchor") as Vector3 if custom_head else body.global_position + Vector3.UP * HEAD_HEIGHT
-		if cam.is_position_behind(head):
-			continue
-		var p := cam.unproject_position(head) - (Vector2(0.0, 8.0) if custom_head else Vector2.ZERO)
-		if not view.has_point(p):
-			continue
-		var id := body.get_instance_id()
-		var since: float = _bar_age.get(id, _time)
-		seen[id] = since
-		var a := clampf((_time - since) / BAR_FADE, 0.0, 1.0)
-		if struck:
-			a = 1.0
-		var val := float(v)
-		var tier := InfectionComponent.visual_tier(val)
-		var bsize := BAR_SIZE + (Vector2(8.0, 2.0) if tier >= 3 else (Vector2(4.0, 1.0) if tier == 2 else Vector2.ZERO))
-		# Nearly turned: the fill steps between its two inks four times a second, never fading.
-		var turning := tier >= 3 and not UiKit.reduce_motion() and (floori(_time * 4.0) + id) % 2 == 1
-		_cut_bar(p, bsize, val / 100.0, a, int(inf.struck_until), EnemyInk.mark() if turning else Color(0, 0, 0, 0))
-		if val >= PULSE_AT:
-			UiIcons.draw(self, "skull", Vector2(p.x + bsize.x * 0.5 + 12.0, p.y), 11.0, Color(EnemyInk.mark(), a))
-	_bar_age = seen
+## A siege engine's wear belongs to the machine, independent of its crew.
+func _draw_siege(cam: Camera3D) -> void:
+	var host := get_tree().get_first_node_in_group(&"crowd_host")
+	if host and host.siege and not host.siege.engines.is_empty():
+		for bar: Array in host.siege.bars():
+			if not cam.is_position_behind(bar[0]):
+				_cut_bar(cam.unproject_position(bar[0]), SIEGE_BAR, 1.0 - float(bar[1]))
 
 
-## Everyone bitten near the Lead Rat carries a bar, also through the
-## moment they seize up; the rest of a Band shares one over its middle.
-func _print_crowd() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var host := get_tree().get_first_node_in_group("crowd_host")
-	if host == null:
-		return
-	var lead: Node3D = host.get("lead")
-	if lead == null or not is_instance_valid(lead):
-		return
-	var shown := Rect2(Vector2.ZERO, size).grow(-6.0)
-	var now := RunClock.now_ms()
-	_crowd_strips.begin()
-	# Keep the tiny ordinary bars away from the crown and silhouette.
-	# Elite bars, edge marks and all hostile warnings keep their full priority.
-	var focus := cam.unproject_position(lead.global_position + Vector3.UP * 0.75)
-	var crowded: bool = host.get("people").size() >= 64 or host.get("colony").adult_count >= 160
-	var clearance := clampf(size.y / cam.size * 2.2, 25.0, 78.0) if crowded else 0.0
-	var set_down := {}          # a bar may not cover the next one
-	for entry: Array in host.call("bitten_near", CROWD_NEAR, CROWD_BARS):
-		var head: Vector3 = entry[0] + Vector3.UP * 2.6
-		if cam.is_position_behind(head):
-			continue
-		var p := cam.unproject_position(head)
-		if not shown.has_point(p) or p.distance_squared_to(focus) < clearance * clearance:
-			continue
-		var slot := Vector2i(floori(p.x / (40.0 if crowded else 24.0)), floori(p.y / (15.0 if crowded else 8.0)))
-		if set_down.has(slot):
-			continue
-		set_down[slot] = true
-		_crowd_strips.add(p, entry[1], minf(1.0, float(entry[2]) / 0.12), entry[3] > now, EnemyInk.bright())
-	_crowd_strips.flush(_crowd_paper)
-	for bar: Array in host.get("scene").get("prey").call("bars"):
-		if not cam.is_position_behind(bar[0]):
-			_strip_on(_crowd_paper, cam.unproject_position(bar[0]), bar[2], bar[1], 1.0, bar[3])
-	for bar: Array in host.get("siege").call("bars"):
-		if not cam.is_position_behind(bar[0]):
-			_strip_on(_crowd_paper, cam.unproject_position(bar[0]), BAND_BAR, 1.0 - float(bar[1]), 1.0)
-	var drawn := 0
-	var taken: Array[Vector2] = []
-	for band: RefCounted in host.get("bands"):
-		if drawn >= BAND_BARS:
-			break
-		if int(band.get("bitten")) < 1 and int(band.get("dead")) < 1 or int(band.get("total")) < 5 or int(band.get("living")) < 1:
-			continue
-		var middle: Vector3 = band.get("middle")
-		# The people beside the Lead Rat have their own.
-		if middle.distance_squared_to(lead.global_position) < 30.0:
-			continue
-		var p := cam.unproject_position(middle + Vector3.UP * 4.2)
-		# Over the head of the one at the back, so it never cuts through the bodies in front.
-		var back: Vector3 = band.get("back")
-		if back != Vector3.ZERO and not cam.is_position_behind(back):
-			p.y = minf(p.y, cam.unproject_position(back + Vector3.UP * 3.0).y)
-		if not shown.has_point(p):
-			continue
-		# Columns that met: two bars at most, one above the other, never a wall.
-		var over := 0
-		for other in taken:
-			if absf(p.x - other.x) < BAND_BAR.x + 22.0 and absf(p.y - other.y) < 13.0:
-				p.y = other.y - 14.0
-				over += 1
-		if over > 1 or taken.any(func(o: Vector2) -> bool: return absf(p.x - o.x) < BAND_BAR.x and absf(p.y - o.y) < 12.0):
-			continue
-		taken.append(p)
-		drawn += 1
-		_strip_on(_crowd_paper, p, BAND_BAR, float(band.get("share")), 1.0, band.struck_until, Color(0, 0, 0, 0), 5)
-		UiIcons.draw(_crowd_paper, "skull", p - Vector2(BAND_BAR.x * 0.5 + 15.0, 0.0), 15.0, EnemyInk.mark())
-	if host.has_method("elite_bars"):
-		for bar: Array in host.call("elite_bars"):
-			var head: Vector3 = bar[0]
-			if cam.is_position_behind(head):
-				continue
-			var p := cam.unproject_position(head) - Vector2(0.0, 10.0)
-			if not shown.has_point(p):
-				continue
-			var bsize := ANOINTED_BAR if bool(bar[4]) else ELITE_BAR
-			_strip_on(_crowd_paper, p, bsize, float(bar[1]), float(bar[2]), int(bar[3]))
-
-
-## A bar over a head, cut as the boss's is (cut_bar.gd): the fill in the enemy's ink
-## on a black block; struck, the block's slot in his ink and the fill in bone for the
-## drawings of the hit. Long bars carry a nick of bone; `marks` cuts it from above
-## into that many parts (a Band's).
-func _cut_bar(at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
-	_strip_on(self, at, bar, share, alpha, struck_until, ink, marks)
-
-
-func _strip_on(sheet: CanvasItem, at: Vector2, bar: Vector2, share: float, alpha: float, struck_until := 0, ink := Color(0, 0, 0, 0), marks := 0) -> void:
+func _cut_bar(at: Vector2, bar: Vector2, share: float, struck_until := 0) -> void:
 	var struck := struck_until > RunClock.now_ms()
-	if struck:
-		alpha = 1.0
 	var o := (at - bar * 0.5).round()
-	CutBar.strip(sheet, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright() if ink.a <= 0.0 else ink, alpha, struck)
-	for k in range(1, marks):
-		# Black across the fill, bone across the empty black, so the parts show on both.
-		var x := bar.x * (k / float(marks) + (0.03 if k % 2 else -0.02))
-		CutBar.notch(sheet, o, x, bar.y, BAR_RIM, 0.78, 2.2, Color(UiKit.INK if struck or x < bar.x * share else Woodcut.BONE_COLOR, alpha))
-	if bar.x >= 40.0:
-		CutBar.nick(sheet, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Color(Woodcut.BONE_COLOR, alpha))
+	CutBar.strip(self, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright(), 1.0, struck)
+	CutBar.nick(self, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Woodcut.BONE_COLOR)
 
 
 func _draw_numbers(cam: Camera3D) -> void:
 	if _numbers.is_empty():
 		return
-	var fs := UiKit.SIZE_BODY
 	var host := get_tree().get_first_node_in_group(&"crowd_host")
 	var focus := Vector2.INF
 	if host and is_instance_valid(host.get("lead")):
 		focus = cam.unproject_position(host.get("lead").global_position + Vector3.UP)
-	for num: Array in _numbers:
-		var w: Vector3 = num[0]
-		if cam.is_position_behind(w):
+	for num in _numbers:
+		if cam.is_position_behind(num.world):
 			continue
-		var t: float = num[2] / NUMBER_TIME
-		var p := cam.unproject_position(w) + Vector2(0, -NUMBER_RISE * t)
-		var text: String = num[1]
-		var col: Color = num[3] if num.size() > 3 else UiKit.SEPIA
+		var t := (_time - num.started) / NUMBER_TIME
+		var p := cam.unproject_position(num.world) + Vector2(0, -NUMBER_RISE * t)
+		var text := num.text
+		var fs := UiKit.SIZE_BODY
+		var col := UiKit.SEPIA if num.amount < 1.0 else UiKit.RED
+		if num.resisted:
+			col = UiKit.SAGE
+		elif num.swipe:
+			fs = SWIPE_SIZE
+			col = SWIPE_INK
 		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		# Lift the readout clear of the rat and its crown. The hit stays put.
 		if absf(p.x - focus.x) < tw * 0.5 + 27.0 and absf(p.y - focus.y) < 60.0:

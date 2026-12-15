@@ -7,7 +7,8 @@
 ## Exterminators keep the old rate model: bites_raise_rate is true in their
 ## scenes, so each Bite raises bonus_rate (which fades by bonus_decay) against
 ## their self-Cleanse, and chunk_multiplier keeps raw chunks small.
-## Every Bite emits `bitten(chunk)` (floating Bite numbers, the Round's Bite count).
+## Only Bites emit `bitten(chunk)` for the Round's Bite count and Perks.
+## Damage numbers hear all hits before a death can retire the target.
 ## Exterminators (M6) also set `bonus_decay`: their Bite rate bonus fades
 ## (exponentially, per second), so only Bites kept up together can beat them.
 class_name InfectionComponent
@@ -44,7 +45,15 @@ signal ward_broken
 
 var shared_meter: InfectionComponent  # A carried shrine is bitten through its bearers.
 
-## Real-time end of the hit accent, shared by every bar for this target.
+## The same pooled node can be two different people within one number window.
+static var _last_life := 0
+var life_id := _new_life()
+
+static func _new_life() -> int:
+	_last_life += 1
+	return _last_life
+
+## Real-time end of the hit accent on a boss bar.
 var struck_until := 0
 const HIT_MS := 167
 
@@ -59,8 +68,26 @@ const FLASH_GAP_MS := 333
 const CALM_FLASH_MS := 250
 const CALM_GAP_MS := 1000
 
-func _mark_hit(amount: float) -> void:
+## The overlay that prints Damage numbers, found once rather than on every
+## physics tick of every person whose plague is climbing.
+static var _feedback: WeakRef = weakref(null)
+
+func _report_gain(amount: float) -> void:
+	if not is_inside_tree():
+		return
+	var feedback: Node = _feedback.get_ref()
+	if feedback == null or not feedback.is_inside_tree():
+		feedback = get_tree().get_first_node_in_group(&"infection_feedback")
+		if feedback == null:
+			return
+		_feedback = weakref(feedback)
+	feedback.add_hit(self, amount)
+
+
+## A shared meter takes the Infection, but the hit belongs to the bearer.
+func _mark_hit(amount: float, bearer: InfectionComponent) -> void:
 	if amount > 0.0 and ward_left <= 0.0:
+		(bearer if bearer else self)._report_gain(amount)
 		var now := RunClock.now_ms()
 		struck_until = now + HIT_MS
 		if now - flash_from >= (CALM_GAP_MS if calm else FLASH_GAP_MS):
@@ -107,6 +134,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var rate := base_rate + slow_rate + bonus_rate - cleanse_rate
 	if rate != 0.0:
+		if rate > 0.0:
+			_report_gain(minf(rate * delta, 100.0 - value))
 		_set_value(value + rate * delta)
 
 
@@ -122,6 +151,9 @@ func _step_capped(delta: float) -> void:
 	var step := gain_cap * over / (over + gain_half) if over > 0.0 else over
 	if value <= 0.0 and step <= 0.0:
 		return
+	# Chunks were reported on impact. Only the ongoing plague is new here.
+	if step > 0.0 and slow_rate > 0.0:
+		_report_gain(minf(slow_rate, step) * delta)
 	if _phase < ward_at.size() and value + step * delta >= ward_at[_phase]:
 		_set_value(ward_at[_phase])
 		_phase += 1
@@ -132,9 +164,9 @@ func _step_capped(delta: float) -> void:
 
 
 ## Adds a Bite: an instant chunk of Infection (and, for Exterminators, a rate bonus).
-func bite(chunk: float, rate_bonus: float, source := &"colony") -> void:
+func bite(chunk: float, rate_bonus: float, source := &"colony", bearer: InfectionComponent = null) -> void:
 	if shared_meter:
-		shared_meter.bite(chunk, rate_bonus, source)
+		shared_meter.bite(chunk, rate_bonus, source, self)
 		return
 	if _dead or is_inf(ward_left):
 		return
@@ -147,7 +179,7 @@ func bite(chunk: float, rate_bonus: float, source := &"colony") -> void:
 	if bites_raise_rate:
 		bonus_rate += eff_bonus * gain_multiplier
 	var gained := chunk * gain_multiplier * chunk_multiplier
-	_mark_hit(gained)
+	_mark_hit(gained, bearer)
 	if gain_cap > 0.0:
 		_pending_source = source
 		_pending += gained
@@ -161,13 +193,13 @@ func bite(chunk: float, rate_bonus: float, source := &"colony") -> void:
 
 ## Catches Contagion's slow plague: from now on the meter climbs by at least
 ## `rate` %/s on its own. `chunk` is the instant Infection that marks the catch.
-func catch_plague(rate: float, chunk := 1.0, source := &"colony") -> void:
+func catch_plague(rate: float, chunk := 1.0, source := &"colony", bearer: InfectionComponent = null) -> void:
 	if shared_meter:
-		shared_meter.catch_plague(rate, chunk, source)
+		shared_meter.catch_plague(rate, chunk, source, self)
 		return
 	if _dead or is_inf(ward_left):
 		return
-	_mark_hit(chunk * gain_multiplier)
+	_mark_hit(chunk * gain_multiplier, bearer)
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:
 		_pending_source = source
@@ -218,13 +250,13 @@ func cleanse(amount: float) -> void:
 
 ## Adds an exact chunk of Infection at once (e.g. Censer Find), respecting
 ## shared meters, active Wards and Ward thresholds.
-func apply_direct(amount: float) -> void:
+func apply_direct(amount: float, bearer: InfectionComponent = null) -> void:
 	if shared_meter:
-		shared_meter.apply_direct(amount)
+		shared_meter.apply_direct(amount, self)
 		return
 	if amount <= 0.0 or _dead or ward_left > 0.0:
 		return
-	_mark_hit(amount)
+	_mark_hit(amount, bearer)
 	if _phase < ward_at.size() and value + amount >= ward_at[_phase]:
 		_set_value(ward_at[_phase])
 		_phase += 1
@@ -250,10 +282,6 @@ func _set_value(v: float, source := &"colony") -> void:
 	value_changed.emit(value)
 	if value > 0.0 and not _was_infected:
 		_was_infected = true
-		if is_inside_tree():
-			var host := get_parent()
-			if (host.is_in_group("townsfolk") or host.is_in_group("indoors")) and not host.is_in_group("crowd") and not host.is_in_group("prey"):
-				host.add_to_group("bitten_townsfolk")
 		infected.emit()
 	if value >= 100.0 and not _dead:
 		_dead = true
@@ -262,11 +290,4 @@ func _set_value(v: float, source := &"colony") -> void:
 			var victim := get_parent()
 			if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
 				get_tree().call_group("street_arms", "colony_kill", victim, killed_by)
-		if is_inside_tree() and get_parent().is_in_group("bitten_townsfolk"):
-			var host := get_parent()
-			var remaining := struck_until - RunClock.now_ms()
-			if remaining > 0 and host.is_in_group("townsfolk"):
-				get_tree().create_timer(remaining * 0.001, true, false, true).timeout.connect(host.remove_from_group.bind(&"bitten_townsfolk"))
-			else:
-				host.remove_from_group("bitten_townsfolk")
 		died.emit()

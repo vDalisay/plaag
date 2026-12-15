@@ -30,6 +30,7 @@ func exercise(host: Node) -> void:
 	_clear()
 	_test_roles()
 	_clear()
+	await _damage_numbers()
 	game.director.start_area_clock(12.0)
 	_grant(26)
 	await flow.wait_seconds(0.45)
@@ -145,6 +146,40 @@ func _test_roles() -> void:
 	flow.check(colony.sim.rat_hp(follower) == follower_hp - 1.0, "Lone guard wounds the follower once")
 	lead.health = hp
 	lead.god_mode = true
+
+
+## Two people use one walker before either number can rise.
+func _damage_numbers() -> void:
+	var overlay: WorldOverlay = game.get_node("HUD/WorldOverlay")
+	var band = crowd.place_band("ratters", lead.position, 2)
+	var first = crowd.recruit(band, lead.position + Vector3.RIGHT * 6.0, Vector2.ZERO)
+	var at: Vector3 = first.global_position + Vector3.UP * WorldOverlay.NUMBER_HEIGHT
+	var meter: InfectionComponent = first.infection
+	meter.bite(1.0, 0.0)
+	BiteComponent.lead_biting = true
+	meter.bite(2.0, 0.0)
+	BiteComponent.lead_biting = false
+	meter.catch_plague(0.0, 3.0)
+	var total := meter.value
+	crowd.leave(first)
+	var next = crowd.recruit(band, lead.position + Vector3.LEFT * 6.0, Vector2.ZERO)
+	var there: Vector3 = next.global_position + Vector3.UP * WorldOverlay.NUMBER_HEIGHT
+	preload("res://scripts/modes/endless/grabs.gd").seize(next)
+	next.infection.apply_direct(100.0)
+	# The preceding jab stops time briefly. The overlay uses game time too.
+	await flow.get_tree().create_timer(WorldOverlay.NUMBER_WINDOW + 0.1).timeout
+	if not Settings.damage_numbers:
+		flow.check(overlay._numbers.is_empty() and overlay._pending.is_empty(), "Damage numbers are off")
+		return
+	var mixed := false
+	var separate := false
+	for hit in overlay._numbers:
+		if hit.world == at:
+			mixed = hit.swipe and is_equal_approx(hit.amount, total)
+		if hit.world == there:
+			separate = not hit.swipe and hit.text == "+100%"
+	flow.check(first == next and mixed and separate,
+		"Damage numbers keep the Swipe in a mixed sum and separate the next person on a reused walker")
 
 
 func _arrival(tier: int, kind: String) -> void:
