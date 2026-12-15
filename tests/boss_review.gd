@@ -792,21 +792,29 @@ func sealed_cuts() -> bool:
 	for kind: String in ["cherub", "forsworn", "archangel"]:
 		var keys: Array = (cherub.BODY if kind == "cherub" else forsworn.BODY if kind == "forsworn" else seraph.POSES.keys())
 		var worst := 0
+		var worst_key := ""
 		var most := 0
 		for key: String in keys:
-			var t0 := Time.get_ticks_usec()
-			var k: RefCounted = cherub.body(key) if kind == "cherub" else forsworn.body(key) if kind == "forsworn" else seraph.body(seraph.POSES[key])
-			k.prepare()
-			var m := ArrayMesh.new()
+			# The best of three, so a run sharing the machine times the cut, not the wait.
+			var took := 1 << 30
 			var n := 0
-			for block: String in ["dark", "trim", "pale", "marks", "flag"]:
-				var b: Variant = k.get(block)
-				if b != null:
-					b.commit(m, null)
-					n += (b.points as Array).size() / 3
-			worst = maxi(worst, Time.get_ticks_usec() - t0)
+			for _try in 3:
+				var t0 := Time.get_ticks_usec()
+				var k: RefCounted = cherub.body(key) if kind == "cherub" else forsworn.body(key) if kind == "forsworn" else seraph.body(seraph.POSES[key])
+				k.prepare()
+				var m := ArrayMesh.new()
+				n = 0
+				for block: String in ["dark", "trim", "pale", "marks", "flag"]:
+					var b: Variant = k.get(block)
+					if b != null:
+						b.commit(m, null)
+						n += (b.points as Array).size() / 3
+				took = mini(took, Time.get_ticks_usec() - t0)
+			if took > worst:
+				worst = took
+				worst_key = key
 			most = maxi(most, n)
-		print("CHURCH_SEALED cut_%s:drawings=%d,worst_ms=%.1f,most_tris=%d" % [kind, keys.size(), worst / 1000.0, most])
+		print("CHURCH_SEALED cut_%s:drawings=%d,worst_ms=%.1f(%s),most_tris=%d" % [kind, keys.size(), worst / 1000.0, worst_key, most])
 		ok = ok and most < 6000
 	return ok
 

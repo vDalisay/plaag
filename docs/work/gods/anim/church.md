@@ -171,9 +171,12 @@ it by name; the sealed fight works out the action and how far into it it is.
 
 ### The Archangel
 
-- Wings: the Opus cut back (a few black masses). While an arm blow gathers, holds and strikes
-  they are drawn up and back (`high`) so the arm reads under them against the street; every
-  other cast's gather draws them in (`fold`), a breath before they open again.
+- Wings: the Opus cut back (a few black masses). While an arm blow gathers, holds and strikes (the
+  sword casts, and the `raise` and `curse` casts' holds and strikes; the `call` casts keep their
+  `high` spread, a judgement with its wings open)
+  are hauled up and back (`lift`, new in `wings.gd`: the bones climb, the blades swing out off
+  the shoulders) and the low wings go behind it (`open`), so the arm reads under them against
+  the street; every other cast's gather draws them in (`fold`), a breath before they open again.
 - Every cast: a gather for its first three drawings, then the cast's own drawing held, the
   whole figure shaking harder toward the strike, and the strike drawing as the first blow lands
   (the figure thrown down on it), held 11 drawings: `right_g`/`left_g` (the sword arm drawn up

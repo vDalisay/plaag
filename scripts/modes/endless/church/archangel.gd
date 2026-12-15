@@ -2265,22 +2265,25 @@ func _sink_to_page(cam: Camera3D, size: float, b: Basis) -> void:
 
 ## While an arm strikes its wings are drawn up and back out of the arm's way; a cast's
 ## gather draws them in (a breath before they open again).
-const ARM_KEYS := ["right_g", "left_g", "right", "left", "swing_r", "swing_l"]
+const ARM_KEYS := ["right_g", "left_g", "right", "left", "swing_r", "swing_l", "raise", "down_hit", "curse", "curse_hit"]
 const GATHER_KEYS := ["raise_g", "call_g", "curse_g"]
 
 
 func _pose_wings(cam: Camera3D, size: float) -> void:
 	var quick := 0.5 if state in [SWEEP, STRIKE, SHIFT] or state == DESCEND and _announced else 0.24
 	var to := want_wide
+	var low_to := want_lower
 	if _cast_body != "" and state in [SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, WHEEL_WARN, WHEEL, JUDGE_WARN, JUDGE]:
 		if _key in ARM_KEYS:
-			to = "high"
+			# Out of the arm's way: the great wings hauled up, the low ones behind him.
+			to = "lift"
+			low_to = "open"
 		elif _key in GATHER_KEYS:
 			to = "fold"
 	wide = Wings.towards(wide, Wings.WIDE[to], quick)
 	wide_left = Wings.towards(wide_left, Wings.WIDE.get(to + "_l", Wings.WIDE[to]), quick)
 	upper = Wings.towards(upper, Wings.UPPER[want_upper], 0.3)
-	lower = Wings.towards(lower, Wings.LOWER[want_lower], 0.3)
+	lower = Wings.towards(lower, Wings.LOWER[low_to], 0.3)
 	if _stood:
 		return
 	var shoulder := Vector2(0.62, _shoulder())
@@ -2291,7 +2294,7 @@ func _pose_wings(cam: Camera3D, size: float) -> void:
 		var arm: Array = wide if f > 0.0 else wide_left
 		Wings.mass(plane, shoulder + Vector2(0.0, 0.2), f, long, arm, -2.5, _ticks, shed, n)
 		Wings.mass(plane, shoulder + Vector2(-0.1, 0.4), f, 6.4, upper, -1.95, _ticks, shed, n + 8, true)
-		var under := want_lower == "veil"
+		var under := low_to == "veil"
 		Wings.mass(plane, Vector2(0.95 if under else 0.45, _shoulder() - 2.0), f, 5.6, lower, 1.3 if under else -1.95, _ticks, shed, n + 18, true)
 		_eyes_of(Wings.mass_eyes(shoulder + Vector2(0.0, 0.2), f, long, arm, _ticks, n), -2.0, n)
 

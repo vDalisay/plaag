@@ -10,6 +10,9 @@ const WIDE := {
 	"high": [32.0, 15.0, -4.0, -88.0, 17.0],
 	"spread": [26.0, 5.0, -9.0, -100.0, -16.0],
 	"half": [29.0, 12.0, -16.0, -88.0, -21.0],
+	# Hauled up and back for an arm's blow: the bones climb, the blades swing out off
+	# the shoulders, and the page under and beside them is left for the arms.
+	"lift": [60.0, 36.0, 10.0, -46.0, 26.0],
 	"low": [12.0, -24.0, -48.0, -122.0, -56.0],
 	"ward": [28.0, -64.0, -128.0, -112.0, -146.0],
 	"slack": [-12.0, -40.0, -30.0, -112.0, -50.0],
