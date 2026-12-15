@@ -3,6 +3,7 @@ extends RefCounted
 ## put in the street and inked one a frame, as bosses/foundry.gd does for the
 ## Exterminators. One set of inks per kind, shared by all its drawings.
 
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
@@ -17,7 +18,28 @@ const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 ## The dead are the print turned over: pale, cut in black, so rats read on them.
 const BLED := Color("d6c7a3")
 
-static var meshes := {}             # "kind/pose" -> ArrayMesh
+## Stage asks meshes.get("kind/pose") as it draws. With a physics tick
+## on every frame there may be no background upload slot at all, so a
+## missing drawing must take exactly the same path as now().
+class PoseLookup:
+	var _fetch: Callable
+
+	func _init(fetch: Callable) -> void:
+		_fetch = fetch
+
+	func _get(property: StringName) -> Variant:
+		var key := String(property)
+		if "/" not in key:
+			return null
+		var kind := key.get_slice("/", 0)
+		var pose := key.get_slice("/", 1)
+		if not Play.KINDS.has(kind) or (pose != "dead" and not Play.KINDS[kind].POSES.has(pose.get_slice("+", 0))):
+			return null
+		return _fetch.call(kind, pose)
+
+
+static var meshes := PoseLookup.new(now)
+static var _meshes := {}             # "kind/pose" -> ArrayMesh
 static var inks := {}               # kind -> [body, pale, marks]
 static var _pigment := {}           # kind -> the ink it was last printed in
 static var _cut := {}               # "kind/pose" -> Knife, still to be inked
@@ -58,20 +80,11 @@ static func rest() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-	# What was not finished is asked for again.
-	for what: String in _asked.keys():
-		if not meshes.has(_last(what)):
-			_asked.erase(what)
+	# Any pose, including the last, can have been demanded out of order.
+	# Ask afresh next Run. _make skips already committed poses.
+	_asked.clear()
 	_wanted.clear()
-
-
-## The key of the last drawing cut for a kind (or its Anointed, "kind+").
-static func _last(what: String) -> String:
-	if what.ends_with("+"):
-		var kind := what.trim_suffix("+")
-		var last: String = Play.anointed(kind).back()
-		return kind + "/" + last
-	return what + "/dead"
+	_cut.clear()
 
 
 static func _cut_all() -> void:
@@ -96,7 +109,7 @@ static func _cut_all() -> void:
 static func _make(kind: String, pose: String) -> void:
 	var key := kind + "/" + pose
 	_lock.lock()
-	var done := _cut.has(key) or meshes.has(key)
+	var done := _cut.has(key) or _meshes.has(key)
 	_lock.unlock()
 	if done:
 		return
@@ -111,18 +124,29 @@ static func _make(kind: String, pose: String) -> void:
 			k.marks.colors[i] = Knife.INK
 	k.prepare()
 	_lock.lock()
-	_cut[key] = k
+	if not _meshes.has(key):
+		_cut[key] = k
 	_lock.unlock()
 
 
 ## Inks at most one of them.
 static func turn() -> void:
 	_lock.lock()
-	var key := "" if _cut.is_empty() else str(_cut.keys()[0])
+	if _cut.is_empty() or not PrintBudget.available():
+		_lock.unlock()
+		return
+	var key := str(_cut.keys()[0])
 	var k: Knife = _cut.get(key)
 	_cut.erase(key)
-	if k:
-		meshes[key] = k.commit(_mats(key))
+	_lock.unlock()
+	_commit(key, k)
+
+
+static func _commit(key: String, k: Knife) -> void:
+	var mesh := k.commit(_mats(key))
+	_lock.lock()
+	_meshes[key] = mesh
+	_cut.erase(key)
 	_lock.unlock()
 
 
@@ -134,15 +158,15 @@ static func _mats(key: String) -> Array:
 ## A drawing that cannot wait. `pose` may end "+a" or "+r" (_make()).
 static func now(kind: String, pose: String) -> ArrayMesh:
 	var key := kind + "/" + pose
-	if not meshes.has(key):
+	if not _meshes.has(key):
 		_make(kind, pose)
 		_lock.lock()
 		var k: Knife = _cut.get(key)
 		_cut.erase(key)
-		if k:
-			meshes[key] = k.commit(_mats(key))
 		_lock.unlock()
-	return meshes.get(key)
+		if k:
+			_commit(key, k)
+	return _meshes.get(key)
 
 
 static func ink(kind: String) -> Array:

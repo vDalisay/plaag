@@ -4,6 +4,7 @@
 ## emblem and the first sentence of its text, so a new Perk never breaks.
 extends RefCounted
 
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const PickerCuts := preload("res://scripts/modes/endless/picker_cuts.gd")
 const RunClock := preload("res://scripts/game/run_clock.gd")
 const BLOCK := Vector2(264, 430)
@@ -331,7 +332,7 @@ static func _stamp_image(motif: String, px: float, dim: int) -> Image:
 
 ## Cuts `wanted` ([motif, px, dim] each) off the main thread, and the alphabet on it.
 static func warm(wanted: Array) -> void:
-	if _warm_task >= 0:
+	if _warm_task >= 0 or not _warmed.is_empty():
 		return
 	var jobs := {}
 	for w: Array in wanted:
@@ -356,13 +357,20 @@ static func _cut_all(jobs: Dictionary) -> void:
 
 ## Takes over what `warm` has cut, waiting for it if `wait`.
 static func take_warm(wait: bool) -> void:
-	if _warm_task < 0 or not (wait or RunClock.task_done(_warm_task)):
+	if _warm_task < 0 and _warmed.is_empty():
 		return
-	WorkerThreadPool.wait_for_task_completion(_warm_task)
-	_warm_task = -1
-	for key: String in _warmed:
+	if not wait and not PrintBudget.available():
+		return
+	if _warm_task >= 0:
+		if not wait and not RunClock.task_done(_warm_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_warm_task)
+		_warm_task = -1
+	for key: String in _warmed.keys():
 		_stamps[key] = ImageTexture.create_from_image(_warmed[key])
-	_warmed.clear()
+		_warmed.erase(key)
+		if not wait:
+			break
 
 
 # ------------------------------------------------------------------ lettering

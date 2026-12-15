@@ -10,6 +10,7 @@ extends Control
 ## Cut off the main thread, posed at 12 fps, drawn under the picker. Reduced motion
 ## shows them standing still; FX Reduced leaves out the splinters.
 
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Emblems := preload("res://scripts/modes/endless/picker_emblems.gd")
 const ChainMarks := preload("res://scripts/modes/endless/chain_marks.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
@@ -77,7 +78,6 @@ func _ready() -> void:
 	_scurry.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_scurry.draw.connect(func() -> void: _death.draw_scurry(_scurry, size.y / 720.0))
 	if DisplayServer.get_name() != "headless":
-		Foundry.warm()
 		_task = WorkerThreadPool.add_task(_print_all)
 		_death.cut(_page_pixels())
 		get_viewport().size_changed.connect(_on_resized)
@@ -85,6 +85,15 @@ func _ready() -> void:
 
 func setup(owner_node: Node) -> void:
 	round_node = owner_node
+	var kinds: Array[String] = owner_node.hunters.pool()
+	if owner_node.first_night:
+		kinds.assign(["gatewarden"])
+	elif owner_node.playground:
+		kinds.clear()
+		for entry: String in owner_node.playground._roster:
+			kinds.append(entry.get_slice(":", 0))
+	kinds.append_array(["token", "hound"])
+	Foundry.warm(kinds)
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		if round_node.playground and round_node.playground.no_intro:
 			return
@@ -143,11 +152,29 @@ func arriving() -> bool:
 	return _boss_t >= 0.0 or not round_node.announce._due.is_empty()
 
 
+func _collect() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _ensure(key: String) -> void:
+	if _cut.has(key) or DisplayServer.get_name() == "headless":
+		return
+	_collect()
+	if _prints.has(key):
+		_cut[key] = ImageTexture.create_from_image(_prints[key])
+		_prints.erase(key)
+	elif HEADS.has(key):
+		_cut[key] = ImageTexture.create_from_image(_head(key))
+
+
 ## Reuse the arrival portrait. The HUD stamps cover the Church.
 func killer_head(id: String) -> Texture2D:
 	var key := id.trim_prefix("journeyman_")
-	if HEADS.has(key):
-		return ImageTexture.create_from_image(_head(key))
+	if HEADS.has(key) and _ink == EnemyInk.current and DisplayServer.get_name() != "headless":
+		_ensure(key)
+		return _cut[key]
 	key = KILLERS.get(key, key)
 	if Portraits.HEADS.has(key):
 		return ImageTexture.create_from_image(_head(key))
@@ -164,8 +191,10 @@ func exterminator(head: String, title: String) -> void:
 	if _ink != EnemyInk.current:
 		# The player chose another since the heads were cut.
 		_ink = EnemyInk.current
+		_collect()
 		for each: String in HEADS:
-			_cut[each] = ImageTexture.create_from_image(_head(each))
+			_prints.erase(each)
+			_cut.erase(each)
 		for each: String in _cut.keys():
 			if each.begins_with("god_"):
 				_cut.erase(each)
@@ -176,6 +205,7 @@ func exterminator(head: String, title: String) -> void:
 	elif not HEADS.has(head):
 		head = "skull"
 	_boss_head = head
+	_ensure(head)
 	_hits = 0
 	_word_print = null
 	if _word_task >= 0:
@@ -189,11 +219,13 @@ func landmark(kind: String) -> void:
 	_mark = RUINS.get(kind, "house")
 	if not MOTIFS.has(_mark):
 		_mark = "house"
+	_ensure(_mark)
 
 
 func chain(tier: int) -> void:
 	if tier < CHAIN_FROM or DisplayServer.get_name() == "headless":
 		return
+	_ensure("skull")
 	_tier = tier
 	_chain_t = 0.0
 	GameFeel.shake_camera(get_tree(), 0.06 * (tier - 2))
@@ -285,19 +317,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _task >= 0 and Run.task_done(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		for key: String in _prints:
-			_cut[key] = ImageTexture.create_from_image(_prints[key])
-		_prints.clear()
-	if _task < 0:
-		Foundry.turn()
+	if (_task >= 0 or not _prints.is_empty()) and PrintBudget.available():
+		if _task >= 0 and Run.task_done(_task):
+			_collect()
+		if _task < 0 and not _prints.is_empty():
+			_ensure(_prints.keys()[0])
+	Foundry.turn()
 	if _word_task >= 0 and Run.task_done(_word_task):
 		WorkerThreadPool.wait_for_task_completion(_word_task)
 		_word_task = -1
 		_word_print = ImageTexture.create_from_image(_word[0])
-	_death.poll()
+	if PrintBudget.available():
+		_death.poll(1)
 	var real := minf(delta / maxf(0.05, Engine.time_scale), 0.05)
 	var dying := real
 	if film_step > 0.0 and _death.running():
@@ -305,7 +336,8 @@ func _process(delta: float) -> void:
 		dying = film_step * (0.5 if _death.t == 0.0 and _death.collapse <= 0.0 else 1.0)
 		_frame = -1
 	_death.advance(dying)
-	if _cut.is_empty():
+	# Death has its own prints and can precede the first idle upload.
+	if _cut.is_empty() and DisplayServer.get_name() == "headless":
 		return
 	var live := _boss_t >= 0.0 or _mark_t >= 0.0 or _chain_t >= 0.0 or _death.live()
 	if get_tree().paused and not _death.running():
@@ -336,7 +368,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var k := size.y / 720.0
-	if _boss_t >= 0.0:
+	if _boss_t >= 0.0 and _word_task < 0:
 		_draw_boss(k)
 	if _mark_t >= 0.0:
 		_draw_landmark(k)

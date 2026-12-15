@@ -55,6 +55,10 @@ group_uniforms Plague;
 uniform float plague : hint_range(0.0, 1.0) = 0.0;
 uniform float plague_scale = 2.6;
 uniform float plague_seed = 0.0;
+#ifndef CROWD_SURFACE
+// x is coverage, y the actor's seed. Props and lookdev keep material inputs.
+instance uniform vec2 actor_plague = vec2(-1.0, 0.0);
+#endif
 
 // The street's value ladder (look.gd, docs/adr/0008): 0 today, 1 lantern.
 global uniform float ink_look;
@@ -162,8 +166,8 @@ void fragment() {
 	float sick = crowd_plague;
 	float sick_seed = crowd_seed;
 #else
-	float sick = plague;
-	float sick_seed = plague_seed;
+	float sick = actor_plague.x < 0.0 ? plague : actor_plague.x;
+	float sick_seed = actor_plague.x < 0.0 ? plague_seed : actor_plague.y;
 #endif
 	if (sick > 0.001) {
 		float n = ink_fbm(p.xz * plague_scale + vec2(p.y * plague_scale * 0.8, sick_seed * 17.0));

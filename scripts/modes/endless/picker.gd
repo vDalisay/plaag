@@ -86,6 +86,7 @@ var _fx: Node2D
 var _hand: Array[Node2D] = []
 var _gone: Array[Node2D] = []
 var _t := 0.0                   # since the hand was dealt
+var _drawing := -1
 var _live := 0.0                # since this stage opened
 var _out := -1.0                # since the pick; below 0 while choosing
 var _picked: Node2D
@@ -433,6 +434,7 @@ func _open() -> void:
 	_slow = 0.0
 	_quick = -1.0
 	_live = 0.0
+	_drawing = -1
 	_surge_from = _back.rise if _art and _stage.visible else 0.0
 	_runners.clear()
 	_rings.clear()
@@ -837,6 +839,11 @@ static func _posed(x: float) -> float:
 func _animate(dt: float) -> void:
 	_t += dt
 	_live += dt
+	# Keep input, transforms and the commit clock continuous. Only the six
+	# canvas drawings need a new list of commands on a change of pose.
+	var drawing := floori(_live * FPS)
+	var redraw := drawing != _drawing
+	_drawing = drawing
 	var calm := UiKit.reduce_motion()
 	var rise := 1.0
 	if _out < 0.0:
@@ -855,7 +862,8 @@ func _animate(dt: float) -> void:
 		heap.focus = move_toward(heap.focus, 1.0 if _focused >= 0 and _out < 0.0 else 0.0, dt * 8.0)
 		if _focused >= 0 and _focused < _hand.size():
 			heap.focus_x = _hand[_focused].home.x
-		heap.queue_redraw()
+		if redraw:
+			heap.queue_redraw()
 	for i in _hand.size():
 		_pose(_hand[i], i, dt, calm)
 		if calm:
@@ -888,11 +896,13 @@ func _animate(dt: float) -> void:
 		shroud = smoothstep(0.0, _pop, _out) * (1.0 - smoothstep(_rot, _transfer - 0.04, _out))
 		if _tier == PerkDef.Tier.LEGENDARY and _out >= _pop:
 			shroud = 1.0
+	_scrim.self_modulate.a = _scrim_alpha()
 	(_scrim.material as ShaderMaterial).set_shader_parameter("shroud", shroud)
 	if _words:
 		_words.z_index = 3 if _fork_at >= 0 else 0
-	for node: Node2D in [_scrim, _glory, _words, _fx]:
-		node.queue_redraw()
+	if redraw:
+		for node: Node2D in [_scrim, _glory, _words, _fx]:
+			node.queue_redraw()
 	if _out >= LEAVE and _committed and _wake_wait < 0.0:
 		_stage.hide()
 		_retire(false)
@@ -1155,7 +1165,7 @@ func _step_fx(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ drawing
-func _draw_scrim() -> void:
+func _scrim_alpha() -> float:
 	var k := clampf(_posed(_live) / 0.2 + 0.25, 0.0, 1.0) if _out < 0.0 else 1.0 - clampf((_posed(_out) - 0.12) / 0.42, 0.0, 1.0)
 	if _surge_from > 0.5 and _out < 0.0:
 		k = 1.0
@@ -1163,8 +1173,12 @@ func _draw_scrim() -> void:
 		k = 1.0 - smoothstep(_rot, _rot_end + 0.04, _out)
 		if _tier == PerkDef.Tier.LEGENDARY and _out >= _pop:
 			k = 1.0
+	return SCRIM * k
+
+
+func _draw_scrim() -> void:
 	var view := get_viewport_rect().size
-	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, SCRIM * k))
+	_scrim.draw_rect(Rect2(-Vector2.ONE * 40.0, view + Vector2.ONE * 80.0), Color(0.055, 0.045, 0.038, 1.0))
 
 
 func _draw_glory() -> void:

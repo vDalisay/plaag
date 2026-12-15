@@ -68,11 +68,15 @@ var followers := -1:
 	set(v):
 		if v > followers and followers >= 0:
 			_follower_pop = 1.0
+		if followers != v:
+			queue_redraw()
 		followers = v
 var cap := -1:
 	set(v):
 		if v > cap and cap >= 0:
 			_cap_pop = 1.0
+		if cap != v:
+			queue_redraw()
 		cap = v
 var _cap_pop := 0.0
 var born := 0              # Pups in the current birth pulse
@@ -111,6 +115,7 @@ var _boss_pops := {}       # instance id -> pop 0..1
 var _boss_was_open := {}   # instance id -> bool
 var _t := 0.0
 var _last_drawing := -1
+var _feet := Vector2.INF
 # The Lead Rat's health mark, and the wound cut in from the page's edge.
 const HudHealth := preload("res://scripts/ui/hud_health.gd")
 const WoundRim := preload("res://scripts/ui/wound_rim.gd")
@@ -223,6 +228,8 @@ static func layer_state(value: float, thresholds: Array) -> Dictionary:
 
 ## Updates the active boss bar entries (up to BOSS_MAX_BARS: primary + secondary).
 func set_boss_bars(entries: Array[Dictionary]) -> void:
+	if entries.is_empty() and boss_bars.is_empty():
+		return
 	var count := mini(entries.size(), BOSS_MAX_BARS)
 	var next_bars: Array[Dictionary] = []
 	var alive_ids := {}
@@ -247,6 +254,8 @@ func set_boss_bars(entries: Array[Dictionary]) -> void:
 		if int(_boss_drawn_entries[1].get("id", 0)) == int(next_bars[0].get("id", -1)):
 			_slot_alphas[1] = 0.0
 			_boss_drawn_entries.resize(1)
+	if boss_bars != next_bars:
+		queue_redraw()
 	boss_bars = next_bars
 	if not boss_bars.is_empty():
 		var primary := boss_bars[0]
@@ -258,15 +267,12 @@ func set_boss_bars(entries: Array[Dictionary]) -> void:
 		boss_net = float(primary.get("net", 0.0))
 		ward_caption = String(primary.get("ward_caption", ""))
 		_boss_drawn = boss_kind if boss_kind != "" else _boss_drawn
-		if _boss_drawn_entries.is_empty():
-			_boss_drawn_entries.append(primary.duplicate(true))
-		else:
-			_boss_drawn_entries[0] = primary.duplicate(true)
-		if boss_bars.size() >= 2:
-			if _boss_drawn_entries.size() < 2:
-				_boss_drawn_entries.append(boss_bars[1].duplicate(true))
+		# HUD supplies fresh entries. Keep the last of each slot for its fade.
+		for i in count:
+			if i == _boss_drawn_entries.size():
+				_boss_drawn_entries.append(boss_bars[i])
 			else:
-				_boss_drawn_entries[1] = boss_bars[1].duplicate(true)
+				_boss_drawn_entries[i] = boss_bars[i]
 	else:
 		boss_kind = ""
 		ward_caption = ""
@@ -375,9 +381,14 @@ func _process(delta: float) -> void:
 		var want := 1.0 if slot_idx < boss_bars.size() else 0.0
 		_slot_alphas[slot_idx] = move_toward(_slot_alphas[slot_idx], want, delta / FADE)
 	_boss_alpha = _slot_alphas[0]
-	var camera := get_viewport().get_camera_3d()
-	var drawing := floori(RunClock.now_ms() * 0.024)
-	if camera == null or camera.size < 55.0 or drawing != _last_drawing:
+	var feet := Vector2.INF
+	if mark == null and _ribs_left > 0.0 and is_instance_valid(rat):
+		var camera := get_viewport().get_camera_3d()
+		if camera and not camera.is_position_behind(rat.global_position):
+			feet = _rib_anchor(camera)
+	var drawing := floori(RunClock.now_ms() * 0.012)
+	if feet != _feet or drawing != _last_drawing:
+		_feet = feet
 		queue_redraw()
 	_last_drawing = drawing
 
@@ -547,16 +558,20 @@ func _draw_layered_bar(
 
 
 # ------------------------------------------------------------------ the Lead Rat
+func _rib_anchor(cam: Camera3D) -> Vector2:
+	var feet := get_global_transform().affine_inverse() * cam.unproject_position(rat.global_position)
+	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		feet.y += maxf(0.0, size.y / cam.size - 29.0) * 0.5
+	return feet
+
+
 func _draw_ribs() -> void:
 	if mark != null or _ribs_left <= 0.0 or max_health <= 0.0 or rat == null or not is_instance_valid(rat):
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.is_position_behind(rat.global_position):
 		return
-	var feet := get_global_transform().affine_inverse() * cam.unproject_position(rat.global_position)
-	# Clear of it as the view closes in and it grows on the page.
-	if cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
-		feet.y += maxf(0.0, size.y / cam.size - 29.0) * 0.5
+	var feet := _rib_anchor(cam)
 	var total := ceili(max_health)
 	var sound := ceili(health - 0.001)
 	var s := 2.05 * UNIT * _pop(_ribs_pop, 0.25)

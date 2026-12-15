@@ -3,6 +3,7 @@ extends Node3D
 ## way the HUD's woodcut stamps are cut: black bodies rimmed in bone, bone bodies
 ## rimmed in ink. Shared meshes, one batch each. Poses step at twelve drawings a
 ## second, and whatever would hide the Lead Rat opens along the hatch.
+const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Shrouds := preload("res://scripts/modes/endless/shroud_meshes.gd")
 const Ships := preload("res://scripts/modes/endless/ship_meshes.gd")
@@ -43,90 +44,125 @@ static func clear_cache() -> void:
 
 
 func _ready() -> void:
-	var all_cached := true
-	for key: String in POOLS:
-		var mesh: Mesh = _mesh_cache.get(key) as Mesh
-		if mesh == null:
-			all_cached = false
-			match key:
-				"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
-
-				"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
-				"caul", "caul_torn": mesh = Cauls.mesh(self, key)
-				"hull": mesh = Ships.hull(self)
-				"mast": mesh = Ships.mast(self)
-				"main": mesh = Ships.mast(self, true)
-				# The Siege of Caffa throws the plague dead (cows.gd keeps the cow's name).
-				"cow_fall", "cow_lying": mesh = Shrouds.plague_dead(self)
-				"castle": mesh = Ships.castle(self)
-				"oar": mesh = Ships.oar(self)
-				"anchor": mesh = Ships.anchor(self)
-				"wave0", "wave1", "wave2": mesh = Ships.wave(self, int(key))
-				"swell0", "swell1", "swell2": mesh = Ships.swell(self, int(key))
-				"bell": mesh = _bell()
-				"hand": mesh = _clock_hand()
-				"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
-
-				"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
-				"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
-				"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
-			_mesh_cache[key] = mesh
-		pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow_fall", "cow_lying"])
-		LoadingScreen.pump()   # the loading screen's ring, while a run sets itself up
-	cache_hit = all_cached
-	Rats.fill(self)
+	# Beam debris is universal. The beasts film also enumerates the two
+	# plague dead directly. Everything else belongs to a particular kit.
+	cache_hit = _mesh_cache.has("beam")
+	for key: String in ["beam", "cow_fall", "cow_lying"]:
+		_ensure_pool(key)
+		LoadingScreen.pump()
 	for pose in 4:
 		_running.append("rat%d" % pose)
-	# The Black Mother and her Dark Young are cut on other threads and inked one
-	# drawing a frame; any already inked in an earlier Run are reused directly.
-	_pending_keys.clear()
-	_pending_mother.clear()
-	for key: String in Mother.KEYS:
-		if _mesh_cache.has(key):
-			pool(key, _mesh_cache[key] as Mesh, Mother.slots(key), false)
-		else:
-			pool(key, ArrayMesh.new(), Mother.slots(key), false)
-			_pending_keys.append(key)
-			_pending_mother.append(true)
-	for key: String in Young.KEYS:
-		if _mesh_cache.has(key):
-			pool(key, _mesh_cache[key] as Mesh, Young.slots(key), false)
-		else:
-			pool(key, ArrayMesh.new(), Young.slots(key), false)
-			_pending_keys.append(key)
-			_pending_mother.append(false)
-	if _pending_keys.is_empty():
-		set_process(false)
-	else:
-		_cut.resize(_pending_keys.size())
-		_mother = WorkerThreadPool.add_group_task(_cut_one, _cut.size(), 2, false, "Black Mother")
+	set_process(false)
+	var arms := get_parent()
+	if arms.get("scene") != null:
+		arms.scene.awakened.connect(_awakened)
+
+
+func _awakened(_kind: String, _title: String, _text: String) -> void:
+	var forms: Dictionary = get_parent().forms
+	if forms.has("danse"):
+		_prepare_mother()
+	if forms.has("ship"):
+		for key: String in ["hull", "mast", "main", "castle", "oar", "anchor", "wave0", "wave1", "wave2", "swell0", "swell1", "swell2"]:
+			_ensure_pool(key)
+	if forms.has("rat_wheel"):
+		_ensure_pool("bone_bar")
+		_ensure_rats()
+	if forms.has("foundry"):
+		_ensure_pool("bell")
+	if forms.has("clock"):
+		_ensure_pool("hand")
+		_ensure_pool("link")
+
+
+func _ensure_rats() -> void:
+	if not pools.has("rat0"):
+		Rats.fill(self)
+
+
+func _ensure_pool(key: String) -> void:
+	if pools.has(key):
+		return
+	var mesh: Mesh = _mesh_cache.get(key) as Mesh
+	if mesh == null:
+		match key:
+			"bundle": mesh = Shrouds.bundle(self, BONE, INK, INK, INK, 0.05)
+
+			"rag": mesh = Shrouds.rag(self, BONE, INK, INK, 0.04)
+			"caul", "caul_torn": mesh = Cauls.mesh(self, key)
+			"hull": mesh = Ships.hull(self)
+			"mast": mesh = Ships.mast(self)
+			"main": mesh = Ships.mast(self, true)
+			# The Siege of Caffa throws the plague dead (cows.gd keeps the cow's name).
+			"cow_fall", "cow_lying": mesh = Shrouds.plague_dead(self)
+			"castle": mesh = Ships.castle(self)
+			"oar": mesh = Ships.oar(self)
+			"anchor": mesh = Ships.anchor(self)
+			"wave0", "wave1", "wave2": mesh = Ships.wave(self, int(key))
+			"swell0", "swell1", "swell2": mesh = Ships.swell(self, int(key))
+			"bell": mesh = _bell()
+			"hand": mesh = _clock_hand()
+			"stitch": mesh = _box(Vector3(0.12, 0.09, 0.75), BONE, INK, 0.05)
+
+			"beam": mesh = _box(Vector3(1, 1, 1), Color("4f4236"), BONE, 0.11)
+			"bone_bar": mesh = _box(Vector3(0.22, 0.2, 1.0), BONE, INK, 0.06)
+			"link": mesh = _box(Vector3(0.22, 0.2, 1.0), FUR, BONE, 0.05)
+		_mesh_cache[key] = mesh
+	pool(key, mesh, POOLS[key], key in ["bell", "hull", "mast", "cow_fall", "cow_lying"])
+
 
 var _mother := -1
 var _cut: Array = []
 var _pending_keys: Array[String] = []
-var _pending_mother: Array[bool] = []
 var _inked := 0
 
-## One drawing of hers or her young's, on a worker thread.
+
+func _prepare_mother() -> void:
+	if not _pending_keys.is_empty():
+		return
+	for key: String in Mother.KEYS + Young.KEYS:
+		if not _mesh_cache.has(key):
+			_pending_keys.append(key)
+	if not _pending_keys.is_empty():
+		_cut.resize(_pending_keys.size())
+		_mother = WorkerThreadPool.add_group_task(_cut_one, _cut.size(), 2, false, "Black Mother")
+		set_process(true)
+
+
 func _cut_one(i: int) -> void:
-	_cut[i] = Mother.prepared(_pending_keys[i]) if _pending_mother[i] else Young.prepared(_pending_keys[i])
+	var key := _pending_keys[i]
+	_cut[i] = Mother.prepared(key) if key in Mother.KEYS else Young.prepared(key)
+
 
 func _process(_delta: float) -> void:
-	if _mother >= 0 and not Run.group_done(_mother):
+	if not PrintBudget.available() or (_mother >= 0 and not Run.group_done(_mother)):
 		return
-	if _mother >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_mother)
-		_mother = -1
-	var key := _pending_keys[_inked]
-	var mesh: Mesh = Mother.ink(self, _cut[_inked]) if _pending_mother[_inked] else Young.ink(self, _cut[_inked])
-	_mesh_cache[key] = mesh
-	(pools[key] as MultiMesh).mesh = mesh
+	_ensure_pose(_pending_keys[_inked])
 	_inked += 1
 	if _inked == _cut.size():
 		_cut.clear()
 		_pending_keys.clear()
-		_pending_mother.clear()
+		_inked = 0
 		set_process(false)
+
+
+## A Young can also appear on its own (the March, cart or Clock). Restored
+## builds and films may go directly to place(), without an awakening.
+func _ensure_pose(key: String) -> void:
+	if pools.has(key):
+		return
+	var mother := key in Mother.KEYS
+	if not _mesh_cache.has(key):
+		var i := _pending_keys.find(key)
+		if i >= 0 and _mother >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(_mother)
+			_mother = -1
+		if mother:
+			_mesh_cache[key] = Mother.ink(self, _cut[i] if i >= 0 else Mother.prepared(key))
+		else:
+			_mesh_cache[key] = Young.ink(self, _cut[i] if i >= 0 else Young.prepared(key))
+	pool(key, _mesh_cache[key], Mother.slots(key) if mother else Young.slots(key), false)
+
 
 func _exit_tree() -> void:
 	if _mother >= 0:
@@ -278,6 +314,13 @@ func place(key: String, xf: Transform3D) -> void:
 	if key == "rat":
 		key = _running[(_runs * 3 + _runs / 4 + _drawing) & 3]
 		_runs += 1
+	if not pools.has(key):
+		if key in POOLS:
+			_ensure_pool(key)
+		elif key in Mother.KEYS or key in Young.KEYS:
+			_ensure_pose(key)
+		else:
+			_ensure_rats()
 	var n: int = counts[key]
 	var mm: MultiMesh = pools[key]
 	if n < mm.instance_count:
@@ -301,6 +344,7 @@ func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := 
 ## What a burst thing leaves lying, until enough more have burst: her torn caul,
 ## or ("rag") the sheet a tipped cart's dead were sewn in.
 func drop_rag(at: Vector3, size: float, key := "caul_torn") -> void:
+	_ensure_pool(key)
 	var mm: MultiMesh = pools[key]
 	var n: int = _lying[key]
 	mm.set_instance_transform(n % POOLS[key], Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size), Vector3(at.x, 0.06, at.z)))
@@ -309,6 +353,8 @@ func drop_rag(at: Vector3, size: float, key := "caul_torn") -> void:
 
 ## Share the pose sequence with the other rats already drawn in this frame.
 func draw_wheel(at: Vector3, dir: Vector3, size: float, turned: float) -> void:
+	_ensure_rats()
+	_ensure_pool("bone_bar")
 	_runs = StreetPoseBuffer.wheel(pools, counts, _running, _runs, _drawing, at, dir, size, turned)
 
 ## A bar from one point to another.

@@ -7,6 +7,7 @@ extends Control
 ## hundreds it flares red and swells for a moment.
 ## Also the Lead Rat's crown, in our yellow, on its head and always in sight.
 
+const RunClock := preload("res://scripts/game/run_clock.gd")
 const Movement := preload("res://scripts/modes/endless/movement.gd")
 const UNIT := 2.0 / 3.0
 
@@ -61,9 +62,16 @@ var _bite := 0.0
 var _hundred := 0.0
 var _cool := 0.0
 var _was_broken := 0.0
+var _drawing := -1
+var _last_tier := -1
+var _crown_at := Vector2.INF
+var _tilt := 0.0
+var _count := -1
 
 
 func _ready() -> void:
+	# Project after the camera, including the recorder's temporary zoom.
+	process_priority = 1001
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var layer := CanvasLayer.new()
 	layer.layer = TOP_LAYER
@@ -87,6 +95,7 @@ func _print_all() -> void:
 	if is_equal_approx(px, _printed):
 		return
 	_printed = px
+	_top.queue_redraw()
 	for fill: String in FILLS:
 		for ch: String in "0123456789":
 			_print(ch + fill, Vector2(Woodcut.GLYPHS[ch][0], 30), [[Woodcut.GLYPHS[ch][1], fill, 2.3]])
@@ -96,7 +105,12 @@ func _print_all() -> void:
 	for stamp_name: String in Movement.PRINT.values():
 		Woodcut.warm(self, stamp_name, 0.8)
 	Woodcut.warm_number(self, "0123456789", 0.54)
-	Woodcut.warm_number(self, "0123456789.KM", COUNT_SIZE, Woodcut.BONE, Woodcut.INK)
+	# warm_number fixes the width at 2.3. Match number()'s full cache key.
+	for ch in "0123456789.KM":
+		if Woodcut.GLYPHS.has(ch):
+			var g: Array = Woodcut.GLYPHS[ch]
+			Woodcut._fetch(_top, "#%s%s:%s/%.1f" % [ch, Woodcut.BONE, Woodcut.RED, COUNT_RIM],
+				Vector2(g[0], 30), [[g[1], Woodcut.BONE, COUNT_RIM, Woodcut.RED]], COUNT_SIZE)
 
 
 ## How far over the page's lower edge the toll ever reaches, swollen. The plates'
@@ -115,15 +129,20 @@ func _process(delta: float) -> void:
 		_cool = 1.0
 	_was_broken = broken
 	var toll: int = chain.scene.director.dead_count
+	var drawing := floori(RunClock.now_ms() * 0.012)
+	if toll != _toll or _last_tier != chain.tier or drawing != _drawing:
+		queue_redraw()
+		_last_tier = chain.tier
+		_drawing = drawing
 	if toll != _toll:
 		_bite = 1.0
 		if toll / 100 > _toll / 100:
 			_hundred = 1.0
 		_toll = toll
-	queue_redraw()
 	# A CanvasLayer keeps no visibility of the HUD it hangs in: follow it by hand.
 	_top.visible = is_visible_in_tree() and not get_tree().paused
-	_top.queue_redraw()
+	if _top.visible and not _cuts.is_empty():
+		_track_crown(_top)
 
 
 func _draw() -> void:
@@ -162,14 +181,13 @@ func _draw_toll() -> void:
 	_mark("skull" + fill, skull - Vector2(0, open * 0.3), ss)
 
 
-func _draw_crown(page: Control) -> void:
-	if _cuts.is_empty():
-		return
+func _track_crown(page: Control) -> void:
 	var lead: Node3D = chain.scene._rat
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or lead.is_dead or lead.is_hidden or not lead._visual.visible:
-		return
-	if chain.scene.figure == null:
+	if cam == null or lead.is_dead or lead.is_hidden or not lead._visual.visible or chain.scene.figure == null:
+		if _crown_at != Vector2.INF:
+			_crown_at = Vector2.INF
+			page.queue_redraw()
 		return
 	var seen := page.get_global_transform().affine_inverse()
 	var at := seen * cam.unproject_position(chain.scene.figure.head.global_position)
@@ -190,11 +208,24 @@ func _draw_crown(page: Control) -> void:
 		at.x += 5.0 * s * side
 	# Never out of the view, whatever the camera does: held in from the edges.
 	at = at.clamp(Vector2(CROWN_MARGIN, CROWN_MARGIN + 30.0 * COUNT_SIZE + COUNT_GAP + 25.0 * s), page.size - Vector2.ONE * CROWN_MARGIN)
-	page.draw_set_transform(at, roundf(tilt * 12.0) / 12.0)
+	tilt = roundf(tilt * 12.0) / 12.0
+	var count: int = chain.scene._colony.sim.rat_count() if _show_lead_count() and chain.scene._colony != null else -1
+	if at != _crown_at or tilt != _tilt or count != _count:
+		_crown_at = at
+		_tilt = tilt
+		_count = count
+		page.queue_redraw()
+
+
+func _draw_crown(page: Control) -> void:
+	if _crown_at == Vector2.INF:
+		return
+	var s := CROWN_LEAST / 30.0
+	page.draw_set_transform(_crown_at, _tilt)
 	page.draw_texture_rect(_crown, Rect2(-Vector2(15 + Woodcut.PAD, 24 + Woodcut.PAD) * s, Vector2(30 + Woodcut.PAD * 2.0, 26 + Woodcut.PAD * 2.0) * s), false)
 	page.draw_set_transform(Vector2.ZERO)
-	if _show_lead_count() and chain.scene._colony != null:
-		_draw_lead_count(page, at, s, chain.scene._colony.sim.rat_count())
+	if _count >= 0:
+		_draw_lead_count(page, _crown_at, s, _count)
 
 
 static func _show_lead_count() -> bool:

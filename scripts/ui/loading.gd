@@ -328,7 +328,9 @@ func _pump() -> void:
 		return
 	var now := Time.get_ticks_usec()
 	var gap := now - _last_draw_us
-	if gap < int(STEP * 1000000.0 * 0.92):
+	# The construction loop can call us many times per pose. A forced
+	# viewport draw before the next 12 Hz drawing only repeats that pose.
+	if gap < ceili(STEP * 1000000.0):
 		return
 	worst_hold_ms = maxf(worst_hold_ms, gap / 1000.0)
 	_last_draw_us = now

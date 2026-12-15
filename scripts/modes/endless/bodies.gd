@@ -29,7 +29,9 @@ class Body:
 	var wear := 0.0
 	var seed := 0.0
 	var lies := false
-	var drawn_at := -1
+	var dirty := true
+	var drawn: Transform3D
+	var custom: Color
 	var generation := 0
 	var meal: Node3D
 	var halves: Array[Vector3] = []
@@ -44,6 +46,8 @@ var colony: Colony
 var lying := 0
 var _batches := {}                  # role -> Array[Body]
 var _next := {}
+var _end: Dictionary[String, int] = {}     # exclusive high-water slot in each ring
+var _uploads: Dictionary[String, StreetPoseBuffer] = {}
 var _middle := {}                   # role -> [Vector3, Vector3]: the two halves of the lying pose
 var _left := 0.0
 var _gore := 0.0
@@ -57,8 +61,10 @@ func setup(of: Figures, stain: Node3D, rats: Colony) -> void:
 	figures = of
 	stains = stain
 	colony = rats
-	for role: String in figures._bodies.keys():
-		_prepare(role)
+	for role: String in figures._bodies:
+		_end[role] = 0
+		if figures._bodies[role].mesh != null:
+			_prepare(role)
 
 
 func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) -> void:
@@ -67,6 +73,7 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	var list: Array = _batches[role]
 	var n: int = _next[role]
 	_next[role] = (n + 1) % list.size()
+	_end[role] = maxi(_end[role], n + 1)
 	var body: Body = list[n]
 	if body.lies:
 		_lift(body)
@@ -83,8 +90,9 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	body.gone = 0.0
 	body.wear = 0.0
 	body.seed = seed_value
+	body.custom = Color(Figures.LYING, 0.12, seed_value, 0.0)
 	body.lies = true
-	body.drawn_at = -1
+	body.dirty = true
 	body.meal = meal
 	body.generation = meal.generation if meal else 0
 	body.halves.clear()
@@ -115,7 +123,7 @@ func draw_meal(meal: Node3D, at: Vector3) -> void:
 			if not body.lies or body.meal != meal or body.generation != meal.generation:
 				continue
 			body.xf.origin += move
-			body.drawn_at = -1
+			body.dirty = true
 			for i in body.halves.size():
 				if colony.body_field:
 					colony.body_field.stamp(body.halves[i], -1.0)
@@ -133,11 +141,18 @@ func _process(delta: float) -> void:
 	_left = STEP
 	var eaten: Node = colony.lead.get("feeding_corpse") if is_instance_valid(colony.lead) else null
 	var view: Rect2 = get_parent().view.grow(3.0)
-	for role: String in _batches:
+	# Preserve the original role order even if death first requests a role.
+	for role: String in _end:
+		var end := _end[role]
+		if end == 0:
+			continue
 		var mm: MultiMesh = figures._bodies[role]
 		var list: Array = _batches[role]
-		var shown := 0
-		for body: Body in list:
+		var upload := _uploads[role]
+		upload.begin()
+		var last := 0
+		for index in end:
+			var body: Body = list[index]
 			if not body.lies:
 				continue
 			body.age += STEP
@@ -148,16 +163,16 @@ func _process(delta: float) -> void:
 				if body.gone >= 1.0:
 					_lift(body)
 					continue
+			last = index + 1
 			if not view.has_point(Vector2(body.xf.origin.x, body.xf.origin.z)):
-				body.drawn_at = -1
 				continue
-			if body.drawn_at != shown:
-				mm.set_instance_custom_data(shown, Color(Figures.LYING, 0.12, body.seed, 0.0))
-			if body.drawn_at != shown or body.wear > 0.0 or body.gone > 0.0:
-				_write(mm, shown, body)
-			body.drawn_at = shown
-			shown += 1
-		figures.show_count(mm, shown)
+			if body.dirty or body.wear > 0.0 or body.gone > 0.0:
+				body.drawn = _transform(body)
+				body.dirty = false
+			upload.put(body.drawn, body.custom)
+		_end[role] = last
+		# StreetPoseBuffer compares rows and calls set_buffer only on change.
+		figures.show_count(mm, upload.flush())
 
 
 ## Rats at a body: it shakes, wears down, bleeds, and is gone when they are done.
@@ -202,7 +217,7 @@ func _lift(body: Body) -> void:
 			colony.body_field.stamp(at, -1.0)
 
 
-func _write(mm: MultiMesh, n: int, body: Body) -> void:
+func _transform(body: Body) -> Transform3D:
 	var wide := (1.0 - 0.24 * body.wear) * (1.0 - 0.45 * body.gone)
 	var high := FLAT * (1.0 - 0.35 * body.wear) * (1.0 - body.gone)
 	var mid := _mid(body)
@@ -212,12 +227,13 @@ func _write(mm: MultiMesh, n: int, body: Body) -> void:
 	if body.wear > 0.0 and body.gone == 0.0:
 		var shake := floorf(body.age * 12.0) * 2.4 + body.seed * 9.0
 		at += Vector3(sin(shake), 0.0, cos(shake * 1.7)) * 0.07
-	mm.set_instance_transform(n, Transform3D(basis, at))
+	return Transform3D(basis, at)
 
 
 ## A role's first death: its batch gets a bled copy of the mesh, and the lying
 ## pose says where the two halves of a body are.
 func _prepare(role: String) -> void:
+	figures.ensure_role(role)
 	var mm: MultiMesh = figures._bodies[role]
 	if _pale_cache.has(role):
 		var cached: Dictionary = _pale_cache[role]
@@ -262,8 +278,12 @@ func _prepare(role: String) -> void:
 		var halves: Array = [centre - along, centre + along]
 		_middle[role] = halves.duplicate()
 		_pale_cache[role] = {"mesh": pale, "middle": halves}
+	var upload := StreetPoseBuffer.new()
+	upload.setup(mm)
+	_uploads[role] = upload
 	var list: Array[Body] = []
 	for i in mm.instance_count:
 		list.append(Body.new())
 	_batches[role] = list
 	_next[role] = 0
+	_end[role] = 0

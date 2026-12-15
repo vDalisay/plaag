@@ -336,6 +336,10 @@ func _stir_water(lead: Node3D) -> void:
 	_stir_tick += 1
 	if _stir_tick % 5 != 0 or lead == null or DisplayServer.get_name() == "headless":
 		return
+	# Town canals and wells also use these materials. Do not create a
+	# water material on a dry street merely to update its uniforms.
+	if Ink._waters.is_empty():
+		return
 	var life := PackedVector4Array()
 	var add := func(at: Vector3, how: float) -> void:
 		if life.size() < 16:
@@ -351,7 +355,7 @@ func _stir_water(lead: Node3D) -> void:
 			break
 		if person.global_position.distance_squared_to(lead.global_position) < 400.0:
 			add.call(person.global_position, 0.9)
-	for deep: bool in [false, true]:
+	for deep: bool in Ink._waters:
 		var water := Ink.water_material(deep)
 		water.set_shader_parameter("life", life)
 		water.set_shader_parameter("four", is_four_inks())

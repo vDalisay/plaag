@@ -269,7 +269,10 @@ func _refresh_hint(delta: float) -> void:
 ## top-centre draining layered boss bars (Exterminators, Church foes, Area end
 ## bosses; Journeymen keep their head bars only).
 func _refresh_boss() -> void:
-	for n: Node in get_tree().get_nodes_in_group("exterminator"):
+	var hunters := get_tree().get_nodes_in_group("exterminator")
+	if hunters.is_empty() and not get_tree().has_group("raid_boss") and _marks.boss_bars.is_empty():
+		return
+	for n: Node in hunters:
 		if not n is Node3D or n.has_meta("journeyman"):
 			continue
 		var id := n.get_instance_id()
@@ -293,7 +296,7 @@ func _refresh_boss() -> void:
 		seen_ids[int(entry.get("id", 0))] = true
 	var now := Run.now_ms()
 	var lead_node := _lead as Node3D if _lead is Node3D and is_instance_valid(_lead) else null
-	for n: Node in get_tree().get_nodes_in_group("exterminator"):
+	for n: Node in hunters:
 		if not n is Node3D or n.has_meta("journeyman"):
 			continue
 		var bid := n.get_instance_id()
@@ -347,6 +350,10 @@ func _refresh_boss() -> void:
 			var actor := instance_from_id(entries[i].id) as Node3D
 			if actor == null or not scene.announce.bar_visible(actor):
 				entries.remove_at(i)
+	# Sort keys move even if the drawn bar has not changed.
+	for entry in entries:
+		entry.erase("_rank")
+		entry.erase("_dist")
 	_marks.set_boss_bars(entries)
 
 

@@ -103,7 +103,9 @@ var _tunnels: Node2D
 var _life: Node2D
 var _rooms: Node2D
 var _acc := 0.0
+const UPLOADS := 5
 var _tex := {}
+var _pending := {}
 var _baking := false
 var _baked_ps := 0.0
 var _shown := false
@@ -420,8 +422,29 @@ func _bake() -> void:
 			WorkerThreadPool.wait_for_group_task_completion(task)
 			return
 	WorkerThreadPool.wait_for_group_task_completion(task)
+	# Stage the first page in batches, leaving the previous size intact on
+	# resize. Other tones can follow during the fade. A change of focus,
+	# purchase or animation can always ask for the exact tone immediately.
+	var first: Array[String] = []
 	for j: Array in jobs:
-		_tex[j[0]] = ImageTexture.create_from_image(images[j[0]])
+		if "@" not in j[0]:
+			first.append(j[0])
+	for id: String in Cuts.NODES:
+		var price := Nest.cost(id)
+		var dim := _icon_dim(_rank(id), _opening(id), Nest.is_open(id) and _scratched(id) >= 1.0,
+			price >= 0 and wallet >= price, id == _focus)
+		first.append("i_%s@%d" % [id, dim])
+	var staged := {}
+	for i in first.size():
+		if i > 0 and i % UPLOADS == 0:
+			await tree.process_frame
+			if not is_inside_tree():
+				return
+		var key := first[i]
+		staged[key] = ImageTexture.create_from_image(images[key])
+		images.erase(key)
+	_tex = staged
+	_pending = images
 	_baked_ps = ps
 	_baking = false
 	ready_art = true
@@ -430,6 +453,28 @@ func _bake() -> void:
 	if not _shown:
 		_shown = true
 		shown.emit()
+	while not _pending.is_empty():
+		await tree.process_frame
+		if not is_inside_tree() or not is_same(_pending, images):
+			return
+		var keys := _pending.keys()
+		for i in mini(UPLOADS, keys.size()):
+			_texture(keys[i])
+
+
+func _texture(key: String) -> Texture2D:
+	if _pending.has(key):
+		_tex[key] = ImageTexture.create_from_image(_pending[key])
+		_pending.erase(key)
+	return _tex.get(key)
+
+
+func _icon_dim(rank_held: int, opening: int, available: bool, afford: bool, hover: bool) -> int:
+	if rank_held > 0 and opening >= 1:
+		return 0
+	if rank_held > 0 or available:
+		return 0 if hover else (1 if rank_held > 0 or afford else 2)
+	return 1 if hover else 3
 
 
 # ---------------------------------------------------------------------- time
@@ -832,7 +877,8 @@ func _draw_rooms() -> void:
 			s *= float(LIFT[lift_k])
 			c.y -= 1.2 * float(lift_k + 1)
 		var R := Cuts.NODE_R * s
-		var dim := 3
+		var available := open and _scratched(id) >= 1.0
+		var dim := _icon_dim(r, o, available, afford, hover)
 		if r > 0 and o >= 1:
 			# dug out: the hollow in bone, its floor shadowed by the knife
 			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.BONE_COLOR)
@@ -844,31 +890,26 @@ func _draw_rooms() -> void:
 					var x1 := c.x + half_w - 2.0
 					var th := 1.0 + 0.7 * k
 					rm.draw_colored_polygon(PackedVector2Array([Vector2(x0, y), Vector2(lerpf(x0, x1, 0.4), y - th * 0.6), Vector2(x1, y - th * 0.2), Vector2(x1 - 3.0, y + th), Vector2(x0 + 4.0, y + th * 0.7)]), MenuArt.INK_COLOR)
-			dim = 0
 			if hover:
 				# its knife edge: a broken bone ring cut round the hollow
 				_rim(c, R + 5.5, 2.2, salt + 5, MenuArt.BONE_COLOR)
-		elif r > 0 or (open and _scratched(id) >= 1.0):
+		elif r > 0 or available:
 			# waiting (or being dug to): a dark hollow ringed in bone, in grey when too dear;
 			# in focus the ring cuts wider, the grey goes to bone, the icon a tone up
 			var lit := r > 0 or afford
 			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.INK_COLOR)
 			var col := MenuArt.BONE_COLOR if lit else (DIM_BONE if hover else SCRATCH_GREY)
 			_rim(c, R, 5.0 if hover and lit else 3.4, salt, col)
-			dim = 1 if lit else 2
-			if hover:
-				dim = 0
 		elif hover:
 			# Revealed by focus, still undug. Keep the route and rim broken.
 			rm.draw_colored_polygon(_blob(c, R, salt), MenuArt.INK_COLOR)
 			_rim(c, R, 2.0, salt + 5, DIM_BONE)
-			dim = 1
 		var key := "i_" + id
 		var isz := ICON_S * s * (0.86 if dim == 3 else 1.0)
 		if o >= 2 and o < OPEN:
 			isz *= float(POP[o - 2])
 		rm.draw_set_transform(c - Vector2(50.0, 50.0) * isz + Vector2(0.0, -2.0), 0.0, Vector2(isz, isz))
-		rm.draw_texture_rect(_tex["%s@%d" % [key, dim]], ib, false)
+		rm.draw_texture_rect(_texture("%s@%d" % [key, dim]), ib, false)
 		rm.draw_set_transform(Vector2.ZERO)
 		if o == 0:
 			_cracks(c, R, salt)
@@ -962,11 +1003,12 @@ func draw_engraving(id: String, at: Vector2, height: float) -> void:
 		return
 	words.draw_texture_rect(_tex["proof_ground"], Rect2(at - Vector2(102, 61), Vector2(202, 122)), false)
 	var key := "i_%s@0" % id
-	if not _tex.has(key):
+	var icon := _texture(key)
+	if icon == null:
 		return
 	var unit := height / 100.0
 	words.draw_set_transform(at - Vector2.ONE * (height * 0.5), 0.0, Vector2.ONE * unit)
-	words.draw_texture_rect(_tex[key], Art.box("i_might"), false)
+	words.draw_texture_rect(icon, Art.box("i_might"), false)
 	words.draw_set_transform(Vector2.ZERO)
 
 
