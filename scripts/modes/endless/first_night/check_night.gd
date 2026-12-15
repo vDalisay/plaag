@@ -124,7 +124,7 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 		await flow.wait_seconds(1.0)
 		await _shot(scene, "asleep")
 	# Approach on foot, then hold the last heading for all four Swipes.
-	_put(scene, drunk.global_position + Vector3.LEFT * 3.2)
+	_put(scene, drunk.global_position + Vector3.LEFT * 2.6)
 	Input.action_press("move_right")
 	await flow.wait_seconds(0.25)
 	Input.action_release("move_right")

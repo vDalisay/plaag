@@ -3609,12 +3609,15 @@ func check_breeds() -> void:
 				break
 		check(breeds.clouds == clouds + 1 and breeds.cloud_hits >= cloud_hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 			"Breeds: a Plague-bearer's Bite leaves a cloud of Infection (%d ticks reached)" % (breeds.cloud_hits - cloud_hits))
+	# Pick the Brute's victim after the frame: the Lead Rat Swipes on its own
+	# beat, and the cloud keeps ticking, so the last one may have just died.
+	await get_tree().physics_frame
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		var knocks: int = breeds.knocks
-		await get_tree().physics_frame
 		colony.breed_bit.emit(Breeds.BRUTE, victim.get_instance_id(), victim.position, Vector3.FORWARD)
-		check(breeds.knocks > knocks and victim.state == Person.REEL, "Breeds: a Sewer Brute's Bite knocks people down")
+		check(breeds.knocks > knocks and victim.state == Person.REEL, "Breeds: a Sewer Brute's Bite knocks people down (%d knocked, state %d, ready %.2f, dead %s)"
+			% [breeds.knocks - knocks, victim.state, breeds._knock_left, victim.infection.is_dead()])
 	await wait_seconds(1.6)
 	victim = _breeds_victim(lead.position, called)
 	if victim != null and victim.state != Person.REEL:
