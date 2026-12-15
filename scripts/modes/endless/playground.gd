@@ -43,11 +43,18 @@ const MOVES := {
 	"fumigator": ["pot", "pots", "fumigate"],
 	"gravedigger_captain": ["dig"],
 	"bone_burner": ["hurl"],
+	# The Countryside's three.
+	"field_burner": ["line", "pincer"],
+	"mother_of_cats": ["pour"],
+	"rat_knotter": ["snatch", "swing"],
 }
 ## The grounds it can stand on besides the Town's square (--area=<id>), and the
 ## streets they are built of: the Harbour's quays, with their boats and water; the
-## Plague Pits' square, with its trenches, its great pyre and its gibbet.
-const GROUNDS := {"harbour": ["quay"], "pits": ["pits_square"]}
+## Plague Pits' square, with its trenches, its great pyre and its gibbet; the
+## Countryside's stubble, its ground without its hedges or stooks.
+const GROUNDS := {"harbour": ["quay"], "pits": ["pits_square"], "countryside": ["stubble"]}
+## Who has a Barrage to force (barrage.gd TURNS); the others refuse `barrage` by name.
+const Barrages := preload("res://scripts/modes/endless/bosses/barrage.gd")
 const MASTER_MOVES := {
 	"catcher": ["drop", "snare"],
 	"doctor": ["gape", "lance"],
@@ -93,7 +100,8 @@ func streets(area: String) -> Array:
 ## Stream only the Town's existing square floor. Skip buildings, yards,
 ## scrap, wanderers and residents, including at the edges of a long walk.
 ## A Harbour quay also keeps its waterside: the water, its walls and the boats; the
-## Pits' square its trenches, pyre, gibbet and bell.
+## Pits' square its trenches, pyre, gibbet and bell. A Countryside street keeps only
+## its ground (the stubble's rows and the road's ruts): its hedges would wall the fight in.
 func open_ground(chunk: Node) -> void:
 	chunk.frontage.clear()
 	chunk.dress_ground()
@@ -155,7 +163,7 @@ func _start() -> void:
 		known.append_array(Church.MOVES[first] if Church.MOVES.has(first) else Duel.moves(_roster[0]))
 	elif Elites.knows(_roster[0]):
 		known = Elites.moves(_roster[0])
-	elif first != "fumigator":
+	elif Barrages.TURNS.has(first):
 		known.append("barrage")
 	known.append_array(MOVES.get(first, []))
 	if _roster[0] == first:

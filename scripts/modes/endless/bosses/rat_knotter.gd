@@ -90,8 +90,22 @@ func travel(delta: float, lead: Node3D) -> void:
 	approach(lead.global_position, want_speed, delta)
 
 
+## His Ward's swings are drawn as his own (rat_knotter_meshes.gd): wound back while each is
+## marked (`ward_swing`), flung across as it bites (`ward_swung`, while its trail runs).
 func pose_action() -> String:
+	if action == "ward" and not pending_swing.is_empty():
+		return "ward_swing"
+	if action == "ward" and _trail_left > 0.0:
+		return "ward_swung"
 	return "miss" if action == "recover" and duration < 1.2 else action
+
+
+func pose_phase() -> float:
+	if action == "ward" and not pending_swing.is_empty():
+		return clampf(float(pending_swing["t"]) / maxf(0.05, float(pending_swing["dur"])), 0.0, 1.0)
+	if action == "ward" and _trail_left > 0.0:
+		return 1.0 - _trail_left / TRAIL_TIME
+	return super()
 
 
 func advance(lead: Node3D) -> void:
@@ -117,6 +131,24 @@ func advance(lead: Node3D) -> void:
 			_land_snatch()
 		"mark_swing":
 			_land_swing()
+
+
+## Dev (playground.gd): `snatch` marks the grab where his turn would (in the swarm's
+## nearest edge, or on the Lead Rat's spot); `swing` swings the knot at the Lead Rat,
+## its reach and width by the rats in it.
+func playground_move(move_name: String) -> bool:
+	match move_name:
+		"snatch", "swing":
+			if not playground_in_range(maxf(9.5, swing_reach() + 3.0) if move_name == "swing" else 9.5):
+				return false
+			beat_count += 1
+			var target_at := defence.target(lead_rat().global_position)
+			if move_name == "swing":
+				begin_swing_mark(target_at, false)
+			else:
+				begin_snatch_mark(target_at if defence.knot.is_finite() else _pick_snatch_spot(target_at))
+			return true
+	return super(move_name)
 
 
 func _light_mgr() -> Light:
@@ -429,11 +461,13 @@ func _update_knot_visuals() -> void:
 	var k_dist: float = clampf(1.5 + float(knot_size()) * 0.22, 1.5, reach * 0.72)
 	if not pending_swing.is_empty():
 		var u: float = clampf(float(pending_swing["t"]) / maxf(0.05, float(pending_swing["dur"])), 0.0, 1.0)
-		k_dir = (pending_swing["dir"] as Vector3).rotated(Vector3.UP, -_trail_flip * lerpf(0.6, 1.4, u))
+		# Wound back on his left, the fist's side, as he is drawn winding it (rat_knotter_meshes.gd).
+		k_dir = (pending_swing["dir"] as Vector3).rotated(Vector3.UP, lerpf(0.6, 1.4, u))
 		k_dist = minf(reach * 0.75, 2.2 + float(knot_size()) * 0.24)
 	elif _trail_left > 0.0:
 		var u: float = 1.0 - _trail_left / TRAIL_TIME
-		var sweep_ang: float = lerpf(-_trail_half, _trail_half, u) * _trail_flip
+		# And swept across from there to his right, as he is drawn flinging it.
+		var sweep_ang: float = lerpf(_trail_half, -_trail_half, u)
 		k_dir = _trail_dir.rotated(Vector3.UP, sweep_ang)
 		k_dist = _trail_reach * 0.92
 	else:
@@ -460,7 +494,7 @@ func _update_knot_visuals() -> void:
 			var rim := PackedVector3Array()
 			for i in 14:
 				var u: float = float(i) / 13.0
-				var ang: float = lerpf(-_trail_half, _trail_half, lerpf(ran * 0.72, 1.0, u)) * _trail_flip
+				var ang: float = lerpf(_trail_half, -_trail_half, lerpf(ran * 0.72, 1.0, u))
 				rim.append(
 					_trail_origin
 					+ _trail_dir.rotated(Vector3.UP, ang) * (_trail_reach - 0.16 * sin(u * PI))

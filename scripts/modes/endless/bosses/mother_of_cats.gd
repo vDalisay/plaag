@@ -37,6 +37,9 @@ var _base_resistance := 9.0
 var _base_pace := 1.80
 var _ward_phase_active := 0
 var _ward_cats_live := false
+## When the Ward's cats came out of her, and how long her spring is drawn.
+var _ward_poured_at := -9.0
+const WARD_POURED := 1.0
 
 
 func _tower() -> void:
@@ -68,8 +71,22 @@ func travel(delta: float, lead: Node3D) -> void:
 		approach(lead.global_position + strafe * 5.2, walk_speed, delta)
 
 
+## Her Ward's pour is drawn as her own (mother_of_cats_meshes.gd): the hem gathered while it
+## is marked (`ward_pour`), flung up as the cats come out (`ward_poured`).
 func pose_action() -> String:
+	if action == "ward" and not pending_pour.is_empty():
+		return "ward_pour"
+	if action == "ward" and age - _ward_poured_at < WARD_POURED:
+		return "ward_poured"
 	return "rest" if action == "recover" and duration < 1.42 else action
+
+
+func pose_phase() -> float:
+	if action == "ward" and not pending_pour.is_empty():
+		return clampf(float(pending_pour["t"]) / maxf(0.05, float(pending_pour["dur"])), 0.0, 1.0)
+	if action == "ward" and age - _ward_poured_at < WARD_POURED:
+		return (age - _ward_poured_at) / WARD_POURED
+	return super()
 
 
 func advance(lead: Node3D) -> void:
@@ -92,6 +109,20 @@ func advance(lead: Node3D) -> void:
 		"mark_pour":
 			_release_pending_pour()
 			enter("recover", 1.45, true)
+
+
+## Dev (playground.gd): `pour` rings her skirts and pours out two cats (three every
+## third), as her turn would. While six of hers live it waits, as she does.
+func playground_move(move_name: String) -> bool:
+	if move_name != "pour":
+		return super(move_name)
+	var room: int = MAX_NORMAL_CATS - living_cats(false)
+	if room <= 0 or not playground_in_range(16.0):
+		return false
+	beat_count += 1
+	aim(defence.target(lead_rat().global_position))
+	begin_skirt_pour(mini(3 if beat_count % 3 == 0 else 2, room), false)
+	return true
 
 
 func _light_mgr() -> Light:
@@ -286,6 +317,7 @@ func ward_tick(_delta: float) -> bool:
 		if not pending_pour.is_empty() and float(pending_pour["t"]) >= float(pending_pour["dur"]):
 			_ward_cats_live = true
 			_release_pending_pour()
+			_ward_poured_at = age
 		return false
 	return living_cats(true) == 0
 

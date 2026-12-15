@@ -447,6 +447,7 @@ func run(flow: Node) -> void:
 	observe("net", lead.stun_left == 0.8)
 	f.check(harbour_blows(), "Harbour blows on their drawings")
 	f.check(pits_blows(), "Pits blows on their drawings")
+	f.check(country_blows(), "Countryside blows on their drawings")
 	g.rites.movement.choose("burrow")
 	Input.action_press("move_right")
 	Input.action_press("surge")
@@ -664,6 +665,50 @@ func pits_blows() -> bool:
 	]
 	print("PITS blows ", seen)
 	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "swing", "raise0", "rake"]
+
+
+## The Countryside's blows land on the drawings that strike (docs/work/gods/anim/countryside.md):
+## the fire laid along the stubble as the line catches (and the Ward's), the brands flung off
+## the torch as they rise; the hem flung up as the cats come out (and the Ward's), the claw
+## raked down as the first prints land and the second as the Barrage ends; the hand slammed
+## down as the snatch lands, caught or not, the knot flung across as the arc bites (and the
+## Ward's, and both of the Barrage's); the tells held to their end, and none of them on its
+## blow in its first drawing.
+func country_blows() -> bool:
+	var seen := [
+		struck_at("field_burner", "ignite", 0.45, 0.01),
+		struck_at("field_burner", "ward_lit", 0.45, 0.01),
+		struck_at("field_burner", "brands", 2.45, 0.2),
+		struck_at("field_burner", "mark_line", 1.10, 1.10),
+		struck_at("mother_of_cats", "recover", 1.45, 0.01),
+		struck_at("mother_of_cats", "ward_poured", 1.0, 0.01),
+		struck_at("mother_of_cats", "rakes", 2.2, 1.3),
+		struck_at("mother_of_cats", "rakes_rest", 1.65, 0.01),
+		struck_at("mother_of_cats", "mark_pour", 1.05, 1.05),
+		struck_at("rat_knotter", "tie", 0.85, 0.01),
+		struck_at("rat_knotter", "miss", 1.0, 0.01),
+		struck_at("rat_knotter", "recover", 1.45, 0.01),
+		struck_at("rat_knotter", "ward_swung", 0.38, 0.01),
+		struck_at("rat_knotter", "great_swing", 2.55, 1.4),
+		struck_at("rat_knotter", "great_rest", 1.65, 0.01),
+		struck_at("rat_knotter", "mark_swing", 1.15, 1.15),
+		struck_at("field_burner", "mark_line", 1.10, 0.01),
+		struck_at("field_burner", "ward_line", 0.90, 0.01),
+		struck_at("mother_of_cats", "mark_pour", 1.05, 0.01),
+		struck_at("mother_of_cats", "rakes", 2.2, 0.01),
+		struck_at("rat_knotter", "mark_snatch", 0.95, 0.01),
+		struck_at("rat_knotter", "mark_swing", 1.15, 0.01),
+		struck_at("rat_knotter", "great_swing", 2.55, 0.01),
+		# Two new attacks already drawn on the old (pre-wired until their own are cut).
+		struck_at("mother_of_cats", "claw_rest", 1.2, 0.01),
+		struck_at("rat_knotter", "flail_rest", 1.3, 0.01),
+		struck_at("mother_of_cats", "claw", 1.35, 0.01),
+		struck_at("rat_knotter", "flail", 1.35, 0.01),
+	]
+	print("COUNTRY blows ", seen)
+	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
+		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
+		"gather", "gather", "gather", "gather", "crouch", "brace", "brace", "rake0", "grab", "gather", "brace"]
 
 
 ## The drawing on the page `at` seconds into a blow `length` long, on figure.gd's clock
