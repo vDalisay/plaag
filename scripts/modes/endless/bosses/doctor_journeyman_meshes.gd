@@ -47,6 +47,8 @@ const POSES := {
 	# Beaten: down on his knees, then on his back, and the mask comes off him.
 	"fall0": {"bend": [-18, -30, -34, -30], "twist": 14, "hem": 0.90, "step": -0.3, "right": Vector3(-1.75, 3.30, -0.40), "left": Vector3(1.85, 3.40, -0.30), "open": 1.0, "nod": -50, "dropped": Vector3(1.6, 1.4, -0.6)},
 	"fall1": {"bend": [16, 30, 52, 74], "kneel": true, "hem": 0.95, "right": Vector3(-0.90, 0.30, 1.30), "left": Vector3(0.90, 0.30, 1.20), "open": 0.8, "nod": 76, "dropped": Vector3(1.5, 0.08, 0.4), "spill": 0.2},
+	# Spent, as his master: down on his knees, his breath going in and out.
+	"spent": {"bend": [24, 40, 62, 86], "kneel": true, "hem": 0.98, "sink": 0.04, "right": Vector3(-0.95, 0.30, 1.25), "left": Vector3(0.85, 0.30, 1.30), "open": 0.6, "nod": 88, "dropped": Vector3(1.5, 0.08, 0.4), "spill": 0.2},
 	"fall2": {"bend": [-84, -88, -86, -84], "kneel": true, "sink": 0.30, "hem": 1.0, "right": Vector3(-1.50, 0.20, 0.10), "left": Vector3(1.55, 0.22, -0.10), "open": 1.0, "nod": -80, "dropped": Vector3(1.5, 0.08, 0.4), "spill": 0.7},
 	"fall3": {"bend": [-86, -90, -88, -86], "kneel": true, "sink": 0.34, "hem": 1.0, "right": Vector3(-1.50, 0.18, 0.10), "left": Vector3(1.55, 0.18, -0.10), "open": 0.6, "nod": -84, "dropped": Vector3(1.5, 0.08, 0.4), "spill": 1.0, "shed": true},
 }
@@ -66,14 +68,20 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.48:
 				return ["fume0" if beat % 6 < 3 else "fume1", 0.0, 0.4]
 			return ["bow0" if t < 0.56 else "bow1" if t < 0.86 else "walk1", 0.0, 0.4]
-		"flask":
-			return ["vial" if t < 0.16 else "aloft" if t < 0.38 else "cast" if t < 0.52 else "cast1" if t < 0.78 else "walk1", 0.0, 1.0]
+		"flask", "dose":
+			return ["vial" if t < 0.16 else "aloft" if t < 0.38 else "cast" if t < 0.52 else "cast1" if t < 0.85 else "walk1", 0.0, 1.0]
 		"vapour":
-			return ["hunch" if t < 0.30 else "fume0" if beat % 4 < 2 else "fume1", 0.0, 0.5]
+			# Hunched over it long, then the fumes let out, and all of them at the last.
+			return ["hunch" if t < 0.55 else "fume0" if t < 0.88 else "fume1", 0.0, 0.5]
+		"vapour_rest":
+			return ["fume1" if t < 0.15 else "bow0" if t < 0.3 or t > 0.88 else "bow1" if beat % 10 < 5 else "bow2", 0.0, 0.5]
 		"bleed":
-			return ["draw" if t < 0.24 else "lance" if beat % 6 < 3 else "lance1", 0.0, 1.0]
-		"bow":
-			return ["bow0" if t < 0.12 else "bow1" if beat % 10 < 5 else "bow2", 0.0, 0.5]
+			# Drawn, the cut, the drain held, and up again.
+			return ["draw" if t < 0.2 or t > 0.9 else "lance" if t < 0.34 else "lance1", 0.0, 1.0]
+		"bow", "flask_rest", "bleed_rest", "dose_rest":
+			return ["bow0" if t < 0.12 or t > 0.88 else "bow1" if beat % 10 < 5 else "bow2", 0.0, 0.5]
+		"shrug":
+			return ["spent" if t < 0.4 else "flinch", 0.0, 0.35]
 		"rage":
 			return ["hunch" if t < 0.2 else "fume0" if beat % 4 < 2 else "fume1", 0.0, 0.5]
 		"taunt":
@@ -81,7 +89,7 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"ward":
 			return ["hunch", 0.0, 0.4]
 		"exhausted":
-			return ["fall1", 0.0, 0.35]
+			return ["fall1" if posmod(beat / 6, 2) == 0 else "spent", 0.0, 0.35]
 		"death":
 			return ["fall0" if t < 0.22 else "fall1" if t < 0.40 else "fall2" if t < 0.62 else "fall3", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
