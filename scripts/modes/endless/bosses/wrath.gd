@@ -361,7 +361,7 @@ func show_form(delta: float) -> void:
 				sore.up = maxf(0.0, 1.0 - floorf(maxf(0.0, n - 3) / 2.0) * 0.2)
 				sore.since_beat = 0.25 if n < 3 else 2.0
 			if sore.up > 0.0:
-				sore._draw()
+				sore._draw(true)
 		"tide":
 			if not dying:
 				_show_tide(u, n, shock, at)

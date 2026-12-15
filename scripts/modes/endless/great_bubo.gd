@@ -8,6 +8,7 @@ extends RefCounted
 ## Lead Rat there is paper.
 
 const Meshes := preload("res://scripts/modes/endless/pox_meshes.gd")
+const Beasts := preload("res://scripts/modes/endless/beast_figures.gd")
 const CAP := [6, 8, 9, 10, 11, 11]
 const LARGE := [0, 1, 1, 2, 2, 3]           # of them half the mother's size
 const WIDE := 1.8               # what a burst of it reaches and does over a Weeping Sore's
@@ -43,6 +44,11 @@ var roofs: Array[RefCounted] = []
 var _sick_left := 0.0
 var _root_left := 0.0
 var _roof_left := 1.5
+## Turned on the Colony (Wrath, which never plants it): the mother sore's own cut,
+## none of our red in it (pox_meshes.gd mother(foe)), cut off the main thread as the
+## Wrath takes the form.
+static var _foe_cut: Array = []
+static var _foe_task := -1
 
 
 func _init(owner: Node, plant := true) -> void:
@@ -52,6 +58,8 @@ func _init(owner: Node, plant := true) -> void:
 	lead = titan.lead
 	pox = arms.pox
 	if not plant:
+		if arms.figures:
+			_prepare_foe()
 		return
 	pox.bubo = self
 	_plant()
@@ -332,18 +340,53 @@ func _pop(at: Vector3) -> void:
 
 
 # ------------------------------------------------------------------ as drawn
-func _draw() -> void:
+## Its three drawings cut for a Wrath on the workers; inked when first drawn.
+static func _prepare_foe() -> void:
+	if _foe_task >= 0 or not _foe_cut.is_empty() or Meshes._cache.has("mother_foe0"):
+		return
+	var cuts := []
+	cuts.resize(Meshes.MOTHERS)
+	_foe_cut = cuts
+	_foe_task = WorkerThreadPool.add_group_task(func(i: int) -> void:
+		var blocks: Array = Meshes.mother_cut(i, true)
+		for b: RefCounted in blocks:
+			b.prepare()
+		cuts[i] = blocks, Meshes.MOTHERS, -1, false, "Wrath's mother sore")
+
+
+static func _ensure_foe(f: Node) -> void:
+	if f.pools.has("mother_foe0"):
+		return
+	_prepare_foe()
+	if _foe_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_foe_task)
+		_foe_task = -1
+	for i in Meshes.MOTHERS:
+		var key := "mother_foe%d" % i
+		if not Meshes._cache.has(key):
+			var mesh := Meshes.mother_ink(f, _foe_cut[i])
+			# Above the Colony's marks, in the Exterminators' inks, as the other turned beasts.
+			Beasts._above_marks(mesh)
+			Meshes._cache[key] = mesh
+		f.add_pool(key, Meshes._cache[key], 1)
+	_foe_cut = []
+
+
+## `foe`: Wrath's, in its own cut, and its rats turned too (street_figures.gd "rat_foe").
+func _draw(foe := false) -> void:
 	var f: Node = arms.figures
 	var t := floorf(arms.clock * 12.0) / 12.0
 	var beat := pulse()
 	var s := size()
+	if foe:
+		_ensure_foe(f)
 	# The mother: drawn in before the beat, full on it.
 	if up > 0.0:
 		var rise := floorf(up * 5.0) / 5.0
 		var due := beat_left < 0.35 and not diving
 		var pose := 2 if beat > 0.6 else (0 if due else 1)
 		var swell := s * (1.0 + 0.06 * beat)
-		f.place("mother%d" % pose, Transform3D(Basis.from_scale(Vector3(swell, swell * (0.15 + 0.85 * rise), swell)), heart_at - Vector3.UP * (1.0 - rise) * 1.6 * s))
+		f.place(("mother_foe%d" if foe else "mother%d") % pose, Transform3D(Basis.from_scale(Vector3(swell, swell * (0.15 + 0.85 * rise), swell)), heart_at - Vector3.UP * (1.0 - rise) * 1.6 * s))
 		# The heart of rats in it, and what runs out of the splits.
 		var rats: int = [8, 10, 12, 15, 18, 22][titan.stage]
 		for k in rats:
@@ -351,7 +394,7 @@ func _draw() -> void:
 			var turn := TAU * fmod(k * 0.381966, 1.0) + t * (1.6 - ring) * (1.0 if k % 3 else -1.0)
 			var far := lerpf(2.1, 3.3, ring) * s * (1.0 - 0.16 * beat)
 			var y := maxf(0.0, 0.9 - 0.75 * ring) * s * rise
-			f.draw_body("rat", heart_at + Vector3(cos(turn) * far, y, sin(turn) * far), -turn - (PI if k % 3 == 0 else 0.0), 0.0, (1.1 + 0.22 * s) * rise)
+			f.draw_body("rat_foe" if foe else "rat", heart_at + Vector3(cos(turn) * far, y, sin(turn) * far), -turn - (PI if k % 3 == 0 else 0.0), 0.0, (1.1 + 0.22 * s) * rise)
 	# Rats run out along the veins with the beat.
 	var run := 0
 	if wave < 45.0:
@@ -368,7 +411,7 @@ func _draw() -> void:
 			run += 1
 			dir /= length
 			var from: Vector3 = v.a.at if da <= db else v.b.at
-			f.draw_body("rat", from + dir * along + Vector3.UP * 0.15, atan2(-dir.x, -dir.z), 0.0, 1.35)
+			f.draw_body("rat_foe" if foe else "rat", from + dir * along + Vector3.UP * 0.15, atan2(-dir.x, -dir.z), 0.0, 1.35)
 	for s2: RefCounted in roofs:
 		if is_instance_valid(s2.house) and s2.split < 0.0 and s2.house.visual and not s2.house.has_meta("broken"):
 			var grown := clampf(s2.age / s2.ripe, 0.0, 1.0)
