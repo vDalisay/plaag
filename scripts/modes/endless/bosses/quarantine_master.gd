@@ -61,6 +61,9 @@ var boat_burned_ids: Dictionary = {}
 var boats_sunk := 0
 
 var _next_gavel := 0.0
+## The Cordon's chain lying down the strip after it struck, and which drawing of it.
+var _laid_chain: Marks.Token = null
+var _laid_key := ""
 var _boat_dwell: Dictionary = {}  # rat id -> seconds spent on a burning boat since last wound
 var _boat_tick_left := 0.0
 var _lead_boat_dwell := 0.0
@@ -151,6 +154,7 @@ func advance(lead: Node3D) -> void:
 				for u: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
 					Vfx.play(get_tree(), &"topple", at + heading * zone.danger_radius * u, heading)
 				enter("cordon_rest", 1.4, true)
+				_lay_chain()
 
 
 func _gavel(lead: Node3D) -> void:
@@ -164,6 +168,36 @@ func _cordon(target_at: Vector3) -> void:
 	aim(target_at if defence.knot.is_finite() else _pick_swarm_focus(target_at, false))
 	enter("cordon", 1.5)
 	zone = HarbourMark.new().lane(self, CORDON_START, CORDON_LENGTH, 0.9)
+
+
+## The Cordon's chain, lashed down the strip as it strikes: drawn only, it hurts nothing.
+func _lay_chain() -> void:
+	_drop_chain()
+	_laid_key = "chain_laid"
+	_laid_chain = Marks.token(self, _laid_key, 1.0)
+	_laid_chain.global_transform = Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)), flat(global_position))
+
+
+## Hauled home hand over fist as he rests (quarantine_master_meshes.gd "cordon_rest"):
+## shorter, shorter, then in his hand.
+func _haul_chain() -> void:
+	if _laid_chain == null:
+		return
+	var gone := duration - remaining
+	if action != "cordon_rest" or gone >= 0.92:
+		_drop_chain()
+		return
+	var key := "chain_laid" if gone < 0.42 else ("chain_haul" if gone < 0.67 else "chain_end")
+	if key != _laid_key:
+		_laid_key = key
+		Marks.redraw(_laid_chain, key)
+
+
+func _drop_chain() -> void:
+	if _laid_chain != null and is_instance_valid(_laid_chain):
+		_laid_chain.queue_free()
+	_laid_chain = null
+	_laid_key = ""
 
 
 ## The drawings tell his two recoveries apart (quarantine_master_meshes.gd): after a
@@ -1099,6 +1133,7 @@ func during(delta: float, lead: Node3D) -> void:
 	_step_pens(delta)
 	_step_pending_boats(delta)
 	_step_burning_boats(delta, lead)
+	_haul_chain()
 
 
 func _step_pending_pens(delta: float) -> void:
@@ -1326,6 +1361,7 @@ func ward_end(_exiting: bool) -> void:
 
 
 func _on_beaten() -> void:
+	_drop_chain()
 	_clear_pending_pens()
 	_clear_all_pens(false)
 	_clear_pending_boats()
