@@ -21,7 +21,7 @@ const TURNS := {
 	"bone_burner": [19.0, "hurl_bone", "recover"],
 	"field_burner": [16.0, "brands", "brands_rest"],
 	"mother_of_cats": [16.0, "rakes", "rakes_rest"],
-	"rat_knotter": [9.5, "mark_swing", "recover"],
+	"rat_knotter": [9.5, "great_swing", "great_rest"],
 }
 
 
