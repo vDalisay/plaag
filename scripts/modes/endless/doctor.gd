@@ -4,11 +4,13 @@ const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 var patient: Person
 var patient_seed := 0.0
 var bottle: Node3D
+var _flask_from: Vector3
 var vein: MeshInstance3D
 var fumes: Array[Node3D] = []
 var plume_at := 0.0
 var _second_dose := false
 var _bow_pose := "bow"
+const FLASK_RELEASE := 0.38
 const PURGE_RADIUS := 5.0
 const GAPE_REACH := 4.6
 const GAPE_HALF := 0.85
@@ -212,16 +214,29 @@ func _finish_flask() -> void:
 		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0, -1, true, "impact", self)
 
 
+## Take the raised glove before the throw turns him towards the mark.
+func release_flask(volley := false) -> Vector3:
+	var held := "dose_aloft" if volley else "aloft1"
+	if has_meta("journeyman"):
+		held = "aloft"
+	var pose: Dictionary = Figure.Foundry.KINDS[figure.drawn].POSES[held]
+	figure._frame = -1  # Expose the throw even between two drawings.
+	return figure.block.to_global(pose.right)
+
+
 func during(delta: float, _lead: Node3D) -> void:
-	var t := 1.0 - remaining / duration
-	if action == "flask" and bottle and t >= 0.38:
-		var u := clampf((t - 0.38) / 0.62, 0.0, 1.0)
-		bottle.show()
-		Marks.fly_flask(bottle, global_position, focus, u)
+	# Hunt poses him after subtracting this tick. Match that phase on release.
+	var phase := 1.0 - maxf(0.0, remaining - delta) / duration
+	if action == "flask" and bottle and phase >= FLASK_RELEASE:
+		if not bottle.visible:
+			_flask_from = release_flask()
+			bottle.show()
+		Marks.fly_flask(bottle, _flask_from, focus, inverse_lerp(FLASK_RELEASE, 1.0, phase), figure.scale_by)
 	plume_at -= delta
 	if plume_at > 0:
 		return
 	plume_at = 0.21 if Settings.effects_level > 0 else 0.42
+	var t := 1.0 - remaining / duration
 	for i in fumes.size():
 		var fume := fumes[i]
 		fume.visible = action == "vapour"

@@ -153,6 +153,8 @@ func _show(boss, lead: Node3D, wave: Wave) -> void:
 	if wave.track:
 		wave.points[0] = boss.flat(boss.defence.target(lead.global_position))
 		boss.aim(wave.points[0])
+	if wave.token == "bottle" and boss.figure:
+		wave.launched_from = boss.release_flask(true)
 	if wave.half > 0.0:
 		# Overlapping chord tells must not turn him away from the first blast.
 		if boss.kind != "piper" or wave == waves.front():
@@ -171,7 +173,7 @@ func _show(boss, lead: Node3D, wave: Wave) -> void:
 			wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
 
 
-func _fall(wave: Wave, t: float) -> void:
+func _fall(boss, wave: Wave, t: float) -> void:
 	for i in wave.art.size():
 		var prop := wave.art[i]
 		var at := wave.points[i]
@@ -181,7 +183,7 @@ func _fall(wave: Wave, t: float) -> void:
 				prop.rotation.z = t * TAU * (1.0 if i % 2 else -1.0)
 				prop.scale = Vector3.ONE * 1.6
 			"bottle":
-				Marks.fly_flask(prop, wave.launched_from, at, t)
+				Marks.fly_flask(prop, wave.launched_from, at, t, boss.figure.scale_by)
 			"note":
 				prop.global_position = at + wave.dir * (0.8 + 14.0 * t) + Vector3.UP * (1.0 + sin(PI * t))
 			"splinter":
@@ -243,7 +245,7 @@ func step(boss, lead: Node3D, delta: float) -> void:
 		else:
 			for z in wave.zones:
 				z.danger_time_left = left
-			_fall(wave, 1.0 - left / wave.warn)
+			_fall(boss, wave, 1.0 - left / wave.warn)
 	while not waves.is_empty() and waves.front().zones.is_empty() and elapsed >= waves.front().delay:
 		waves.pop_front()
 

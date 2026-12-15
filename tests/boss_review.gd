@@ -51,6 +51,7 @@ func town_tells() -> void:
 		"piper": {"note": 0.99, "reel": 1.40, "leap": 1.50},
 	}
 	var barrages := {"catcher": [1, 1.48], "doctor": [4, 1.18], "piper": [3, 1.35]}
+	var flask_size := 0.0
 	for kind: String in tells:
 		var b := hunter(kind)
 		b.position = home - Vector3.RIGHT * 4.1
@@ -59,6 +60,8 @@ func town_tells() -> void:
 			var started: bool = b.playground_move(move_name)
 			var seconds: float = tells[kind][move_name]
 			f.check(started and b.zone != null and b.zone.danger_time_left + 0.00001 >= seconds, kind + " tell " + move_name)
+			if move_name == "flask" and b.figure:
+				flask_size = flask_release(b, "aloft1", "throw")
 			if started and move_name in ["drop", "snare", "gape", "lance", "reel", "leap"]:
 				# At 4.1 m all six marks cover the Lead Rat. Step to contact,
 				# then through the exposed recovery on the hunter's clock.
@@ -86,6 +89,23 @@ func town_tells() -> void:
 			b.raid.finish_ward()
 		b.queue_free()
 		await frames(3)
+	if flask_size > 0.0:
+		var lad: Node3D = g.vigil.bring_journeyman(home - Vector3.RIGHT * 5.0, true, "doctor")
+		lad.begin_flask(home)
+		f.check(is_equal_approx(flask_release(lad, "aloft", "cast"), 0.8 * flask_size), "Journeyman flask size")
+		lad.queue_free()
+		await frames(3)
+
+
+func flask_release(b: Node3D, held: String, thrown: String) -> float:
+	var fig: Node3D = b.figure
+	b._physics_process(0.50)
+	var hand: Vector3 = fig.block.to_global(fig.Foundry.KINDS[fig.drawn].POSES[held].right)
+	var ready: bool = not b.bottle.visible and fig.block.mesh == fig.Foundry.now(fig.drawn, held)
+	b._physics_process(0.014)
+	f.check(ready and b.bottle.visible and fig.block.mesh == fig.Foundry.now(fig.drawn, thrown)
+		and b.bottle.global_position.distance_to(hand) < 0.1, fig.drawn + " flask leaves raised hand")
+	return b.bottle.block.global_basis.get_scale().x
 
 
 func harbour_tells() -> void:
@@ -414,14 +434,30 @@ func elite_tells() -> void:
 			var label := kind + " " + str(turn[1])
 			var meal: Node3D
 			if kind == "Sexton" and turn[1] == "":
-				meal = g.crowd.drop_corpse(t.person.position + Vector3.BACK * 4.0)
+				# Use the other side of the square, clear of earlier kills.
+				# Rendered bodies put the meal at their middle, away from the drop point.
+				meal = g.crowd.drop_corpse(home + Vector3.RIGHT * turn[0] + Vector3.BACK * 4.0)
+				t.person.position = meal.position + Vector3.FORWARD * 4.0
+				lead.position = t.person.position + Vector3.LEFT * turn[0]
 			fight._warn(lead.position - t.person.position)
 			var told: bool = fight.move == turn[1] and fight.left >= turn[2] and fight.marks.size() == turn[3]
 			for mark: DangerZone in fight.marks:
 				told = told and mark.danger_time_left >= turn[2] and mark.danger_radius == turn[4]
 			f.check(told, label + " tell")
+			if fight.move == "bowl" and g.crowd.elite_art:
+				g.crowd.elite_art.draw(t.person)
+			if not fight.shots.is_empty():
+				var flames: RefCounted = fight.Vfx.get_vfx(g.get_tree()).flames
+				var before: int = flames.n
+				fight.tick(fight.left - 0.3)
+				f.check(fight.shots[0].visible and flames.n == before, label + " no fire trail")
 			lead.position = fight.marks[0].danger_center
 			fight.tick(fight.left)
+			if fight.move == "bowl" and fight._prop:
+				g.crowd.elite_art.draw(t.person)
+				var block: Node3D = g.crowd.elite_art._of(fight).block
+				var hands := block.to_global(Vector3(0, 1.275, 2.2))
+				f.check(fight._prop.global_position.distance_to(hands) < 0.2 and fight._crossed == 0, "Sack leaves bowl hands before first print")
 			if fight.phase == "hazard" and fight.move == "":
 				fight.tick(0.01)
 			var hit := is_equal_approx(lead.max_health - lead.health, 1.0)

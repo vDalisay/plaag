@@ -75,8 +75,15 @@ static func stroke(
 
 static func token(parent: Node3D, key: String, size: float) -> Token:
 	var art := Token.new()
-	Foundry.pigment("token")
-	Foundry.each("token", "lift", Layers.OVER_CROWD + 0.4)
+	var ink := Foundry.token_ink(key)
+	Foundry.pigment(ink)
+	if ink == "thrown":
+		# Clear the bent Miller's shoulders by one sack's depth, even
+		# when the Lead Rat is standing right under his hands.
+		Foundry.each(ink, "lift", Layers.THREAT + 2.0)
+		Foundry.each(ink, "window_radius", 0.0)
+	else:
+		Foundry.each(ink, "lift", Layers.OVER_CROWD + 0.4)
 	art.block.mesh = Foundry.now("token", key)
 	art.block.basis = Basis(Vector3.RIGHT, -float(Tokens.LEANS.get(key, 0.0))).scaled(Vector3.ONE * (size / float(Tokens.ASKED[key])))
 	art.add_child(art.block)
@@ -94,10 +101,10 @@ static func toss(from: Vector3, to: Vector3, t: float, apex: float) -> Vector3:
 	return at
 
 
-static func fly_flask(prop: Node3D, from: Vector3, to: Vector3, t: float) -> void:
-	prop.global_position = from.lerp(to, t) + Vector3.UP * (2.7 * (1.0 - t) + 3.5 * sin(PI * t))
+static func fly_flask(prop: Node3D, from: Vector3, to: Vector3, t: float, scale_by: float) -> void:
+	prop.global_position = from.lerp(to, t) + Vector3.UP * (3.5 * sin(PI * t))
 	prop.rotation.z = -4.5 * t
-	prop.scale = Vector3.ONE * 1.6
+	prop.scale = Vector3.ONE * 1.6 * scale_by
 
 
 ## Another drawing of the same thing: a trap snapped, a lantern gnawed down.

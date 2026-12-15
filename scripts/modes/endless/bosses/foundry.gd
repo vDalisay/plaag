@@ -118,8 +118,16 @@ static func turn() -> bool:
 	return true
 
 
+## These props need the thrower's visibility settings without changing every token.
+static func token_ink(pose: String) -> String:
+	return "thrown" if pose in ["sack0", "sack1", "bottle"] else "token"
+
+
 static func _commit(key: String, k: Knife) -> void:
-	var mesh := _keep(k, k.commit(ink(key.get_slice("/", 0))))
+	var kind := key.get_slice("/", 0)
+	if kind == "token":
+		kind = token_ink(key.get_slice("/", 1))
+	var mesh := _keep(k, k.commit(ink(kind)))
 	_lock.lock()
 	meshes[key] = mesh
 	_cut.erase(key)  # a simultaneous first-use cut may have finished too
@@ -154,7 +162,8 @@ static func now(kind: String, pose: String) -> ArrayMesh:
 static func ink(kind: String) -> Array:
 	if not inks.has(kind):
 		var figures := Figures.new()
-		var rim: float = KINDS[kind].RIM
+		var cut: Script = KINDS["token" if kind == "thrown" else kind]
+		var rim: float = cut.RIM
 		var marks := ShaderMaterial.new()
 		marks.shader = FLAT
 		marks.set_shader_parameter("tint", Color.WHITE)
@@ -166,7 +175,7 @@ static func ink(kind: String) -> Array:
 			(m.next_pass as ShaderMaterial).shader = EDGE
 		# A hunter known by his pale (the Harbour's two) prints it flat: in lantern's dark
 		# a shaded bone sinks to black and takes his likeness with it.
-		if (KINDS[kind] as Script).get_script_constant_map().get("FLAT_PALE", false):
+		if cut.get_script_constant_map().get("FLAT_PALE", false):
 			(inks[kind][1] as ShaderMaterial).set_shader_parameter("flat_tones", true)
 		# The line round what is pale is half as wide, and round a flag.
 		for i: int in [1, 3]:
@@ -178,7 +187,7 @@ static func ink(kind: String) -> Array:
 		(inks[kind][3].next_pass.next_pass as ShaderMaterial).set_shader_parameter("print_from", 0.0)
 		# A hunter or his hound fights back: a thin line in his ink round all of him, last
 		# of all, outside each ink's own rim. A dead hound loses it (hound.gd).
-		if kind != "token" and EnemyEdge.on():
+		if kind not in ["token", "thrown"] and EnemyEdge.on():
 			for i in 3:
 				var last: ShaderMaterial = inks[kind][i]
 				while last.next_pass:

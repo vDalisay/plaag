@@ -46,8 +46,7 @@ var _crossed := 0
 var _hurl_hit := false
 var _prop: Marks.Token
 var _prop_beat := -1
-## The fires' trail is laid at twelve drawings a second.
-var _flight_beat := -1
+var _sack_from := Vector3.ZERO
 var hound_turn := 0
 var casts := 0
 var trail: Charge.Trail
@@ -233,10 +232,9 @@ func _fly() -> void:
 	var u := clampf(1.0 - left / flight, 0.0, 1.0)
 	if u <= 0.0:
 		return
-	var beat := floori((flight - left) * 12.0)
+	# Both the hurl and Cerberus's fires fly bare. The fireball trail drops red.
 	for i in shots.size():
 		var shot := shots[i]
-		var was := shot.global_position
 		var at := marks[i].danger_center
 		shot.show()
 		shot.scale = Vector3.ONE * 1.6
@@ -244,9 +242,6 @@ func _fly() -> void:
 			shot.global_position = Marks.toss(muzzles[i], at, u, 4.5)
 		else:
 			shot.global_position = muzzles[i].lerp(at, u) + Vector3.UP * (4.0 * u * (1.0 - u))
-		if beat != _flight_beat:
-			Vfx.play(rites.get_tree(), &"fireball", shot.global_position, shot.global_position - was)
-	_flight_beat = beat
 
 
 func _roll() -> void:
@@ -265,8 +260,13 @@ func _roll() -> void:
 		Marks.redraw(_prop, "sack%d" % (beat % 2))
 		_prop_beat = beat
 	var axis := Vector3.UP.cross(goal - origin).normalized()
-	# The sack is 1.9 m end to end: it turns about its middle a metre up.
-	_prop.global_transform = Transform3D(Basis(axis, 7.5 * u / 0.6), at + Vector3.UP * 1.0)
+	# Only the drawing starts ahead. Join the old roll at the second circle,
+	# keeping the prints above on the original clock from his feet.
+	var centre := at + Vector3.UP
+	var second_mark := marks[1].danger_center
+	if distance < origin.distance_squared_to(second_mark):
+		centre = _sack_from.lerp(second_mark + Vector3.UP, origin.distance_to(at) / origin.distance_to(second_mark))
+	_prop.global_transform = Transform3D(Basis(axis, 7.5 * u / 0.6), centre)
 
 
 func tick(delta: float) -> void:
@@ -343,6 +343,7 @@ func _strike() -> void:
 				_crossed = 0
 				if DisplayServer.get_name() != "headless":
 					_prop = Marks.token(person, "sack0", 1.0)
+					_sack_from = rites.crowd.elite_art.bowl_hands(self)
 				_roll()
 			"hurl":
 				phase = "hazard"
@@ -543,7 +544,6 @@ func clear(_retire := false) -> void:
 		shot.queue_free()
 	shots.clear()
 	muzzles.clear()
-	_flight_beat = -1
 	for mark in marks:
 		mark.retire()
 	marks.clear()

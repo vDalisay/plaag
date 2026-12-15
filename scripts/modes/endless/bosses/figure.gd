@@ -86,7 +86,10 @@ func setup(id: String, journeyman := false) -> void:
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
 	# Contact starts a fresh exposure, even halfway through
 	# the street's beat. Otherwise a single drawing can be lost altogether.
-	var blow := action in _blows
+	# The Doctor's flask leaves partway through its tell. Sample its exact phase
+	# too, so the raised hand and the flying bottle never share a drawing. (The
+	# Fumigator's flask is his own and keeps the street's beat.)
+	var blow := action in _blows or (action == "flask" and kind == "doctor")
 	if action != _action:
 		_action = action
 		_since = clock
@@ -115,6 +118,8 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	var since := (tick + 0.5) / 12.0 - _since
 	if blow:
 		since = (tick + 0.5) / 12.0
+		if action == "dose":
+			since = clock - _since
 		t = phase
 	var now: Array = Foundry.KINDS[drawn].drawing(action, t, since, clock, stride)
 	var key: String = now[0]

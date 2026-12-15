@@ -161,6 +161,16 @@ func warm(fight: RefCounted) -> void:
 	_of(fight)
 
 
+## Where the rope starts in "bowl", with the turn and lean he held through the tell.
+func bowl_hands(fight: RefCounted) -> Vector3:
+	if fight.drawn != "Miller":
+		# An Anointed borrowing the bowl has its own strike, without the rope.
+		return fight.origin + Vector3.UP
+	var pose: Dictionary = Play.KINDS.Miller.POSES.bowl
+	var grip := (pose.right as Vector3).lerp(pose.left, 0.5)
+	return fight.origin + _of(fight).block.global_basis * grip
+
+
 ## An Anointed: a glory of black rays about its head in every drawing but the falls,
 ## flared through the warning and the blow it has from the other kind (anoint.gd,
 ## Play.borrowed()). Until those are cut it is drawn plain.
