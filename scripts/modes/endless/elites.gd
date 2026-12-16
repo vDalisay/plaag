@@ -295,6 +295,8 @@ func _original(to: Vector3, dir: Vector3) -> void:
 func _face_goal() -> void:
 	var ahead := goal - person.position
 	if not ahead.is_zero_approx():
+		# Faced the true way again: no rush's turn about is left to undo.
+		_about = false
 		person.yaw = atan2(ahead.x, ahead.z)
 
 
