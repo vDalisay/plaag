@@ -1968,6 +1968,10 @@ func drop_corpse(at: Vector3, role := "baker", yaw := 0.0, size := 1.0, seed_val
 
 # ------------------------------------------------------------------ how they fall
 func _fall(p: Person) -> void:
+	# Someone already sent off the street (back in the idle pool) cannot fall in it: a blow
+	# aimed from a stale list would put them in the pool twice and hand one person to two Bands.
+	if p.state == Person.AWAY:
+		return
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
 	_fall_now(p)
 	if PerfCounters.on:
