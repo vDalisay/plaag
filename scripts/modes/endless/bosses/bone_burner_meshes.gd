@@ -906,8 +906,8 @@ static func bone_wall(k: Knife, stage: int) -> void:
 			continue
 		var long := float(c[2]) * (0.7 if broken else 1.0)
 		var lie := Vector3(1.0, 0.05 * sin(x * 3.0), float(c[3])).normalized()
-		bone(k, Vector3(x, top + 0.04, float(c[1])), lie, long, int(absf(x) * 10.0) % 3 != 0)
-	for c: Array in [[-3.15, -0.04, 0.2], [-1.60, 0.06, -0.3], [0.65, 0.0, 0.25], [2.95, -0.06, -0.2]]:
+		_top_bone(k, Vector3(x, top + 0.04, float(c[1])), lie, long, int(absf(x) * 10.0) % 3 != 0)
+	for c: Array in [[-3.15, -0.04, 0.2], [-0.95, 0.06, -0.3], [2.25, -0.06, -0.2]]:
 		var x := float(c[0])
 		var f := (x + 4.0) / 8.0 * (n - 1)
 		var i := clampi(int(f), 0, n - 2)
@@ -940,6 +940,15 @@ static func bone_wall(k: Knife, stage: int) -> void:
 			bone(k, at, Vector3(cos(float(c[2])), 0.05, sin(float(c[2]))).normalized(), 0.7, int(c[0]) % 2 == 0)
 		for c: Array in [[-1.4, 1.3, 0.4], [1.5, 1.5, -0.3]] if stage == 4 else [[0.1, 1.2, 0.2]]:
 			skull(k, Vector3(float(c[0]), 0.2, float(c[1])), Vector3(float(c[2]), 0.5, 1.0).normalized(), 0.5, 0.0)
+
+
+## A thighbone laid along the wall's top, cut plainly (it is seen from above or along the
+## wall, from a way off, fifteen of them): a shaft swelling to its knuckles; a snapped one
+## splintered to a point.
+static func _top_bone(k: Knife, at: Vector3, dir: Vector3, size: float, whole: bool) -> void:
+	var along := dir * size
+	k.pale.tube([at - along * 0.5, at - along * 0.38, at - along * 0.1, at + along * 0.22, at + along * 0.38, at + along * 0.5],
+		[0.10 * size, 0.12 * size, 0.075 * size, 0.075 * size, 0.12 * size if whole else 0.07 * size, 0.09 * size if whole else 0.01], BONE, 4)
 
 
 ## A sett thrown off the street, `at` its middle, turned by `turn`.
