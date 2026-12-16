@@ -835,9 +835,9 @@ func elite_tells() -> void:
 		"Butcher": [[5, "", 0.90, 4, 1.42, 1.5], [3, "chop", 0.90, 1, 1.4, 1.6]],
 		"Leper": [[5, "", 1.20, 1, 3.05, 1.5], [3.5, "embrace", 1.20, 1, 1.6, 1.8]],
 		"Sexton": [[6, "", 1.40, 1, 2.25, 1.9], [3, "coffin", 1.40, 1, 1.9, 1.9]],
-		"Midwife": [[4, "", 0.72, 1, 2.35, 1.5], [2, "cup", 0.80, 1, 1.8, 1.2]],
-		"Miller": [[3, "", 1.15, 1, 4.1, 1.6], [3, "bowl", 1.20, 4, 1.3, 1.8]],
-		"Knight": [[3, "", 0.70, 1, 4.8, 0.5], [3, "thrust", 0.80, 3, 1.0, 1.2]],
+		"Bear": [[4, "rush", 0.72, 1, 2.5, 1.5], [2, "maul", 0.80, 1, 2.2, 1.2]],
+		"Manticore": [[3, "pounce", 1.15, 1, 1.6, 1.6], [7, "spines", 1.20, 5, 0.9, 1.8]],
+		"Knight": [[3, "", 0.70, 1, 4.8, 0.5], [4, "thrust", 0.80, 1, 1.5, 1.2]],
 		"Houndmaster": [[3, "bite", 0.72, 3, 1.93, 1.6], [6, "fire", 1.10, 3, 1.48, 1.6], [3, "dogs", 1.10, 1, 2.35, 1.6]],
 		"Torchbearer": [[6, "", 1.00, 4, 1.30, 1.5], [6, "hurl", 1.00, 1, 1.5, 1.0]],
 	}
@@ -847,7 +847,7 @@ func elite_tells() -> void:
 			for row: Array in Play.PLAY[kind][key]:
 				for pose: String in row[1]:
 					var poses: Dictionary = Play.KINDS[kind].POSES
-					if not poses.has(pose) and not poses.has(Play.FALLBACK.get(pose, "")):
+					if not poses.has(pose) and not poses.has(Play.BORROW.get(pose, Play.FALLBACK.get(pose, ""))):
 						missing.append(pose)
 		f.check(missing.is_empty(), kind + " missing poses " + str(missing))
 		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home)
@@ -868,39 +868,64 @@ func elite_tells() -> void:
 			for mark: DangerZone in fight.marks:
 				told = told and mark.danger_time_left >= turn[2] and mark.danger_radius == turn[4]
 			f.check(told, label + " tell")
-			if fight.move == "bowl" and g.crowd.elite_art:
-				g.crowd.elite_art.draw(t.person)
+			var sim: ColonySim = g._colony.sim
+			var roster: RefCounted = g.rites.roster
+			var mark0: DangerZone = fight.marks[0]
+			var edge := mark0.lane_half_width if mark0.lane_half_width else mark0.danger_radius
+			var test_edge: bool = fight.move in ["maul", "rush", "pounce", "thrust", "spines", "hurl"]
+			var outside := -1
+			var caught_edge := -1
+			if test_edge:
+				var side := Vector3.BACK if fight.move != "spines" else Vector3.LEFT
+				outside = sim.add_rat(false, mark0.danger_center + side * (edge + 0.05))
+				caught_edge = sim.add_rat(false, mark0.danger_center + side * (edge - 0.05))
 			if not fight.shots.is_empty():
 				var flames: RefCounted = fight.Vfx.get_vfx(g.get_tree()).flames
 				var before: int = flames.n
 				fight.tick(fight.left - 0.3)
 				f.check(fight.shots[0].visible and flames.n == before, label + " no fire trail")
-			if fight.move == "fire":
-				var sim: ColonySim = g._colony.sim
-				var ball = fight._fire[1]
+			if fight.move in ["fire", "spines"]:
+				var torch: RefCounted = fight.Vfx.get_vfx(g.get_tree()).enemy_flames
+				var lit: int = torch.n
+				var ball = fight._fire[fight._fire.size() / 2]
+				f.check(ball.line.danger_time_left >= turn[2] and ball.from.y > 1.0, label + " release")
+				if fight.move == "spines":
+					f.check(fight._fire.size() == 5 and is_equal_approx(fight._fire[0].line.direction.angle_to(fight._fire[4].line.direction), PI / 3), "Five lanes over 60 degrees")
 				lead.position = ball.line.start.lerp(ball.line.finish, 0.5)
 				var caught := sim.add_rat(false, lead.position)
-				var burst: Vector3 = fight.marks[0].danger_center + Vector3.RIGHT
+				var burst: Vector3 = fight.marks[0].danger_center + Vector3.RIGHT * (0.7 if fight.move == "spines" else 1.0)
 				var landing := sim.add_rat(false, burst)
 				fight.tick(fight.left)
-				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "No fire damage through the full tell")
+				f.check(sim.has_rat(caught) and lead.health == lead.max_health, label + " safe through the full tell")
 				fight.tick(ball.travel * 0.5)
-				f.check(not sim.has_rat(caught) and sim.has_rat(landing) and lead.health < lead.max_health, "Flying fire wounds and kills before the burst")
+				f.check(not sim.has_rat(caught) and sim.has_rat(landing) and lead.health < lead.max_health, label + " wounds and kills in flight")
 				reset()
 				lead.position = ball.line.start.lerp(ball.line.finish, 0.5)
 				fight.tick(0.01)
-				f.check(lead.health == lead.max_health, "One wound per ball")
+				f.check(lead.health == lead.max_health, label + " one wound per projectile")
 				lead.position = burst
 				fight.tick(fight.left)
-				f.check(not sim.has_rat(landing), "Burst kills beyond the lane")
+				f.check(not sim.has_rat(landing), label + " kills beyond the lane")
+				f.check(torch.n == lit, label + " no torch particles in flight or at impact")
 			else:
-				lead.position = fight.marks[0].danger_center
+				if fight.move == "thrust":
+					fight.tick(0.39)
+					f.check(fight.marks.size() == 1, "Second thrust waits for aim")
+					fight.tick(0.01)
+					f.check(fight.marks.size() == 2 and fight.marks[1].danger_time_left >= 0.8 and fight.marks[1].start == fight.goal, "Second thrust warned from first end")
+				if fight.move != "hurl":
+					lead.position = mark0.danger_center
 				fight.tick(fight.left)
-			if fight.move == "bowl" and fight._prop:
-				g.crowd.elite_art.draw(t.person)
-				var block: Node3D = g.crowd.elite_art._of(fight).block
-				var hands := block.to_global(Vector3(0, 1.275, 2.2))
-				f.check(fight._prop.global_position.distance_to(hands) < 0.2 and fight._crossed == 0, "Sack leaves bowl hands before first print")
+				if fight.move in ["rush", "pounce"]:
+					f.check(lead.health == lead.max_health, label + " waits for travel")
+					fight.tick(0.21)
+					if fight.move == "pounce":
+						f.check(fight.height > 1.0 and lead.health == lead.max_health, "Pounce still airborne")
+					fight.tick(fight.left)
+			if test_edge:
+				f.check(sim.has_rat(outside) and not sim.has_rat(caught_edge), label + " sides of mark")
+				if sim.has_rat(outside):
+					sim.kill_rat(outside)
 			if fight.phase == "hazard" and fight.move == "":
 				fight.tick(0.01)
 			var hit := is_equal_approx(lead.max_health - lead.health, 1.0)
@@ -908,17 +933,40 @@ func elite_tells() -> void:
 				hit = hit and lead.wound_cause == kind.to_snake_case() + "_" + fight.move
 				hit = hit and lead.stun_left == 0 and lead.bleed_ticks == 0 and lead._knock_left == 0
 			f.check(hit, label + " contact")
-			if fight.move == "hurl":
-				lead._invulnerable_left = 0.0
-				fight.tick(0.75)
-				f.check(t.person.position == fight.origin and is_equal_approx(lead.max_health - lead.health, 1.0), "Hurl burns in place, one wound")
+			if fight.move == "thrust":
+				var start: Vector3 = fight.origin
+				reset()
+				lead.position = fight.marks[0].danger_center
+				fight.tick(0.39)
+				f.check(is_equal_approx(start.distance_to(t.person.position), 3.0) and lead.health == lead.max_health, "First lunge and recoil")
+				fight.tick(0.01)
+				f.check(lead.health < lead.max_health and fight.move == "thrust2", "Second thrust 0.4 s later")
+				fight.tick(fight.left)
+				f.check(is_equal_approx(start.distance_to(t.person.position), 6.0), "Two lunges carry the Knight 6 m")
+			if fight.move in ["hurl", "spines"]:
+				var hurl: bool = fight.move == "hurl"
+				var left_on_street: Array = roster.lines if hurl else roster.patches
+				f.check(left_on_street.size() == (1 if hurl else 5), label + " landed")
+				if not left_on_street.is_empty():
+					var zone: DangerZone = left_on_street[0].zone
+					reset()
+					lead.position = home + Vector3.LEFT * 15.0
+					roster.step_ground(0.5)
+					if hurl:
+						f.check(zone.danger_radius == 2.5 and is_equal_approx(zone.finish.distance_to(fight.goal), 3.0), "Brand rolls three metres across the street")
+					lead.position = zone.danger_center + Vector3.RIGHT * (0.67 if hurl else 0.97)
+					var safe := sim.add_rat(false, lead.position)
+					roster.step_ground(0.1)
+					f.check(lead.health == lead.max_health and sim.has_rat(safe), label + " outside lasting mark")
+					sim.kill_rat(safe)
+					lead.position = zone.danger_center
+					var late := sim.add_rat(false, lead.position)
+					roster.step_ground(7.39 if hurl else 9.39)
+					f.check(not sim.has_rat(late) and lead.health < lead.max_health and zone.is_active(), label + " late entry")
+					roster.step_ground(0.01)
+					f.check(left_on_street.is_empty() and not zone.is_active(), label + " expires on time")
 			if meal:
 				f.check(meal.eaten and is_equal_approx(t.person.yaw, 0.0), "Sexton faces and eats a corpse at 4 m")
-			if kind == "Miller" and turn[1] == "":
-				f.check(fight.left >= 1.10 and fight.marks[0].danger_radius == 5.2 and Play.pose(kind, "warning", fight.ring_time(), false) == "thump", "First ring and second tell")
-				reset()
-				fight.tick(fight.left)
-				f.check(is_equal_approx(lead.max_health - lead.health, 1.0), "Second ring contact")
 			if fight.phase != "approach":
 				fight.tick(fight.left)
 			lead.position = t.person.position + Vector3.RIGHT * 15.0
@@ -930,6 +978,42 @@ func elite_tells() -> void:
 			fight.tick(fight.left - 0.001)
 			fight.walk(1.0)
 			f.check(ready and fight.phase == "approach", label + " rest")
+		if kind == "Knight":
+			reset()
+			t.person.position = home - Vector3.RIGHT * 4.0
+			fight.forced = "thrust"
+			fight._warn(lead.position - t.person.position)
+			lead.position = fight.goal + Vector3.BACK * 2.0
+			fight.tick(0.4)
+			f.check(fight.marks[1].direction.is_equal_approx(Vector3.BACK), "Second strip tracks a sidestep")
+		if kind == "Bear":
+			var body: Node3D = g.crowd.drop_corpse(home + Vector3.FORWARD * 8.0)
+			t.person.position = body.position + Vector3.RIGHT
+			fight.tick(0.13)
+			t.person.infection._set_value(15.0)
+			fight.walk(1.0)
+			fight.tick(1.49)
+			f.check(body.eaten and fight.phase == "eat" and t.person.velocity.is_zero_approx(), "Bear stops for one meal")
+			fight.tick(0.011)
+			f.check(fight.phase == "approach" and t.person.infection.value == 15.0, "Bear leaves without healing")
+		if kind in ["Houndmaster", "Torchbearer"]:
+			reset()
+			t.person.position = home - Vector3.RIGHT * 6.0
+			fight.second = "Torchbearer" if kind == "Houndmaster" else "Houndmaster"
+			fight._recover()
+			fight.forced = "hurl" if kind == "Houndmaster" else "fire"
+			fight._warn(lead.position - t.person.position)
+			var torch: RefCounted = fight.Vfx.get_vfx(g.get_tree()).enemy_flames
+			var lit: int = torch.n
+			if kind == "Houndmaster":
+				f.check(fight.brand_key() == "hellfire0" and fight._torch_from == fight._mouth(1), "Hurl from the middle jaw")
+			else:
+				f.check(fight._fire[1].from.y > 2.5 and Play.borrowed(kind, fight.kind, "hazard", 0.1, false, "fire") == "idle0+r", "Anointed spits without a torch swing")
+			fight.tick(fight.left)
+			fight.tick(0.1)
+			fight.tick(fight.left)
+			f.check(torch.n == lit, kind + " Anointed fire has no torch particles")
+			g.rites.roster.step_ground(8.0)
 		g.crowd.leave(t.person)
 		g.rites._unwear(t)
 	reset()

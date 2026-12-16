@@ -268,7 +268,7 @@ func _deeds() -> void:
 					game.motes.drop(_open_near(lead.global_position + Vector3(cos(k * 1.7), 0.0, sin(k * 1.7)) * 8.0), 2.0)
 			"hourglass":
 				var perk: PerkDef = game.perks.values()[0]
-				trophy = game.rites.wear(null, perk, "Miller", _open_near(lead.global_position + Vector3(-4.5, 0.0, 1.5)))
+				trophy = game.rites.wear(null, perk, "Manticore", _open_near(lead.global_position + Vector3(-4.5, 0.0, 1.5)))
 				await _wait(1.2)
 			"rind":
 				lead.health = 1.0

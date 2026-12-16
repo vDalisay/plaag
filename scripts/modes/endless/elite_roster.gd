@@ -143,3 +143,129 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 	rites._board(t, 2.25)
 	rites.trophies.append(t)
 	return t
+
+
+## These outlive the wearer. One budget for the street, including Anointed casts.
+const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
+const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const CALTROP := 0.9
+const ROLL := 0.45
+const LENGTH := 5.0
+const ROLL_METRES := 3.0
+const BURN := 8.0
+
+class Ground:
+	var zone: DangerZone
+	var left: float
+	var wearer: String
+	var brand: Node3D
+	var inside := false
+
+	func _init(mark: DangerZone, seconds: float, source: String) -> void:
+		zone = mark
+		zone.danger_time_left = -1.0
+		# The warning printer hid this node. Its children now carry the landed prop.
+		zone.show()
+		left = seconds
+		wearer = source
+
+var patches: Array[Ground] = []
+var lines: Array[Ground] = []
+var _centres := PackedVector3Array()
+
+
+func stick(circle: DangerZone, wearer: String) -> void:
+	if patches.size() == 10:
+		patches.pop_front().zone.retire()
+		_centres.remove_at(0)
+	patches.append(Ground.new(circle, 10.0, wearer))
+	_centres.append(circle.danger_center)
+	if DisplayServer.get_name() != "headless":
+		var art := Marks.thrown(circle, Play.BORROW.caltrop, 1.0)
+		art.global_position = circle.danger_center
+
+
+func safe_line(lane: Charge) -> bool:
+	var nav: NavField = rites.colony.nav
+	if not nav:
+		return true
+	var blocks: Array[Dictionary] = []
+	for fire in lines:
+		blocks.append(_block(fire.zone))
+	blocks.append(_block(lane))
+	var at: Vector3 = rites.lead.position
+	return not nav.would_seal_pocket(Vector2(at.x, at.z), blocks)
+
+
+func _block(lane: Charge) -> Dictionary:
+	var axis := lane.direction
+	# Reserve even the part the brand has yet to reach.
+	var xf := Transform3D(Basis(axis, Vector3.UP, axis.cross(Vector3.UP)), lane.start + axis * (LENGTH * 0.5))
+	return {"xf": xf, "half": Vector2(LENGTH * 0.5, lane.lane_half_width)}
+
+
+func ignite(lane: Charge, wearer: String, brand: Node3D, hit: bool) -> void:
+	# The Lead Rat and other throwers can move during the warning.
+	if not safe_line(lane):
+		lane.retire()
+		if brand:
+			brand.queue_free()
+		return
+	if lines.size() == 3:
+		lines.pop_front().zone.retire()
+	var fire := Ground.new(lane, BURN, wearer)
+	fire.brand = brand
+	fire.inside = hit
+	if brand:
+		brand.reparent(lane)
+	lines.append(fire)
+	_roll(fire, lane)
+
+
+func _roll(fire: Ground, lane: Charge) -> void:
+	var u := clampf((BURN - fire.left) / ROLL, 0.0, 1.0)
+	var length := LENGTH - ROLL_METRES * (1.0 - u)
+	lane.finish = lane.start + lane.direction * length
+	lane.set_circle(lane.start.lerp(lane.finish, 0.5), length * 0.5, -1.0)
+	if fire.brand:
+		fire.brand.global_position = lane.finish + Vector3.UP * 0.35
+		fire.brand.global_basis = Basis(Vector3.UP.cross(lane.direction), TAU * u)
+		if u >= 1.0:
+			fire.brand.queue_free()
+			fire.brand = null
+
+
+func step_ground(delta: float) -> void:
+	if patches.is_empty() and lines.is_empty():
+		return
+	var colony: Colony = rites.colony
+	var lead: Node3D = rites.lead
+	for i in range(patches.size() - 1, -1, -1):
+		var patch := patches[i]
+		patch.left -= delta
+		if patch.left <= 0.000001:
+			patch.zone.retire()
+			patches.remove_at(i)
+			_centres.remove_at(i)
+		elif lead.can_take_hit() and patch.zone.danger_contains(lead.damage_point(_centres[i])):
+			lead.hit(1.0, _centres[i], "manticore_spines", patch.wearer)
+	if not patches.is_empty() and colony.sim.rat_count():
+		colony.kill_followers_in_circles(_centres, CALTROP)
+	for i in range(lines.size() - 1, -1, -1):
+		var fire := lines[i]
+		var lane := fire.zone as Charge
+		fire.left -= delta
+		if fire.left <= 0.000001:
+			lane.retire()
+			lines.remove_at(i)
+			continue
+		if fire.left + delta >= BURN - ROLL:
+			_roll(fire, lane)
+		if colony.sim.rat_count():
+			colony.kill_followers_in_lane(lane.start, lane.finish, lane.lane_half_width)
+		if not lane.danger_contains(lane.nearest(lead)):
+			fire.inside = false
+		elif not fire.inside and lead.can_take_hit():
+			lead.hit(1.0, lane.danger_center, "torchbearer_hurl", fire.wearer)
+			fire.inside = true

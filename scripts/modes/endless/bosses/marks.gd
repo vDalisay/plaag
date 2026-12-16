@@ -78,8 +78,7 @@ static func token(parent: Node3D, key: String, size: float) -> Token:
 	var ink := Foundry.token_ink(key)
 	Foundry.pigment(ink)
 	if ink == "thrown":
-		# Clear the bent Miller's shoulders by one sack's depth, even
-		# when the Lead Rat is standing right under his hands.
+		# Keep a throw clear of the thrower even at close quarters.
 		Foundry.each(ink, "lift", Layers.THREAT + 2.0)
 		Foundry.each(ink, "window_radius", 0.0)
 	else:

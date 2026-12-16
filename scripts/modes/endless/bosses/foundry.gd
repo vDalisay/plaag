@@ -120,7 +120,7 @@ static func turn() -> bool:
 
 ## These props need the thrower's visibility settings without changing every token.
 static func token_ink(pose: String) -> String:
-	return "thrown" if pose in ["sack0", "sack1", "bottle"] else "token"
+	return "thrown" if pose in ["bottle", "torch_brand", "hellfire0", "hellfire1", "hellfire2"] else "token"
 
 
 static func _commit(key: String, k: Knife) -> void:

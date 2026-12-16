@@ -623,18 +623,12 @@ func _foe_blow(pos: Vector3, ahead: Vector3, core: float, dead: int) -> void:
 
 ## Cerberus's fire comes down on its circle (elites.gd; the user's call of 2026-12-16),
 ## `radius` the circle's: printed the circle's width across, black tongues torn out of
-## a bone flash with the enemy's ink at the rim (vfx_area.gdshader hellfire()); black
-## fire thrown up out of it, and stones thrown out over the rim that come down round it.
+## a bone flash with the enemy's ink at the rim (vfx_area.gdshader hellfire()), and
+## stones thrown out over the rim that come down round it.
 ## Never orange, never our red.
 func _hellfire(pos: Vector3, radius: float) -> void:
 	areas.add(A.HELLFIRE, pos, radius, 0.75, EnemyInk.mark(), Vector3.ZERO, 0.0, true)
 	var floor_y := _ground(pos) + 0.03
-	for i in _n(7):
-		var out := _rand_flat()
-		var s := randf_range(0.8, 1.3) * radius
-		var at := Vector3(pos.x, 0.25, pos.z) + out * radius * randf_range(0.0, 0.6)
-		enemy_flames.emit(at, out * randf_range(0.8, 2.2) + Vector3.UP * randf_range(1.6, 3.2), Vector3.ONE * 0.55 * s,
-			randf_range(0.32, 0.5), C.FLAME, _lifted(Color.WHITE), 0.0, 2.0)
 	for i in _n(8):
 		var out := _rand_flat()
 		var big: float = [0.24, 0.15, 0.10][i % 3]

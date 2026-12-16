@@ -81,8 +81,33 @@ func shatter(at: Vector3, yaw: float, size: float) -> void:
 		_loose.append({"n": n, "at": at, "out": Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, "from": 1.5 * size - 0.15 * n, "a": a * 2.3, "size": size * 1.15, "t": 0.0})
 
 
+## A hound borrowing either Torchbearer move leaves only hellfire on the stones.
+const BLAZE := ["blaze0", "blaze1", "blaze2"]
+const HELL := ["hellfire0", "hellfire1", "hellfire2"]
+
+
+func _burn(wearer: String, beat: int, xf: Transform3D) -> void:
+	if wearer == "Houndmaster":
+		const Boss := preload("res://scripts/modes/endless/bosses/foundry.gd")
+		const Tokens := preload("res://scripts/modes/endless/bosses/token_meshes.gd")
+		var key: String = HELL[beat % 3]
+		if not _pools.holds(key):
+			_pools.pool(key, Boss.now("token", key), 16)
+		xf.basis *= Basis(Vector3.RIGHT, -Tokens.HELL_LEAN)
+		_pools.place(key, xf)
+	else:
+		_pools.place(BLAZE[beat % 3], xf)
+
+
 ## Called between the crowd's begin and finish.
 func draw_loose() -> void:
+	if crowd.scene.rites:
+		for fire in crowd.scene.rites.roster.lines:
+			var lane: DangerZone = fire.zone
+			for i in 5:
+				if i + 0.5 <= 2.0 * lane.danger_radius:
+					var at: Vector3 = lane.start + lane.arc_dir * (i + 0.5)
+					_burn(fire.wearer, floori(_clock * 8.0) + i, Transform3D(Basis.IDENTITY, at))
 	var calm := UiKit.reduce_motion()
 	for s in _loose:
 		if not crowd.in_sight(s.at, 3.0):
@@ -113,7 +138,7 @@ func _leave(fight: RefCounted) -> void:
 			var mark: DangerZone = fight.marks[i]
 			for n in 2:
 				var side := Vector3(0.55 if n else -0.5, 0, 0.45 if n else -0.35)
-				_pools.place("blaze%d" % ((beat + i + n) % 3), Transform3D(Basis.from_scale(Vector3(1.0 if (i + n) % 2 else -1.0, 1, 1) * up * (0.82 if n else 1.0)), mark.danger_center + side))
+				_burn(fight.drawn, beat + i + n, Transform3D(Basis.from_scale(Vector3(1.0 if (i + n) % 2 else -1.0, 1, 1) * up * (0.82 if n else 1.0)), mark.danger_center + side))
 	elif fight.kind == "Leper" and fight.marks.size() > 0:
 		var zone: DangerZone = fight.marks[0]
 		for i in 6:
@@ -161,16 +186,6 @@ func warm(fight: RefCounted) -> void:
 	_of(fight)
 
 
-## Where the rope starts in "bowl", with the turn and lean he held through the tell.
-func bowl_hands(fight: RefCounted) -> Vector3:
-	if fight.drawn != "Miller":
-		# An Anointed borrowing the bowl has its own strike, without the rope.
-		return fight.origin + Vector3.UP
-	var pose: Dictionary = Play.KINDS.Miller.POSES.bowl
-	var grip := (pose.right as Vector3).lerp(pose.left, 0.5)
-	return fight.origin + _of(fight).block.global_basis * grip
-
-
 ## An Anointed: a glory of black rays about its head in every drawing but the falls,
 ## flared through the warning and the blow it has from the other kind (anoint.gd,
 ## Play.borrowed()). Until those are cut it is drawn plain.
@@ -200,17 +215,16 @@ func draw(p: Person) -> void:
 		f.loosed = true
 	if phase == "approach" and f.casts > 0:
 		phase = "after"
-	if phase != f.phase:
+	var key := "charge:thrust2" if phase == "charge" and fight.move == "thrust2" else phase
+	if key != f.phase:
 		# The blow is shown the moment it falls, between two drawings if need be.
-		f.phase = phase
+		f.phase = key
 		f.since = _clock
 		f.tick = -1
 	if f.kind == "Houndmaster" and fight.left <= 0.0 and fight.phase == "approach":
 		f.loosed = false
 	var tick := floori(_clock * 12.0)
 	var into := (tick + 0.5) / 12.0 - f.since if tick > floori(f.since * 12.0) else 0.0
-	if phase == "warning" and fight.kind == "Miller" and fight.move == "":
-		into = fight.ring_time()
 	var pose := ""
 	if f.blessed and fight.acting != "" and fight.acting != f.kind:
 		pose = Play.borrowed(f.kind, fight.acting, phase, into, moving, fight.move)
@@ -227,7 +241,7 @@ func draw(p: Person) -> void:
 		if f.blessed:
 			pose += "+a"
 	_leave(fight)
-	_stand(f, p.position, p.yaw, pose, tick)
+	_stand(f, p.position + Vector3.UP * fight.height, p.yaw, pose, tick)
 
 
 func held(p: Person) -> void:
