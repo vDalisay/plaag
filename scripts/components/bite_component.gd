@@ -5,6 +5,7 @@ class_name BiteComponent
 extends Node3D
 
 signal bit(target: Node3D)
+signal swiped(origin: Vector3, side: Vector3, reach: float, half_width: float)
 
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
@@ -73,6 +74,7 @@ func step_swipe(delta: float, heading: Vector3) -> bool:
 
 func _lash(side: Vector3) -> void:
 	var origin := global_position
+	swiped.emit(origin, side, bite_range, swipe_width * 0.5)
 	var primary := StreetStrikes.swipe(self, swipe_targets(side), origin)
 	# Print last so a packed street's bite marks cannot recycle the Swipe.
 	Vfx.play(get_tree(), &"swipe", origin, side, bite_range, clampf(cooldown * 0.6, 0.26, 0.34), swipe_width)

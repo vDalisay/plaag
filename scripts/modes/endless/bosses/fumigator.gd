@@ -27,11 +27,17 @@ var _pulse := 0.0
 
 const POT_MARK_TIME := 1.15
 const POT_MARK_RADIUS := 1.55
-const POT_LIFE := 11.0
-const MAX_NORMAL_POTS := 3
+const POT_LIFE := 8.0
+const MAX_NORMAL_POTS := 4
+const WIND_SPEED := 0.36
+const PUSH_TIME := 1.5
+const PUSH_RANGE := 8.0
+const GUST_HALF := deg_to_rad(25.0)
+var _bellows_due := false
+const BORROW := {"bellows": "jet", "bellows_rest": "jet_rest"}
 const SMOKE_DRIFT_SPEED := 4.8
 const SMOKE_BASE_LEN := 6.5
-const SMOKE_BASE_RAD := 1.65
+const SMOKE_BASE_RAD := 2.2
 const SMOKE_WARD1_LEN := 8.5
 const SMOKE_WARD1_RAD := 2.15
 const SMOKE_WARD2_LEN := 10.5
@@ -79,6 +85,8 @@ func runs_during_ward() -> bool:
 ## the tank swelling), and the recovery after the cloud (2.25 s) is the cloud's cost,
 ## not the pot's bow (1.5 s).
 func pose_action() -> String:
+	if BORROW.has(action):
+		return BORROW[action]
 	match action:
 		"mark_pot":
 			return "flask"
@@ -98,6 +106,8 @@ func turn_wind(angle_delta := 0.0) -> void:
 	wind_dir = Wind.turn_dir(wind_dir, _rng, angle_delta)
 	wind_turns += 1
 	for p: Dictionary in pots:
+		if not p.ward:
+			continue
 		var lane: Light.Patch = p.get("lane") as Light.Patch
 		if lane != null:
 			lane.put(p["pos"] as Vector3, wind_dir, Vector2(float(p["length"]), float(p["radius"])))
@@ -121,7 +131,13 @@ func travel(delta: float, lead: Node3D) -> void:
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
-		"entrance", "recover", "jet_rest", "censer_rest":
+		"recover":
+			if _bellows_due:
+				_bellows_due = false
+				_bellows(lead)
+			else:
+				enter("walk", 1.55)
+		"entrance", "bellows_rest", "jet_rest", "censer_rest":
 			enter("walk", 1.55)
 		"walk":
 			if flat_dist(global_position, target_at) > 15.0:
@@ -152,7 +168,15 @@ func advance(lead: Node3D) -> void:
 			enter("recover", 2.25, true)
 		"mark_pot":
 			_land_pending_marks(false)
+			_bellows_due = not has_meta("journeyman") and not playground_turn.is_valid()
 			enter("recover", 1.5, true)
+		"bellows":
+			for pot in pots:
+				if not pot.ward and zone.danger_contains(pot.pos):
+					pot.push = PUSH_TIME
+					pot.dir = heading if pot.pos.is_equal_approx(focus) else pot.pos.direction_to(focus)
+			land(lead, global_position, 0.22, heading)
+			enter("bellows_rest", PUSH_TIME, true)
 		"jet", "censer":
 			var at := zone.danger_center
 			strike_mark(lead, zone)
@@ -172,6 +196,13 @@ func advance(lead: Node3D) -> void:
 					spoke = flat(figure.block.global_basis * foot).normalized()
 				land(lead, ring.at + spoke * ring.size.x, 0.3, spoke)
 				enter("censer_rest", 1.3, true)
+
+
+func _bellows(lead: Node3D) -> void:
+	enter("bellows", 1.65)
+	aim(lead.global_position)
+	arc(9.0, GUST_HALF)
+	zone.arc_feet = 0.0
 
 
 func _jet(lead: Node3D) -> void:
@@ -196,6 +227,11 @@ func _censer(lead: Node3D) -> bool:
 func playground_move(move_name: String) -> bool:
 	var lead := lead_rat()
 	match move_name:
+		"bellows":
+			if has_meta("journeyman"):
+				return false
+			_bellows(lead)
+			return true
 		"jet":
 			if has_meta("journeyman") or not playground_in_range(10.0, 5.0):
 				return false
@@ -260,39 +296,20 @@ func raid_resume() -> void:
 
 
 func raid_pose(warded: bool) -> void:
+	_bellows_due = false
 	_clear_cloud()
 	super(warded)
 
 
-## Marks one or more pot landing spots + downwind smoke lanes in enemy ink before placing pots.
+## Set the pair in depth so the bellows can catch both, even across a crosswind.
 func begin_pot_mark(lead_pos: Vector3, count := 1) -> void:
 	_clear_pending_marks()
-	var spots: Array[Vector3] = _pick_pot_spots(lead_pos, count, false)
-	if spots.is_empty():
-		enter("walk", 0.75)
-		return
-	aim(spots[0])
+	aim(lead_pos)
 	enter("mark_pot", POT_MARK_TIME)
-	circle(spots[0], POT_MARK_RADIUS)
-	var max_len: float = _plume_max_len(0)
-	var rad: float = _plume_radius(0)
-	for spot: Vector3 in spots:
-		_add_pending_mark(spot, max_len, rad, POT_MARK_TIME)
-
-
-func _pick_pot_spots(lead_pos: Vector3, count: int, is_ward: bool) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	var side: Vector3 = wind_dir.cross(Vector3.UP).normalized()
-	var base_pos: Vector3 = flat(lead_pos) - wind_dir * (3.6 if not is_ward else 4.2)
+	var distance := clampf(flat_dist(global_position, lead_pos) * 0.55, 3.2, 5.2)
 	for i in count:
-		var spread: float = 0.0
-		if count > 1:
-			var frac: float = float(i) / float(count - 1) - 0.5
-			spread = frac * (6.5 if not is_ward else 9.0)
-		var raw: Vector3 = base_pos + side * spread + wind_dir * (1.2 if is_ward and i % 2 == 1 else 0.0)
-		var spot: Vector3 = _resolve_open(raw)
-		out.append(spot)
-	return out
+		var spot := _resolve_open(global_position + heading * (distance + 2.5 * i))
+		_add_pending_mark(spot, 0.0, SMOKE_BASE_RAD, POT_MARK_TIME)
 
 
 func _resolve_open(p: Vector3) -> Vector3:
@@ -333,13 +350,13 @@ func _light_mgr() -> Light:
 func _add_pending_mark(spot: Vector3, max_len: float, rad: float, mark_time: float) -> void:
 	var lane: Light.Patch = null
 	var lm := _light_mgr()
-	if lm != null:
+	if lm != null and max_len > 0.0:
 		lane = lm.open(Light.LANE, spot, wind_dir, Vector2(max_len, rad), 3)
 		lane.gaps(0, [])
 		lane.warn(0.0)
 	var dz := world_zone("SmokePotMark", spot)
 	dz.set_meta(&"priority_telegraph", true)
-	dz.set_circle(spot, POT_MARK_RADIUS, mark_time)
+	dz.set_circle(spot, POT_MARK_RADIUS if max_len > 0.0 else rad, mark_time)
 	pending_marks.append({
 		"pos": spot,
 		"max_len": max_len,
@@ -355,7 +372,7 @@ func _land_pending_marks(is_ward: bool) -> void:
 	var landed: Array[Dictionary] = pending_marks.duplicate()
 	_clear_pending_marks()
 	for m: Dictionary in landed:
-		Squares.crush(get_parent(), m.pos, POT_MARK_RADIUS)
+		Squares.crush(get_parent(), m.pos, POT_MARK_RADIUS if is_ward else m.radius)
 		place_pot(m["pos"] as Vector3, float(m["max_len"]), float(m["radius"]), is_ward)
 
 
@@ -372,32 +389,33 @@ func _clear_pending_marks() -> void:
 
 ## Sets down a smoking sulphur-and-herb pot at `spot`.
 func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> Dictionary:
-	if not is_ward:
-		var normal_count := 0
-		var oldest_idx := -1
-		for i in pots.size():
-			if not bool(pots[i]["ward"]):
-				normal_count += 1
-				if oldest_idx < 0:
-					oldest_idx = i
-		if normal_count >= MAX_NORMAL_POTS and oldest_idx >= 0:
-			_retire_pot(oldest_idx)
+	while pots.size() >= MAX_NORMAL_POTS:
+		_retire_pot(0)
 	var lane: Light.Patch = null
 	var ring: Light.Patch = null
 	var lm := _light_mgr()
-	if lm != null:
+	var cloud: DangerZone
+	if not is_ward:
+		cloud = world_zone("Poison", spot)
+		cloud.set_circle(spot, rad, -1.0)
+		if lm:
+			lane = lm.open(Light.ROUND, spot, wind_dir, Vector2(rad, 0.0), 3)
+			lane.cut().burn()
+			if lane.ink:
+				cloud.set_meta(&"own_mark", true)
+	elif lm != null:
 		lane = lm.open(Light.LANE, spot, wind_dir, Vector2(1.4, rad), 3)
 		lane.gaps(0, [])
 		lane.warn(0.45)
-		if is_ward:
-			ring = lm.open(Light.RING, spot, Vector3.RIGHT, Vector2(1.35, 0.22), 3)
-			ring.gaps(0, [])
-			ring.warn(1.0)
+		ring = lm.open(Light.RING, spot, Vector3.RIGHT, Vector2(1.35, 0.22), 3)
+		ring.gaps(0, [])
+		ring.warn(1.0)
 	var token: Node3D = null
 	var fume_nodes: Array[Node3D] = []
 	if figure != null:
-		token = Marks.token(self, "pot", 0.095 if is_ward else 0.082)
-		token.global_position = spot + Vector3.UP * 0.42
+		if is_ward:
+			token = Marks.token(self, "pot", 0.095)
+			token.global_position = spot + Vector3.UP * 0.42
 		var fume_count: int = 2 if Settings.effects_level == 0 else 4
 		fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048, "gas")
 	var target: Node3D = null
@@ -419,6 +437,7 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 		"pos": spot,
 		"age": 0.0,
 		"life": INF if is_ward else POT_LIFE,
+		"cloud": cloud, "push": 0.0, "dir": Vector3.ZERO,
 		"ward": is_ward,
 		"length": 1.4,
 		"max_len": max_len,
@@ -464,6 +483,8 @@ func _retire_pot(idx: int) -> void:
 		return
 	var p: Dictionary = pots[idx]
 	pots.remove_at(idx)
+	if is_instance_valid(p.cloud):
+		p.cloud.retire()
 	var lane: Light.Patch = p.get("lane") as Light.Patch
 	if lane != null:
 		lane.close()
@@ -502,6 +523,8 @@ func is_in_smoke(pt: Vector3) -> bool:
 
 
 func _point_in_pot_smoke(pt: Vector3, p: Dictionary) -> bool:
+	if not p.ward:
+		return p.cloud.danger_contains(pt)
 	var origin: Vector3 = p["pos"] as Vector3
 	var length: float = float(p["length"])
 	var rad: float = float(p["radius"])
@@ -573,8 +596,19 @@ func _step_pots(delta: float, lead: Node3D) -> void:
 		var p: Dictionary = pots[i]
 		p["age"] = float(p["age"]) + delta
 		var life: float = float(p["life"])
-		if is_finite(life) and float(p["age"]) >= life:
+		if is_finite(life) and float(p["age"]) >= life - 0.00001:
 			_retire_pot(i)
+			continue
+		if not p.ward:
+			var push := minf(delta, p.push)
+			p.push -= push
+			p.pos += wind_dir * WIND_SPEED * (delta - push) + p.dir * (PUSH_RANGE * push / PUSH_TIME)
+			p.cloud.global_position = p.pos
+			p.cloud.danger_center = p.pos
+			if p.lane:
+				p.lane.put(p.pos)
+			var radius: float = p.radius
+			Wind.step_wisps(p.fumes, p.pos - wind_dir * radius, wind_dir, 2.0 * radius, radius, p.age)
 			continue
 		var max_len: float = float(p["max_len"])
 		var length: float = minf(max_len, float(p["length"]) + SMOKE_DRIFT_SPEED * delta)
@@ -594,6 +628,10 @@ func _step_pots(delta: float, lead: Node3D) -> void:
 
 
 func _step_smoke_health(delta: float, lead: Node3D) -> void:
+	# A gust carries a diameter past a stationary rat in 0.825 s.
+	var blowing := action == "bellows_rest"
+	var wound_every := 0.5 if blowing else SMOKE_WOUND_EVERY
+	var grace := 0.45 if blowing else LEAD_SMOKE_GRACE
 	_smoke_tick_left -= delta
 	if _smoke_tick_left <= 0.0:
 		_smoke_tick_left = SMOKE_TICK
@@ -610,8 +648,8 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 					if not _smoke_hurt.has(rid):
 						_smoke_hurt[rid] = sim.rat_hp(rid)
 					var dwell: float = float(_smoke_dwell.get(rid, 0.0)) + SMOKE_TICK
-					if dwell >= SMOKE_WOUND_EVERY:
-						dwell -= SMOKE_WOUND_EVERY
+					if dwell >= wound_every:
+						dwell -= wound_every
 						sim.damage_rat(rid, 1.0)
 						smoke_damage_ticks += 1
 						damaged_any = true
@@ -641,7 +679,7 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 	if lead != null and is_instance_valid(lead) and not bool(lead.get("is_dead")) and not bool(lead.get("is_hidden")):
 		if is_in_smoke(lead.global_position):
 			_lead_smoke_dwell += delta
-			if _lead_smoke_dwell >= LEAD_SMOKE_GRACE and _lead_smoke_cd <= 0.0:
+			if _lead_smoke_dwell >= grace and _lead_smoke_cd <= 0.0:
 				_lead_smoke_cd = LEAD_SMOKE_TICK
 				var source: Vector3 = global_position
 				var best_d2 := INF
@@ -660,7 +698,7 @@ func _step_smoke_health(delta: float, lead: Node3D) -> void:
 func ward_begin(phase_num: int) -> void:
 	_clear_cloud()
 	_clear_pending_marks()
-	_clear_all_pots(true)
+	_clear_all_pots(false)
 	_ward_phase_active = phase_num
 	_ward_pots_live = false
 	turn_wind()

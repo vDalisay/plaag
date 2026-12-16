@@ -106,10 +106,10 @@ func prepare(boss, lead: Node3D) -> bool:
 				note.dir = dir.rotated(Vector3.UP, (i - 1) * 0.74)
 				note.half = 0.265
 		"quarantine_master":
+			# One short row beyond the rat. Both ends are open.
 			var posts := PackedVector3Array()
-			for i in range(-3, 4):
-				if i != 1:
-					posts.append(at + side * (i * 3.2))
+			for i in 4:
+				posts.append(at + dir * 2.8 + side * ((i - 1.5) * 3.0))
 			_wave(0.0, 1.6, posts, 1.75, "post", &"topple")
 		"net_caster":
 			# The middle is safe; the four weights land in opposing pairs.
@@ -166,6 +166,10 @@ func _fall(boss, wave: Wave, t: float) -> void:
 				prop.scale = Vector3.ONE * 1.6
 			"bottle":
 				Marks.fly_flask(prop, wave.launched_from, at, t, boss.figure.scale_by)
+			"net_fly", "post":
+				var origin := wave.launched_from + Vector3.UP * 2.1
+				prop.global_position = Marks.toss(origin, at, t, 5.6)
+				prop.rotation.z = (t - 1.0) * (1.8 if i % 2 else -1.8)
 			"note":
 				prop.global_position = at + wave.dir * (0.8 + 14.0 * t) + Vector3.UP * (1.0 + sin(PI * t))
 			"splinter":
@@ -180,7 +184,8 @@ func _fall(boss, wave: Wave, t: float) -> void:
 func _strike(boss, lead: Node3D, wave: Wave) -> void:
 	if boss.kind == "piper":
 		boss.heading = wave.dir
-	if boss.colony:
+	var captures := wave.token in ["net_fly", "trap"]
+	if boss.colony and not captures:
 		if wave.half > 0.0:
 			boss.colony.kill_followers_in_arc(wave.points[0], wave.dir, wave.radius, wave.half, 0.0)
 		else:
@@ -188,15 +193,21 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 	var nearest := wave.points[0]
 	for z in wave.zones:
 		boss.smash(z)
-		if not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
+		if not captures and not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
 			hit = true
 			lead.hit(1.0, z.danger_center, "executioner_arc" if boss.kind == "executioner" else boss.kind, boss)
+		match wave.token:
+			"trap": boss.set_trap(z.danger_center, wave.radius)
+			"bottle": boss.vitriol(z.danger_center)
+			"net_fly": boss.tangle(z.danger_center, wave.radius)
 		if wave.effect == &"cleave":
 			Vfx.play(boss.get_tree(), wave.effect, z.danger_center, wave.dir, wave.radius, wave.half)
-		else:
+		elif wave.token != "trap": # Only a caught rat springs the jaws.
 			Vfx.play(boss.get_tree(), wave.effect, z.danger_center, wave.dir, 1.2)
 		if lead.global_position.distance_squared_to(z.danger_center) < lead.global_position.distance_squared_to(nearest):
 			nearest = z.danger_center
+	if wave.token == "post":
+		boss.fence(wave.points, lead.global_position)
 	if wave.half > 0.0:
 		nearest += wave.dir * wave.radius * 0.5
 		Impact.land(lead, nearest, 0.35, wave.dir)

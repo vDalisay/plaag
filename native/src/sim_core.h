@@ -387,6 +387,8 @@ struct Events {
 };
 
 struct SimCore {
+	struct Net { float x, z, radius_squared; };
+	std::unordered_map<int64_t, Net> nets;
 	// Bait and music temporarily own the steering of these living Adults.
 	std::unordered_map<int, std::pair<float, float>> lures;
 	Rats rats;

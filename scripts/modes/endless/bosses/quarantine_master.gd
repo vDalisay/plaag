@@ -23,7 +23,7 @@ const PEN_HALF_WIDTH := 3.8
 const PEN_DEPTH := 4.8
 const PEN_LIP_OVERLAP := 0.65
 const CHAIN_BLOCK_HALF := 0.42
-const PEN_LIFE := 10.5
+const PEN_LIFE := 10.0
 const MAX_NORMAL_PENS := 2
 const POCKET_MIN_CELLS := 80
 const POCKET_MIN_REACH := 12.0
@@ -440,6 +440,9 @@ func can_place_pen(spec: Dictionary, lead_pos: Vector3) -> bool:
 	if nav.is_blocked_xy(center.x, center.z):
 		return false
 	var all_blockers: Array[Dictionary] = _collect_blockers(cand_blockers)
+	for owner_id in colony._dynamic_blockers:
+		if owner_id != get_instance_id():
+			all_blockers.append_array(colony._dynamic_blockers[owner_id])
 	if nav.would_seal_pocket(Vector2(lead_pos.x, lead_pos.z), all_blockers, POCKET_MIN_CELLS, POCKET_MIN_REACH):
 		pocket_rejections += 1
 		return false
@@ -625,6 +628,23 @@ func _finish_pending_pens(ward_only := false) -> void:
 				continue
 			spec = fallback
 		close_pen(spec, is_ward)
+
+
+## Reuse the pen's posts, break rule and both sets of walls. Test the actual
+## landing against the live field, including blockers owned by other hunters.
+func fence(posts: PackedVector3Array, lead_pos: Vector3) -> bool:
+	var a := posts[0]
+	var b := posts[posts.size() - 1]
+	var along := a.direction_to(b)
+	var spec := {
+		"center": (a + b) * 0.5, "along": along, "inland": along.cross(Vector3.UP),
+		"depth": 0.0, "half_w": a.distance_to(b) * 0.5,
+		"segments": [[a, b]], "posts": Array(posts), "flags": [],
+	}
+	if not can_place_pen(spec, lead_pos):
+		return false
+	close_pen(spec)
+	return true
 
 
 ## Snaps a Quarantine Pen shut: registers NavField dynamic blockers + layer-1

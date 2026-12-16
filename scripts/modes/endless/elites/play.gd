@@ -97,13 +97,13 @@ const PLAY := {
 	# blow with no move is the maul's.
 	"Bear": {
 		"warning:maul": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
-		"after:maul": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]],
+		"after:maul": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]],
 		"warning:rush": [[END, ["crouch0", "crouch1"], 6.0]],
 		"charge:rush": [[END, ["rush0", "rush1", "rush2"], 9.0]],
-		"after:rush": [[0.17, ["bite"], 1.0], [1.4, ["bite_after"], 1.0]],
+		"after:rush": [[0.17, ["bite"], 1.0], [1.5, ["bite_after"], 1.0]],
 		"eat": [[END, ["eat0", "eat1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
-		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]]},
+		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]]},
 	# The spines: planted, the tail drawn back over the rump and boiling, every spine
 	# up; then over, the fan gone off it, and the bare tail coming back. The pounce:
 	# down on its elbows, then the leap held through the flight, then down on the
@@ -111,13 +111,13 @@ const PLAY := {
 	"Manticore": {
 		"warning:spines": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
 		"hazard:spines": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
-		"after:spines": [[1.2, ["tail_after"], 1.0]],
+		"after:spines": [[1.8, ["tail_after"], 1.0]],
 		"warning:pounce": [[END, ["crouch0", "crouch1"], 6.0]],
 		"charge:pounce": [[END, ["leap"], 1.0]],
-		"after:pounce": [[0.17, ["land"], 1.0], [0.60, ["land_after0"], 1.0], [1.4, ["land_after1"], 1.0]],
+		"after:pounce": [[0.17, ["land"], 1.0], [0.60, ["land_after0"], 1.0], [1.6, ["land_after1"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
 		"hazard": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
-		"after": [[1.2, ["tail_after"], 1.0]]},
+		"after": [[1.8, ["tail_after"], 1.0]]},
 }
 ## Seconds of the blow's follow-through that walking away may not cut short.
 const KEEPS := 0.42

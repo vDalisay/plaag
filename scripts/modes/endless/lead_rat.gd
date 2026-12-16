@@ -14,6 +14,7 @@ var glutton: RefCounted
 var leap_velocity := Vector3.ZERO
 var leap_left := 0.0
 var pace := 1.0
+var slow_ground: Array[DangerZone] = []
 var quiet_time := 0.0
 var stride := 0.0
 var quiet_bonus := 0.0
@@ -26,6 +27,14 @@ func combat() -> void:
 func fed_or_killed() -> void:
 	if burst_bonus > 0.0:
 		burst_left = 1.5
+
+func ground_pace() -> float:
+	var ground := 1.0
+	for site in slow_ground:
+		if site.danger_contains(global_position):
+			ground = minf(ground, site.pace)
+	return ground
+
 
 func street_pace() -> float:
 	# A fresh rat runs at the same pace on a quiet road and in a fight.
@@ -195,7 +204,7 @@ func _move_lead(delta: float) -> void:
 	if movement and movement.step(delta):
 		heading = movement.direction
 		return
-	var multiplier := pace * street_pace()
+	var multiplier := pace * street_pace() * ground_pace()
 	max_speed *= multiplier
 	super._physics_process(delta)
 	max_speed /= multiplier

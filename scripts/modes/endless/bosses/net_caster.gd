@@ -442,6 +442,10 @@ func _is_pup_netted(pid: int) -> bool:
 	return false
 
 
+func tangle(at: Vector3, radius: float) -> void:
+	leave_throw(at, radius, 6.0, "net_open", 0.6, 4)
+
+
 func _land_net(c: Dictionary) -> Dictionary:
 	Squares.crush(get_parent(), c.to, NET_RADIUS)
 	var at: Vector3 = c["to"] as Vector3
@@ -482,8 +486,9 @@ func _land_net(c: Dictionary) -> Dictionary:
 		Impact.jolt(lead, at, 0.52)
 		Vfx.play(get_tree(), &"trap_snap", at, Vector3.ZERO, 1.45)
 
-	# A normal net that caught nothing snaps empty and retires (rewards dodging).
+	# A loaded haul still goes to water. A missed throw lies in wait.
 	if caught_count == 0 and not is_ward:
+		tangle(at, NET_RADIUS)
 		return {}
 
 	if not is_ward:

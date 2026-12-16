@@ -156,7 +156,10 @@ func advance(lead: Node3D) -> void:
 			if not _flying:
 				_lob(lead)
 			_flying = false
-			bait_time = 5.0
+			bait_time = 10.0
+			Squares.crush(get_parent(), bait_at, 0.85)
+			Impact.land(lead, bait_at, 0.22, heading)
+			Impact.jolt(lead, bait_at, 0.44)
 			if bait:
 				bait.scale = Vector3.ONE
 				bait.global_position = bait_at + Vector3.UP * 0.36
@@ -200,6 +203,12 @@ func attack_reach() -> float:
 func travel(delta: float, lead: Node3D) -> void:
 	var d := flat_dist(global_position, lead.global_position)
 	approach(lead.global_position, 5.5 if d > 11 else walk_speed + lost * 0.8, delta, 2.8)
+
+
+func set_trap(at: Vector3, radius: float) -> void:
+	leave_throw(at, radius, 10.0, "trap", 1.0, 5)
+	if sites.back().step(0.0, self):
+		sites.pop_back().retire()
 
 
 func _lob(lead: Node3D) -> void:
@@ -248,7 +257,10 @@ func during(delta: float, lead: Node3D) -> void:
 	elif colony:
 		if drawn.size() < 5:
 			drawn.append_array(colony.sim.lure_adults(bait_at, bait_at, 4.0, 5 - drawn.size()))
-		if bait_time < 4.2 and Impact.pin(colony, bait_at, 0.85, 1.0):
+		var caught: bool = bait_time < 9.2 and lead.can_take_hit() and flat_dist(lead.position, bait_at) <= 0.85
+		if caught:
+			lead.hit(1.0, bait_at, kind, self)
+		if caught or (bait_time < 9.2 and Impact.pin(colony, bait_at, 0.85, 1.0)):
 			Impact.land(lead_rat(), bait_at, 0.18)
 			Vfx.play(get_tree(), &"trap_snap", bait_at)
 			clear_bait()
