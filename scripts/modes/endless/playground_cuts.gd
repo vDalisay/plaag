@@ -7,6 +7,8 @@ extends RefCounted
 const Bosses := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const Elites := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const Young := preload("res://scripts/modes/endless/young_meshes.gd")
+const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 ## Cerberus's fire in flight; the Piper's note.
 const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note"]
 
@@ -34,6 +36,13 @@ static func measure(entry: String) -> void:
 	for token: String in TOKENS:
 		marks.append(["token_" + token, _boss.bind("token", token, 0)])
 	_report("marks", marks)
+	# The Perk's rooted Young and the street it breaks, inked as the street inks them.
+	var figures: Node3D = Figures.new()
+	var rooted := []
+	for key: String in Young.ROOTED_KEYS:
+		rooted.append([key, func() -> ArrayMesh: return Young.ink(figures, Young.prepared(key))])
+	_report("rooted", rooted)
+	figures.free()
 
 
 static func _report(what: String, jobs: Array) -> void:

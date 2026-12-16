@@ -91,6 +91,8 @@ const ROOT_TIME := 4.0
 const ROOT_RANGE := 8.0
 var roots: Array[Vector3] = []
 var _sink_at := 0.0
+## The March's strikes so far: which way its Young lash (drawing only).
+var _lashes := 0
 var mortar_left := 0.0
 var runner_left := 0.0
 var thud_left := 0.0
@@ -653,18 +655,24 @@ func _plant(count: int, radius: float) -> void:
 
 func _procession(strike: bool) -> void:
 	var radius := 2.4 * reach()
+	if figures and roots.is_empty():
+		figures.prepare_rooted()
 	if clock >= _sink_at:
 		roots.clear()
 	# Give a fresh street one beat to populate before picking its first cluster.
 	if strike and roots.is_empty() and clock >= BEAT:
 		_plant((3 if effects.amount("march_evolved") else 1) + more(), radius)
 		_sink_at = clock + ROOT_TIME
+	if strike:
+		_lashes += 1
+	# Wound in the last drawing before a strike, when the beat is slow enough to see it.
+	var wound := beat_left < 1.0 / 12.0 and BEAT * haste() > 2.0 / 12.0
 	for i in roots.size():
 		var pos := roots[i]
 		if _draw_now:
+			# Up out of the stones, lashing on each strike, and down again (young_meshes.gd rooted_at).
 			var left := _sink_at - clock
-			var depth := clampf(1.0 - minf(left, ROOT_TIME - left + 0.08) / 0.20, 0.0, 1.0)
-			figures.draw_young(pos - Vector3.UP * 1.9 * depth, 0.0, int(clock * 12.0) + i * 5, 0.9 + 0.07 * (i % 3))
+			figures.draw_rooted(pos, ROOT_TIME - left, left, _lashes + i, wound, 0.9 + 0.07 * (i % 3))
 		if strike:
 			_sweep(pos, radius, 24 * effects.amount("march") * scale_damage(), "dancer")
 
