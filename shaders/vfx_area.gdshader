@@ -254,8 +254,54 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 			max(line(q - 1.0, edge_w * m, aa) * sector, line(side, edge_w * m, aa) * body) * dash);
 }
 
+// The Piper's square, a lane with a seed under nought (piper.gd, vfx_areas.gd): a
+// stave. Five lines cut straight along it, its edges the outer two; a bar across
+// it at both square-cut ends and every measure between; two square notes in each
+// measure, ink until they are about to strike, then the enemy's. The time fills it
+// as any lane's does.
+void stave(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
+	float m = 1.0 / radius;
+	float side = half_arc;
+	float body = inside(max(abs(p.x) - side, abs(p.y) - 1.0), aa);
+	float fill = step(p.y, mix(-1.0, 1.0, t)) * body;
+	float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 11.0);
+	lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);
+	lay(page, accent, step(hatch, 0.28) * fill);
+	// Lines a quarter of its width apart; bars a measure, about 2.1 m, apart.
+	float gap = side * 0.5;
+	float near = abs(p.x - gap * clamp(floor(p.x / gap + 0.5), -2.0, 2.0));
+	float edge = abs(abs(p.x) - side);
+	float bars = max(2.0, floor(radius / 1.05 + 0.5));
+	float y = (p.y * 0.5 + 0.5) * bars;
+	float bar = abs(fract(y + 0.5) - 0.5) * 2.0 / bars;
+	float end = 1.0 - abs(p.y);
+	float lengthwise = step(abs(p.y), 1.0 + 0.02 * m);
+	float across = step(abs(p.x), side + 0.02 * m);
+	float lines = max(line(near, 0.028 * m, aa), line(edge, 0.055 * m, aa)) * lengthwise * step(abs(p.x), side + 0.06 * m);
+	float bars_at = max(line(bar, 0.035 * m, aa), line(end, 0.07 * m, aa)) * across * lengthwise;
+	// Two notes a measure, each on a line or a space of its own, 0.4 m square.
+	float beat = min(floor(y * 2.0), bars * 2.0 - 1.0);
+	float pitch = floor(ink_hash21(vec2(beat, seed * 7.0 + radius)) * 7.0) - 3.0;
+	vec2 head = vec2(pitch * gap * 0.5, ((beat + 0.5) / (bars * 2.0)) * 2.0 - 1.0);
+	vec2 off = abs(p - head) - vec2(0.2 * m);
+	float note = inside(max(off.x, off.y), aa);
+	float stem_side = pitch > 0.0 ? -1.0 : 1.0;
+	float stem = line(p.y - head.y - 0.2 * m, 0.03 * m, aa) * step(0.0, (p.x - head.x) * stem_side) * step((p.x - head.x) * stem_side, min(0.8 * m, 1.6 * gap));
+	float strike = step(0.72, t);
+	lay(page, bone_ink.rgb, max(max(line(near, 0.06 * m, aa), line(edge, 0.10 * m, aa)) * lengthwise * step(abs(p.x), side + 0.10 * m),
+			max(line(bar, 0.065 * m, aa), line(end, 0.11 * m, aa)) * across * lengthwise));
+	lay(page, bone_ink.rgb, inside(max(off.x, off.y) - 0.05 * m, aa) * body);
+	lay(page, black_ink.rgb, max(lines, bars_at));
+	lay(page, black_ink.rgb, stem * body);
+	lay(page, strike > 0.5 ? accent : black_ink.rgb, note * body);
+}
+
 // A lane: `half_arc` is its half width over its half length.
 void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
+	if (seed < 0.0) {
+		stave(page, p, aa, t, pix);
+		return;
+	}
 	float m = 1.0 / radius;
 	float side = half_arc;
 	float slope = 0.0;

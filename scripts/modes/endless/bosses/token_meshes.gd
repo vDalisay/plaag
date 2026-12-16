@@ -173,11 +173,12 @@ static func _fume(k: Knife) -> void:
 	k.sliver(Vector3(0.34, -0.26, 0.10), Vector3(0.56, 0.20, 0.10), 0.07, Vector3.BACK, BONE, Vector3(0.10, 0, 0))
 
 
-## A note: a head like a black seed, a stem that leans, a tail for its flag.
+## A note as the Piper's stave writes them (the user's call of 2026-12-16): a square
+## head, a stem that leans, a flag cut straight.
 static func _note(k: Knife) -> void:
-	k.plate(k.dark, [Vector2(-0.36, -0.46), Vector2(-0.20, -0.62), Vector2(0.06, -0.60), Vector2(0.20, -0.42), Vector2(0.12, -0.24), Vector2(-0.14, -0.20), Vector2(-0.34, -0.30)], Transform3D.IDENTITY, 0.14, INK)
+	k.plate(k.dark, [Vector2(-0.36, -0.60), Vector2(0.18, -0.64), Vector2(0.20, -0.18), Vector2(-0.34, -0.14)], Transform3D.IDENTITY, 0.14, INK)
 	k.plate(k.dark, [Vector2(0.06, -0.40), Vector2(0.18, -0.42), Vector2(0.28, 0.62), Vector2(0.14, 0.66)], Transform3D.IDENTITY, 0.14, INK)
-	k.plate(k.dark, [Vector2(0.14, 0.68), Vector2(0.30, 0.60), Vector2(0.66, 0.36), Vector2(0.60, 0.02), Vector2(0.52, 0.26), Vector2(0.25, 0.36)], Transform3D.IDENTITY, 0.14, INK)
+	k.plate(k.dark, [Vector2(0.14, 0.68), Vector2(0.66, 0.44), Vector2(0.62, 0.08), Vector2(0.25, 0.34)], Transform3D.IDENTITY, 0.14, INK)
 	k.sliver(Vector3(-0.26, -0.40, 0.09), Vector3(0.10, -0.40, 0.09), 0.09, Vector3.BACK, TRIM, Vector3(0, 0.05, 0))
 	k.sliver(Vector3(0.30, 0.52, 0.09), Vector3(0.58, 0.22, 0.09), 0.05, Vector3.BACK)
 

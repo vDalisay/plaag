@@ -7,8 +7,8 @@ extends RefCounted
 const Bosses := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const Elites := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
-## Cerberus's fire in flight.
-const TOKENS := ["hellfire0", "hellfire1", "hellfire2"]
+## Cerberus's fire in flight; the Piper's note.
+const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note"]
 
 
 static func asked() -> bool:
