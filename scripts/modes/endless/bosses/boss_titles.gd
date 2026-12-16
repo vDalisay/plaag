@@ -13,7 +13,7 @@ const TITLES := {
 	"net_caster": "The Net-Caster",
 	"field_burner": "The Burning Rider",
 	"mother_of_cats": "The Mother of Cats",
-	"rat_knotter": "The Rat-Knotter",
+	"rat_knotter": "The Gaoler",
 	"reliquary": "The Reliquary",
 	"reliquary_end": "The Reliquary",
 	"inquisitor": "The Inquisitor",

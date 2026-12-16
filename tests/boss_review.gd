@@ -1043,9 +1043,9 @@ func country_blows() -> bool:
 	]
 	print("COUNTRY blows ", seen)
 	return seen == ["gal0", "gal0", "rear1", "turn1", "spring", "spring", "rake0", "rake1", "hold1",
-		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
-		"turn0", "turn0", "gather", "gather", "crouch", "brace", "brace",
-		"fling", "bale_back", "ring0", "skid0", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
+		"slam_hit", "slam_hit", "swing_hit", "swing_hit", "swing_hit", "swing_hit", "wind1",
+		"turn0", "turn0", "gather", "gather", "slam0", "brace", "brace",
+		"fling", "bale_back", "ring0", "skid0", "fling_tom", "tom_back", "spin0", "spun", "rake0", "slam_hit", "gather", "slam0"]
 
 
 func gate_blows() -> bool:

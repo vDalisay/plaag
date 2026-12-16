@@ -566,11 +566,20 @@ func _update_knot_visuals() -> void:
 	else:
 		k_dir = heading.rotated(Vector3.UP, sin(age * 2.4) * 0.45)
 	_knot_pos = flat(global_position) + k_dir * k_dist + Vector3.UP * height
-	if _knot_cord != null and is_instance_valid(_knot_cord):
+	# The Gaoler's drawing carries his ball and chain while it is near him (rat_knotter_meshes.gd
+	# meta `ball`): then only the drawn one shows, and what is tied to it goes round it.
+	var drawn: bool = figure.block.mesh != null and figure.block.mesh.has_meta(&"ball")
+	if drawn:
+		_knot_pos = figure.block.to_global(figure.block.mesh.get_meta(&"ball"))
+		if _knot_cord != null and is_instance_valid(_knot_cord):
+			_knot_cord.hide()
+		if _knot_art != null and is_instance_valid(_knot_art):
+			_knot_art.hide()
+	elif _knot_cord != null and is_instance_valid(_knot_cord):
 		var mid: Vector3 = hand.lerp(_knot_pos, 0.5) - Vector3.UP * 0.35
 		Marks.stroke(_knot_cord, PackedVector3Array([hand, mid, _knot_pos]), 1.6 * (0.085 + 0.008 * float(knot_size())), Color("191512"), lift)
 		_knot_cord.show()
-	if _knot_art != null and is_instance_valid(_knot_art):
+	if not drawn and _knot_art != null and is_instance_valid(_knot_art):
 		# As big as his reach asks of it: a metre bare, half as much again with four tied.
 		_knot_art.global_position = _knot_pos + lift * 0.2
 		_knot_art.scale = Vector3.ONE * (0.8 + 0.12 * float(knot_size())) * figure.scale_by

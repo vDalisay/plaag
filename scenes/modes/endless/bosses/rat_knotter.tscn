@@ -6,5 +6,5 @@
 [node name="RatKnotter" instance=ExtResource("1")]
 script = ExtResource("2")
 kind = "rat_knotter"
-title = "The Rat-Knotter"
+title = "The Gaoler"
 walk_speed = 2.95

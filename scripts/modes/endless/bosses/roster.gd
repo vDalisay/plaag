@@ -23,7 +23,7 @@ const NAMES := {
 	"bone_burner": "Charnel Abbot",
 	"field_burner": "Burning Rider",
 	"mother_of_cats": "Mother of Cats",
-	"rat_knotter": "Rat-Knotter",
+	"rat_knotter": "Gaoler",
 	"quarantine_master": "Quarantine Master",
 	"net_caster": "Net-Caster",
 }
