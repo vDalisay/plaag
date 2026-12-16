@@ -32,6 +32,8 @@ varying flat float radius;
 varying flat vec3 accent;
 varying flat float half_arc;
 varying flat float thin;
+// The Whip's strip (kind 27): its width over the radius, and +1 or -1 by its side.
+varying flat vec2 strip;
 
 void vertex() {
 	street = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -45,6 +47,7 @@ void vertex() {
 	radius = max(INSTANCE_CUSTOM.w, 0.05);
 	accent = ink_srgb_to_linear(COLOR.rgb);
 	half_arc = COLOR.a * PI;
+	strip = vec2(length(MODEL_MATRIX[2].xyz) / max(length(MODEL_MATRIX[0].xyz), 1e-4), MODEL_MATRIX[2].z < 0.0 ? -1.0 : 1.0);
 }
 
 // Noise round the circle (no seam).
@@ -433,29 +436,63 @@ void swipe(inout vec4 page, vec2 p, float r, float aa, float t) {
 	}
 }
 
-// Endless: the Lead Rat's Swipe, one cut of its teeth through the whole arc it hits
-// (`half_arc` either side of ahead), the outer tooth on the edge of its reach. Four
-// tooth cuts dragged round from one side (the seed's) to the other, the inner ones a
-// beat late, each round a centre of its own a little behind the rat, none as long:
-// in as a hair, deepest late, hooked in at the end, and gone from where they began.
-// Red in the throats of the first and third where they landed.
-void teeth(inout vec4 page, vec2 p, float aa, float t) {
-	vec2 q = vec2(p.x * (seed > 0.5 ? 1.0 : -1.0), p.y);
-	float thick = clamp(0.12 / radius + 0.022, 0.030, 0.10);
-	for (int k = 0; k < 4; k++) {
-		float n = float(k);
-		float own = ink_hash21(vec2(n, seed * 9.0));
-		float f = clamp((t - 0.07 * n - own * 0.05) / 0.80, 0.0, 1.0);
-		vec2 c = q - vec2((own - 0.5) * 0.12, -0.05 - 0.07 * n);
-		float ring = float[](0.95, 0.83, 0.63, 0.50)[k] - 0.05 * n * (own - 0.5);
-		float reach = half_arc * float[](0.98, 0.62, 0.80, 0.40)[k] * (0.95 + 0.08 * own);
-		float a = atan(c.x, c.y) - (own - 0.5) * 0.30 - 0.06 * n;
-		float u = (a + reach) / (2.0 * reach);
-		float hook = clamp((u - 0.70) / 0.30, 0.0, 1.0);
-		float d = length(c) - ring - 0.022 * sin(u * 5.3 + seed * 7.0 + n * 2.1) + 0.05 * hook * hook;
-		claw(page, u, d, aa, thick * float[](0.84, 0.46, 0.66, 0.38)[k], min(1.0, 0.30 + f * 1.9), max(0.0, f * 2.0 - 1.02),
-				step(0.30, t) * float(k == 0 || k == 2), accent, seed + n * 0.37);
+// Endless: the Lead Rat's Whip (the Swipe, kind 27): one long thin claw stroke lashed
+// out along the struck strip (vfx_recipes.gd "swipe"; area_sheet.cpp lays the print
+// with p.x along the strip, the rat at p.x = -0.893, and p.y = 0..1 across it, `strip`
+// giving its width over the radius and its side). Three drawings: in from the near
+// flank as a hair; the whole length, deepest late; then only the far tip, the root
+// gone. Left and right are mirrors. Black on bone, the rat's side: the black stroke in
+// a torn bone lip, a hair along each edge of the strip so a miss still shows how far it
+// reached, and our red only as one fleck at the tip.
+void lash(inout vec4 page, vec2 p, float aa, float t) {
+	float len_m = radius / 0.56;
+	float wide_m = max(strip.x * radius, 0.3);
+	float s = (p.x / 0.893 + 1.0) * 0.5;
+	// Up the page on either side, so the left lash is the right one in a mirror.
+	float v = (p.y - 0.5) * 2.0 * -strip.y;
+	float px_m = 2.0 * aa / (1.0 / radius + 1.0 / wide_m);
+	float head = min(1.0, 0.12 + t * 2.4);
+	float tail = 0.04 + clamp((t - 0.5) * 1.6, 0.0, 0.78);
+	float gone = 1.0 - smoothstep(0.86, 1.0, t);
+	if (s < tail - 0.02 || s > head + 0.12 || gone <= 0.0) {
+		return;
 	}
+	// The stroke: from under the rat's line at his flank, bowed up, out to the tip.
+	float vc = mix(-0.42, 0.30, s) + 0.34 * sin(PI * s) * (1.0 - 0.3 * s) + 0.03 * sin(s * 17.0 + seed * 6.0);
+	float slope = (0.72 + 0.34 * PI * cos(PI * s)) * 0.5 * wide_m / len_m;
+	float d = (v - vc) * 0.5 * wide_m / sqrt(1.0 + slope * slope);
+	float body = clamp((s - tail) / max(head - tail, 1e-3), 0.0, 1.0);
+	float taper = pow(body, 0.7) * pow(1.0 - body, 0.35) / 0.513;
+	float most = clamp(0.08 + 0.04 * wide_m, 0.10, 0.20);
+	float thick = most * taper * gone;
+	float flake = ink_noise(vec2(s * len_m * 5.0, seed * 31.0));
+	float lip = min(max(0.045, px_m * 1.6), 0.09) * smoothstep(0.0, 0.25, taper) * (d > 0.0 ? 0.8 + 0.9 * step(0.55, flake) * flake : 0.9);
+	float inside_s = step(tail, s) * step(s, head);
+	float aam = px_m * 0.75;
+	lay(page, bone_ink.rgb, inside(abs(d) - thick - lip, aam) * inside_s);
+	lay(page, black_ink.rgb, inside(abs(d) - thick, aam) * inside_s);
+	// A splinter of bone torn up in the black, deepest along the late part.
+	float cut = abs(d - thick * 0.25) - thick * 0.16 * step(0.45, body) * step(body, 0.92);
+	lay(page, bone_ink.rgb, inside(cut, aam) * inside_s * step(0.5, taper * gone));
+	// The strip's two edges, a broken hair each, a beat behind the stroke.
+	for (int k = 0; k < 2; k++) {
+		float side = k == 0 ? 1.0 : -1.0;
+		float e = (v - side * (0.86 - 0.05 * sin(s * 9.0 + side))) * 0.5 * wide_m;
+		float from = tail + 0.10 + 0.05 * side;
+		float to = head - 0.16 - 0.04 * side;
+		float on = step(from, s) * step(s, to) * step(0.35, ink_noise(vec2(s * len_m * 2.2, seed * 11.0 + side * 5.0)));
+		float hair = max(px_m * 0.9, 0.022) * gone;
+		lay(page, bone_ink.rgb, inside(abs(e) - hair - max(px_m, 0.02), aam) * on);
+		lay(page, black_ink.rgb, inside(abs(e) - hair, aam) * on);
+	}
+	// One fleck of red where the tip cracked, and two black ones thrown past it.
+	float tip_v = mix(-0.42, 0.30, 1.0) + 0.03 * sin(17.0 + seed * 6.0);
+	vec2 at = vec2((s - 1.0) * len_m, (v - tip_v) * 0.5 * wide_m);
+	float fresh = step(0.40, t) * step(t, 0.86);
+	lay(page, black_ink.rgb, inside(length(at - vec2(0.10, 0.03)) - 0.07 * fresh, aam) * fresh);
+	lay(page, accent, inside(length(at - vec2(0.10, 0.03)) - 0.045 * fresh, aam) * fresh);
+	lay(page, black_ink.rgb, inside(length((at - vec2(0.26, 0.10)) * vec2(0.6, 1.4)) - 0.035, aam) * fresh);
+	lay(page, black_ink.rgb, inside(length((at - vec2(0.20, -0.09)) * vec2(0.7, 1.3)) - 0.028, aam) * fresh);
 }
 
 // Endless: the Executioner's axe swung round through its arc after his dash
@@ -1250,7 +1287,7 @@ void fragment() {
 	else if (k == 24) { furrow(page, p, aa, along); }
 	else if (k == 25) { pit(page, p, r, a, aa, along); }
 	else if (k == 26) { gouge(page, p, aa, along); }
-	else if (k == 27) { teeth(page, p, aa, along); }
+	else if (k == 27) { lash(page, p, aa, along); }
 	else if (k == 28) { hellfire(page, p, r, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
