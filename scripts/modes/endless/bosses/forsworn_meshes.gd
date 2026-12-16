@@ -387,7 +387,7 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		# His back, uppermost as he lies, opened beside the split down his spine, and his hip;
 		# bones of him dragged out on to the stones.
 		_bitten(k, h, 1.5, 3.8, PI + 0.42, 0.62, 5)
-		_bitten(k, h, 0.4, 1.3, PI - 0.7, 0.42, 2)
+		_bitten(k, h, 0.4, 1.3, PI - 0.7, 0.42, 2, 5)
 		_gnawed_bone(k, Vector3(2.9, 0.2, 1.6), Vector3(3.8, 0.2, 0.2), 0.2)
 		_gnawed_bone(k, Vector3(-2.5, 0.16, -0.5), Vector3(-1.8, 0.16, -1.4), 0.15)
 
@@ -395,26 +395,38 @@ static func _body(k: Knife, p: Dictionary) -> void:
 ## Half eaten (beta 4): the Cherub's cut (cherub_meshes.gd `bitten`), here too so that preview.py
 ## prints him alone. The black opened on a raw bed of red, the ribs across it in bone, the lip
 ## bitten black all round.
-static func _bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, half: float, ribs := 4) -> void:
+static func _bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, half: float, ribs := 4, lips := 9) -> void:
 	k.crest(h, u0, u1, a - 0.03, a + 0.03, half, RED, 0.05, k.pale)
 	for j in ribs:
 		var t := (j + 0.7) / (ribs + 0.6)
 		var u := lerpf(u0, u1, t)
 		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) * 0.85
-		# A rib across it, bowed up out of the red: a bone bar, thick in its middle.
-		var rib := []
-		for q in 5:
-			var s := q / 4.0
-			rib.append(h.at(u + 0.05 * s * signf(u1 - u0), a + w * (2.0 * s - 1.0), 0.07 + 0.09 * sin(PI * s)))
-		k.pale.tube(rib, [0.05, 0.085, 0.10, 0.085, 0.05], BONE, 6)
-	for j in 9:
-		var t := (j + 0.5) / 9.0
+		_rib(k, h, u, a, w, 0.05 * signf(u1 - u0))
+	for j in lips:
+		var t := (j + 0.5) / float(lips)
 		var u := lerpf(u0, u1, t)
 		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t)
 		for s: float in [-1.0, 1.0]:
 			if (j + (1 if s > 0.0 else 0)) % 3 == 0:
 				continue
 			k.sliver(h.at(u, a + s * (w + 0.10), 0.075), h.at(u + 0.03, a + s * maxf(0.0, w - 0.18 - 0.08 * (j % 2)), 0.075), 0.06, h.out(u, a + s * w), INK)
+
+
+## A rib across a wound, bowed up out of the red: a flat bar of bone, thick in its middle
+## (eight triangles, where a tube was forty-eight; the Forsworn half eaten sat over the
+## 6000 triangle budget).
+static func _rib(k: Knife, h: Knife.Hide, u: float, a: float, w: float, lean: float) -> void:
+	var last := []
+	for q in 5:
+		var s := q / 4.0
+		var at := u + lean * s
+		var across := a + w * (2.0 * s - 1.0)
+		var grow := 0.07 + 0.09 * sin(PI * s)
+		var thick: float = [0.05, 0.085, 0.10, 0.085, 0.05][q]
+		var now := [h.at(at - thick, across, grow), h.at(at + thick, across, grow)]
+		if q:
+			k.pale.quad(last[0], last[1], now[1], now[0], BONE, h.middle(at))
+		last = now
 
 
 ## His sign with the eye: the plate split from his gorget to his belt and stood open
@@ -864,6 +876,9 @@ static func _inside(k: Knife, p: Dictionary, h: Knife.Hide, tf: Basis, hx: Trans
 		# Slack: hanging out of him to the stones.
 		to = [Vector3(-1.1, 0.12, 2.3), Vector3(0.9, 0.12, 2.6)]
 	for j in to.size():
+		if p.get("eaten", false) and j == 1:
+			# Eaten: one of them gnawed off (its bone lies on the stones, `_gnawed_bone`).
+			continue
 		var root := h.at(2.75 + 0.5 * float(j % 2), (float(j) - 0.5) * 0.35, 0.0)
 		var end: Vector3 = to[j]
 		var reach := (end - root).length() if n != 2 else 1.4
@@ -1325,7 +1340,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 static func _gnawed_bone(k: Knife, from: Vector3, to: Vector3, thick: float) -> void:
 	var along := (to - from).normalized()
 	var side := along.cross(Vector3.UP).normalized()
-	k.pale.tube([from, from.lerp(to, 0.18), from.lerp(to, 0.5), from.lerp(to, 0.82), to], [thick * 1.1, thick * 0.7, thick * 0.55, thick * 0.7, thick * 1.1], BONE, 6)
+	k.pale.tube([from, from.lerp(to, 0.18), from.lerp(to, 0.5), from.lerp(to, 0.82), to], [thick * 1.1, thick * 0.7, thick * 0.55, thick * 0.7, thick * 1.1], BONE, 4)
 	for end: Vector3 in [from, to]:
 		for f: float in [-1.0, 1.0]:
 			k.pale.gem(end + side * f * thick * 0.7, (end - from.lerp(to, 0.5)).normalized(), thick * 0.85, BONE)

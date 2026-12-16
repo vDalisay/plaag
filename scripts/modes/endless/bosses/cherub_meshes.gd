@@ -444,12 +444,19 @@ static func bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, half
 		var t := (j + 0.7) / (ribs + 0.6)
 		var u := lerpf(u0, u1, t)
 		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) * 0.85
-		# A rib across it, bowed up out of the red: a bone bar, thick in its middle.
-		var rib := []
+		# A rib across it, bowed up out of the red: a flat bar of bone, thick in its middle
+		# (eight triangles, where a tube was forty-eight).
+		var last := []
 		for q in 5:
 			var s := q / 4.0
-			rib.append(h.at(u + 0.05 * s * signf(u1 - u0), a + w * (2.0 * s - 1.0), 0.07 + 0.09 * sin(PI * s)))
-		k.pale.tube(rib, [0.05, 0.085, 0.10, 0.085, 0.05], BONE, 6)
+			var at := u + 0.05 * s * signf(u1 - u0)
+			var across := a + w * (2.0 * s - 1.0)
+			var grow := 0.07 + 0.09 * sin(PI * s)
+			var thick: float = [0.05, 0.085, 0.10, 0.085, 0.05][q]
+			var now := [h.at(at - thick, across, grow), h.at(at + thick, across, grow)]
+			if q:
+				k.pale.quad(last[0], last[1], now[1], now[0], BONE, h.middle(at))
+			last = now
 	for j in 9:
 		var t := (j + 0.5) / 9.0
 		var u := lerpf(u0, u1, t)
