@@ -218,7 +218,7 @@ A **Perk** of an **Abomination** that is not one of the player's **Patrons**, on
 _Avoid_: Heresy, off-path Perk
 
 **Wrath**:
-A **Patron** turned against the player by a **Temptation**. It comes for the **Lead Rat** as its own **Abomination** on the next free **Elite** minute of the **Area clock**, in the Elite's place. While it fights the **Colony**, its **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**. A **Bone Wyrm** in Wrath loses its levels: killed, it leaves a **Wyrm's Egg**, its form waits for the hatching, and it pays three **Bones** in place of a Trophy.
+A **Patron** turned against the player by a **Temptation**. It sends a cursed sludge copy of the **Lead Rat**, with a small swarm of sludge rats at its heels, to fight with the Patron's power on the next free **Elite** minute of the **Area clock**, in the Elite's place. The Patron's own form does not come. While the copy fights the **Colony**, the Patron's **Perks** sleep. Killing it wakes them, returns its manifested form and drops a **Trophy** from its **Rings**. A **Bone Wyrm** in Wrath loses its levels: killed, it leaves a **Wyrm's Egg**, its form waits for the hatching, and it pays three **Bones** in place of a Trophy.
 _Avoid_: Anger, jealousy, betrayal
 
 **Renounce**:
@@ -434,7 +434,7 @@ _Avoid_: Ark, shield
 A man of **The Church** who lays burning crosses over the street and chains the **Lead Rat**.
 
 **Bell of Saint Roch**:
-A bell of **The Church** on a cart. Every toll sends out a ring with gaps in it, and rats the ring crosses turn to ash. It stops when its ringer dies.
+A bell of **The Church** on a cart. Every toll sends short waves of sound rolling at the **Lead Rat**, and rats they cross turn to ash. Its cart charges down the street and scars it. It stops when its ringer dies.
 
 **Cherub**:
 An angel of **The Church** with four faces on one neck (a man, a lion, an ox and an eagle), four wings and a flaming sword that turns every way. It guards the road to the Abbey as the **End boss** of the Countryside.
@@ -488,23 +488,25 @@ An **Exterminator** of the Harbour who casts weighted nets over the **Colony** a
 An **Exterminator** of the Plague Pits whose smoking pots of sulphur and herbs send a choking smoke drifting with the wind.
 
 **Gravedigger Captain**:
-An **Exterminator** of the Plague Pits who digs trenches across the ground and caves the earth in on the rats caught in them.
+An **Exterminator** of the Plague Pits who digs open graves across the street, which no rat can cross until they fill again, and caves the earth in on the rats caught in them.
 
-**Bone-Burner**:
-An **Exterminator** of the Plague Pits who keeps a pyre of the dead and hurls burning bones that land as rings of fire.
+**Charnel Abbot**:
+An **Exterminator** of the Plague Pits: an abbot who fled his abbey and made the plague pit his church. Under a mitre of bones, with a crozier hung with a burning lantern of skulls, he burns the dead on pyres, flings burning bones and raises walls of bone.
+_Avoid_: Bone-Burner (his old name), monk, priest
 
-**Field-Burner**:
-An **Exterminator** of the Countryside who sets the stubble alight in lines of fire that spread downwind and close round the **Colony**.
+**Burning Rider**:
+An **Exterminator** of the Countryside: a sack-hooded horseman dragging chained bales of burning straw, who gallops lines of fire across the fields to cut the **Lead Rat** off and closes them into rings.
+_Avoid_: Field-Burner (his old name), **Pale Rider** (the Colony's own Abomination), horseman
 
 **Mother of Cats**:
-An **Exterminator** of the Countryside, a crone whose skirts pour out feral cats that hunt the **Colony**'s edges; she grows fatter with every rat they bring her.
+An **Exterminator** of the Countryside, a crone whose skirts pour out packs of feral cats, one pack after another, weak alone but many, that hunt the **Colony**'s edges; she grows fatter with every rat they bring her.
 
-**Rat-Knotter**:
-An **Exterminator** of the Countryside who knots the tails of the rats he catches into a living knot and swings it as a flail; it grows with every rat he catches.
-_Avoid_: calling his knot a **Rat King** (that is the **Colony**'s own Giants)
+**Gaoler**:
+An **Exterminator** of the Countryside: a hooded giant with a prisoner's iron ball chained to his wrist and a ring of keys at his belt, who swings the ball wide, slams it down hard enough to break houses and throws it out to drag it back.
+_Avoid_: Rat-Knotter (his old name), flail knight, **Forsworn**
 
 **Elite**:
-A named person of the **Crowd** in **Endless** who walks at the **Lead Rat** with a warned attack of their own and wears a **Trophy**: the Butcher, the Leper, the Sexton, the Midwife, the Miller, the Knight, Cerberus the Houndmaster or the Torchbearer. Cerberus, a three-headed hound, has three moves by turns: three bites at once up close, three fireballs from afar and a call for dogs. Elites come on the Elite minutes of the **Area clock**; one whose minute passes during a fight is skipped, and **Wrath** or the **Forsworn** can take its minute.
+A named person or beast of the **Crowd** in **Endless** who walks at the **Lead Rat** with a warned attack of their own and wears a **Trophy**: the Butcher, the Leper, the Sexton, the Starving Bear, the Manticore, the Knight, Cerberus the Houndmaster or the Torchbearer. The Starving Bear is a wild bear starved to the bone. The Manticore is a lion with a man's face and a scorpion's tail that throws spines. The Knight thrusts twice, lunging forward with each. Cerberus, a three-headed hound, has three moves by turns: three bites at once up close, three fireballs from afar and a call for dogs. Elites come on the Elite minutes of the **Area clock**; one whose minute passes during a fight is skipped, and **Wrath** or the **Forsworn** can take its minute.
 _Avoid_: Miniboss, champion
 
 **Anointed**:
@@ -555,3 +557,4 @@ Words of the games Plaag no longer has, and of Endless's older builds. They stay
 - **Upgrade**, **Combination Perk**, **Dormant Perk**: the prototype's Perks that needed a base or two parents; a **Ring** opens Perks now, and there are no pairings.
 - **Rarity**: the prototype's Common to Legendary; a Perk's colour is its **Ring**.
 - **Siege Cow**: the Perk that flung dead cows; it is **The Siege of Caffa** now.
+- **Midwife**, **Miller**: two Elites of the older builds; the **Starving Bear** and the **Manticore** took their places.
