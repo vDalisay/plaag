@@ -401,8 +401,12 @@ static func _bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, hal
 		var t := (j + 0.7) / (ribs + 0.6)
 		var u := lerpf(u0, u1, t)
 		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) * 0.85
-		var out := h.out(u, a)
-		k.sliver(h.at(u, a - w, 0.08), h.at(u + 0.05 * signf(u1 - u0), a + w, 0.08), 0.12, out, BONE, out * 0.06)
+		# A rib across it, bowed up out of the red: a bone bar, thick in its middle.
+		var rib := []
+		for q in 5:
+			var s := q / 4.0
+			rib.append(h.at(u + 0.05 * s * signf(u1 - u0), a + w * (2.0 * s - 1.0), 0.07 + 0.09 * sin(PI * s)))
+		k.pale.tube(rib, [0.05, 0.085, 0.10, 0.085, 0.05], BONE, 6)
 	for j in 9:
 		var t := (j + 0.5) / 9.0
 		var u := lerpf(u0, u1, t)
