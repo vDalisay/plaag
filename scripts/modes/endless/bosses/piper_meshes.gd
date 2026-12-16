@@ -62,14 +62,15 @@ const POSES := {
 	"ward_tell2": {"hip": Vector3(0.0, 2.3, 0.08), "bend": [-24, -38, -30, -26], "sway": [-6, -10, 8, 6], "twist": -10, "rf": Vector3(0.0, 0.05, 0.05), "lf": Vector3(0.7, 1.95, 0.5), "pipe": Vector3(-0.08, 0.96, -0.28), "fly": 1.4, "fat": 0.9, "bell": 1.5, "long": 1.15},
 	"ward_blast": {"hip": Vector3(0.0, 1.75, -0.2), "bend": [-8, -18, -22, -30], "sway": [0, 0, 0, 0], "rf": Vector3(-0.7, 0.06, 0.3), "lf": Vector3(0.6, 0.06, -0.4), "pipe": Vector3(0.0, 1.0, -0.1), "fly": 1.5, "fat": 1.0, "bell": 2.0, "long": 1.4},
 	# The reel: wound the other way with a knee up, then on one toe with the pipe held
-	# out to his side and drawn longer in two steps until the bell is over the ring;
-	# round, the ring it swept cut in the stones; dizzy; down.
+	# out to his side and drawn longer in two steps until the bell is over the frame;
+	# round, the way it went cut square on the frame (piper.gd _sweep_square, not
+	# in this drawing: it lies square to the street whichever way he faces); dizzy; down.
 	"reel_coil": {"hip": Vector3(0.0, 2.1, 0.0), "bend": [-6, -8, 6, 20], "sway": [8, -4, -8, -4], "twist": 35, "rf": Vector3(-0.25, 1.15, 0.45), "lf": Vector3(0.05, 0.05, 0.0), "pipe": Vector3(0.9, 0.2, -0.3), "carry": "right", "right": Vector3(0.5, 2.5, 0.8), "left": Vector3(1.4, 2.3, -0.4), "long": 0.9, "fly": 0.8},
 	"reel_hold0": {"hip": Vector3(0.05, 2.15, 0.0), "bend": [-8, -12, 2, 16], "sway": [-10, 8, 12, 6], "twist": -20, "rf": Vector3(-0.6, 1.2, -0.7), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.06, 0.1), "carry": "right", "right": Vector3(-1.4, 2.5, 0.2), "left": Vector3(1.5, 3.0, 0.2), "long": 0.94, "bell": 1.3, "fat": 0.2, "fly": 1.0},
 	"reel_hold0b": {"hip": Vector3(0.08, 2.14, 0.0), "bend": [-9, -13, 1, 15], "sway": [-12, 9, 13, 7], "twist": -22, "rf": Vector3(-0.62, 1.25, -0.72), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.08, 0.08), "carry": "right", "right": Vector3(-1.42, 2.52, 0.18), "left": Vector3(1.48, 3.08, 0.25), "long": 0.95, "bell": 1.32, "fat": 0.22, "fly": 1.2},
 	"reel_hold1": {"hip": Vector3(0.1, 2.12, 0.0), "bend": [-12, -16, -2, 12], "sway": [-14, 10, 14, 8], "twist": -30, "rf": Vector3(-0.7, 1.5, -0.85), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.08, -0.05), "carry": "right", "right": Vector3(-1.5, 2.6, 0.1), "left": Vector3(1.6, 3.2, 0.3), "long": 1.17, "bell": 1.5, "fat": 0.3, "fly": 1.3},
 	"reel_hold1b": {"hip": Vector3(0.14, 2.1, 0.0), "bend": [-13, -17, -3, 11], "sway": [-16, 11, 15, 9], "twist": -32, "rf": Vector3(-0.72, 1.55, -0.88), "lf": Vector3(0.0, 0.05, 0.0), "pipe": Vector3(-1.0, 0.1, -0.07), "carry": "right", "right": Vector3(-1.52, 2.62, 0.08), "left": Vector3(1.58, 3.26, 0.34), "long": 1.18, "bell": 1.52, "fat": 0.32, "fly": 1.5},
-	"reel_spin": {"hip": Vector3(-0.05, 2.1, 0.0), "bend": [-6, -10, 4, 16], "sway": [14, -8, -18, -10], "twist": 50, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.9, 1.3, -0.3), "pipe": Vector3(1.0, 0.02, -0.15), "carry": "right", "right": Vector3(0.9, 2.4, 0.3), "left": Vector3(-1.2, 2.9, -0.6), "long": 1.17, "bell": 1.5, "fat": 0.3, "fly": 1.5, "swept": [-215.0, 90.0, 3.45, 2.3]},
+	"reel_spin": {"hip": Vector3(-0.05, 2.1, 0.0), "bend": [-6, -10, 4, 16], "sway": [14, -8, -18, -10], "twist": 50, "rf": Vector3(-0.05, 0.05, 0.0), "lf": Vector3(0.9, 1.3, -0.3), "pipe": Vector3(1.0, 0.02, -0.15), "carry": "right", "right": Vector3(0.9, 2.4, 0.3), "left": Vector3(-1.2, 2.9, -0.6), "long": 1.17, "bell": 1.5, "fat": 0.3, "fly": 1.5},
 	"dizzy0": {"hip": Vector3(0.25, 1.8, 0.0), "bend": [6, 10, 20, 34], "sway": [20, 16, 10, 24], "rf": Vector3(0.3, 0.05, 0.2), "lf": Vector3(0.25, 0.05, -0.45), "pipe": Vector3(-0.4, -0.6, 0.6), "carry": "right", "right": Vector3(-1.4, 1.6, 0.5), "left": Vector3(1.5, 3.0, 0.2), "fly": 0.6},
 	"dizzy1": {"hip": Vector3(-0.25, 1.75, 0.1), "bend": [10, 16, 26, 40], "sway": [-18, -14, -12, -20], "rf": Vector3(-0.45, 0.05, -0.3), "lf": Vector3(-0.2, 0.05, 0.35), "pipe": Vector3(0.3, -0.7, 0.6), "carry": "right", "right": Vector3(-0.6, 1.4, 0.9), "left": Vector3(1.6, 2.2, -0.4), "fly": 0.4},
 	# The jeté: a deep plié with the pipe raised; split in the air (the drawing gives
@@ -213,36 +214,11 @@ static func cut(name: String, quarter := 0) -> Knife:
 			var at := h.at(c[0], c[1], 0.18) + Vector3.UP * 0.12
 			k.rat(k.dark, at, Vector3(sin(c[1] * 5.0), 0.1, cos(c[1] * 5.0)).normalized(), c[2])
 			k.tail(k.pale, at, Vector3(-sin(c[1] * 5.0), 0.1, -cos(c[1] * 5.0)).normalized(), 0.8, 0.4, LINEN, 0.05, 0.3)
-	if p.has("swept"):
-		_swept(k, p.swept)
 	if p.has("split"):
 		_split(k, p.split)
 	if p.has("gnawers"):
 		_gnawers(k, h, float(p.gnawers))
 	return k
-
-
-## The ring the bell swept round him, cut as the Executioner's stroke is, at the
-## height the bell went (a print on the stones this far out would tilt with his
-## lean): a curved stroke that fattens where it went fastest and is gone at its
-## start ([from, to] degrees round him, 0 ahead, + his left; radius; height).
-static func _swept(k: Knife, span: Array) -> void:
-	var path := []
-	var widths := []
-	for i in 17:
-		var u := i / 16.0
-		var a := deg_to_rad(lerpf(float(span[0]), float(span[1]), u))
-		var r := float(span[2]) - 0.3 + 0.4 * sin(u * 2.6) + 0.1 * sin(u * 11.0) * (1.0 - u)
-		path.append(Vector3(sin(a) * r, float(span[3]) - 0.5 * (1.0 - u) * (1.0 - u), cos(a) * r))
-		widths.append(0.02 + 0.5 * pow(u, 1.4) * (1.0 - 0.15 * float(i % 2)))
-	k.strap(k.dark, path, widths, 0.06, Vector3.UP, INK)
-	for c: Array in [[5, 0.3, 0.05], [9, -0.34, 0.08], [13, 0.22, 0.06]]:
-		var i: int = c[0]
-		var along: Vector3 = (path[i + 1] - path[i - 1]).normalized()
-		var across := along.cross(Vector3.UP).normalized()
-		var at: Vector3 = path[i] + Vector3.UP * 0.07 + across * float(widths[i]) * float(c[1])
-		var end: Vector3 = path[i + 2] + Vector3.UP * 0.07 + across * float(widths[i + 2]) * float(c[1])
-		k.sliver(at - along * 0.2, end, float(c[2]), Vector3.UP)
 
 
 ## The stones split under his toe: a few setts heaved and cracks run out, each

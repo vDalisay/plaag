@@ -2,8 +2,9 @@ extends Node3D
 ## The Lead Rat of Endless as drawn: cut as the great rats are (rat_meshes.gd),
 ## stepped through its poses at twelve drawings a second in place of the rigged
 ## model, which goes on underneath for whoever hangs something on it. It is drawn
-## over the other rats. Tall scenery covers the figure and both lines.
-## Only chain_marks.gd prints the crown above the scenery.
+## over the other rats. Tall scenery covers the figure, but not its line: under a
+## roof or a branch the line shows through, the red hatched with ink
+## (lead_outline.gdshader). Only chain_marks.gd prints the crown above the scenery.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
 const Moves := preload("res://scripts/modes/endless/move_meshes.gd")
@@ -163,6 +164,7 @@ func _ready() -> void:
 		mat.shader = MASK
 		mat.set_shader_parameter("lift", LIFT + 0.008)
 		mat.set_shader_parameter("tint", colour)
+		mat.set_shader_parameter("keep_under", false)
 		mat.render_priority = ORDER - 1
 		_wound_materials.append(mat)
 	lead.hurt.connect(func(_hp: float) -> void:

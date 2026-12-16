@@ -318,20 +318,90 @@ func _draw() -> void:
 		PerfCounters.add(&"overlay_draw", Time.get_ticks_usec() - started)
 
 
-## Keep the narrow edges of the Piper's pull above even a packed Colony.
-## The stave on the ground is animated, but the boundary never wanders.
+## The Piper's tune, kept above even a packed Colony (the user's call of 2026-12-16): a
+## stave of five lines cut straight along its lane, its two edges the lane's own and
+## never wandering, square-cut at both ends by a bar. The tune writes itself along it
+## as he plays (piper.gd Melody.written): the three inner lines, the bars a measure
+## apart and the notes, square heads on stems. Ink on bone, nothing round; the enemy's
+## ink only on the heads about to take, from the Piper outwards (Melody.struck).
 func _draw_music(cam: Camera3D) -> void:
+	const INK := Color("191512")
+	const BONE := Color("f4e6c3")
+	const CUTS := 16
+	var px := clampf(size.y / 720.0, 0.9, 2.0)
 	for lane in get_tree().get_nodes_in_group(&"piper_lanes"):
 		if not lane.is_active():
 			continue
-		for i in lane.outline.size():
-			var edge: Vector2 = lane.outline[i]
-			lane.projected[i] = cam.unproject_position(Vector3(edge.x, 0, edge.y))
-		lane.projected[-1] = lane.projected[0]
-		var path: PackedVector2Array = lane.projected
-		var u := clampf(size.y / 720.0, 0.9, 2.0)
-		draw_polyline(path, UiKit.INK, 4.8 * u, true)
-		draw_polyline(path, EnemyInk.bright(), 2.5 * u, true)
+		var written: float = lane.written
+		var at := func(along: float, across: float) -> Vector2:
+			var p: Vector2 = _music_at(lane, along, across)
+			return cam.unproject_position(Vector3(p.x, 0.0, p.y))
+		var lines: Array[PackedVector2Array] = []
+		var widths: Array[float] = []
+		for l in 5:
+			var reach := 1.0 if l in [0, 4] else written
+			var path := PackedVector2Array()
+			for c in CUTS + 1:
+				var along := float(c) / CUTS
+				if along > reach:
+					path.append(at.call(reach, l / 4.0))
+					break
+				path.append(at.call(along, l / 4.0))
+			if path.size() > 1:
+				lines.append(path)
+				widths.append(3.0 if l in [0, 4] else 1.6)
+		for bar in 5:
+			var along := bar / 4.0
+			if bar in [1, 2, 3] and along > written:
+				continue
+			lines.append(PackedVector2Array([at.call(along, 0.0), at.call(along, 1.0)]))
+			widths.append(4.0 if bar in [0, 4] else 2.4)
+		for i in lines.size():
+			draw_polyline(lines[i], BONE, (widths[i] + 2.6) * px, true)
+		for i in lines.size():
+			draw_polyline(lines[i], INK, widths[i] * px, true)
+		# The notes: a head 0.4 m square on its line or space, its stem in toward the middle.
+		var half: float = lane.half
+		for head: Vector2 in lane.heads:
+			if head.x > written:
+				continue
+			var c: Vector2 = _music_at(lane, head.x, head.y / 8.0)
+			var way: Vector2 = _music_at(lane, minf(head.x + 0.01, 1.0), head.y / 8.0) - _music_at(lane, maxf(head.x - 0.01, 0.0), head.y / 8.0)
+			way = way.normalized()
+			var out := Vector2(-way.y, way.x)
+			# The line `out` runs toward the stave's 0 edge or away from it.
+			if (_music_at(lane, head.x, 0.0) - c).dot(out) < 0.0:
+				out = -out
+			var s := 0.2
+			var corners := PackedVector2Array()
+			for k: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var g := c + (way * k.x + out * k.y) * s
+				corners.append(cam.unproject_position(Vector3(g.x, 0.0, g.y)))
+			var inward := 1.0 if head.y > 4.0 else -1.0
+			var root := c + way * s + out * s * inward
+			var tip := root + out * inward * minf(0.9, half * 0.9)
+			var stem := PackedVector2Array([cam.unproject_position(Vector3(root.x, 0.0, root.y)), cam.unproject_position(Vector3(tip.x, 0.0, tip.y))])
+			var takes: bool = lane.struck >= 0.72 + 0.28 * head.x
+			var rim := corners.duplicate()
+			rim.append(corners[0])
+			draw_polyline(rim, BONE, 2.6 * px, true)
+			draw_polyline(stem, BONE, 4.4 * px, true)
+			draw_colored_polygon(corners, EnemyInk.bright() if takes else INK)
+			draw_polyline(rim, INK, 1.2 * px, true)
+			draw_polyline(stem, INK, 2.0 * px, true)
+
+
+## A point of the Piper's stave on the street (x, z): `along` its lane 0..1, `across`
+## it 0..1 from one edge to the other, between its fixed outline's two sides.
+func _music_at(lane: Node, along: float, across: float) -> Vector2:
+	var outline: PackedVector2Array = lane.outline
+	var steps := outline.size() / 2 - 1
+	var x := clampf(along, 0.0, 1.0) * steps
+	var i := mini(floori(x), steps - 1)
+	var f := x - i
+	var one := outline[i].lerp(outline[i + 1], f)
+	var other := outline[outline.size() - 1 - i].lerp(outline[outline.size() - 2 - i], f)
+	return one.lerp(other, across)
 
 
 ## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.

@@ -128,9 +128,20 @@ var _inked := 0
 ## `foe`: a Wrath's Black Mother and her herd (Mother.FOE_KEYS, Young.FOE_KEYS), cut
 ## the first time a Wrath draws her.
 func _prepare_mother(foe := false) -> void:
+	_prepare_keys((Mother.FOE_KEYS + Young.FOE_KEYS) if foe else (Mother.KEYS + Young.KEYS))
+
+
+## The Perk's rooted Young (Young.ROOTED_KEYS), cut on the workers from the March's
+## first beat (street_arms.gd _procession), not one by one as each is first drawn.
+func prepare_rooted() -> void:
+	if not _mesh_cache.has(Young.ROOTED_KEYS[0]):
+		_prepare_keys(Young.ROOTED_KEYS)
+
+
+func _prepare_keys(keys: Array) -> void:
 	if not _pending_keys.is_empty():
 		return
-	for key: String in (Mother.FOE_KEYS + Young.FOE_KEYS) if foe else (Mother.KEYS + Young.KEYS):
+	for key: String in keys:
 		if not _mesh_cache.has(key):
 			_pending_keys.append(key)
 	if not _pending_keys.is_empty():
@@ -346,7 +357,7 @@ func place(key: String, xf: Transform3D) -> void:
 	if not pools.has(key):
 		if key in POOLS:
 			_ensure_pool(key)
-		elif key in Mother.KEYS or key in Young.KEYS or key in Mother.FOE_KEYS or key in Young.FOE_KEYS:
+		elif key in Mother.KEYS or key in Young.KEYS or key in Mother.FOE_KEYS or key in Young.FOE_KEYS or key in Young.ROOTED_KEYS:
 			_ensure_pose(key)
 		elif key in RUNNING_FOE:
 			_ensure_foe_rats()
@@ -372,6 +383,16 @@ func draw_young(pos: Vector3, yaw: float, drawing: int, size: float, ringing := 
 	var rock := lean * 0.5
 	var stand := Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, rock) * Basis(Vector3.UP, yaw)
 	place((Young.FOE_KEYS if foe else Young.KEYS)[number], Transform3D(stand.scaled(Vector3.ONE * size), pos + Vector3.UP * absf(rock) * 0.5 * size))
+
+## One of the Perk's rooted Young (Young.rooted_at), `since` its planting and `left`
+## before it is drawn down, after `lashes` strikes and `wound` for the next, `size` of it:
+## the broken street round it at the street, and it as far below as its drawing says.
+## Cut standing as it is placed: no lean is put on it.
+func draw_rooted(pos: Vector3, since: float, left: float, lashes: int, wound: bool, size: float) -> void:
+	var at := Young.rooted_at(since, left, lashes, wound)
+	var stand := Basis.IDENTITY.scaled(Vector3.ONE * size)
+	place(at[2], Transform3D(stand, pos))
+	place(at[0], Transform3D(stand, pos - Vector3.UP * float(at[1]) * size))
 
 ## What a burst thing leaves lying, until enough more have burst: her torn caul,
 ## or ("rag") the sheet a tipped cart's dead were sewn in.

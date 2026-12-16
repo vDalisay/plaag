@@ -243,6 +243,13 @@ static func _gate(flow: Node, scene: Node, night: Node) -> void:
 		_put(scene, Vector3(night.yard.gate_x() + 9.0, 0.0, night.yard.wall_z() - 2.0))
 		await flow.wait_seconds(0.4)
 		await _shot(scene, "behind_wall")
+		# Walked along behind the wall and past the arch, a still at each drawing: where
+		# the wall covers it only its line shows, hatched (lead_outline.gdshader).
+		for i in 36:
+			_put(scene, Vector3(night.yard.gate_x() + 9.0 - 0.5 * i, 0.0, night.yard.wall_z() - 1.5))
+			scene._rat.velocity = Vector3.LEFT * 6.0
+			await flow.wait_seconds(1.0 / 12.0)
+			await _shot(scene, "walk_%02d" % i)
 		# The road's dead, before going through: a still at each.
 		for x: float in [34.0, 64.0, 100.0, 126.0, 152.0, 188.0, 214.0]:
 			_put(scene, Vector3(x, 0.0, FirstNight.ROAD_Z))

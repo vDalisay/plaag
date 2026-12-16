@@ -281,6 +281,198 @@ static func _lash(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			Mother._hook(k, at + hook * float(widths[j]) * 0.7, hook, way, 0.11 + 0.02 * ((j + i) % 2))
 
 
+# ------------------------------------------------------------------ rooted (the March)
+## The Perk's Young (street_arms.gd _procession; the user's call of 2026-12-16): up out
+## of the cobbles where the Crowd is thickest, ropes first and the stones thrown; rooted,
+## the height of a man and a little more, its roots dug into the stones and never moving;
+## its ropes lashed out along the stones 2.4 m all round, each of three drawings a third
+## of the way round from the last; drawn down again. No legs: it does not walk. Cut
+## standing as it is placed (street_figures.gd draw_rooted puts no lean on it): the heap
+## is leaned back in the cutting, as everything in the street is, so that its ropes can
+## lie on the stones. The broken street is drawings of its own, laid at the street while
+## the Young rises out of it and sinks below it. The Black Mother's herd, the Clock's and
+## the carts' keep the walking Young above.
+const ROOTED_KEYS := ["young_burst0", "young_burst1", "young_rooted", "young_lash0", "young_lash1", "young_lash2", "young_sink0", "young_sink1", "young_break0", "young_break1", "young_break2"]
+const ROOTED_SCALE := 0.74
+const ROOTED_LEAN := 0.5
+## How far its ropes reach along the stones from its root (street_arms.gd: 2.4 m).
+const ROOTED_REACH := 2.4
+## Its roots, its feet: [round it, how far into the stones, width at the heap].
+const FEET := [[0.30, 0.50, 0.17], [0.95, 0.36, 0.15], [1.65, 0.46, 0.17], [2.35, 0.30, 0.14], [3.05, 0.42, 0.16], [3.75, 0.34, 0.15], [4.40, 0.48, 0.17], [5.05, 0.32, 0.14], [5.70, 0.44, 0.16]]
+## sway, bow, heave, open, seed as a walking one's; depth: how far below the street it
+## is drawn; ropes: [round it, how] for each of its three. "up": straight up out of the
+## stones; "out": flung up and out; "coil": drawn back over its shoulders; "lash": down
+## along the stones to its reach; "in": hauled in, hanging.
+const ROOTED := {
+	"young_burst0": {"sway": 0.0, "bow": -0.10, "heave": 0.94, "open": 0.10, "seed": 3.0, "depth": 1.45, "ropes": [[0.6, "up"], [2.7, "up"], [4.6, "up"]]},
+	"young_burst1": {"sway": 0.06, "bow": -0.20, "heave": 0.98, "open": 0.70, "seed": 8.0, "depth": 0.60, "ropes": [[0.9, "out"], [3.0, "out"], [5.0, "out"]]},
+	"young_rooted": {"sway": -0.04, "bow": -0.14, "heave": 1.0, "open": 1.0, "seed": 12.0, "depth": 0.0, "ropes": [[1.4, "coil"], [3.3, "coil"], [5.3, "coil"]]},
+	"young_lash0": {"sway": 0.10, "bow": 0.16, "heave": 1.04, "open": 0.15, "seed": 17.0, "depth": 0.0, "ropes": [[0.30, "lash"], [2.40, "lash"], [4.50, "lash"]]},
+	"young_lash1": {"sway": -0.12, "bow": 0.10, "heave": 1.06, "open": 0.80, "seed": 21.0, "depth": 0.0, "ropes": [[1.00, "lash"], [3.10, "lash"], [5.20, "lash"]]},
+	"young_lash2": {"sway": 0.04, "bow": 0.20, "heave": 1.02, "open": 0.30, "seed": 25.0, "depth": 0.0, "ropes": [[1.70, "lash"], [3.80, "lash"], [5.90, "lash"]]},
+	"young_sink0": {"sway": 0.0, "bow": -0.04, "heave": 0.96, "open": 0.0, "seed": 29.0, "depth": 0.50, "ropes": [[0.8, "in"], [2.9, "in"], [5.0, "in"]]},
+	"young_sink1": {"sway": 0.0, "bow": -0.10, "heave": 0.92, "open": 0.0, "seed": 33.0, "depth": 1.25, "ropes": [[1.2, "up"], [3.4, "up"], [5.4, "up"]]},
+}
+## Rooted, a lash on each of the March's strikes, each a third of the way round from the
+## last, and wound again in the last drawing before the next.
+const LASHING := ["young_lash0", "young_lash1", "young_lash2"]
+
+
+## Its drawing `since` seconds after it was planted and `left` before it is drawn down
+## (street_arms.gd ROOT_TIME), after `lashes` strikes, `wound` when the next is a drawing
+## away: [its drawing, how far below the street it is drawn, the broken street's drawing].
+static func rooted_at(since: float, left: float, lashes: int, wound: bool) -> Array:
+	var key: String = "young_rooted" if wound else LASHING[posmod(lashes, LASHING.size())]
+	if since < 1.0 / 12.0:
+		key = "young_burst0"
+	elif since < 2.0 / 12.0:
+		key = "young_burst1"
+	elif left < 1.0 / 12.0:
+		key = "young_sink1"
+	elif left < 2.5 / 12.0:
+		key = "young_sink0"
+	var broken := "young_break0" if since < 1.0 / 12.0 else "young_break1" if since < 2.0 / 12.0 else "young_break2"
+	return [key, float(ROOTED[key]["depth"]), broken]
+
+
+static func cut_rooted(key: String) -> Knife:
+	if key.begins_with("young_break"):
+		return _broken(int(key.trim_prefix("young_break")))
+	var p: Dictionary = ROOTED[key]
+	var k := Knife.new()
+	var lean := Basis(Vector3.RIGHT, -ROOTED_LEAN)
+	var heave: float = p["heave"]
+	var seed: float = p["seed"]
+	var line := []
+	var sizes := []
+	for i in SPINE.size():
+		var v: Vector3 = SPINE[i]
+		var t := clampf((v.y - 0.95) / 2.10, 0.0, 1.0)
+		var at := Vector3(v.x + float(p["sway"]) * t * t * 1.1, v.y - 0.88 + (1.0 - heave) * 0.5 * t, v.z + float(p["bow"]) * t * t * 0.9)
+		line.append(lean * (at * ROOTED_SCALE))
+		# Broad at its foot, where it goes into the stones.
+		var g: Vector2 = Vector2(0.48, 0.42) if i == 0 else GIRTH[i]
+		sizes.append(g * ROOTED_SCALE * (heave if i > 0 and i < SPINE.size() - 1 else 1.0))
+	var swell := (heave - 0.9) * 6.0
+	var h := Knife.Hide.new(line, sizes, 0.0, 2, func(u: float, a: float) -> float: return _wave(u, a, swell, seed * 0.3))
+	k.skin(k.dark, h, 18, INK)
+	_feet(k, h)
+	_loops(k, h)
+	_crown(k, h, seed)
+	var ropes: Array = p["ropes"]
+	for i in ropes.size():
+		_thrown(k, h, float(ropes[i][0]), str(ropes[i][1]), i, seed)
+	for c: Array in CUTS:
+		k.gouge(h, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])), float(c[4]) * 0.85, BONE, float(c[5]))
+	_maw(k, h, [MOUTH[0], MOUTH[1], float(MOUTH[2]) * ROOTED_SCALE, MOUTH[3]], float(p["open"]), seed)
+	return k
+
+
+## Its roots: out of the foot of the heap, over the stones a little way, a kink in each,
+## and down into the cracks between them.
+static func _feet(k: Knife, h: Knife.Hide) -> void:
+	for f: Array in FEET:
+		var a: float = f[0]
+		var far: float = f[1]
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var side := Vector3(out.z, 0.0, -out.x)
+		var root := h.at(0.30, a, -0.03)
+		var kink := 0.08 * sin(a * 3.0 + 0.5)
+		var pts := [root, Vector3(root.x, 0.08, root.z) + out * 0.12, out * (0.40 + far * 0.45) + side * kink + Vector3.UP * 0.05,
+			out * (0.40 + far) - side * kink * 0.6 + Vector3.DOWN * 0.14]
+		var path := Knife.curve(pts, 2)
+		k.dark.tube(path, Knife.taper(float(f[2]), 0.05, path.size()), INK, 4)
+
+
+## One of its three ropes, thrown `how` (ROOTED) on its side `about` it: the light
+## along its top and bone hooks on the last of it, as the walking one's.
+static func _thrown(k: Knife, h: Knife.Hide, about: float, how: String, i: int, seed: float) -> void:
+	var root := h.at(4.4 - 0.6 * float(i % 2), about, -0.06)
+	var out := Vector3(sin(about), 0.0, cos(about))
+	var side := Vector3(out.z, 0.0, -out.x)
+	var curl := sin(seed * 0.8 + i * 2.2)
+	var pts := [root]
+	if how == "up":
+		pts.append_array([root + Vector3.UP * 0.45 + out * 0.10, root + Vector3.UP * 0.95 + side * 0.10 * curl, root + Vector3.UP * 1.35 - out * 0.06 + side * 0.18 * curl, root + Vector3.UP * 1.62 + side * 0.32 * curl])
+	elif how == "out":
+		pts.append_array([root + out * 0.40 + Vector3.UP * 0.45, root + out * 0.95 + Vector3.UP * 0.70, root + out * 1.45 + Vector3.UP * 0.55 + side * 0.15 * curl, root + out * 1.80 + Vector3.UP * 0.22 + side * 0.32 * curl])
+	elif how == "coil":
+		pts.append_array([root + out * 0.30 + Vector3.UP * 0.40, root + out * 0.05 + Vector3.UP * 0.78 + side * 0.20 * curl, root - out * 0.40 + Vector3.UP * 0.72 + side * 0.30 * curl, root - out * 0.72 + Vector3.UP * 0.36 + side * 0.22 * curl])
+	elif how == "lash":
+		# Down and out along the stones to its reach, the last of it whipped round.
+		pts.append_array([root + out * 0.45 + Vector3.UP * 0.22, out * 1.10 + Vector3.UP * 0.30, out * 1.70 + side * 0.10 * curl + Vector3.UP * 0.07,
+			out * 2.15 + side * 0.06 * curl + Vector3.UP * 0.05, out * ROOTED_REACH + side * 0.30 * curl + Vector3.UP * 0.05])
+	else:
+		pts.append_array([root + out * 0.30 + Vector3.DOWN * 0.10, root + out * 0.45 + Vector3.DOWN * 0.50, root + out * 0.40 + Vector3.DOWN * 0.90 + side * 0.15 * curl, root + out * 0.30 + Vector3.DOWN * 1.15 + side * 0.25 * curl])
+	var path := Knife.curve(pts, 2)
+	var widths := Knife.taper(0.12, 0.012, path.size(), 0.015)
+	k.dark.tube(path, widths, INK, 5)
+	var n := path.size()
+	var a: Vector3 = path[1]
+	var b: Vector3 = path[5]
+	var along := (b - a).normalized()
+	var lit := (EYE + Vector3.UP * 0.4 - along * (EYE + Vector3.UP * 0.4).dot(along)).normalized()
+	k.sliver(a + lit * float(widths[1]) * 0.8, b + lit * float(widths[5]) * 0.8, 0.035, EYE, BONE)
+	for j in [n - 7, n - 4]:
+		var at: Vector3 = path[j]
+		var way: Vector3 = (path[j + 1] - path[j - 1]).normalized()
+		var hook := way.cross(EYE).normalized() * (1.0 if (j + i) % 2 else -1.0)
+		Mother._hook(k, at + hook * float(widths[j]) * 0.7, hook, way, 0.11 + 0.02 * ((j + i) % 2))
+
+
+## The street broken where it came up: the hole black, setts heaved up round it and
+## tipped, cracks run out from it, each with a kink, and the stones it threw: `n` 0 just
+## thrown, 1 high and falling further out, 2 down on the stones.
+static func _broken(n: int) -> Knife:
+	var k := Knife.new()
+	var hole: Array[Vector2] = []
+	for i in 9:
+		var a := TAU * i / 9.0
+		hole.append(Vector2(sin(a), cos(a)) * (0.60 + 0.10 * sin(a * 3.0 + 1.0)))
+	k.plate(k.dark, hole, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.UP * 0.04), 0.02, INK)
+	# Heaved: tipped out from the hole, more so as they settle.
+	var heaved := [[0.2, 0.30, 0.55], [1.1, 0.26, 0.40], [1.9, 0.32, 0.62], [2.9, 0.28, 0.45], [3.7, 0.30, 0.58], [4.6, 0.26, 0.42], [5.5, 0.30, 0.50]]
+	for s: Array in heaved:
+		var a: float = s[0]
+		var out := Vector3(sin(a), 0.0, cos(a))
+		_sett(k, out * (0.72 + 0.08 * float(n)), out, float(s[1]), float(s[2]) * (1.0 + 0.2 * float(n)), 0.0)
+	for c: Array in [[0.6, 1.30, 0.20], [1.6, 1.05, -0.16], [2.6, 1.45, 0.14], [3.5, 0.95, -0.20], [4.4, 1.25, 0.18], [5.3, 1.10, -0.14]]:
+		var out := Vector3(sin(c[0]), 0.0, cos(c[0]))
+		var side := out.cross(Vector3.UP)
+		var from: Vector3 = out * 0.85 + Vector3.UP * 0.05
+		var mid: Vector3 = from + out * float(c[1]) * 0.55 + side * float(c[2])
+		k.sliver(from, mid, 0.05, Vector3.UP, INK)
+		k.sliver(mid, mid + (out * 0.9 - side * float(c[2]) * 1.6).normalized() * float(c[1]) * 0.45, 0.035, Vector3.UP, INK)
+	# Thrown: [round it, how far out, how high at each drawing, size, tumble].
+	var thrown := [[0.4, [0.7, 1.25, 1.55], [0.85, 0.55, 0.06], 0.20, 0.6], [1.5, [0.6, 1.10, 1.35], [1.10, 0.80, 0.06], 0.16, 1.9],
+		[2.5, [0.8, 1.40, 1.80], [0.65, 0.40, 0.06], 0.18, 2.7], [3.4, [0.6, 1.05, 1.30], [1.20, 0.75, 0.06], 0.14, 4.1],
+		[4.3, [0.7, 1.30, 1.65], [0.95, 0.60, 0.06], 0.19, 5.2], [5.4, [0.6, 1.15, 1.45], [0.80, 0.50, 0.06], 0.15, 0.9]]
+	for s: Array in thrown:
+		var out := Vector3(sin(s[0]), 0.0, cos(s[0]))
+		var at: Vector3 = out * float(s[1][n]) + Vector3.UP * float(s[2][n])
+		_sett(k, at, out.rotated(Vector3.UP, float(s[4])), float(s[3]), float(s[4]) * (1.0 + float(n)) if n < 2 else 0.3, 0.0 if n == 2 else 0.5)
+	return k
+
+
+## A sett: a block of stone, its top bone in an ink line and its sides ink, `size` along,
+## tipped `tip` out over `out` and turned `roll` about it.
+static func _sett(k: Knife, at: Vector3, out: Vector3, size: float, tip: float, roll: float) -> void:
+	var side := out.cross(Vector3.UP).normalized()
+	var turn := Basis(side, -tip) * Basis(out, roll)
+	var w := size * 0.5
+	var d := size * 0.38
+	var t := size * 0.36
+	var c: Array[Vector3] = []
+	for y: float in [0.0, t]:
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			c.append(at + turn * (side * corner.x * w + out * corner.y * d + Vector3.UP * y))
+	var heart := at + turn * (Vector3.UP * t * 0.5)
+	k.pale.quad(c[4], c[5], c[6], c[7], BONE, heart)
+	for i in 4:
+		var j := (i + 1) % 4
+		k.dark.quad(c[i], c[j], c[j + 4], c[i + 4], INK, heart)
+
+
 # ------------------------------------------------------------------ into the engine
 const KEYS := ["young0", "young1", "young2", "young3", "young4", "young5", "young6", "young7"]
 ## A Wrath's herd (cut(foe)).
@@ -296,7 +488,7 @@ static func slots(_key: String) -> int:
 ## One drawing's blocks. Any thread may cut them.
 static func prepared(key: String) -> Knife:
 	var foe := key.begins_with("young_foe")
-	var k := cut(int(key.trim_prefix("young_foe" if foe else "young")), foe)
+	var k := cut_rooted(key) if key in ROOTED_KEYS else cut(int(key.trim_prefix("young_foe" if foe else "young")), foe)
 	k.prepare()
 	return k
 

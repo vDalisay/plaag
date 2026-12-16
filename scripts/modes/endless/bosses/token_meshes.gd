@@ -15,14 +15,18 @@ const RIM := 0.075
 const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "pot": {}, "fume": {}, "gas": {}, "note": {}, "block": {}, "axe": {}, "splinter": {}, "lantern": {}, "gnawed": {},
 	"flag": {}, "flag_limp": {}, "post": {}, "post_tip": {}, "post_down": {}, "link": {}, "link_edge": {}, "link_ward": {}, "link_ward_edge": {},
 	"brand": {}, "fire0": {}, "fire1": {}, "fire2": {}, "net_fly": {}, "net_open": {}, "net_full": {}, "drag": {}, "sack0": {}, "sack1": {},
-	"chain_laid": {}, "chain_haul": {}, "chain_end": {}, "torch_brand": {}, "clod": {}, "skull": {}, "bone": {}, "sheaf": {}, "tom": {}, "tom_run0": {}, "tom_run1": {}, "knot": {}, "sore": {}}
+	"chain_laid": {}, "chain_haul": {}, "chain_end": {}, "torch_brand": {}, "clod": {}, "skull": {}, "bone": {}, "sheaf": {}, "tom": {}, "tom_run0": {}, "tom_run1": {}, "knot": {}, "sore": {},
+	"hellfire0": {}, "hellfire1": {}, "hellfire2": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0, "hellfire0": 1.0, "hellfire1": 1.0, "hellfire2": 1.0}
 ## How far each leans back to the page. The links lean as the chain they hang in is turned.
-const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8}
+const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8, "hellfire0": HELL_LEAN, "hellfire1": HELL_LEAN, "hellfire2": HELL_LEAN}
+## Cerberus's fire faces the page square (the camera looks 62 degrees down) and is
+## turned in that plane the way it flies (elites.gd).
+const HELL_LEAN := 1.08
 ## Fire on a deck, three drawings so it boils: its tongues (from x, so wide, so high,
 ## leaning, curling, so far ahead) and its bone heart, in metres.
 const FIRES := [
@@ -104,6 +108,10 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		# The Great Bubo's Spatter (wrath.gd): a sore torn off its hide, flung at 1.8 times
 		# its life, 0.8 m across, over its marks.
 		"sore": preload("res://scripts/modes/endless/pox_meshes.gd").thrown_sore(k)
+		# Cerberus's fire in flight (elites.gd), a metre across at life, flown at 1.7.
+		"hellfire0": _hellfire(k, 0)
+		"hellfire1": _hellfire(k, 1)
+		"hellfire2": _hellfire(k, 2)
 		# The Miller's sack bowled down the street, tumbling: two turns of it, about
 		# its middle, as big as it is on his shoulder.
 		"sack0": preload("res://scripts/modes/endless/elites/miller_meshes.gd")._sack(k, {"sack": Vector3.ZERO, "lie": [0.0, 0.0], "grow": 0.84})
@@ -165,11 +173,12 @@ static func _fume(k: Knife) -> void:
 	k.sliver(Vector3(0.34, -0.26, 0.10), Vector3(0.56, 0.20, 0.10), 0.07, Vector3.BACK, BONE, Vector3(0.10, 0, 0))
 
 
-## A note: a head like a black seed, a stem that leans, a tail for its flag.
+## A note as the Piper's stave writes them (the user's call of 2026-12-16): a square
+## head, a stem that leans, a flag cut straight.
 static func _note(k: Knife) -> void:
-	k.plate(k.dark, [Vector2(-0.36, -0.46), Vector2(-0.20, -0.62), Vector2(0.06, -0.60), Vector2(0.20, -0.42), Vector2(0.12, -0.24), Vector2(-0.14, -0.20), Vector2(-0.34, -0.30)], Transform3D.IDENTITY, 0.14, INK)
+	k.plate(k.dark, [Vector2(-0.36, -0.60), Vector2(0.18, -0.64), Vector2(0.20, -0.18), Vector2(-0.34, -0.14)], Transform3D.IDENTITY, 0.14, INK)
 	k.plate(k.dark, [Vector2(0.06, -0.40), Vector2(0.18, -0.42), Vector2(0.28, 0.62), Vector2(0.14, 0.66)], Transform3D.IDENTITY, 0.14, INK)
-	k.plate(k.dark, [Vector2(0.14, 0.68), Vector2(0.30, 0.60), Vector2(0.66, 0.36), Vector2(0.60, 0.02), Vector2(0.52, 0.26), Vector2(0.25, 0.36)], Transform3D.IDENTITY, 0.14, INK)
+	k.plate(k.dark, [Vector2(0.14, 0.68), Vector2(0.66, 0.44), Vector2(0.62, 0.08), Vector2(0.25, 0.34)], Transform3D.IDENTITY, 0.14, INK)
 	k.sliver(Vector3(-0.26, -0.40, 0.09), Vector3(0.10, -0.40, 0.09), 0.09, Vector3.BACK, TRIM, Vector3(0, 0.05, 0))
 	k.sliver(Vector3(0.30, 0.52, 0.09), Vector3(0.58, 0.22, 0.09), 0.05, Vector3.BACK)
 
@@ -488,6 +497,74 @@ static func _torch_brand(k: Knife) -> void:
 	k.dark.tube([-way * 0.35 * s, Vector3.ZERO, way * 1.25 * s], [0.09 * s, 0.11 * s, 0.08 * s], INK, 5)
 	k.marks.gem(-way * 0.36 * s, -way, 0.09 * s, BONE)
 	torch.flame(k, way * 1.3 * s, (way * 0.4 + Vector3.UP * 0.8).normalized(), 0.95 * s, 1)
+
+
+## Cerberus's fire in flight (elites.gd; the user's call of 2026-12-16): a ball of black
+## flame a metre across, flying +X, its face to the page (z). Its front licked back at
+## every point and edged in the enemy's ink, broken; a bone heart with a streak of it
+## blown back; a short tail torn into three tongues behind it along its line, and two
+## flecks torn off them. Three drawings, so that it boils.
+static func _hellfire(k: Knife, n: int) -> void:
+	var boil: float = [0.0, 1.0, -1.0][n]
+	var outline: Array[Vector2] = []
+	# The front, from under the tail round to over it.
+	var arc := [[-1.95, 0.42], [-1.45, 0.49], [-0.95, 0.46], [-0.45, 0.52], [0.0, 0.48], [0.45, 0.53], [0.95, 0.45], [1.45, 0.50], [1.95, 0.41]]
+	for i in arc.size():
+		var a: float = arc[i][0]
+		var r: float = float(arc[i][1]) + 0.035 * boil * float((i + n) % 3 - 1)
+		outline.append(Vector2(cos(a), sin(a)) * r)
+		if i < arc.size() - 1:
+			# A lick between two points, its tip thrown back the way it came.
+			var mid := (a + float(arc[i + 1][0])) * 0.5
+			var tip := Vector2(cos(mid), sin(mid)) * (r + 0.10 + 0.05 * float((i + n) % 2)) - Vector2(0.10 + 0.04 * float((i + n) % 3), 0.0)
+			outline.append(tip)
+	# The tail: three tongues, the middle one longest, each bowed as the air takes it.
+	var tongues := [
+		[Vector2(-0.80, 0.34 + 0.06 * boil), Vector2(-0.44, 0.15), 0.06],
+		[Vector2(-1.02 - 0.06 * boil, 0.04 - 0.05 * boil), Vector2(-0.46, -0.12), -0.05],
+		[Vector2(-0.76 + 0.04 * boil, -0.32 + 0.05 * boil), outline[0], 0.05],
+	]
+	var from: Vector2 = outline[outline.size() - 1]
+	for t: Array in tongues:
+		var tip: Vector2 = t[0]
+		var to: Vector2 = t[1]
+		var bow: float = t[2]
+		outline.append((from + tip) * 0.5 + (tip - from).orthogonal().normalized() * bow)
+		outline.append(tip)
+		if to != outline[0]:
+			outline.append((tip + to) * 0.5 + (to - tip).orthogonal().normalized() * bow * 0.6)
+			outline.append(to)
+		else:
+			outline.append((tip + to) * 0.5 + (to - tip).orthogonal().normalized() * bow * 0.6)
+		from = to
+	k.plate(k.dark, outline, Transform3D.IDENTITY, 0.06, INK)
+	# Flecks torn off the tongues.
+	for f: Array in [[Vector2(-1.16 + 0.07 * boil, 0.28 - 0.04 * boil), 0.075, 0.4], [Vector2(-1.10 - 0.05 * boil, -0.24 - 0.05 * boil), 0.06, 1.3]]:
+		var at: Vector2 = f[0]
+		var size: float = f[1]
+		var turn: float = float(f[2]) + boil * 0.5
+		var bit: Array[Vector2] = []
+		for c in 4:
+			var a := turn + TAU * c / 4.0
+			bit.append(at + Vector2(cos(a) * (1.6 if c % 2 == 0 else 0.8), sin(a)) * size)
+		k.plate(k.dark, bit, Transform3D.IDENTITY, 0.04, INK)
+	# The enemy's ink round its front, in three strokes, not one.
+	var z := 0.045
+	for c: Array in [[-1.30, -0.62], [-0.38, 0.36 + 0.08 * boil], [0.60, 1.28]]:
+		var a0: float = c[0]
+		var a1: float = c[1]
+		var p0 := Vector2(cos(a0), sin(a0)) * 0.40
+		var p1 := Vector2(cos(a1), sin(a1)) * 0.40
+		var out := Vector2(cos((a0 + a1) * 0.5), sin((a0 + a1) * 0.5)) * 0.05
+		k.sliver(Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), 0.035, Vector3.BACK, TRIM, Vector3(out.x, out.y, 0.0))
+	# Its heart, bone, never white; a streak of it blown back into the tail.
+	var heart: Array[Vector2] = []
+	var radii := [0.22, 0.15, 0.23, 0.14, 0.21, 0.16, 0.24]
+	for c in 7:
+		var a := TAU * c / 7.0 + 0.4 * float(n)
+		heart.append(Vector2(0.06, 0.02) + Vector2(cos(a), sin(a)) * float(radii[(c + n * 2) % 7]))
+	k.plate(k.marks, heart, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)), 0.01, BONE, BONE)
+	k.sliver(Vector3(-0.10, 0.05, z), Vector3(-0.56, 0.08 + 0.05 * boil, z), 0.06, Vector3.BACK, BONE, Vector3(0.0, 0.05 * (1.0 - boil), 0.0))
 
 
 ## Where a net was hauled: scratches on the stone, uneven, all one way.

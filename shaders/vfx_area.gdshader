@@ -254,8 +254,54 @@ void telegraph(inout vec4 page, vec2 p, float r, float a, float aa, float t, vec
 			max(line(q - 1.0, edge_w * m, aa) * sector, line(side, edge_w * m, aa) * body) * dash);
 }
 
+// The Piper's square, a lane with a seed under nought (piper.gd, vfx_areas.gd): a
+// stave. Five lines cut straight along it, its edges the outer two; a bar across
+// it at both square-cut ends and every measure between; two square notes in each
+// measure, ink until they are about to strike, then the enemy's. The time fills it
+// as any lane's does.
+void stave(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
+	float m = 1.0 / radius;
+	float side = half_arc;
+	float body = inside(max(abs(p.x) - side, abs(p.y) - 1.0), aa);
+	float fill = step(p.y, mix(-1.0, 1.0, t)) * body;
+	float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 11.0);
+	lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);
+	lay(page, accent, step(hatch, 0.28) * fill);
+	// Lines a quarter of its width apart; bars a measure, about 2.1 m, apart.
+	float gap = side * 0.5;
+	float near = abs(p.x - gap * clamp(floor(p.x / gap + 0.5), -2.0, 2.0));
+	float edge = abs(abs(p.x) - side);
+	float bars = max(2.0, floor(radius / 1.05 + 0.5));
+	float y = (p.y * 0.5 + 0.5) * bars;
+	float bar = abs(fract(y + 0.5) - 0.5) * 2.0 / bars;
+	float end = 1.0 - abs(p.y);
+	float lengthwise = step(abs(p.y), 1.0 + 0.02 * m);
+	float across = step(abs(p.x), side + 0.02 * m);
+	float lines = max(line(near, 0.028 * m, aa), line(edge, 0.055 * m, aa)) * lengthwise * step(abs(p.x), side + 0.06 * m);
+	float bars_at = max(line(bar, 0.035 * m, aa), line(end, 0.07 * m, aa)) * across * lengthwise;
+	// Two notes a measure, each on a line or a space of its own, 0.4 m square.
+	float beat = min(floor(y * 2.0), bars * 2.0 - 1.0);
+	float pitch = floor(ink_hash21(vec2(beat, seed * 7.0 + radius)) * 7.0) - 3.0;
+	vec2 head = vec2(pitch * gap * 0.5, ((beat + 0.5) / (bars * 2.0)) * 2.0 - 1.0);
+	vec2 off = abs(p - head) - vec2(0.2 * m);
+	float note = inside(max(off.x, off.y), aa);
+	float stem_side = pitch > 0.0 ? -1.0 : 1.0;
+	float stem = line(p.y - head.y - 0.2 * m, 0.03 * m, aa) * step(0.0, (p.x - head.x) * stem_side) * step((p.x - head.x) * stem_side, min(0.8 * m, 1.6 * gap));
+	float strike = step(0.72, t);
+	lay(page, bone_ink.rgb, max(max(line(near, 0.06 * m, aa), line(edge, 0.10 * m, aa)) * lengthwise * step(abs(p.x), side + 0.10 * m),
+			max(line(bar, 0.065 * m, aa), line(end, 0.11 * m, aa)) * across * lengthwise));
+	lay(page, bone_ink.rgb, inside(max(off.x, off.y) - 0.05 * m, aa) * body);
+	lay(page, black_ink.rgb, max(lines, bars_at));
+	lay(page, black_ink.rgb, stem * body);
+	lay(page, strike > 0.5 ? accent : black_ink.rgb, note * body);
+}
+
 // A lane: `half_arc` is its half width over its half length.
 void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
+	if (seed < 0.0) {
+		stave(page, p, aa, t, pix);
+		return;
+	}
 	float m = 1.0 / radius;
 	float side = half_arc;
 	float slope = 0.0;
@@ -1060,6 +1106,82 @@ void gouge(inout vec4 page, vec2 p, float aa, float t) {
 	}
 }
 
+// Endless: Cerberus's fire comes down on its circle (elites.gd; the user's call of
+// 2026-12-16), the circle's width across. A flash of bone at its heart, struck
+// oversized; black tongues torn out of it to the rim, each bent and some forked, in a
+// bone edge; the enemy's ink in broken strokes round the rim; the stones it threw
+// lying round it once they are down. Nine drawings at twelve a second (it lies 0.75 s,
+// vfx_recipes.gd _hellfire): the tongues boil, shrink and are eaten away at the last.
+void hellfire(inout vec4 page, vec2 p, float r, float a, float aa, float t) {
+	float m = 1.0 / radius;
+	int pose = int(min(floor(t * 9.0 + 0.01), 8.0));
+	float gone = smoothstep(0.5, 1.0, t);
+	float big = pose == 0 ? 1.15 : 1.0;
+	float reach = float[](0.62, 0.90, 1.0, 1.0, 0.97, 0.94, 0.90, 0.85, 0.80)[pose] * big;
+	float holes = ink_noise(p * radius * 1.3 + seed * 13.0 + float(pose / 3) * 2.3);
+	float eaten = (holes - 1.05 + 1.05 * gone) * 0.5;
+	float d = r - (0.26 + 0.07 * around(a, 3.0, seed)) * big * (1.0 - 0.45 * gone);
+	for (int i = 0; i < 9; i++) {
+		float k = float(i);
+		float h = ink_hash21(vec2(k, seed * 23.0));
+		float h2 = ink_hash21(vec2(seed * 41.0, k + 3.0));
+		// They boil: every third drawing each leans another way.
+		float way = TAU * (k + (h - 0.5) * 0.6) / 9.0 + 0.16 * (h2 - 0.5) * float(pose % 3 - 1);
+		vec2 dir = vec2(cos(way), sin(way));
+		float long = mix(0.58, 1.0, h * h) * reach;
+		float root = (0.10 + 0.07 * h2) * big * (1.0 - 0.35 * gone);
+		float bow = (h2 - 0.5) * 0.42 * long * (pose % 2 == 0 ? 1.0 : 0.7);
+		d = min(d, thorn(p, dir, 0.05, long, root, bow, 0.0, 2.0));
+		// Some split as they go.
+		if (h2 > 0.42) {
+			float side = h > 0.5 ? 0.5 : -0.5;
+			vec2 dir2 = vec2(cos(way + side), sin(way + side));
+			vec2 at = dir * long * 0.42 + vec2(-dir.y, dir.x) * bow * 0.18;
+			d = min(d, thorn(p - at, dir2, -0.03, long * (0.30 + 0.22 * h), root * 0.55, -bow * 0.5, 0.0, 2.0));
+		}
+	}
+	d = max(d, eaten);
+	lay(page, bone_ink.rgb, inside(d - 0.075 * m, aa));
+	lay(page, black_ink.rgb, inside(d, aa));
+	if (thin > 0.5) {
+		return;
+	}
+	// The flash at its heart: a bone star, struck largest and gone in four drawings.
+	if (pose < 4) {
+		float flash = float[](0.56, 0.40, 0.25, 0.13)[pose];
+		float s = 1e3;
+		for (int i = 0; i < 7; i++) {
+			float k = float(i);
+			float h = ink_hash21(vec2(k + 13.0, seed * 7.0));
+			float way = TAU * (k + (h - 0.5) * 0.5) / 7.0 + 0.3;
+			s = min(s, thorn(p, vec2(cos(way), sin(way)), -0.02, flash * mix(0.6, 1.0, h), (0.07 + 0.04 * h) * flash / 0.4, 0.0, 0.0, 2.0));
+		}
+		s = min(s, r - flash * 0.34 * (0.85 + 0.3 * around(a, 4.0, seed + 2.0)));
+		lay(page, bone_ink.rgb, inside(s, aa));
+	}
+	// The enemy's ink at the rim, in broken strokes.
+	if (pose >= 1) {
+		float ring = mix(0.90, 1.0, smoothstep(1.0, 3.0, float(pose))) * cut(a, 13.0, seed + 6.0, 0.06);
+		float gate = step(0.42 + 0.5 * gone, around(a, 5.0, seed + 3.0));
+		float w = (0.035 + 0.075 * around(a, 3.0, seed + 9.0)) * m * (1.0 - 0.5 * gone);
+		lay(page, bone_ink.rgb, line(r - ring, w + 0.06 * m, aa) * gate);
+		lay(page, accent, line(r - ring, w, aa) * gate);
+	}
+	// The stones it threw, once they are down.
+	if (pose >= 3) {
+		for (int s = 0; s < 6; s++) {
+			float k = float(s);
+			float h = ink_hash21(vec2(k + 11.0, seed * 17.0));
+			if (fract(h * 31.0) < gone * 0.9) {
+				continue;
+			}
+			float way = TAU * (k + 0.5 + (h - 0.5) * 0.7) / 6.0;
+			vec2 at = vec2(cos(way), sin(way)) * mix(0.70, 1.22, ink_hash21(vec2(seed * 5.0, k + 2.0)));
+			stone(page, p - at, float[](0.10, 0.05, 0.08, 0.04, 0.09, 0.06)[s] * min(1.0, 1.48 * m), h, aa);
+		}
+	}
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * MARGIN;
 	float r = length(p);
@@ -1093,6 +1215,7 @@ void fragment() {
 	else if (k == 25) { pit(page, p, r, a, aa, along); }
 	else if (k == 26) { gouge(page, p, aa, along); }
 	else if (k == 27) { teeth(page, p, aa, along); }
+	else if (k == 28) { hellfire(page, p, r, a, aa, along); }
 	else { crosses(page, r, a, aa, along); }
 	// Keep the first impression, outer contour, swipes and enemy ink intact.
 	// Lift the inner ink by cutting away strokes only where a player must read.

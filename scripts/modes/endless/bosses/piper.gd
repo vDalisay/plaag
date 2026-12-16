@@ -14,22 +14,32 @@ class Melody extends DangerZone:
 	var span: Vector3
 	var bend: Vector3
 	var outline := PackedVector2Array()
-	var projected := PackedVector2Array()
-	var ribbon := PackedVector3Array()
+	## Its stave (world_overlay.gd _draw_music): how far along the tune is written,
+	## 0..1, and how near it is to taking, 1 when it takes; half its width; its
+	## notes, how far along each and on which line or space (0 one edge, 8 the other).
+	var written := 0.0
+	var struck := 0.0
+	var half := 1.0
+	var heads := PackedVector2Array()
 
 	func point(u: float) -> Vector3:
 		return from + span * u + bend * sin(TAU * u)
 
-	func set_tune(start: Vector3, dir: Vector3, length: float, half: float, seconds: float) -> void:
+	func set_tune(start: Vector3, dir: Vector3, length: float, half_width: float, seconds: float) -> void:
 		from = start
 		span = dir * length
+		half = half_width
 		bend = dir.cross(Vector3.UP) * (half + 1.0)
 		set_circle(start + span * 0.5, length * 0.5 + half, seconds)
+		# A note to every metre and a third or so, never on an edge.
+		const TUNE := [2, 4, 3, 5, 7, 6, 4, 5, 3, 1, 2, 4, 6, 5, 3, 2]
+		var count := maxi(6, int(length / 1.35))
+		heads.resize(count)
+		for n in count:
+			heads[n] = Vector2((n + 0.55) / count, TUNE[n % TUNE.size()])
 		# Offset perpendicular to the tangent, including the two square cuts.
 		# Both the warning and the pull use this one fixed outline.
 		outline.resize(2 * (STEPS + 1))
-		projected.resize(outline.size() + 1)
-		ribbon.resize(25)
 		for i in STEPS + 1:
 			var u := float(i) / STEPS
 			var offset := (span + bend * TAU * cos(TAU * u)).cross(Vector3.UP).normalized() * half
@@ -62,6 +72,8 @@ class Square extends DangerZone:
 		strip.direction = axis
 		strip.start = centre - axis * length * 0.5
 		strip.finish = centre + axis * length * 0.5
+		# Printed as a stave, lines along it and bars across (vfx_area.gdshader stave()).
+		strip.set_meta(&"stave", true)
 		strip.mark(boss, half, danger_time_left)
 		strips.append(strip)
 
@@ -79,7 +91,8 @@ class Square extends DangerZone:
 
 var dancers := PackedInt32Array()
 var notes: Array[Node3D] = []
-var stave: MeshInstance3D
+## The way his bell went round as he spun (reel_rest), cut square on his frame.
+var sweep: MeshInstance3D
 var trail := PackedVector3Array()
 var music_from := Vector3.ZERO
 var tune_dir := Vector3.RIGHT
@@ -99,7 +112,8 @@ var homeward := PackedInt32Array()
 func _build() -> void:
 	super()
 	if figure:
-		stave = Marks.band(self)
+		sweep = Marks.band(self)
+		sweep.hide()
 		for i in 5 if Settings.effects_level == 0 else 9:
 			var note := Marks.token(self, "note", 0.054)
 			notes.append(note)
@@ -297,17 +311,13 @@ func during(delta: float, lead: Node3D) -> void:
 		if t >= CAPTURE and colony and dancers.size() < MOST:
 			lane.capture(colony.sim, dancers, mini(2, MOST - dancers.size()))
 			peak_held = maxi(dancers.size(), peak_held)
-		if stave:
-			var lift := Marks.over_crowd(self)
-			for i in lane.ribbon.size():
-				var u := float(i) / (lane.ribbon.size() - 1)
-				lane.ribbon[i] = lane.point(u * extent) + Vector3.UP * 0.48
-			for i in notes.size():
-				var flow := fmod(float(i) / notes.size() + t * 0.65, 1.0)
-				notes[i].global_position = lane.point(flow * extent) + Vector3.UP * 0.86 + lift
-				notes[i].visible = true
-			Marks.stroke(stave, lane.ribbon, 0.12 * width, Pigment.KEY, lift)
-			stave.show()
+		# The tune is written on its stave as it is played (world_overlay.gd).
+		lane.written = extent
+		lane.struck = minf(1.0, t / CAPTURE)
+		for note in notes:
+			note.hide()
+	if sweep:
+		_sweep_square()
 	if not colony:
 		return
 	for i in range(dancers.size() - 1, -1, -1):
@@ -329,11 +339,48 @@ func during(delta: float, lead: Node3D) -> void:
 				)
 
 
+## The reel's first drawings (piper_meshes.gd reel_spin, the user's call of
+## 2026-12-16): his bell went round him the way the frame he struck is cut, square,
+## along its middle, a lap in three drawings; fattest where it is going and gone at
+## the start. Stepped at 12 fps with the rest of during().
+func _sweep_square() -> void:
+	const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
+	const SPIN := 0.25
+	const SPAN := 305.0
+	var spun := duration - remaining
+	if action != "reel_rest" or spun > SPIN:
+		sweep.hide()
+		return
+	var lap := clampf((spun + 1.0 / 12.0) / SPIN, 0.0, 1.0)
+	var middle := (REEL_RADIUS + LEAP_RADIUS) * 0.5
+	var start := atan2(heading.x, heading.z) - deg_to_rad(215.0)
+	var from_a := start + deg_to_rad(SPAN) * maxf(0.0, lap - 0.6)
+	var to_a := start + deg_to_rad(SPAN) * lap
+	# On the square, not the circle: straight legs, turning at the frame's corners.
+	var centre := flat(global_position) + Vector3.UP * 0.6
+	var on := func(a: float) -> Vector3:
+		var way := Vector3(sin(a), 0.0, cos(a))
+		return centre + way * middle / maxf(absf(way.x), absf(way.z))
+	var turns: Array[float] = [from_a]
+	var corner := (floorf((from_a - PI / 4.0) / (PI / 2.0)) + 1.0) * PI / 2.0 + PI / 4.0
+	while corner < to_a:
+		turns.append(corner)
+		corner += PI / 2.0
+	turns.append(to_a)
+	var path := PackedVector3Array()
+	for i in turns.size() - 1:
+		var a: Vector3 = on.call(turns[i])
+		var b: Vector3 = on.call(turns[i + 1])
+		for s in 4:
+			path.append(a.lerp(b, s / 4.0))
+	path.append(on.call(to_a))
+	Marks.stroke(sweep, path, 0.42, Knife.INK, Marks.over_crowd(self))
+	sweep.show()
+
+
 func stop_music() -> void:
 	if voice:
 		voice.stop()
-	if stave:
-		stave.hide()
 	for note in notes:
 		note.hide()
 

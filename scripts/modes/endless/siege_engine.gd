@@ -113,6 +113,7 @@ func setup(owner_crowd: Node) -> void:
 		["arm_short", func() -> ArrayMesh: return Meshes.arm(figures, false), 4, true],
 		["weight", func() -> ArrayMesh: return Meshes.weight(figures), 4, true],
 		["boulder", func() -> ArrayMesh: return Meshes.boulder(figures), 32, true],
+		["crater", func() -> ArrayMesh: return Meshes.crater(figures), 16, false],
 		["barrel", func() -> ArrayMesh: return Meshes.barrel(figures), 8, true],
 		["hive", func() -> ArrayMesh: return Meshes.hive(figures), 8, true],
 		["bee", func() -> ArrayMesh: return Meshes.bee(figures), 120, false],
@@ -160,10 +161,9 @@ var _dirty := false
 
 func _stone(at: Vector3, yaw: float) -> void:
 	var turn := Basis.from_euler(Vector3(1.2, yaw, 0.4)).scaled(Vector3.ONE * 1.7)
-	var stone := {"at": at, "left": STONE_TIME, "turn": turn}
+	# It lies in a crater of its own (draw), where it settles.
+	var stone := {"at": at, "left": STONE_TIME, "turn": turn, "yaw": yaw}
 	stones.append(stone)
-	if figures:
-		InkEffects.mark(get_tree(), &"crack", at, yaw, SHOTS.boulder[0], STONE_TIME)
 	_dirty = true
 
 
@@ -746,7 +746,9 @@ func at_work(p: Person, beat: int) -> int:
 # ------------------------------------------------------------------ what is seen
 func draw() -> void:
 	for stone in stones:
-		# Bedded in its crack; at the last it settles into it in three drawings and is gone.
+		# Bedded in its crater; at the last it settles into it in three drawings and is gone,
+		# and the crater with it.
+		figures.place("crater", Transform3D(Basis(Vector3.UP, float(stone.yaw)), stone.at))
 		var keep := 1.0
 		if stone.left < CRUMBLE:
 			keep = 1.0 - (floorf((1.0 - stone.left / CRUMBLE) * 3.0) + 1.0) / 4.0
