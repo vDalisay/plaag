@@ -5,8 +5,8 @@ extends RefCounted
 
 const TITLES := {"catcher": "The Rat-catcher", "doctor": "The Plague Doctor", "executioner": "The Executioner", "piper": "The Piper",
 		"quarantine_master": "The Quarantine Master", "net_caster": "The Net-Caster", "fumigator": "The Fumigator",
-		"gravedigger_captain": "The Gravedigger Captain", "bone_burner": "The Bone-Burner", "field_burner": "The Field-Burner",
-		"mother_of_cats": "The Mother of Cats", "rat_knotter": "The Rat-Knotter"}
+		"gravedigger_captain": "The Gravedigger Captain", "bone_burner": "The Charnel Abbot", "field_burner": "The Burning Rider",
+		"mother_of_cats": "The Mother of Cats", "rat_knotter": "The Gaoler"}
 
 var probe: Node
 var game: Node

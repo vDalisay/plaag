@@ -38,7 +38,10 @@ class Claw extends HarbourMark:
 const POUR_MARK_TIME := 1.05
 const POUR_WARD_MARK_TIME := 1.00
 const POUR_RING_RADIUS := 2.65
-const MAX_NORMAL_CATS := 6
+const PACK := 10
+const MAX_NORMAL_CATS := 20
+var _pack_at := -INF
+var _last_pack: Array[Node3D] = []
 const FAT_SCALE_PER_RAT := 0.06
 const MAX_FAT_SCALE := 1.72
 const RESIST_PER_RAT := 0.14
@@ -116,31 +119,33 @@ func pose_phase() -> float:
 	return super()
 
 
+func _try_barrage(lead: Node3D) -> bool:
+	if action == "walk" and pack_due() and total_living_cats() < MAX_NORMAL_CATS:
+		return false
+	return super(lead)
+
+
 func advance(lead: Node3D) -> void:
 	var target_at := defence.target(lead.global_position)
 	match action:
 		"entrance", "recover", "claw_rest", "tom_rest":
-			enter("walk", 1.5)
+			enter("walk", 0.55 if action != "entrance" else 1.5)
 		"walk":
 			if flat_dist(global_position, target_at) > 16.0:
 				enter("walk", 0.5)
 				return
-			if not has_meta("journeyman"):
-				if age >= _claw_ready and flat_dist(global_position, lead.global_position) <= 4.5:
-					_begin_claw(lead)
-					return
+			var room := MAX_NORMAL_CATS - total_living_cats()
+			if room > 0 and pack_due():
 				_skirt_turn += 1
-				if _skirt_turn % 3 == 0:
+				if not has_meta("journeyman") and _skirt_turn % 3 == 0:
 					_begin_tom(lead)
-					return
-			beat_count += 1
-			var want: int = 3 if beat_count % 3 == 0 else 2
-			var room: int = MAX_NORMAL_CATS - living_cats(false)
-			if room <= 0:
-				enter("recover", 1.4, true)
-				return
-			aim(target_at)
-			begin_skirt_pour(mini(want, room), false)
+				else:
+					aim(target_at)
+					begin_skirt_pour(mini(PACK, room))
+			elif not has_meta("journeyman") and age >= _claw_ready and flat_dist(global_position, lead.global_position) <= 4.5:
+				_begin_claw(lead)
+			else:
+				enter("walk", 0.35)
 		"claw":
 			strike_mark(lead, zone)
 			zone.patch.burn()
@@ -153,6 +158,7 @@ func advance(lead: Node3D) -> void:
 			strike_mark(lead, zone)
 			land(lead, zone.danger_center, 0.3, heading)
 			Vfx.play(get_tree(), &"cat_pounce", zone.danger_center, heading)
+			_pack(zone.danger_center, PACK, false)
 			zone.retire()
 			zone = null
 			enter("tom_rest", 1.3, true, true)
@@ -182,7 +188,7 @@ func _has_tom_token() -> bool:
 	return Marks.Tokens.POSES.has("tom") and Marks.Tokens.ASKED.has("tom")
 
 
-## The tom is a throw, never a seventh hunting cat. Until he has his own
+## The thrown tom leads a pack on landing. Until he has his own
 ## token use the feral cat's leap and run from the existing Prey cache.
 func _tom_token() -> Node3D:
 	if _has_tom_token():
@@ -237,8 +243,18 @@ func fly() -> void:
 		tom.rotation.y = atan2(heading.x, heading.z) + (PI if back else 0.0)
 
 
-## Dev (playground.gd): `pour` rings her skirts and pours out two cats (three every
-## third), as her turn would. While six of hers live it waits, as she does.
+## Count survivors of the latest litter, even if an earlier pack still hunts.
+func pack_due() -> bool:
+	var warning := 1.5 if (_skirt_turn + 1) % 3 == 0 else POUR_MARK_TIME
+	if age - _pack_at >= 6.0 - warning:
+		return true
+	var alive := 0
+	for cat in _last_pack:
+		if is_instance_valid(cat) and not cat.is_dead():
+			alive += 1
+	return alive * 3 <= _last_pack.size()
+
+
 func playground_move(move_name: String) -> bool:
 	if move_name in ["claw", "tom"]:
 		if has_meta("journeyman") or not playground_in_range(4.5 if move_name == "claw" else 16.0):
@@ -249,12 +265,12 @@ func playground_move(move_name: String) -> bool:
 		return true
 	if move_name != "pour":
 		return super(move_name)
-	var room: int = MAX_NORMAL_CATS - living_cats(false)
+	var room: int = MAX_NORMAL_CATS - total_living_cats()
 	if room <= 0 or not playground_in_range(16.0):
 		return false
 	beat_count += 1
 	aim(defence.target(lead_rat().global_position))
-	begin_skirt_pour(mini(3 if beat_count % 3 == 0 else 2, room), false)
+	begin_skirt_pour(mini(PACK, room), false)
 	return true
 
 
@@ -305,19 +321,14 @@ func begin_skirt_pour(count: int, is_ward := false) -> void:
 	var mark_time: float = POUR_WARD_MARK_TIME if is_ward else POUR_MARK_TIME
 	var radius: float = POUR_RING_RADIUS * (1.20 if is_ward else 1.0)
 	var here: Vector3 = flat(global_position)
-	var ring_patch: Light.Patch = null
-	var lm := _light_mgr()
-	if lm != null:
-		ring_patch = lm.open(Light.RING, here, Vector3.RIGHT, Vector2(radius, 0.32), 3)
-		ring_patch.gaps(0, [])
-		ring_patch.warn(0.0)
+	# One warning. The Church ring used to overprint this same circle.
 	var dz := world_zone("SkirtPourMark", here)
 	dz.set_meta(&"priority_telegraph", true)
+	dz.set_meta(&"enemy_rim", true)
 	dz.set_circle(here, radius, mark_time)
 	pending_pour = {
 		"count": maxi(1, count),
 		"ward": is_ward,
-		"ring": ring_patch,
 		"zone": dz,
 		"t": 0.0,
 		"dur": mark_time,
@@ -329,9 +340,6 @@ func begin_skirt_pour(count: int, is_ward := false) -> void:
 func _clear_pending_pour() -> void:
 	if pending_pour.is_empty():
 		return
-	var rp: Light.Patch = pending_pour.get("ring") as Light.Patch
-	if rp != null:
-		rp.close()
 	var dz: DangerZone = pending_pour.get("zone") as DangerZone
 	if dz != null and is_instance_valid(dz):
 		dz.retire()
@@ -345,25 +353,26 @@ func _release_pending_pour() -> void:
 	var is_ward: bool = bool(pending_pour["ward"])
 	smash(pending_pour.zone)
 	_clear_pending_pour()
-	# Use spring's three leapers in her held facing, even without a
-	# renderer. The additional Ward cats come out between them.
-	var burst: Array = Drawings.POSES.spring.burst
-	var yaw := atan2(heading.x, heading.z)
-	if absf(yaw) > Figure.TURNED:
-		yaw = signf(yaw) * remap(absf(yaw), Figure.TURNED, PI, Figure.TURNED, Figure.FAR[kind])
-	for i in count:
-		var a := float(burst[i % burst.size()][0])
-		if i >= burst.size():
-			var next := float(burst[(i + 1) % burst.size()][0])
-			a = lerp_angle(a, next, 0.5)
-		spawn_feral_cat(PI * 0.5 - (yaw * 0.8 + a), is_ward)
+	_pack(flat(global_position), count, is_ward)
 	if DisplayServer.get_name() != "headless":
 		land(lead_rat(), global_position, 0.22, heading)
 		Vfx.play(get_tree(), &"ext_arrive", global_position)
 
 
-## Instantiates a feral cat from scenes/game/cat.tscn under her skirts.
-func spawn_feral_cat(angle: float, is_ward := false) -> Node3D:
+func _pack(at: Vector3, count: int, is_ward: bool) -> void:
+	if not is_ward:
+		count = mini(count, MAX_NORMAL_CATS - total_living_cats())
+		_last_pack.clear()
+		_pack_at = age
+	var start := atan2(heading.z, heading.x)
+	for i in count:
+		var cat := spawn_feral_cat(start + TAU * i / count, is_ward, at)
+		if not is_ward:
+			_last_pack.append(cat)
+
+
+
+func spawn_feral_cat(angle: float, is_ward := false, at := Vector3.INF) -> Node3D:
 	var cat_node := CAT_SCENE.instantiate() as CharacterBody3D
 	cat_node.set_script(FeralCat)
 	cat_node.name = "FeralCat_%d" % cats_spawned
@@ -371,7 +380,7 @@ func spawn_feral_cat(angle: float, is_ward := false) -> Node3D:
 	cat_node.set("colony", colony)
 	cat_node.set("is_ward", is_ward)
 	cat_node.set("ward_phase", _ward_phase_active)
-	var raw_pos: Vector3 = flat(global_position) + Vector3(cos(angle), 0.0, sin(angle)) * HEM
+	var raw_pos: Vector3 = (flat(global_position) if not at.is_finite() else at) + Vector3(cos(angle), 0.0, sin(angle)) * HEM
 	if colony != null and colony.nav != null:
 		var r: Vector2 = colony.nav.resolve_xy(Vector2(raw_pos.x, raw_pos.z))
 		raw_pos = Vector3(r.x, 0.0, r.y)
@@ -423,12 +432,7 @@ func during(delta: float, _lead: Node3D) -> void:
 	if not pending_pour.is_empty():
 		pending_pour["t"] = float(pending_pour["t"]) + delta
 		var dur: float = maxf(0.05, float(pending_pour["dur"]))
-		var frac: float = clampf(float(pending_pour["t"]) / dur, 0.0, 1.0)
 		var here: Vector3 = flat(global_position)
-		var rp: Light.Patch = pending_pour.get("ring") as Light.Patch
-		if rp != null:
-			rp.put(here)
-			rp.warn(frac)
 		var dz: DangerZone = pending_pour.get("zone") as DangerZone
 		if dz != null and is_instance_valid(dz):
 			dz.danger_center = here
@@ -452,6 +456,14 @@ func _clear_cats(ward_only := false) -> void:
 func ward_begin(phase_num: int) -> void:
 	_clear_pending_pour()
 	_clear_cats(true)
+	# Reserve the Ward's quarry even when both packs are still at large.
+	var excess := total_living_cats() + ward_goal(phase_num) - MAX_NORMAL_CATS
+	for cat in cats:
+		if excess <= 0:
+			break
+		if not cat.is_dead():
+			cat.force_die(true)
+			excess -= 1
 	_ward_phase_active = phase_num
 	_ward_cats_live = false
 	begin_skirt_pour(ward_goal(phase_num), true)
@@ -483,6 +495,8 @@ func ward_bait() -> Vector3:
 
 
 func ward_pursue(_next: Vector3, shift: Vector3) -> void:
+	if not raid.active:
+		_clear_pending_pour()
 	_prune_cats()
 	for c: Node3D in cats:
 		if not bool(c.call("is_dead")):

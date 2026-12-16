@@ -18,10 +18,10 @@ const TURNS := {
 	"quarantine_master": [16.0, "mark_pen", "recover"],
 	"net_caster": [16.5, "cast_throw", "recover"],
 	"gravedigger_captain": [13.0, "mark_dig", "recover"],
-	"bone_burner": [19.0, "hurl_bone", "recover"],
-	"field_burner": [16.0, "brands", "brands_rest"],
+	"bone_burner": [19.0, "barrage", "walk"],
+	"field_burner": [16.0, "charge", "charge_rest"],
 	"mother_of_cats": [16.0, "rakes", "rakes_rest"],
-	"rat_knotter": [9.5, "great_swing", "great_rest"],
+	"rat_knotter": [9.5, "spin", "spin_rest"],
 }
 
 
@@ -119,29 +119,11 @@ func prepare(boss, lead: Node3D) -> bool:
 		"gravedigger_captain":
 			for i in 6:
 				_wave(i * 0.24, 1.2, [at + dir * ((i - 2) * 2.6)], 1.8, "splinter", &"topple")
-		"bone_burner":
-			var ring := PackedVector3Array()
-			for i in 5:
-				ring.append(at + dir.rotated(Vector3.UP, TAU * i / 5.0) * 4.4)
-			_wave(0.0, 1.35, ring, 2.05, "bone", &"enemy_flame")
-			_wave(1.0, 1.5, [at], 2.85, "bone", &"enemy_flame")
-		"field_burner":
-			for row in 2:
-				var line := PackedVector3Array()
-				for i in range(-2, 3):
-					if i != 1 - row * 2:
-						line.append(at + side * (i * 3.35) + dir * (row * 3.9 + i * 0.65))
-				_wave(row * 0.95, 1.5, line, 1.85, "torch_brand", &"enemy_flame")
 		"mother_of_cats":
 			# Two raking paw prints. The second cuts across the first.
 			for i in 2:
 				var paw := side.rotated(Vector3.UP, 0.85 if i else -0.85)
 				_wave(i * 0.95, 1.25, [at - paw * 2.9, at, at + paw * 2.9], 1.55, "", &"cat_pounce")
-		"rat_knotter":
-			for i in 2:
-				var swing := _wave(i * 1.2, 1.35, [origin], 9.8, "", &"stomp")
-				swing.dir = dir if i == 0 else -dir
-				swing.half = 1.32
 		_:
 			return false
 	step(boss, lead, 0.0)
@@ -169,12 +151,8 @@ func _show(boss, lead: Node3D, wave: Wave) -> void:
 		else:
 			z.set_circle(p, wave.radius, wave.warn)
 		wave.zones.append(z)
-		# Brands are released from the posed torch after Hunt draws this tick.
-		if boss.figure and wave.token not in ["", "torch_brand"]:
-			if wave.token == "bone":
-				wave.art.append(Marks.thrown(boss, "bone", 1.8 * boss.figure.scale_by, "torch_brand"))
-			else:
-				wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
+		if boss.figure and not wave.token.is_empty():
+			wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
 
 
 func _fall(boss, wave: Wave, t: float) -> void:
@@ -202,8 +180,6 @@ func _fall(boss, wave: Wave, t: float) -> void:
 func _strike(boss, lead: Node3D, wave: Wave) -> void:
 	if boss.kind == "piper":
 		boss.heading = wave.dir
-	elif boss.kind == "rat_knotter":
-		boss.sweep_trail(wave.points[0], wave.dir, wave.radius, wave.half)
 	if boss.colony:
 		if wave.half > 0.0:
 			boss.colony.kill_followers_in_arc(wave.points[0], wave.dir, wave.radius, wave.half, 0.0)
@@ -252,8 +228,7 @@ func step(boss, lead: Node3D, delta: float) -> void:
 		else:
 			for z in wave.zones:
 				z.danger_time_left = left
-			if wave.token != "torch_brand":
-				_fall(boss, wave, 1.0 - left / wave.warn)
+			_fall(boss, wave, 1.0 - left / wave.warn)
 	while not waves.is_empty() and waves.front().zones.is_empty() and elapsed >= waves.front().delay:
 		waves.pop_front()
 

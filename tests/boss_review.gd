@@ -196,7 +196,6 @@ func pits_tells() -> void:
 	const TURNS := {
 		"fumigator": {"jet": [7, 1.65, 1.4, 4.5, 5.5], "censer": [3, 1.65, 1.3, 4.6, 0]},
 		"gravedigger_captain": {"tamp": [3, 1.35, 1.3, 2.8, 2.6], "spadeful": [7, 1.4, 1.3, 1.8, 7]},
-		"bone_burner": {"skull": [3.5, 1.4, 1.2, 1.6, 3.5], "club": [3, 1.4, 1.3, 2.6, 3]},
 	}
 	var sim: ColonySim = g._colony.sim
 	for kind: String in TURNS:
@@ -206,22 +205,18 @@ func pits_tells() -> void:
 			var turn: Array = TURNS[kind][move]
 			var warn: float = turn[1]
 			b.position = home - Vector3.RIGHT * turn[0]
-			if kind == "bone_burner":
-				b.enter("draw_bone", 0.78)
-				b._draw_turn = 1 if move == "skull" else 2
-			else:
-				b.enter("walk", 0.1)
-				b.beat_count = 2 if move == "spadeful" else 0
+			b.enter("walk", 0.1)
+			b.beat_count = 2 if move == "spadeful" else 0
 			b.advance(lead)
 			var marks: Array = [b.zone] if b.zone else b.landings.duplicate()
-			f.check(b.action == move and b.duration >= warn and marks.size() == (3 if move in ["skull", "spadeful"] else 1), move + " tell")
+			f.check(b.action == move and b.duration >= warn and marks.size() == (3 if move == "spadeful" else 1), move + " tell")
 			if marks.is_empty():
 				continue
 			# Each strike on its own drawing (step 4 cut them all): the earth
-			# and the skull as they leave the blade and the hand, the rest as
+			# as it leaves the blade, the rest as
 			# the mark bites.
-			var release := warn * 0.45 if move == "spadeful" else warn * 0.55 if move == "skull" else warn
-			var key: String = {"spadeful": "heave_hit", "skull": "bowl"}.get(move, move + "_hit")
+			var release := warn * 0.45 if move == "spadeful" else warn
+			var key: String = {"spadeful": "heave_hit"}.get(move, move + "_hit")
 			var seen := struck_at(kind, move, warn, release)
 			f.check(seen == key and b.Drawings.POSES.has(key), move + " strike drawing " + seen)
 			var safe: Vector3 = b.position - Vector3.RIGHT
@@ -234,11 +229,10 @@ func pits_tells() -> void:
 			var caught := PackedInt32Array()
 			for i in marks.size():
 				var z: DangerZone = marks[i]
-				var delay := i * 0.25 if move == "skull" else 0.0
 				var dir := Vector3.RIGHT.rotated(Vector3.UP, (i - 1) * 0.54) if move == "spadeful" else Vector3.RIGHT
-				var centre: Vector3 = b.flat(b.position) + dir * (turn[4] + (i * 3 if move == "skull" else 0))
+				var centre: Vector3 = b.flat(b.position) + dir * turn[4]
 				f.check(z.danger_center.is_equal_approx(centre) and z.danger_radius == turn[3]
-					and z.danger_time_left >= warn + delay and not z.danger_contains(safe), move + " mark " + str(i))
+					and z.danger_time_left >= warn and not z.danger_contains(safe), move + " mark " + str(i))
 				caught.append(sim.add_rat(false, centre if marks.size() > 1 else home))
 			var spared := sim.add_rat(true, safe)
 			b._physics_process(warn - 0.01)
@@ -249,11 +243,12 @@ func pits_tells() -> void:
 			f.check(is_equal_approx(lead.max_health - lead.health, 1.0) and b.weak and b.action == move + "_rest"
 				and b.duration == turn[2], move + " contact and recovery")
 			for i in marks.size():
-				if move == "skull" and i > 0:
-					b._physics_process(0.24)
-					f.check(sim.has_rat(caught[i]) and marks[i].is_active(), "Skull waits for bounce " + str(i))
-					b._physics_process(0.01)
-				f.check(not marks[i].is_active() and not sim.has_rat(caught[i]) and sim.has_rat(spared), move + " followers " + str(i))
+				f.check(marks[i].is_active() == (move == "spadeful") and not sim.has_rat(caught[i]) and sim.has_rat(spared), move + " followers " + str(i))
+			if move == "spadeful":
+				b._step_fire(5.99, lead)
+				f.check(b.fires.size() == 3 and b._burns(home) and not b._burns(safe), "Quicklime burns inside its three marks")
+				b._step_fire(0.01, lead)
+				f.check(b.fires.is_empty(), "Quicklime clears after six seconds")
 			clear_rats()
 		pits_old_tells(b)
 		b.queue_free()
@@ -284,7 +279,7 @@ func pits_old_tells(b: Node3D) -> void:
 		f.check(b.pending_dig.dur >= 1.05, "Dig tell")
 		b.advance(lead)
 		b.enter("walk", 4.0)
-		b._physics_process(3.2)
+		b._physics_process(10.65)
 		f.check(b.action == "cave" and b.duration >= 1.35 and b.trenches[0].cave_zone.danger_time_left >= 1.35, "Cave-in order")
 		b._physics_process(b.duration)
 		f.check(b.action == "walk" and b.cave_ins == 1, "Order ends with the cave-in")
@@ -294,15 +289,11 @@ func pits_old_tells(b: Node3D) -> void:
 		b.during(0.9, lead)
 		b.ward_tick(0.9)
 		f.check(b.trenches[-1].cave_warn_dur >= 1.35 * 0.85, "Ward II cave-in tell")
-	else:
-		f.check(waves.size() == 2 and waves[0].warn >= 1.35 and waves[1].warn >= 1.5 and waves[1].delay >= 1.0, "Bones from above tells")
-		b.playground_move("hurl")
-		f.check(b.action == "draw_bone" and b.duration >= 0.78, "Draw tell")
-		b.advance(lead)
-		f.check(b.bone_flights[0].zone.danger_time_left >= 1.25, "Hurl tell")
-		b.ward_begin(2)
-		b.ward_tick(1.1)
-		f.check(b.bone_flights.size() == 3 and b.bone_flights[-1].dur >= 1.25, "Ward hurl tell")
+		var grave: Dictionary = b.trenches[-1]
+		b._step_trenches(7.99, lead)
+		f.check(grave.blocking, "Ward grave stays open")
+		b._step_trenches(0.01, lead)
+		f.check(not grave.blocking, "Ward grave fills at eight seconds")
 
 
 func pots_leave(b: Node3D, at: float, count: int) -> void:
@@ -316,23 +307,16 @@ func pots_leave(b: Node3D, at: float, count: int) -> void:
 
 
 ## Ordinary choices, with a rat in each mark and a spare just outside
-## (or just inside the safe centre). Flail and Whirl use a real catch.
+## (or just inside the safe centre).
 func country_tells() -> void:
 	# Lead distance, tell, open rest, radius, safe centre, base wound.
 	const TURNS := {
-		"field_burner": {"sheaf": [8, 1.6, 1.3, 1.5, 0, 1.0], "round": [3, 1.5, 1.3, 4.4, 1.8, 1.0]},
 		"mother_of_cats": {"tom": [7, 1.5, 1.3, 1.9, 0, 1.0], "claw": [3, 1.35, 1.2, 4.5, 0.6, 1.0]},
-		"rat_knotter": {"flail": [3.332, 1.37, 1.3, 2.4, 0, 1.25], "whirl": [2, 1.5, 1.4, 3.92, 1.4, 1.25]},
 	}
 	var sim: ColonySim = g._colony.sim
 	for kind: String in TURNS:
 		var b := hunter(kind)
-		match kind:
-			"field_burner": b._field_turn = 2
-			"mother_of_cats": b._skirt_turn = 2
-			"rat_knotter":
-				b.catch_rat_by_id(sim.add_rat(false, home))
-				b._swing_turn = 2
+		b._skirt_turn = 2
 		for move: String in TURNS[kind]:
 			reset()
 			var turn: Array = TURNS[kind][move]
@@ -344,16 +328,13 @@ func country_tells() -> void:
 			f.check(b.action == move and b.duration >= warn, move + " tell")
 			if b.action != move:
 				continue
-			var marks: Array = b.landings.duplicate() if move == "sheaf" else [b.zone]
+			var marks: Array = [b.zone]
 			var safe: Vector3 = b.position + Vector3.RIGHT * (hole - 0.05)
 			var caught := PackedInt32Array()
-			f.check(marks.size() == (4 if move == "sheaf" else 1), move + " marks")
+			f.check(marks.size() == 1, move + " marks")
 			for i in marks.size():
 				var z: DangerZone = marks[i]
 				var centre: Vector3 = b.flat(b.position) if hole else b.flat(home)
-				if move == "sheaf":
-					centre += b.wind_dir * (2.4 * i)
-					safe = home + b.wind_dir.cross(Vector3.UP) * 1.55
 				f.check(z.danger_center.is_equal_approx(centre) and is_equal_approx(z.danger_radius, turn[3])
 					and z.danger_time_left >= warn + 0.2 * i and not z.danger_contains(safe)
 					and (hole == 0 or z.inner == hole), move + " mark " + str(i))
@@ -362,22 +343,18 @@ func country_tells() -> void:
 				caught.append(sim.add_rat(false, centre if marks.size() > 1 else home))
 			var spared := sim.add_rat(true, safe)
 			b._physics_process(0.0)
-			if b.figure and move in ["sheaf", "tom"]:
-				var release := warn * (0.5 if move == "sheaf" else 0.55)
+			if b.figure and move == "tom":
+				var release := warn * 0.55
 				b._physics_process(release - 0.01)
 				var held: bool = b.flights.is_empty()
 				b._physics_process(0.01)
-				f.check(held and b.flights.size() == 1 and is_equal_approx(b.flights[0].scale.x, 2.0 if move == "sheaf" else 1.6), move + " release")
+				f.check(held and b.flights.size() == 1 and is_equal_approx(b.flights[0].scale.x, 1.6), move + " release")
 			b._physics_process(b.remaining - 0.01)
 			f.check(lead.health == lead.max_health and sim.has_rat(caught[0]) and marks[0].is_active(), move + " waits")
 			b._physics_process(b.remaining)
 			f.check(is_equal_approx(lead.max_health - lead.health, turn[5]) and b.weak and b.action == move + "_rest"
 				and b.duration == turn[2], move + " contact and recovery")
 			for i in marks.size():
-				if i > 0:
-					b._physics_process(0.19)
-					f.check(sim.has_rat(caught[i]) and marks[i].is_active(), "Sheaf waits " + str(i))
-					b._physics_process(0.01)
 				f.check(not marks[i].is_active() and not sim.has_rat(caught[i]) and sim.has_rat(spared), move + " followers " + str(i))
 			if b.figure and move == "tom":
 				b._physics_process(0.99)
@@ -385,53 +362,71 @@ func country_tells() -> void:
 				b._physics_process(0.02)
 				f.check(ran and b.flights.is_empty(), "Tom returns to her shoulder")
 			clear_rats()
-		country_old_tells(b)
+		b._clear_cats(false)
+		b.playground_move("barrage")
+		var waves: Array = b.barrage.waves
+		f.check(waves.size() == 2 and waves[0].warn >= 1.25 and waves[1].warn >= 1.25 and waves[1].delay >= 0.95, "Rakes tell")
+		b.playground_move("pour")
+		f.check(b.pending_pour.dur >= 1.05, "Pour tell")
+		b._physics_process(b.duration)
+		f.check(b.cats.size() == 10 and absf(b.flat_dist(b.position, b.cats[0].position) - 2.4) < 0.01, "Cats leave the hem")
+		b.ward_begin(2)
+		f.check(b.pending_pour.dur >= 1.0, "Ward pour tell")
 		b.queue_free()
 		await frames(3)
 	reset()
 
 
-func country_old_tells(b: Node3D) -> void:
-	const WAVES := {"field_burner": [1.5, 0.95], "mother_of_cats": [1.25, 0.95], "rat_knotter": [1.35, 1.2]}
-	b.playground_move("barrage")
-	var waves: Array = b.barrage.waves
-	var floor_time: Array = WAVES[b.kind]
-	f.check(waves.size() == 2 and waves[0].warn >= floor_time[0] and waves[1].warn >= floor_time[0]
-		and waves[1].delay >= floor_time[1], b.kind + " Barrage tells")
-	match b.kind:
-		"field_burner":
-			if b.figure:
-				b._physics_process(0.0)
-				for row in 2:
-					b._physics_process((2.0 / 12.0 if row == 0 else 0.95) - b.barrage.elapsed)
-					var w: RefCounted = waves[row]
-					f.check(b.figure.pose_key == "fling" and w.art.size() == 4 and is_equal_approx(w.art[0].scale.x, 1.6)
-						and w.art[0].global_position.is_equal_approx(b._torch(b.Drawings.POSES.fling)), "Brands leave the torch " + str(row))
-			for move in ["line", "pincer"]:
-				f.check(b.playground_move(move) and b.pending_lines[0].dur >= 1.10, move + " tell")
-			f.check(b.begin_fire_lines(home, true, true) and b.pending_lines[0].dur >= 0.90, "Ward pincer tell")
-		"mother_of_cats":
-			b.playground_move("pour")
-			f.check(b.pending_pour.dur >= 1.05, "Pour tell")
-			b._physics_process(b.duration)
-			f.check(b.cats.size() == 2 and absf(b.flat_dist(b.position, b.cats[0].position) - 2.4) < 0.01, "Cats leave the hem")
-			b.ward_begin(2)
-			f.check(b.pending_pour.dur >= 1.0, "Ward pour tell")
-		"rat_knotter":
-			if b.figure:
-				b._physics_process(0.0)
-				for i in 2:
-					var wave: RefCounted = waves.front()
-					b._physics_process(wave.delay + wave.warn - b.barrage.elapsed)
-					f.check(b._trail_dir.is_equal_approx(wave.dir) and is_equal_approx(b.flat_dist(b.position, b._knot_pos), 9.8 * 0.92), "Great swing " + str(i))
-			b.playground_move("snatch")
-			f.check(b.pending_snatch.dur >= 0.95, "Snatch tell")
-			b.playground_move("swing")
-			f.check(b.pending_swing.dur >= 1.15 + 0.02 * b.knot_size(), "Swing tell")
-			for phase in [1, 2]:
-				b.ward_begin(phase)
-				b.ward_tick(0.4)
-				f.check(b.pending_swing.dur >= (1.3 if phase == 1 else 1.12), "Ward sweep tell " + str(phase))
+func moving_blows() -> void:
+	var sim: ColonySim = g._colony.sim
+	for turn in [
+		["field_burner", "gallop", 1.5, 0.9],
+		["field_burner", "bale", 1.6, 2.1],
+		["field_burner", "barrage", 1.5, 1.5],
+		["rat_knotter", "throw", 1.5, 0.95],
+		["rat_knotter", "swing", 1.43, 5.6],
+		["rat_knotter", "slam", 1.63, 2.5],
+		["rat_knotter", "barrage", 1.35, 7.1],
+		["bone_burner", "barrage", 1.5, 0.8],
+	]:
+		reset()
+		var b := hunter(turn[0])
+		var move: String = turn[1]
+		var what: String = turn[0] + " " + move
+		b.position = home - Vector3.RIGHT * (4.0 if move in ["slam", "swing"] else 6.0)
+		b.enter("walk", 0.1)
+		var safe: Vector3 = home + Vector3.BACK * turn[3]
+		var victim := sim.add_rat(false, home)
+		var spared := sim.add_rat(false, safe)
+		f.check(b.playground_move(move) and b.duration >= turn[2], what + " warning")
+		var z: DangerZone = b.landings[0] if b.kind == "bone_burner" else b.zone
+		f.check(z.danger_contains(home) and not z.danger_contains(safe), what + " mark")
+		b._physics_process(b.remaining - 0.01)
+		f.check(sim.has_rat(victim) and lead.health == lead.max_health, what + " waits")
+		b._physics_process(b.remaining)
+		if b.kind == "rat_knotter" and move == "barrage":
+			b._physics_process(1.0)
+			f.check(sim.has_rat(victim) and lead.health == lead.max_health, "First turn falls short of six metres")
+		if move not in ["swing", "slam"]:
+			b._physics_process(b.remaining)
+		f.check(not sim.has_rat(victim) and sim.has_rat(spared) and lead.health < lead.max_health, what + " contact")
+		if move == "throw":
+			reset()
+			victim = sim.add_rat(false, home)
+			f.check(b.zone.arc_dir.dot(Vector3.RIGHT) < -0.99 and b.duration >= 1.5, "Drag warns in reverse")
+			b._physics_process(b.remaining)
+			f.check(sim.has_rat(victim), "Drag waits")
+			b._physics_process(b.remaining)
+			f.check(not sim.has_rat(victim) and sim.has_rat(spared) and lead.health < lead.max_health, "Drag hits again")
+		if move == "gallop":
+			b._step_fire(7.99, lead)
+			f.check(b._burns(home) and not b._burns(safe), "Gallop leaves its own lane on fire")
+			b._step_fire(0.01, lead)
+			f.check(b.fires.is_empty(), "Gallop clears in eight seconds")
+		clear_rats()
+		b.queue_free()
+		await frames(2)
+	reset()
 
 
 func run(flow: Node) -> void:
@@ -697,6 +692,7 @@ func run(flow: Node) -> void:
 		await pits_tells()
 		church_tells()
 		await country_tells()
+		await moving_blows()
 		sealed_turns()
 		await gate_tells()
 		f.check(wrath_blows(), "Wrath blows on their drawings")
@@ -1046,12 +1042,7 @@ func harbour_blows() -> bool:
 		"gavel_hit", "cordon_hit", "lash", "trawl_heave", "gather", "gather", "cordon0", "whirl0", "measure1"]
 
 
-## The Plague Pits' blows land on the drawings that strike (docs/work/gods/anim/pits.md):
-## the pot thrown as it leaves his glove, the burst as the cloud is let out, the spade in
-## as the trench opens (and as the Barrage's first circle bites, and in his Ward), the
-## bone hurled as it leaves his hand, the spade brought down at the trench as it caves in
-## on his order; and none of them, nor the six new attacks (their strikes are in
-## pits_tells), on its blow in its first drawing.
+## Unchanged Pits drawings, including the Captain's cave-in order.
 func pits_blows() -> bool:
 	var seen := [
 		struck_at("fumigator", "flask", 1.15, 0.6 * 1.15),
@@ -1060,76 +1051,39 @@ func pits_blows() -> bool:
 		struck_at("gravedigger_captain", "mark_dig", 1.05, 1.05),
 		struck_at("gravedigger_captain", "mark_dig", 2.4, 1.2),
 		struck_at("gravedigger_captain", "ward_dig", 1.05 * 0.85, 1.05 * 0.85),
-		struck_at("bone_burner", "hurl_bone", 0.65, 0.01),
-		struck_at("bone_burner", "ward_hurl", 1.4, 0.9),
 		struck_at("gravedigger_captain", "cave", 1.35, 1.35),
 		struck_at("fumigator", "flask", 1.15, 0.01),
 		struck_at("gravedigger_captain", "mark_dig", 1.05, 0.01),
-		struck_at("bone_burner", "draw_bone", 0.78, 0.01),
 		struck_at("fumigator", "jet", 1.65, 0.01),
 		struck_at("fumigator", "censer", 1.65, 0.01),
 		struck_at("gravedigger_captain", "tamp", 1.35, 0.01),
 		struck_at("gravedigger_captain", "spadeful", 1.4, 0.01),
 		struck_at("gravedigger_captain", "cave", 1.35, 0.01),
-		struck_at("bone_burner", "club", 1.4, 0.01),
-		struck_at("bone_burner", "skull", 1.4, 0.01),
 	]
 	print("PITS blows ", seen)
-	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "order_hit", "swing", "raise0", "rake",
-		"jet0", "censer0", "tamp0", "load0", "order0", "club0", "skull0"]
+	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "order_hit", "swing", "raise0",
+		"jet0", "censer0", "tamp0", "load0", "order0"]
 
 
-## The Countryside's blows land on the drawings that strike (docs/work/gods/anim/countryside.md):
-## the fire laid along the stubble as the line catches (and the Ward's), the brands flung off
-## the torch as they rise; the hem flung up as the cats come out (and the Ward's), the claw
-## raked down as the first prints land and the second as the Barrage ends; the hand slammed
-## down as the snatch lands, caught or not, the knot flung across as the arc bites (and the
-## Ward's, and both of the Barrage's); the tells held to their end, and none of them on its
-## blow in its first drawing.
+## Keep the Mother's release, Ward and Barrage contacts. The three
+## replacement sets of drawings are reviewed when draw7 replaces BORROW.
 func country_blows() -> bool:
 	var seen := [
-		struck_at("field_burner", "ignite", 0.45, 0.01),
-		struck_at("field_burner", "ward_lit", 0.45, 0.01),
-		struck_at("field_burner", "brands", 2.45, 0.2),
-		struck_at("field_burner", "mark_line", 1.10, 1.10),
 		struck_at("mother_of_cats", "recover", 1.45, 0.01),
 		struck_at("mother_of_cats", "ward_poured", 1.0, 0.01),
 		struck_at("mother_of_cats", "rakes", 2.2, 1.3),
 		struck_at("mother_of_cats", "rakes_rest", 1.65, 0.01),
 		struck_at("mother_of_cats", "mark_pour", 1.05, 1.05),
-		struck_at("rat_knotter", "tie", 0.85, 0.01),
-		struck_at("rat_knotter", "miss", 1.0, 0.01),
-		struck_at("rat_knotter", "recover", 1.45, 0.01),
-		struck_at("rat_knotter", "ward_swung", 0.38, 0.01),
-		struck_at("rat_knotter", "great_swing", 2.55, 1.4),
-		struck_at("rat_knotter", "great_rest", 1.65, 0.01),
-		struck_at("rat_knotter", "mark_swing", 1.15, 1.15),
-		struck_at("field_burner", "mark_line", 1.10, 0.01),
-		struck_at("field_burner", "ward_line", 0.90, 0.01),
 		struck_at("mother_of_cats", "mark_pour", 1.05, 0.01),
 		struck_at("mother_of_cats", "rakes", 2.2, 0.01),
-		struck_at("rat_knotter", "mark_snatch", 0.95, 0.01),
-		struck_at("rat_knotter", "mark_swing", 1.15, 0.01),
-		struck_at("rat_knotter", "great_swing", 2.55, 0.01),
-		# The six new attacks, including the throws on release.
-		struck_at("field_burner", "sheaf", 1.6, 0.8),
-		struck_at("field_burner", "sheaf_rest", 1.3, 0.01),
-		struck_at("field_burner", "round", 1.5, 0.01),
-		struck_at("field_burner", "round_rest", 1.3, 0.01),
 		struck_at("mother_of_cats", "tom", 1.5, 0.825),
 		struck_at("mother_of_cats", "tom_rest", 1.3, 0.01),
-		struck_at("rat_knotter", "whirl", 1.5, 0.01),
-		struck_at("rat_knotter", "whirl_rest", 1.4, 0.01),
 		struck_at("mother_of_cats", "claw_rest", 1.2, 0.01),
-		struck_at("rat_knotter", "flail_rest", 1.3, 0.01),
 		struck_at("mother_of_cats", "claw", 1.35, 0.01),
-		struck_at("rat_knotter", "flail", 1.35, 0.01),
 	]
 	print("COUNTRY blows ", seen)
-	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
-		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
-		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
-		"pitch", "pitch_back", "round0", "round_hit", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
+	return seen == ["spring", "spring", "rake0", "rake1", "hold1", "gather", "gather",
+		"fling_tom", "tom_back", "rake0", "gather"]
 
 
 func gate_blows() -> bool:
