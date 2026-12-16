@@ -1,11 +1,7 @@
 ## The Gaoler (id rat_knotter, his old name)
 extends "res://scripts/modes/endless/bosses/street_hunt.gd"
 
-const BORROW := {
-	"swing": "mark_swing", "swing_rest": "recover", "slam": "flail",
-	"slam_rest": "flail_rest", "throw": "great_swing", "drag": "tie",
-	"spin": "whirl", "spin_rest": "whirl_rest", "ball": "knot",
-}
+const Drawings := preload("res://scripts/modes/endless/bosses/rat_knotter_meshes.gd")
 const SWING := 1.45
 const SLAM := 1.65
 const CAST := 1.5
@@ -15,22 +11,27 @@ var _ward_wait := 0.0
 var _ward_left := 0.0
 var _ward_phase := 0
 var _axis := Vector3.RIGHT
+var _ward_landed := -1.0
 
 
 func pose_action() -> String:
 	if action == "ward" and zone:
 		return "ward_swing"
-	var pose := action
+	if action in ["ward", "exhausted"] and age - _ward_landed < 0.33:
+		return "ward_swung"
 	match action:
-		"cast_out": pose = "throw"
-		"haul": pose = "drag"
-		"whirling": pose = "spin"
-	return BORROW.get(pose, pose)
+		"cast_out": return "throw"
+		"haul": return "drag"
+		"whirling": return "spin"
+	return action
 
 
 func pose_phase() -> float:
 	if action == "ward" and zone:
 		return 1.0 - _ward_left / SWING
+	# Keep the release, without rewinding through the held-ball pose.
+	if action == "cast_out":
+		return 1.0
 	return super()
 
 
@@ -87,7 +88,10 @@ func advance(lead: Node3D) -> void:
 		"slam":
 			strike_mark(lead, zone)
 			land(lead, zone.danger_center, 0.65, heading)
-			Vfx.play(get_tree(), &"great_crater", zone.danger_center, heading, 2.4)
+			if figure:
+				var crater := ground_token("gaol_crater", zone.danger_center, heading)
+				crater.reparent(get_parent())
+				get_tree().create_timer(10.0, false).timeout.connect(crater.queue_free)
 			enter("slam_rest", 1.3, true)
 		"throw":
 			passed = false
@@ -145,17 +149,47 @@ func _reach(t: float) -> float:
 
 
 func fly() -> void:
-	if action not in ["cast_out", "drag", "haul", "whirling"]:
+	if action not in ["throw", "cast_out", "haul", "drag"]:
 		return
+	var block := figure.block
+	var mesh := block.mesh
+	# Wind-up and spin include the iron in the figure. Only the release
+	# and the hauling drawings leave the end of the chain to the flight.
+	if not mesh or mesh.has_meta(&"ball") or not mesh.has_meta(&"chain_hand"):
+		for token in flights:
+			token.hide()
+		return
+	# These three poses include the links from chain_hand up to run.
+	# Continue at their last link, or at the hand on a bare-wrist cut.
+	var pose: Dictionary = Drawings.POSES[figure.pose_key]
+	var hand: Vector3 = mesh.get_meta(&"chain_hand")
+	var joint := block.to_global(pose.get("run", hand))
 	if flights.is_empty():
-		flights.append(Marks.thrown(self, BORROW.ball, 1.0))
+		flights.append(ground_token("ball", joint, heading))
+		flights.append(ground_token("gaol_chain", joint, heading))
+		released_at = joint
+	var ball := flights[0] as Marks.Token
+	var chain := flights[1]
+	var centre := ball.block.global_basis * (Vector3.UP * Drawings.BALL)
 	var t := 1.0 - remaining / duration
-	if action == "whirling":
-		flights[0].global_position = flat(global_position) + heading * _reach(t) + Vector3.UP
-	elif action == "cast_out":
-		flights[0].global_position = Marks.toss(zone.start + Vector3.UP * 2.5, zone.finish, t, 3.4)
-	else:
-		flights[0].global_position = zone.start.lerp(zone.finish, t if action == "drag" else 0.0) + Vector3.UP * 0.35
+	match action:
+		"throw":
+			released_at = joint - centre
+			ball.global_position = released_at
+		"cast_out":
+			ball.global_position = Marks.toss(released_at, zone.finish, t, released_at.y + 1.2)
+		"haul", "drag":
+			ball.global_position = zone.start.lerp(zone.finish, t if action == "drag" else 0.0)
+	ball.show()
+	var d := ball.global_position + centre - joint
+	chain.visible = d.length() > Drawings.BALL
+	if chain.visible:
+		var yaw := Basis(Vector3.UP, atan2(d.x, d.z))
+		var pitch := Basis(Vector3.RIGHT, -atan2(d.y, flat(d).length()))
+		var links := yaw * pitch
+		links.z *= d.length() / 6.0
+		# The laid chain's centreline stands 8 cm above its local plane.
+		chain.global_transform = Transform3D(links, joint - links.y * 0.08)
 
 
 func ward_goal(phase_num: int) -> int:
@@ -179,6 +213,7 @@ func ward_tick(delta: float) -> bool:
 		_ward_left -= delta
 		zone.danger_time_left = _ward_left
 		if _ward_left <= 0.0:
+			_ward_landed = age
 			sweep(lead_rat(), zone)
 			clear_zone()
 			raid.steps += 1

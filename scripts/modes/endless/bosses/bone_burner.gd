@@ -1,11 +1,10 @@
 ## The Charnel Abbot (id bone_burner, his old name)
 extends "res://scripts/modes/endless/bosses/street_hunt.gd"
 
-const BORROW := {
-	"lantern": "club", "lantern_rest": "club_rest", "wall": "draw_bone",
-	"wall_rest": "recover", "bones": "skull", "bones_rest": "skull_rest",
-	"barrage": "hurl_bone", "rolling_skull": "skull", "burning_bone": "bone",
-}
+const Drawings := preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd")
+const FLIGHT := 0.85
+const WALL_TIME := 10.0
+const SKULLS := ["skull_roll0", "skull_roll1", "skull_roll2", "skull_roll3"]
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const WARD_VOLLEY_PERIOD := 2.6
 const THROW := 1.5
@@ -14,7 +13,8 @@ var walls: Array[Dictionary] = []
 var _row: Lane
 var _row_left := 0.0
 var _row_start := Vector3.ZERO
-var _bones: Array[Node3D] = []
+var _bones: Array[Marks.Token] = []
+var _skull_frame := 0
 var pyre_pos := Vector3.ZERO
 var pyre_ready := false
 var ward_pyres: Array[Dictionary] = []
@@ -42,27 +42,32 @@ const WARD_HURL := 1.4
 func pose_action() -> String:
 	if action == "ward" and _ward_hurl_at() >= 0.0:
 		return "ward_hurl"
-	var pose := "barrage" if action == "roll" else action
-	return BORROW.get(pose, pose)
+	if action == "bones" and remaining <= FLIGHT:
+		return "bones_rest"
+	return "barrage" if action == "roll" else action
 
 
 func pose_phase() -> float:
-	var at := _ward_hurl_at()
-	if action == "ward" and at >= 0.0:
-		return at / WARD_HURL
+	if action == "bones":
+		# Sow when the bones leave his hand, then follow through until rest.
+		if remaining <= FLIGHT:
+			return (FLIGHT - remaining) / (FLIGHT + 1.3)
+		return (THROW - remaining) / (THROW - FLIGHT)
+	if action == "bones_rest" and is_equal_approx(duration, 1.3):
+		return 1.0 - remaining / (FLIGHT + duration)
+	if action == "ward":
+		var at := _ward_hurl_at()
+		if at >= 0.0:
+			return at / WARD_HURL
 	return super()
 
 
-## How far into a Ward volley's throw he is (below nought: in none).
 func _ward_hurl_at() -> float:
 	if ward_pyres.is_empty():
 		return -1.0
-	if _ward_volley_left <= WARD_HURL_LEAD:
-		return WARD_HURL_LEAD - _ward_volley_left
-	var after := WARD_VOLLEY_PERIOD * (0.85 if _ward_phase_active >= 2 else 1.0) - _ward_volley_left
-	if after >= 0.0 and after < WARD_HURL - WARD_HURL_LEAD:
-		return WARD_HURL_LEAD + after
-	return -1.0
+	var until := _row_left - FLIGHT if _row else _ward_volley_left + THROW - FLIGHT
+	var at := WARD_HURL_LEAD - until
+	return at if at < WARD_HURL else -1.0
 
 
 func ward_goal(phase_num: int) -> int:
@@ -187,8 +192,11 @@ func advance(lead: Node3D) -> void:
 			Vfx.play(get_tree(), &"enemy_flame", pyre_pos, Vector3.UP, 2.0)
 			enter("roll", ROLL, false, true)
 			if figure:
+				_skull_frame = 0
 				for lane in landings:
-					flights.append(Marks.thrown(self, BORROW.rolling_skull, 1.5))
+					var skull := ground_token(SKULLS[0], pyre_pos, lane.direction)
+					skull.block.scale *= 2.0
+					flights.append(skull)
 		"roll":
 			enter("bones_rest", 1.65, true)
 		_:
@@ -201,7 +209,6 @@ func _throw_row(lead: Node3D) -> void:
 	var side := _lead_heading(lead).cross(Vector3.UP) * 3.5
 	_row = strip(at - side, at + side, 0.85, THROW)
 	_row_left = THROW
-	_row_start = flat(global_position) + Vector3.UP * 3.2
 
 
 func _clear_row() -> void:
@@ -241,7 +248,13 @@ func _raise_wall(lead: Node3D) -> void:
 		return
 	var spec := _make_blocker(mid, zone.arc_dir, 8.0, 0.4)
 	zone.danger_time_left = -1.0
-	walls.append({"blocker": spec, "body": _barrier(spec), "area": zone, "left": 10.0})
+	var art: Marks.Token
+	if figure:
+		# The wall is cut along local X. Turn its face toward the camera.
+		var face := Vector3(zone.arc_dir.z, 0.0, -zone.arc_dir.x)
+		art = ground_token("bone_wall0", mid, -face if face.z < 0.0 else face)
+		zone.set_meta(&"own_mark", true)
+	walls.append({"blocker": spec, "body": _barrier(spec), "area": zone, "left": WALL_TIME, "art": art, "frame": 0})
 	zone = null
 	_sync_walls()
 
@@ -256,6 +269,8 @@ func _sync_walls() -> void:
 
 func _crumble(i: int) -> void:
 	var wall := walls[i]
+	if wall.art:
+		wall.art.queue_free()
 	wall.area.retire()
 	wall.body.collision_layer = 0
 	wall.body.queue_free()
@@ -269,6 +284,15 @@ func _physics_process(delta: float) -> void:
 			walls[i].left -= delta
 			if walls[i].left <= 0.00001:
 				_crumble(i)
+			elif walls[i].art:
+				# Two exposures per step on either side of the standing wall.
+				var wall := walls[i]
+				var frame := clampi(floori((WALL_TIME - wall.left) * 6.0), 0, 2)
+				if wall.left <= 1.0 / 3.0:
+					frame = 4 if wall.left <= 1.0 / 6.0 else 3
+				if frame != wall.frame:
+					wall.frame = frame
+					Marks.redraw(wall.art, "bone_wall%d" % frame)
 	super(delta)
 
 
@@ -293,7 +317,14 @@ func during(delta: float, lead: Node3D) -> void:
 		if _row_left <= 0.00001:
 			strike_lane(lead, _row)
 			land(lead, _row.danger_center, 0.4, heading)
-			ignite(_row)
+			var fire := ignite(_row)
+			for i in _bones.size():
+				var bone := _bones[i]
+				Marks.redraw(bone, "bone_laid")
+				var face := Vector3(_row.direction.z, 0.0, -_row.direction.x)
+				bone.global_transform = Transform3D(Basis(Vector3.UP, atan2(face.x, face.z)), _row.start.lerp(_row.finish, i * 0.25))
+				fire.tokens.append(bone)
+			_bones.clear()
 			_row = null
 			_clear_row()
 	if action == "barrage":
@@ -307,18 +338,22 @@ func during(delta: float, lead: Node3D) -> void:
 
 
 func fly() -> void:
-	if _row and _row_left <= 0.85:
+	if _row and _row_left <= FLIGHT:
 		if _bones.is_empty():
+			_row_start = figure.block.to_global(Drawings.POSES.sow.right)
 			for i in 5:
-				_bones.append(Marks.thrown(self, BORROW.burning_bone, 1.6))
+				_bones.append(Marks.thrown(self, "bone", 1.6))
 		for i in 5:
 			var end := _row.start.lerp(_row.finish, i * 0.25)
-			_bones[i].global_position = Marks.toss(_row_start, end, 1.0 - _row_left / 0.85, 5.2)
+			_bones[i].global_position = Marks.toss(_row_start, end, 1.0 - _row_left / FLIGHT, maxf(5.2, _row_start.y + 1.0))
 	elif action == "roll":
+		var frame := floori((duration - remaining) * 12.0) % 4
 		for i in flights.size():
 			var lane := landings[i] as Lane
 			flights[i].global_position = lane.start.lerp(lane.finish, 1.0 - remaining / duration) + Vector3.UP * 0.4
-			flights[i].rotation.z = remaining * 9.0
+			if frame != _skull_frame:
+				Marks.redraw(flights[i], SKULLS[frame])
+		_skull_frame = frame
 
 
 func ward_begin(phase_num: int) -> void:

@@ -1,97 +1,104 @@
 extends RefCounted
-## The Rat-Knotter, cut as his intro page's portrait: a long, stooped rat-catcher in a flat cap
-## with a sharp face under it, his catch hung from his belt by their tails. The cord of his
-## living knot is wound round his left forearm to the fist; his right hand is a great grab of
-## long fingers. He snatches flat out along the ground, and swings the knot from over his left
-## shoulder across to his right. Right is -X. Vectors are metres from his feet, +Z ahead.
-## The cord from the fist and the knot of rats are drawn by rat_knotter.gd from `knot_hand`.
+## The Gaoler (id rat_knotter, his old name).
+## A hooded giant, broader than the headsman: a tight leather hood laced over the crown with
+## two eye-holes rimmed in bone, his head sunk between his shoulders; a bare barrel of a chest
+## and arms like hams, cut in the knife's light; a gaoler's leather apron to the knees and a
+## ring of great keys at his right hip. On his left wrist an iron shackle, and from it a long
+## chain to a prisoner's iron ball, studded, near a metre through: the one huge thing. Not a
+## knight: no armour, no helm. Right is -X; metres from his feet, +Z ahead. The ball is cut into
+## the drawing while it is near him (meta `ball`, its middle); out of his reach (thrown,
+## dragged back) the hunter carries it as tokens (`ball`, `gaol_chain`). `knot_hand` and
+## `chain_hand` are the shackle, where the chain leaves him.
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const INK := Knife.INK
 const BONE := Knife.BONE
 const LINEN := Knife.LINEN
+const GREY := Knife.GREY
+const DARK := Knife.DARK
 const TRIM := Knife.TRIM
+const RED := Knife.RED
 const RIM := 0.10
-## Strokes that go where their mark is; none is cut again for a quarter.
-const AIMED := {"crouch": false, "reach0": false, "reach1": false, "grab": false, "pull": false, "brace": false, "wind0": false, "wind1": false, "sweep": false, "drag": false, "whirl0": false, "whirl1": false, "flail_hit": false, "flail_past": false, "spin0": false, "spin1": false, "spin2": false, "spin3": false, "spin_hit0": false, "spin_hit1": false}
-const SHOWN := ["walk0", "wind1", "sweep", "walk2", "spent0", "whirl1", "grab", "tie0"]
-## Timed from their own start (figure.gd), so each blow lands on its drawing; the Ward's swings
-## (rat_knotter.gd pose_action), his Barrage (barrage.gd TURNS) and the new moves too.
-const BLOWS := ["mark_snatch", "tie", "miss", "mark_swing", "recover", "ward_swing", "ward_swung", "great_swing", "great_rest", "flail", "flail_rest", "whirl", "whirl_rest"]
+const EYE := Vector3(0.0, 0.583, 0.812)
+## The ball's radius, cut (about 0.9 m through, a little more for the page).
+const BALL := 0.6
+## Drawings that face their mark; true: cut again for each quarter (the ball in the street).
+const AIMED := {"brace": false, "wind0": false, "wind1": false, "swing_hit": false, "swing_past": false, "slam0": false, "slam1": false, "slam_hit": true, "slam_hold": true, "throw0": false, "throw1": false, "spun": false}
+const SHOWN := ["walk0", "wind1", "swing_hit", "walk2", "spent0", "slam1", "slam_hit", "spin5"]
+## Timed from their own start (figure.gd): the new moves and the old ones they answer.
+const BLOWS := ["swing", "swing_rest", "slam", "slam_rest", "throw", "spin_rest", "ward_swing", "mark_snatch", "tie", "miss", "mark_swing", "recover", "ward_swung", "great_swing", "great_rest", "flail", "flail_rest", "whirl", "whirl_rest"]
 const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.98, 1.03)
 const HIT := Vector3(1.08, 0.9, 1.08)
-const HIP := 1.90
+const HIP := 1.62
 ## The Barrage's first swing lands this far in; the second as it ends (barrage.gd).
 const SWING_LANDS := 1.35
+## The spin's reach in its first half and its second, metres from him to the ball.
+const SPIN_NEAR := 2.8
+const SPIN_FAR := 4.2
 
-## bend: loin, chest, shoulders, neck, degrees forward; twist: shoulders turned to his left;
-## sink: hips dropped; rf, lf: ankles; right: the grabbing hand, open so much (`open`); left:
-## the knot fist; chin: face lifted; look: turned to his left; rat: a dead rat held up by its
-## tail in the right hand; lie: lying.
+## bend: loin, chest, shoulders, neck, ahead; sway: to his left; twist: shoulders to his left;
+## sink: hips dropped; rf, lf: his ankles; right: the free fist (or on the chain, `both`);
+## left: the shackled fist; ball: the ball's middle (none: out of his reach); sag: the chain's;
+## arc: a smear [from, to (radians about up from ahead, to his left), reach, height]; chin,
+## look: the hood lifted, turned; heave: the street broken under the ball so much.
 const POSES := {
-	# A long lope, stooped, the knot fist at his chest, the grab hanging and twitching.
-	"walk0": {"bend": [20, 26, 30, 14], "twist": -8, "rf": Vector3(-0.30, 0.20, 0.70), "lf": Vector3(0.30, 0.36, -0.60), "right": Vector3(-1.00, 1.55, 0.75), "open": 0.7, "left": Vector3(0.55, 2.85, 1.25), "chin": 12},
-	"walk1": {"bend": [22, 28, 32, 16], "twist": -2, "bob": 0.09, "rf": Vector3(-0.30, 0.20, 0.12), "lf": Vector3(0.30, 0.56, 0.05), "right": Vector3(-1.00, 1.70, 0.50), "open": 0.5, "left": Vector3(0.55, 2.95, 1.15), "chin": 14},
-	"walk2": {"bend": [20, 26, 30, 14], "twist": 8, "rf": Vector3(-0.30, 0.36, -0.60), "lf": Vector3(0.30, 0.20, 0.70), "right": Vector3(-1.05, 1.55, 0.20), "open": 0.7, "left": Vector3(0.60, 2.80, 1.30), "chin": 12},
-	"walk3": {"bend": [22, 28, 32, 16], "twist": 2, "bob": 0.09, "rf": Vector3(-0.30, 0.56, 0.05), "lf": Vector3(0.30, 0.20, 0.12), "right": Vector3(-1.00, 1.70, 0.45), "open": 0.5, "left": Vector3(0.55, 2.95, 1.15), "chin": 14},
-	"stand": {"bend": [16, 22, 26, 12], "rf": Vector3(-0.38, 0.20, 0.20), "lf": Vector3(0.38, 0.20, -0.10), "right": Vector3(-1.05, 1.60, 0.60), "open": 0.6, "left": Vector3(0.55, 2.85, 1.20), "chin": 12},
-	# Coming in, and his taunt: a dead rat held up by its tail, shaken at the Lead Rat.
-	"show0": {"bend": [6, 8, 10, 4], "twist": -14, "rf": Vector3(-0.40, 0.20, 0.30), "lf": Vector3(0.40, 0.20, -0.15), "right": Vector3(-1.10, 4.55, 1.10), "open": 0.0, "left": Vector3(0.70, 2.55, 0.95), "chin": 20, "look": -6, "rat": 1.0},
-	"show1": {"bend": [4, 6, 8, 2], "twist": -18, "bob": 0.05, "rf": Vector3(-0.40, 0.20, 0.30), "lf": Vector3(0.40, 0.20, -0.15), "right": Vector3(-1.25, 4.70, 1.00), "open": 0.0, "left": Vector3(0.70, 2.60, 0.95), "chin": 24, "look": -10, "rat": -1.0},
-	# The snatch: crouched to spring, the grab drawn back low...
-	"crouch": {"bend": [34, 40, 42, 20], "twist": 22, "sink": 0.50, "rf": Vector3(-0.48, 0.20, -0.35), "lf": Vector3(0.44, 0.20, 0.55), "right": Vector3(-1.45, 1.25, -0.90), "open": 0.4, "left": Vector3(0.80, 1.90, 0.80), "chin": 22},
-	# ...reaching for the spot, the fingers spreading; then further, on his toes, held shaking.
-	"reach0": {"bend": [40, 48, 46, 22], "twist": -10, "sink": 0.35, "rf": Vector3(-0.48, 0.20, -0.40), "lf": Vector3(0.44, 0.24, 0.75), "right": Vector3(-0.85, 2.35, 2.55), "open": 0.8, "left": Vector3(0.95, 2.20, 0.30), "chin": 26},
-	"reach1": {"bend": [48, 56, 52, 24], "twist": -18, "sink": 0.30, "bob": 0.08, "rf": Vector3(-0.48, 0.40, -0.55), "lf": Vector3(0.44, 0.24, 0.85), "right": Vector3(-0.60, 2.15, 3.25), "open": 1.0, "left": Vector3(1.10, 2.35, -0.05), "chin": 30},
-	# Struck: thrown flat out along the ground, the hand slammed down on the spot.
-	"grab": {"bend": [62, 72, 70, 36], "twist": -24, "sink": 0.70, "rf": Vector3(-0.48, 0.42, -0.95), "lf": Vector3(0.44, 0.20, 1.05), "right": Vector3(-0.35, 0.35, 4.10), "open": 0.15, "left": Vector3(1.30, 1.70, -0.40), "chin": 40},
-	"pull": {"bend": [24, 30, 30, 14], "twist": 14, "sink": 0.30, "rf": Vector3(-0.48, 0.20, -0.30), "lf": Vector3(0.44, 0.20, 0.70), "right": Vector3(-0.70, 2.70, 1.10), "open": 0.0, "left": Vector3(0.90, 2.30, 0.95), "chin": 18},
-	# Tying them in: hunched over the fist, both hands at the knot.
-	"tie0": {"bend": [30, 40, 46, 30], "twist": 6, "sink": 0.20, "rf": Vector3(-0.42, 0.20, 0.20), "lf": Vector3(0.42, 0.20, -0.05), "right": Vector3(0.05, 2.05, 1.55), "open": 0.3, "left": Vector3(0.45, 2.15, 1.45), "chin": 4},
-	"tie1": {"bend": [34, 44, 50, 34], "twist": -4, "sink": 0.24, "rf": Vector3(-0.42, 0.20, 0.20), "lf": Vector3(0.42, 0.20, -0.05), "right": Vector3(0.20, 1.90, 1.35), "open": 0.1, "left": Vector3(0.35, 2.05, 1.55), "chin": 0},
-	# Missed: the grab held up empty, open, and him staring at it.
-	"miss": {"bend": [18, 22, 26, 26], "twist": -6, "sink": 0.15, "rf": Vector3(-0.44, 0.20, 0.10), "lf": Vector3(0.44, 0.20, 0.30), "right": Vector3(-0.55, 2.95, 1.75), "open": 1.0, "left": Vector3(0.80, 2.05, 0.70), "chin": 0, "look": -8},
-	# The swing: braced, the fist drawn back over his left shoulder; further, up on his toes,
-	# the arm straight behind him, held shaking; then flung across him to his right.
-	"brace": {"bend": [14, 18, 20, 10], "twist": 18, "sink": 0.30, "rf": Vector3(-0.50, 0.20, 0.55), "lf": Vector3(0.50, 0.20, -0.35), "right": Vector3(-1.20, 2.10, 0.90), "open": 0.6, "left": Vector3(1.35, 2.90, 0.10), "chin": 16},
-	"wind0": {"bend": [4, 2, -2, 0], "twist": 44, "sink": 0.10, "rf": Vector3(-0.50, 0.20, 0.65), "lf": Vector3(0.50, 0.24, -0.45), "right": Vector3(-1.35, 2.85, 1.20), "open": 0.8, "left": Vector3(1.75, 4.20, -1.05), "chin": 20, "look": -24},
-	"wind1": {"bend": [-4, -8, -10, -4], "twist": 60, "bob": 0.10, "rf": Vector3(-0.50, 0.36, 0.70), "lf": Vector3(0.50, 0.30, -0.55), "right": Vector3(-1.55, 3.20, 1.35), "open": 1.0, "left": Vector3(1.85, 4.55, -1.70), "chin": 24, "look": -34},
-	"sweep": {"bend": [30, 40, 44, 22], "twist": -50, "sink": 0.40, "rf": Vector3(-0.55, 0.20, -0.30), "lf": Vector3(0.50, 0.20, 0.95), "right": Vector3(0.90, 2.10, -0.40), "open": 0.4, "left": Vector3(-2.45, 1.75, 2.10), "chin": 24, "look": 10},
-	"drag": {"bend": [44, 54, 58, 30], "twist": -62, "sink": 0.48, "rf": Vector3(-0.55, 0.30, -0.35), "lf": Vector3(0.50, 0.20, 0.95), "right": Vector3(1.05, 1.60, -0.10), "open": 0.4, "left": Vector3(-2.40, 0.65, 1.40), "chin": 10, "look": 14},
-	# The cost: hauling the knot back in, hand over hand, bent and blown.
-	"haul0": {"bend": [32, 42, 46, 30], "twist": -16, "sink": 0.28, "rf": Vector3(-0.46, 0.20, 0.10), "lf": Vector3(0.46, 0.20, 0.35), "right": Vector3(-0.35, 1.30, 1.95), "open": 0.1, "left": Vector3(0.65, 2.00, 0.65), "chin": 2},
-	"haul1": {"bend": [36, 46, 52, 34], "twist": -6, "sink": 0.32, "rf": Vector3(-0.46, 0.20, 0.10), "lf": Vector3(0.46, 0.20, 0.35), "right": Vector3(-0.85, 2.10, 0.70), "open": 0.1, "left": Vector3(0.25, 1.35, 1.90), "chin": -2},
-	"back": {"bend": [20, 26, 30, 14], "twist": 0, "sink": 0.10, "rf": Vector3(-0.40, 0.20, 0.20), "lf": Vector3(0.40, 0.20, -0.05), "right": Vector3(-1.05, 1.80, 0.70), "open": 0.5, "left": Vector3(0.60, 2.70, 1.20), "chin": 10},
-	# The Barrage and his Ward: the knot whirled round over his cap.
-	"whirl0": {"bend": [0, -2, -4, 0], "twist": 20, "rf": Vector3(-0.48, 0.20, 0.35), "lf": Vector3(0.48, 0.20, -0.20), "right": Vector3(-1.40, 2.55, 0.95), "open": 0.9, "left": Vector3(0.95, 5.05, 0.40), "chin": 26, "look": -10},
-	"whirl1": {"bend": [-4, -6, -8, -2], "twist": -10, "bob": 0.08, "rf": Vector3(-0.48, 0.26, 0.35), "lf": Vector3(0.48, 0.22, -0.20), "right": Vector3(-1.50, 2.75, 0.80), "open": 1.0, "left": Vector3(0.10, 5.25, -0.45), "chin": 30, "look": 6},
-	# The Flail lands: brought down overhead before him on the drawing the circle bites, thrown
-	# after it, the fist driven down the cord at the knot in the dirt, the grab on the cord
-	# behind it; then leant back hauling it out of the dirt.
-	"flail_hit": {"bend": [46, 56, 52, 26], "twist": -6, "sink": 0.60, "rf": Vector3(-0.48, 0.44, -0.90), "lf": Vector3(0.46, 0.20, 0.95), "right": Vector3(-0.35, 1.70, 2.20), "open": 0.1, "left": Vector3(0.30, 1.15, 3.05), "chin": 34},
-	"flail_past": {"bend": [-8, -6, -2, 4], "twist": 22, "sink": 0.42, "rf": Vector3(-0.48, 0.20, 0.85), "lf": Vector3(0.46, 0.20, -0.40), "right": Vector3(-0.25, 2.05, 1.70), "open": 0.05, "left": Vector3(0.95, 1.85, -0.55), "chin": 8, "look": 6},
-	# The Whirl: crouched low and turning, the knot swung round him at arm's length near the
-	# ground, his fist after it; four drawings, one a quarter of the turn (the knot to his left,
-	# ahead, to his right, behind; rat_knotter.gd turns it so), the grab flung out against it.
-	"spin0": {"bend": [24, 30, 30, 14], "twist": 52, "sink": 0.48, "rf": Vector3(-0.55, 0.20, 0.45), "lf": Vector3(0.60, 0.20, -0.25), "right": Vector3(-1.65, 2.35, -0.45), "open": 1.0, "left": Vector3(2.45, 1.20, 0.35), "chin": 14, "look": 20},
-	"spin1": {"bend": [32, 38, 36, 16], "twist": 4, "sink": 0.52, "rf": Vector3(-0.55, 0.20, -0.35), "lf": Vector3(0.55, 0.20, 0.55), "right": Vector3(-1.70, 2.45, -0.70), "open": 1.0, "left": Vector3(0.45, 1.15, 2.65), "chin": 18},
-	"spin2": {"bend": [26, 32, 32, 16], "twist": -56, "sink": 0.48, "rf": Vector3(-0.60, 0.20, -0.25), "lf": Vector3(0.55, 0.20, 0.45), "right": Vector3(-1.10, 2.65, -1.40), "open": 1.0, "left": Vector3(-2.30, 1.20, 0.65), "chin": 14, "look": -20},
-	"spin3": {"bend": [14, 20, 22, 10], "twist": 68, "sink": 0.42, "rf": Vector3(-0.55, 0.20, 0.55), "lf": Vector3(0.55, 0.20, -0.45), "right": Vector3(-1.75, 2.50, 0.65), "open": 1.0, "left": Vector3(1.35, 1.25, -2.10), "chin": 12, "look": 30},
-	# The ring bites: flung out to his left at full stretch, leant out against the knot, the cap
-	# knocked back; round behind him to his right; then dizzy, staggering, the fist trailing.
-	"spin_hit0": {"bend": [16, 20, 22, 8], "twist": 40, "sink": 0.50, "bob": -0.04, "rf": Vector3(-0.62, 0.42, -0.30), "lf": Vector3(0.62, 0.20, 0.55), "right": Vector3(-2.05, 3.05, -1.05), "open": 1.0, "left": Vector3(2.55, 0.85, 1.60), "chin": 28, "look": 14},
-	"spin_hit1": {"bend": [22, 28, 30, 16], "twist": -72, "sink": 0.42, "rf": Vector3(-0.60, 0.20, 0.45), "lf": Vector3(0.58, 0.44, -0.30), "right": Vector3(-0.55, 2.85, 1.85), "open": 1.0, "left": Vector3(-1.75, 1.05, -1.85), "chin": 16, "look": -24},
-	"dizzy0": {"bend": [10, 4, -2, -10], "twist": 16, "sink": 0.22, "rf": Vector3(-0.20, 0.20, 0.40), "lf": Vector3(0.62, 0.42, -0.20), "right": Vector3(-1.95, 2.95, 0.25), "open": 1.0, "left": Vector3(0.95, 1.05, 0.65), "chin": -8, "look": 28},
-	"dizzy1": {"bend": [14, 8, 4, -6], "twist": -14, "sink": 0.18, "bob": 0.04, "rf": Vector3(-0.62, 0.40, -0.15), "lf": Vector3(0.20, 0.20, 0.45), "right": Vector3(-0.85, 1.30, 0.75), "open": 0.6, "left": Vector3(2.00, 2.75, 0.20), "chin": -4, "look": -28},
-	# Spent: down on his hunkers, the fist in the dirt.
-	"spent0": {"kneel": true, "bend": [30, 42, 48, 36], "rf": Vector3(-0.38, 0.12, -0.85), "lf": Vector3(0.40, 0.55, 0.55), "right": Vector3(-0.90, 0.70, 1.20), "open": 0.6, "left": Vector3(0.75, 0.35, 1.30), "chin": 2},
-	"spent1": {"kneel": true, "bend": [34, 46, 54, 42], "rf": Vector3(-0.38, 0.12, -0.85), "lf": Vector3(0.40, 0.55, 0.55), "right": Vector3(-0.92, 0.62, 1.22), "open": 0.4, "left": Vector3(0.75, 0.30, 1.32), "chin": -4},
-	"flinch": {"bend": [-12, -8, -6, -10], "twist": 18, "rf": Vector3(-0.40, 0.20, 0.45), "lf": Vector3(0.40, 0.36, -0.30), "right": Vector3(-1.55, 3.20, 0.10), "open": 1.0, "left": Vector3(1.20, 3.00, 0.40), "chin": 26},
-	"fall0": {"bend": [-18, -14, -10, -12], "twist": 16, "rf": Vector3(-0.40, 0.20, 0.55), "lf": Vector3(0.40, 0.42, 0.20), "right": Vector3(-1.75, 3.55, -0.20), "open": 1.0, "left": Vector3(1.55, 3.45, 0.00), "chin": 30},
-	"kneel": {"kneel": true, "bend": [8, 18, 26, 20], "rf": Vector3(-0.36, 0.12, -0.85), "lf": Vector3(0.40, 0.12, -0.80), "right": Vector3(-1.05, 1.40, 0.60), "open": 0.6, "left": Vector3(1.00, 1.40, 0.55), "chin": 16},
-	"collapse": {"kneel": true, "bend": [54, 66, 74, 70], "sink": 0.30, "rf": Vector3(-0.36, 0.12, -0.85), "lf": Vector3(0.40, 0.12, -0.80), "right": Vector3(-1.10, 0.25, 1.85), "open": 0.5, "left": Vector3(1.05, 0.25, 1.95), "chin": 10},
-	"fallen": {"kneel": true, "bend": [80, 88, 90, 88], "sink": 0.58, "rf": Vector3(-0.36, 0.12, -0.90), "lf": Vector3(0.40, 0.12, -0.85), "right": Vector3(-1.25, 0.20, 2.10), "open": 0.8, "left": Vector3(1.20, 0.20, 2.20), "chin": 0},
+	"stand": {"bend": [6, 10, 14, 18], "rf": Vector3(-0.55, 0.0, 0.15), "lf": Vector3(0.55, 0.0, -0.10), "right": Vector3(-1.05, 1.45, 0.45), "left": Vector3(1.10, 1.40, 0.30), "ball": Vector3(1.55, BALL, 0.55), "sag": 0.5},
+	# Walking, the ball dragged behind him on its chain, ploughing the street.
+	"walk0": {"bend": [10, 12, 16, 18], "sway": [3, 0, -2, 0], "twist": 8, "rf": Vector3(-0.50, 0.12, 0.70), "lf": Vector3(0.50, 0.30, -0.55), "right": Vector3(-1.05, 1.50, -0.10), "left": Vector3(1.05, 1.35, 0.55), "ball": Vector3(0.90, BALL, -2.6), "sag": 0.3},
+	"walk1": {"bend": [10, 12, 16, 18], "bob": 0.10, "rf": Vector3(-0.50, 0.0, 0.15), "lf": Vector3(0.50, 0.40, 0.10), "right": Vector3(-1.05, 1.55, 0.20), "left": Vector3(1.05, 1.40, 0.25), "ball": Vector3(0.85, BALL, -2.5), "sag": 0.3},
+	"walk2": {"bend": [10, 12, 16, 18], "sway": [-3, 0, 2, 0], "twist": -8, "rf": Vector3(-0.50, 0.30, -0.55), "lf": Vector3(0.50, 0.12, 0.70), "right": Vector3(-1.05, 1.40, 0.55), "left": Vector3(1.05, 1.45, -0.15), "ball": Vector3(0.80, BALL, -2.7), "sag": 0.3},
+	"walk3": {"bend": [10, 12, 16, 18], "bob": 0.10, "rf": Vector3(-0.50, 0.40, 0.10), "lf": Vector3(0.50, 0.0, 0.15), "right": Vector3(-1.05, 1.55, 0.25), "left": Vector3(1.05, 1.40, 0.20), "ball": Vector3(0.85, BALL, -2.6), "sag": 0.3},
+	# The swing: braced, the ball hefted low at his left; swung back up over his left shoulder;
+	# further, the chain taut behind him, held shaking. Flung across at full reach; past; hauled.
+	"brace": {"bend": [16, 18, 16, 14], "sink": 0.30, "twist": 14, "rf": Vector3(-0.75, 0.0, 0.40), "lf": Vector3(0.70, 0.0, -0.35), "right": Vector3(0.40, 1.45, 0.60), "left": Vector3(0.85, 1.30, 0.30), "both": true, "ball": Vector3(1.45, 0.75, -0.55), "sag": 0.4},
+	"wind0": {"bend": [-4, -2, 6, 10], "sink": 0.20, "twist": 34, "sway": [-6, -4, 0, 0], "rf": Vector3(-0.75, 0.0, 0.45), "lf": Vector3(0.70, 0.0, -0.35), "right": Vector3(0.55, 2.85, -0.10), "left": Vector3(0.90, 2.95, -0.25), "both": true, "ball": Vector3(1.35, 3.85, -2.10), "sag": 0.05},
+	"wind1": {"bend": [-10, -8, 2, 8], "sink": 0.24, "twist": 46, "sway": [-8, -6, 0, 0], "rf": Vector3(-0.80, 0.0, 0.55), "lf": Vector3(0.72, 0.0, -0.40), "right": Vector3(0.65, 3.05, -0.35), "left": Vector3(1.00, 3.10, -0.50), "both": true, "ball": Vector3(1.10, 4.55, -2.90), "sag": 0.0},
+	"swing_hit": {"bend": [26, 34, 30, 18], "sink": 0.36, "fore": 0.25, "twist": -40, "sway": [6, 4, 0, 0], "rf": Vector3(-0.80, 0.0, 0.60), "lf": Vector3(0.80, 0.10, -0.45), "right": Vector3(-0.85, 2.05, 1.35), "left": Vector3(-0.45, 2.15, 1.55), "both": true, "ball": Vector3(-2.65, 1.45, 4.05), "sag": 0.0, "arc": [1.6, -0.62, 4.4, 1.7]},
+	"swing_past": {"bend": [30, 36, 30, 18], "sink": 0.34, "fore": 0.15, "twist": -62, "rf": Vector3(-0.80, 0.0, 0.55), "lf": Vector3(0.80, 0.20, -0.45), "right": Vector3(-1.50, 1.85, 0.75), "left": Vector3(-1.15, 1.95, 1.10), "both": true, "ball": Vector3(-4.05, 1.0, 1.25), "sag": 0.05, "arc": [0.2, -1.25, 4.1, 1.2]},
+	"haul0": {"bend": [-14, -10, 2, 14], "sink": 0.36, "twist": -14, "rf": Vector3(-0.60, 0.0, 0.85), "lf": Vector3(0.60, 0.0, -0.30), "right": Vector3(-0.10, 1.75, 1.10), "left": Vector3(0.45, 1.45, 0.45), "both": false, "ball": Vector3(-1.40, BALL, 3.10), "sag": 0.05},
+	"haul1": {"bend": [-18, -14, 0, 12], "sink": 0.40, "twist": -6, "rf": Vector3(-0.60, 0.0, 0.95), "lf": Vector3(0.60, 0.0, -0.25), "right": Vector3(-0.25, 1.30, 0.55), "left": Vector3(0.40, 1.85, 1.05), "both": false, "ball": Vector3(-1.00, BALL, 2.55), "sag": 0.05},
+	"back": {"bend": [6, 10, 14, 18], "rf": Vector3(-0.55, 0.0, 0.25), "lf": Vector3(0.55, 0.0, -0.10), "right": Vector3(-1.05, 1.45, 0.45), "left": Vector3(1.00, 1.40, 0.45), "ball": Vector3(1.10, BALL, 1.35), "sag": 0.5},
+	# The slam: the ball heaved up behind him on the chain in both fists, then whirled up over
+	# his head, held there shaking; brought down into the street ahead at full reach (cut for
+	# its quarter, the setts starred); held in the hole.
+	"slam0": {"bend": [-14, -12, -6, 6], "sink": 0.22, "rf": Vector3(-0.70, 0.0, 0.40), "lf": Vector3(0.70, 0.0, -0.30), "right": Vector3(-0.20, 3.20, -0.05), "left": Vector3(0.25, 3.25, -0.10), "both": true, "ball": Vector3(0.30, 2.35, -2.70), "sag": 0.0, "chin": 12},
+	"slam1": {"bend": [-22, -20, -12, 4], "sink": 0.18, "rf": Vector3(-0.75, 0.0, 0.45), "lf": Vector3(0.75, 0.0, -0.35), "right": Vector3(-0.15, 3.65, -0.30), "left": Vector3(0.20, 3.70, -0.35), "both": true, "ball": Vector3(0.40, 6.30, -1.70), "sag": 0.0, "chin": 18},
+	"slam_hit": {"bend": [38, 52, 56, 40], "sink": 0.55, "fore": 0.35, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.80, 0.14, -0.55), "right": Vector3(-0.10, 1.25, 1.75), "left": Vector3(0.25, 1.20, 1.85), "both": true, "ball": Vector3(0.15, BALL * 0.55, 4.15), "sag": 0.0, "heave": 1.0, "arc": [0.0, 0.0, 0.0, 0.0]},
+	"slam_hold": {"bend": [30, 42, 46, 36], "sink": 0.45, "fore": 0.25, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.80, 0.10, -0.55), "right": Vector3(-0.10, 1.45, 1.55), "left": Vector3(0.25, 1.40, 1.65), "both": true, "ball": Vector3(0.15, BALL * 0.55, 4.15), "sag": 0.1, "heave": 0.6},
+	# The throw: wound back low behind him, the ball swinging; cast ahead and up, the chain
+	# running out of his fist after it (the ball is the hunter's from here).
+	"throw0": {"bend": [24, 26, 20, 14], "sink": 0.42, "twist": 40, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.75, 0.0, -0.45), "right": Vector3(-0.85, 1.75, 0.60), "left": Vector3(1.05, 1.05, -0.85), "ball": Vector3(1.75, 1.30, -2.60), "sag": 0.0, "arc": [2.0, 2.9, 2.6, 1.1]},
+	"throw1": {"bend": [20, 26, 24, 12], "sink": 0.30, "fore": 0.30, "twist": -20, "rf": Vector3(-0.75, 0.0, 0.85), "lf": Vector3(0.75, 0.25, -0.60), "right": Vector3(-1.05, 1.80, -0.15), "left": Vector3(0.45, 2.85, 1.85), "run": Vector3(0.40, 3.40, 4.40), "sag": 0.1},
+	# Dragging it back along the line, hand over hand, leaning back on it.
+	"drag0": {"bend": [-20, -16, -4, 12], "sink": 0.40, "twist": -10, "rf": Vector3(-0.60, 0.0, 0.95), "lf": Vector3(0.60, 0.0, -0.35), "right": Vector3(-0.05, 1.65, 1.15), "left": Vector3(0.40, 1.25, 0.25), "both": false, "run": Vector3(0.0, 0.10, 4.6), "sag": 0.2},
+	"drag1": {"bend": [-24, -20, -6, 10], "sink": 0.44, "twist": 6, "rf": Vector3(-0.60, 0.0, 1.00), "lf": Vector3(0.60, 0.0, -0.30), "right": Vector3(-0.30, 1.20, 0.35), "left": Vector3(0.30, 1.70, 1.10), "both": false, "run": Vector3(0.0, 0.10, 4.6), "sag": 0.2},
+	# The spin: turning, leaning back against the ball's pull, both fists on the chain, the ball
+	# round him at arm's length and chain's; near in its first half, far in its second.
+	"spin0": {"bend": [-6, -4, 4, 10], "sink": 0.30, "sway": [-12, -8, 0, 0], "twist": 30, "rf": Vector3(-0.75, 0.0, 0.30), "lf": Vector3(0.75, 0.0, -0.30), "spin": [1.57, SPIN_NEAR, 1.5]},
+	"spin1": {"bend": [-14, -10, 0, 10], "sink": 0.30, "twist": 0, "rf": Vector3(-0.75, 0.0, 0.40), "lf": Vector3(0.75, 0.0, -0.20), "spin": [0.0, SPIN_NEAR, 1.5]},
+	"spin2": {"bend": [-6, -4, 4, 10], "sink": 0.30, "sway": [12, 8, 0, 0], "twist": -30, "rf": Vector3(-0.75, 0.0, 0.20), "lf": Vector3(0.75, 0.0, -0.40), "spin": [-1.57, SPIN_NEAR, 1.5]},
+	"spin3": {"bend": [14, 12, 6, 10], "sink": 0.30, "twist": 0, "rf": Vector3(-0.75, 0.0, 0.20), "lf": Vector3(0.75, 0.0, -0.40), "spin": [3.14, SPIN_NEAR, 1.5]},
+	"spin4": {"bend": [-10, -6, 2, 10], "sink": 0.36, "sway": [-16, -10, 0, 0], "twist": 34, "rf": Vector3(-0.85, 0.0, 0.30), "lf": Vector3(0.85, 0.0, -0.30), "spin": [1.57, SPIN_FAR, 1.6]},
+	"spin5": {"bend": [-18, -14, -2, 10], "sink": 0.36, "twist": 0, "rf": Vector3(-0.85, 0.0, 0.40), "lf": Vector3(0.85, 0.0, -0.20), "spin": [0.0, SPIN_FAR, 1.6]},
+	"spin6": {"bend": [-10, -6, 2, 10], "sink": 0.36, "sway": [16, 10, 0, 0], "twist": -34, "rf": Vector3(-0.85, 0.0, 0.20), "lf": Vector3(0.85, 0.0, -0.40), "spin": [-1.57, SPIN_FAR, 1.6]},
+	"spin7": {"bend": [18, 16, 8, 10], "sink": 0.36, "twist": 0, "rf": Vector3(-0.85, 0.0, 0.20), "lf": Vector3(0.85, 0.0, -0.40), "spin": [3.14, SPIN_FAR, 1.6]},
+	# Spun out: flung at full stretch, then dizzy, staggering, the ball dropped by him.
+	"spun": {"bend": [-20, -16, -4, 10], "sink": 0.40, "sway": [-14, -8, 0, 0], "twist": 20, "rf": Vector3(-0.90, 0.0, 0.40), "lf": Vector3(0.85, 0.0, -0.20), "spin": [0.9, SPIN_FAR + 0.5, 1.5]},
+	"dizzy0": {"bend": [16, 20, 24, 30], "sink": 0.20, "sway": [10, 8, 6, 10], "twist": 14, "rf": Vector3(-0.70, 0.0, 0.10), "lf": Vector3(0.40, 0.20, 0.30), "right": Vector3(-0.45, 2.75, 0.70), "left": Vector3(1.05, 1.25, 0.35), "ball": Vector3(1.60, BALL, 0.90), "sag": 0.6, "look": 18},
+	"dizzy1": {"bend": [14, 18, 22, 28], "sink": 0.24, "sway": [-10, -8, -6, -10], "twist": -10, "rf": Vector3(-0.40, 0.25, 0.20), "lf": Vector3(0.70, 0.0, -0.10), "right": Vector3(-1.10, 1.35, 0.40), "left": Vector3(0.75, 2.65, 0.75), "ball": Vector3(1.60, BALL, 0.90), "sag": 0.6, "look": -18},
+	# Showing it: the ball hefted up before his chest in his left fist, the right slapping it.
+	"show0": {"bend": [4, 2, 6, 10], "rf": Vector3(-0.60, 0.0, 0.25), "lf": Vector3(0.60, 0.0, -0.10), "right": Vector3(-0.45, 2.55, 0.95), "left": Vector3(0.65, 2.20, 0.95), "ball": Vector3(0.40, 2.55, 1.35), "sag": 0.2, "chin": 6},
+	"show1": {"bend": [8, 6, 10, 14], "rf": Vector3(-0.60, 0.0, 0.25), "lf": Vector3(0.60, 0.0, -0.10), "right": Vector3(-0.25, 2.95, 1.40), "left": Vector3(0.70, 2.10, 0.85), "ball": Vector3(0.45, 2.45, 1.30), "sag": 0.2, "chin": 2},
+	"spent0": {"bend": [34, 40, 34, 26], "sink": 0.40, "rf": Vector3(-0.60, 0.0, 0.20), "lf": Vector3(0.60, 0.0, -0.10), "right": Vector3(-0.55, 1.00, 0.75), "left": Vector3(0.55, 1.00, 0.70), "ball": Vector3(1.10, BALL, 1.30), "sag": 0.6},
+	"spent1": {"bend": [30, 36, 32, 24], "sink": 0.36, "rf": Vector3(-0.60, 0.0, 0.20), "lf": Vector3(0.60, 0.0, -0.10), "right": Vector3(-0.55, 1.05, 0.72), "left": Vector3(0.55, 1.05, 0.68), "ball": Vector3(1.10, BALL, 1.30), "sag": 0.6},
+	"flinch": {"bend": [-12, -10, -2, 4], "sink": 0.10, "twist": 12, "rf": Vector3(-0.55, 0.0, 0.40), "lf": Vector3(0.55, 0.0, -0.30), "right": Vector3(-1.10, 2.35, 0.30), "left": Vector3(1.10, 1.70, 0.10), "ball": Vector3(1.45, BALL, -0.9), "sag": 0.5, "chin": 14},
+	# Down: back on his heels, the ball dropped; to his knees; forward on his face; lying.
+	"fall0": {"bend": [-16, -14, -6, 4], "rf": Vector3(-0.55, 0.0, 0.55), "lf": Vector3(0.55, 0.22, 0.10), "right": Vector3(-1.40, 2.45, 0.10), "left": Vector3(1.40, 2.10, 0.20), "ball": Vector3(1.60, BALL, 1.10), "sag": 0.6, "chin": 20},
+	"kneel": {"kneel": true, "bend": [10, 16, 20, 24], "rf": Vector3(-0.50, 0.06, -0.80), "lf": Vector3(0.55, 0.06, -0.75), "right": Vector3(-1.05, 0.90, 0.60), "left": Vector3(1.05, 0.95, 0.60), "ball": Vector3(1.60, BALL, 1.10), "sag": 0.6},
+	"collapse": {"kneel": true, "bend": [50, 60, 62, 50], "sink": 0.20, "rf": Vector3(-0.50, 0.06, -0.85), "lf": Vector3(0.55, 0.06, -0.80), "right": Vector3(-1.10, 0.20, 1.55), "left": Vector3(1.10, 0.20, 1.50), "ball": Vector3(1.60, BALL, 1.10), "sag": 0.6},
+	"fallen": {"lie": true, "bend": [86, 90, 94, 100], "rf": Vector3(-0.40, 0.10, -2.10), "lf": Vector3(0.45, 0.10, -2.00), "right": Vector3(-1.30, 0.12, 1.75), "left": Vector3(1.35, 0.12, 1.60), "ball": Vector3(2.10, BALL, 1.80), "sag": 0.8, "chin": 70},
+	"eaten": {"lie": true, "bend": [86, 90, 94, 100], "rf": Vector3(-0.40, 0.10, -2.10), "lf": Vector3(0.45, 0.10, -2.00), "right": Vector3(-1.50, 0.12, 1.45), "left": Vector3(1.35, 0.12, 1.60), "ball": Vector3(2.10, BALL, 1.80), "sag": 0.8, "chin": 70, "eaten": true},
 }
 
 
@@ -100,72 +107,55 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 	var n := floori(since * 12.0)
 	match action:
 		"walk", "walk_in":
-			var i := posmod(beat / 3, 4) if stride > 0.12 else 1
-			return ["walk%d" % i, 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.96, 1.03) if beat % 3 == 0 and i % 2 == 0 and stride > 0.12 else Vector3.ONE]
+			if stride <= 0.12:
+				return ["stand", 0.0, 1.0]
+			var i := posmod(floori(beat / 3.0), 4)
+			return ["walk%d" % i, 0.0, 1.0, 0.0, 0.0, Vector3(1.03, 0.96, 1.03) if beat % 3 == 0 and i % 2 == 0 else Vector3.ONE]
 		"entrance":
 			if t < 0.14:
 				return ["stand", 0.0, 0.6]
 			if t < 0.86:
-				return ["show%d" % posmod(beat / 3, 2), 0.0, 0.5, 0.0, 0.0, JOLT if t < 0.19 else Vector3.ONE]
+				return ["show%d" % posmod(floori(beat / 3.0), 2), 0.0, 0.5, 0.0, 0.0, JOLT if t < 0.19 else Vector3.ONE]
 			return ["stand", 0.0, 0.5]
 		"taunt":
-			return ["show%d" % posmod(beat / 2, 2), 0.0, 0.6, 0.0, 0.0, JOLT if t < 0.05 else Vector3.ONE]
+			return ["show%d" % posmod(floori(beat / 2.0), 2), 0.0, 0.6, 0.0, 0.0, JOLT if beat % 4 == 2 else Vector3.ONE]
 		"rage":
 			return ["wind1", 0.0, 0.8, 0.0, 0.0, SHAKE if beat % 2 == 0 else Vector3.ONE]
-		"mark_snatch":
-			return _reach(t, since)
-		"tie":
-			# Caught: struck flat on the landing, yanked up, then tying them in.
-			if n < 2:
-				return ["grab", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
-			if n < 4:
-				return ["pull", 0.0, 1.0]
-			return ["tie%d" % posmod((n - 4) / 3, 2), 0.0, 0.6]
-		"miss":
-			# Missed: struck flat, up again, and the empty hand stared at.
-			if n < 2:
-				return ["grab", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
-			if n < 4:
-				return ["pull", 0.0, 1.0]
-			if _left(t, since) < 0.17:
-				return ["back", 0.0, 0.6]
-			return ["miss", 0.0, 0.6, 0.0, 0.0, SHAKE if n % 4 == 0 else Vector3.ONE]
-		"mark_swing", "ward_swing":
-			# The swing's tell, and the Ward's.
+		"swing", "mark_swing", "ward_swing":
 			return _wind(t, since)
-		"whirl":
-			return _whirl(t, since)
-		"whirl_rest":
-			return _whirled(t, since)
-		"flail":
-			# Whirled over his cap, then wound, held shaking (the Barrage's), to its end.
-			if n == 0:
-				return ["brace", 0.0, 1.0, 0.0, 0.0, JOLT]
-			if _left(t, since) > 0.42:
-				return ["whirl%d" % posmod(beat / 2, 2), 0.0, 1.0, 0.0, 0.0, JOLT if n == 1 else Vector3.ONE]
-			return ["wind1", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
-		"flail_rest":
-			# Brought down before him on the drawing the circle bites, leant back hauling it
-			# out of the dirt, and hauling the knot in.
-			if n < 2:
-				return ["flail_hit", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
-			if n < 4:
-				return ["flail_past", 0.0, 1.0, 0.0, 0.0, JOLT if n == 2 else Vector3.ONE]
-			if _left(t, since) < 0.17:
-				return ["back", 0.0, 0.6]
-			return ["haul%d" % posmod((n - 4) / 3, 2), 0.0, 0.5]
-		"recover", "great_rest":
+		"swing_rest", "recover", "great_rest":
 			return _swung(t, since, true)
 		"ward_swung":
 			return _swung(t, since, false)
+		"slam", "mark_snatch", "flail":
+			return _lift(t, since)
+		"slam_rest", "tie", "miss", "flail_rest":
+			return _slammed(t, since)
+		"throw":
+			if n == 0:
+				return ["throw0", 0.0, 1.0, 0.0, 0.0, JOLT]
+			if _left(t, since) > 0.25:
+				return ["throw0", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
+			return ["throw1", 0.0, 1.0, 0.0, 0.0, HIT if _left(t, since) > 0.17 else Vector3.ONE]
+		"drag":
+			return ["drag%d" % posmod(floori(beat / 3.0), 2), 0.0, 1.0, 0.0, 0.0, JOLT if beat % 3 == 0 else Vector3.ONE]
+		"spin", "whirl":
+			return _spin(t, since, beat)
+		"spin_rest", "whirl_rest":
+			if n < 2:
+				return ["spun", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
+			if _left(t, since) < 0.17:
+				return ["back", 0.0, 0.6]
+			var i := posmod(floori((n - 2) / 3.0), 2)
+			return ["dizzy%d" % i, 0.0, 0.5, 0.0, 0.22 if i == 0 else -0.22, Vector3(1.04, 0.94, 1.04) if (n - 2) % 3 == 0 else Vector3.ONE]
 		"great_swing":
 			return _great(t, since, beat)
 		"ward":
-			return ["whirl%d" % posmod(beat / 4, 2), 0.0, 0.5]
+			return ["spin%d" % posmod(floori(beat / 2.0), 4), 0.0, 0.5]
 		"exhausted":
 			if since < 1.0 / 12.0:
 				return ["spent1", 0.0, 0.35, 0.0, 0.0, Vector3(1.07, 0.88, 1.07)]
-			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
+			return ["spent%d" % posmod(floori(beat / 6.0), 2), 0.0, 0.35]
 		"death":
 			if t < 0.2:
 				return ["fall0", 0.0, 0.45]
@@ -174,7 +164,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.6:
 				return ["collapse", 0.0, 0.45]
 			return ["fallen", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.84, 1.08) if t < 0.66 else Vector3.ONE]
-	return ["walk%d" % posmod(beat / 3, 4), 0.0, 1.0]
+		"half_eaten":
+			return ["eaten", 0.0, 0.45]
+	return ["walk%d" % posmod(floori(beat / 3.0), 4), 0.0, 1.0]
 
 
 ## What is left of a blow (BLOWS), read back from its exact phase and the drawing's middle.
@@ -182,22 +174,8 @@ static func _left(t: float, since: float) -> float:
 	return (since - 1.0 / 24.0) / maxf(t, 0.001) - since
 
 
-## The snatch's tell (0.95 s): crouched, then reaching for the spot, then further, fingers
-## spread, held shaking until it lands (`tie` or `miss` strike). It opens on the crouch.
-static func _reach(t: float, since: float) -> Array:
-	var n := floori(since * 12.0)
-	if n == 0:
-		return ["crouch", 0.0, 1.0, 0.0, 0.0, JOLT]
-	var left := _left(t, since)
-	if left < 0.34:
-		return ["reach1", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.26 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
-	if left < 0.6:
-		return ["reach0", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.52 else Vector3.ONE]
-	return ["crouch", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 3 == 0 else Vector3.ONE]
-
-
-## The swing's tell (1.15 s and 0.02 s a rat; 1.30 s or 1.12 s in a Ward): braced, the fist
-## back over his shoulder, then further, held shaking until the arc bites. Opens on the brace.
+## The swing's tell (`swing`; the old `mark_swing`): braced, the ball swung back up over his
+## left shoulder, then further, held shaking until the arc bites (`swing_rest`).
 static func _wind(t: float, since: float) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
@@ -210,250 +188,511 @@ static func _wind(t: float, since: float) -> Array:
 	return ["brace", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 3 == 0 else Vector3.ONE]
 
 
-## The Whirl's tell (`whirl`, 1.5 s; the ring bites as it ends): crouched and turning, his
-## fist after the knot as rat_knotter.gd swings it round him (from his left, 1.4 rad, back
-## through ahead, two turns and gaining), so the drawing is the quarter the knot is in; held
-## shaking the last 0.42 s. It opens on the knot out to his left, a crouch.
-static func _whirl(t: float, since: float) -> Array:
-	var n := floori(since * 12.0)
-	var whole := since + (_left(t, since) if n > 0 else 1.5 - since)
-	var at := since / maxf(whole, 0.001)
-	var key := _spin(1.4 - TAU * (at + at * at))
-	if n == 0:
-		return [key, 0.0, 1.0, 0.0, 0.0, JOLT]
-	return [key, 0.0, 1.0, 0.0, 0.0, SHAKE if whole - since < 0.42 and n % 2 == 0 else Vector3.ONE]
-
-
-## Which of the four whirling drawings has the fist toward `turn` (rad about up, from ahead,
-## to his left).
-static func _spin(turn: float) -> String:
-	var a := wrapf(turn, -PI, PI)
-	if a > PI * 0.25 and a <= PI * 0.75:
-		return "spin0"
-	if absf(a) <= PI * 0.25:
-		return "spin1"
-	if a < -PI * 0.25 and a >= -PI * 0.75:
-		return "spin2"
-	return "spin3"
-
-
-## Whirled (`whirl_rest`, 1.4 s; the ring has bitten as it begins, the knot runs on one more
-## turn in 0.38 s): flung out at full stretch, round behind him, round again, then dizzy and
-## staggering; up at the last.
-static func _whirled(t: float, since: float) -> Array:
-	var n := floori(since * 12.0)
-	if n < 2:
-		return ["spin_hit0", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
-	if n < 4:
-		return ["spin_hit1", 0.0, 1.0]
-	if n < 5:
-		return ["spin0", 0.0, 1.0]
-	if _left(t, since) < 0.17:
-		return ["back", 0.0, 0.6]
-	var i := posmod((n - 5) / 3, 2)
-	return ["dizzy%d" % i, 0.0, 0.5, 0.0, 0.22 if i == 0 else -0.22, Vector3(1.04, 0.94, 1.04) if (n - 5) % 3 == 0 else Vector3.ONE]
-
-
-## Swung (`recover`, 1.45 s, open; and the Barrage's rest): flung across on the drawing the arc
-## bites, dragged past, then hauling the knot back in, and up at the last.
+## Swung (`swing_rest`; the old `recover`): flung across on the drawing the arc bites, past,
+## then hauling the ball back in, up at the last.
 static func _swung(t: float, since: float, rest: bool) -> Array:
 	var n := floori(since * 12.0)
 	if n < 2:
-		return ["sweep", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
+		return ["swing_hit", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
 	if n < 4 or not rest:
-		return ["drag", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if n == 2 else Vector3.ONE]
+		return ["swing_past", 0.0, 1.0, 0.0, 0.0, Vector3(1.05, 0.92, 1.05) if n == 2 else Vector3.ONE]
 	if _left(t, since) < 0.17:
 		return ["back", 0.0, 0.6]
-	return ["haul%d" % posmod((n - 4) / 3, 2), 0.0, 0.5]
+	return ["haul%d" % posmod(floori((n - 4) / 3.0), 2), 0.0, 0.5]
 
 
-## His Barrage (`great_swing`, 2.55 s): the knot whirled over his cap, the first great swing on
-## its landing (1.35 s), whirled again for the second as he turns (barrage.gd turns him at 1.2
-## s), which lands as it ends (`great_rest` strikes).
+## The slam's tell (`slam`; the old `mark_snatch` and `flail`): the ball heaved up behind him,
+## then whirled up over his head and held there shaking until it comes down (`slam_rest`).
+static func _lift(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n == 0:
+		return ["slam0", 0.0, 1.0, 0.0, 0.0, JOLT]
+	var left := _left(t, since)
+	if left < 0.5:
+		return ["slam1", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.42 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
+	return ["slam0", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 3 == 0 else Vector3.ONE]
+
+
+## Slammed (`slam_rest`): the ball in the street on the drawing it lands, held in its hole,
+## then hauled out of it, up at the last.
+static func _slammed(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if n < 2:
+		return ["slam_hit", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
+	if n < 5:
+		return ["slam_hold", 0.0, 1.0, 0.0, 0.0, JOLT if n == 2 else Vector3.ONE]
+	if _left(t, since) < 0.17:
+		return ["back", 0.0, 0.6]
+	return ["haul%d" % posmod(floori((n - 5) / 3.0), 2), 0.0, 0.5, 0.0, 0.0, JOLT if (n - 5) % 3 == 0 else Vector3.ONE]
+
+
+## The spin (`spin`, looping; the old `whirl`): two frames a quarter, the ball round him near
+## in its first half and far in its second, held shaking at the last.
+static func _spin(t: float, since: float, beat: int) -> Array:
+	var n := floori(since * 12.0)
+	var far := 4 if t >= 0.5 else 0
+	var i := posmod(floori(beat / 2.0), 4)
+	return ["spin%d" % (far + i), 0.0, 1.0, 0.0, 0.0, JOLT if n == 0 else (SHAKE if i == 1 and beat % 2 == 0 else Vector3.ONE)]
+
+
+## His Barrage (`great_swing`, 2.55 s): wound, the first great swing on its landing (1.35 s),
+## wound again for the second, which lands as it ends (`great_rest`).
 static func _great(t: float, since: float, beat: int) -> Array:
 	var n := floori(since * 12.0)
 	if n == 0:
 		return ["brace", 0.0, 1.0, 0.0, 0.0, JOLT]
 	if since < SWING_LANDS - 0.4:
-		return ["whirl%d" % posmod(beat / 2, 2), 0.0, 1.0, 0.0, 0.0, JOLT if n == 1 else Vector3.ONE]
+		return ["wind0", 0.0, 1.0, 0.0, 0.0, JOLT if n == 1 else Vector3.ONE]
 	if since < SWING_LANDS:
-		return ["wind1", 0.0, 1.0, 0.0, 0.0, JOLT if since < SWING_LANDS - 0.4 + 1.0 / 12.0 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
+		return ["wind1", 0.0, 1.0, 0.0, 0.0, SHAKE if n % 2 == 0 else Vector3.ONE]
 	if since < SWING_LANDS + 2.0 / 12.0:
-		return ["sweep", 0.0, 1.0, 0.0, 0.0, HIT if since < SWING_LANDS + 1.0 / 12.0 else Vector3.ONE]
+		return ["swing_hit", 0.0, 1.0, 0.0, 0.0, HIT if since < SWING_LANDS + 1.0 / 12.0 else Vector3.ONE]
 	var left := _left(t, since)
 	if left > 0.4:
-		return ["whirl%d" % posmod(beat / 2, 2), 0.0, 1.0]
+		return ["wind0", 0.0, 1.0]
 	return ["wind1", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.32 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
 
 
-static func cut(name: String, _quarter := 0) -> Knife:
+static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
-	var hip := Vector3(0, (0.95 if kneel else HIP) - float(p.get("sink", 0.0)) + float(p.get("bob", 0.0)), 0.0)
-	var pts: Array = Knife.spine(hip, [0.52, 0.62, 0.48, 0.24], p.bend)
-	_legs(k, p, hip, kneel)
-	# A long coat, its skirts split behind, narrow at the waist.
-	var hem := hip + Vector3(0, -1.05 if not kneel else -0.70, -0.10)
-	var h := Knife.Hide.new([hem, hem.lerp(hip, 0.5)] + pts,
-		[Vector2(0.84, 0.66), Vector2(0.66, 0.52), Vector2(0.56, 0.46), Vector2(0.54, 0.44), Vector2(0.70, 0.50), Vector2(0.80, 0.56), Vector2(0.34, 0.32)],
-		deg_to_rad(float(p.get("twist", 0.0))), 3,
-		func(u: float, a: float) -> float: return 1.0 + clampf(1.0 - u / 1.2, 0.0, 1.0) * (0.10 * cos(a * 4.0 + 0.4) + 0.06 * cos(a * 2.0 + 1.1)))
-	k.skin(k.dark, h, 14, INK)
-	k.rags(k.dark, h, 0.03, [[2.9, 0.34, 0.20], [3.4, 0.30, 0.34], [-2.8, 0.30, 0.26], [0.6, 0.22, 0.42], [-1.0, 0.24, 0.30], [1.9, 0.20, 0.50]], INK, 0.2)
-	for c: Array in [[4.6, 1.0, 2.4, 0.75, 0.09], [5.3, 0.6, 4.3, 1.25, 0.065], [3.9, -1.10, 1.6, -0.85, 0.055], [1.4, 0.3, 0.2, 0.42, 0.05]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
-	_belt(k, h, p)
-	_hank(k, h)
-	_head(k, pts, p)
-	_arms(k, h, p)
+	var lie: bool = p.get("lie", false)
+	var hip := Vector3(0.0, (0.95 if kneel else HIP) - float(p.get("sink", 0.0)) + float(p.get("bob", 0.0)), float(p.get("fore", 0.0)))
+	if lie:
+		hip = Vector3(0.0, 0.62, -0.75)
+	var pts: Array = Knife.spine(hip, [0.46, 0.54, 0.40, 0.20], p.bend, p.get("sway", []))
+	_legs(k, p, hip, kneel, lie)
+	var crotch := hip + Vector3(0.0, -0.22, 0.02)
+	var h := Knife.Hide.new([crotch, hip, pts[1], pts[2], pts[3], pts[4]], [Vector2(0.56, 0.42), Vector2(0.66, 0.52), Vector2(0.84, 0.66), Vector2(0.98, 0.70), Vector2(0.92, 0.58), Vector2(0.30, 0.28)], deg_to_rad(float(p.get("twist", 0.0))))
+	k.skin(k.dark, h, 16, INK)
+	_chest(k, h)
+	_apron(k, h, p)
+	_keys(k, h, p)
+	_hood(k, h, pts, p)
+	var fists := _arms(k, h, p)
+	_ball(k, p, fists, quarter)
+	if p.get("eaten", false):
+		_gnawed(k, h)
 	return k
 
 
-static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool) -> void:
+## The knife's light on his bare barrel: the top of each shoulder, the swell of the chest in
+## two arcs, the belly under it, the ribs on his lit side, long and few.
+static func _chest(k: Knife, h: Knife.Hide) -> void:
+	# [from u, a, to u, a, width, bend]: the shoulders' tops, the lit pec's underline and the
+	# other's, the breastbone, the belly's swell, ribs on the lit side, the back's top.
+	for c: Array in [[4.25, -0.85, 4.55, -1.75, 0.12, 0.05], [4.3, 0.95, 4.5, 1.6, 0.07, -0.04],
+			[3.30, -0.10, 3.60, -0.95, 0.10, -0.06], [3.32, 0.12, 3.55, 0.75, 0.05, 0.05],
+			[3.55, -0.02, 3.95, 0.02, 0.035, 0.0], [2.05, -0.85, 2.35, 0.25, 0.08, -0.07],
+			[2.95, -0.95, 3.05, -1.35, 0.05, 0.0], [2.72, -1.0, 2.80, -1.42, 0.045, 0.0], [2.48, -1.05, 2.55, -1.38, 0.035, 0.0],
+			[4.15, 2.55, 4.45, 3.55, 0.08, 0.04], [3.6, -1.6, 4.0, -1.95, 0.05, 0.0]]:
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, c[5], 0.05)
+	# Scars: two short ones across the chest, one long down the belly.
+	k.gouge(h, Vector2(3.0, -0.3), Vector2(3.15, 0.25), 0.04, BONE, 0.0, 0.05)
+	k.gouge(h, Vector2(2.4, 0.6), Vector2(2.6, 0.95), 0.035, BONE, 0.0, 0.05)
+	k.gouge(h, Vector2(1.9, 0.35), Vector2(2.7, 0.5), 0.03, BONE, 0.02, 0.05)
+
+## The gaoler's apron: heavy leather off his belly to his knees, a little crooked, stitched
+## down its edges in bone, hung from a strap with an iron buckle.
+static func _apron(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+	var top := h.at(1.15, 0.0, 0.06)
+	var f := h.turn(1.0)
+	var down := (Vector3.DOWN * 0.8 + f.z * 0.2).normalized()
+	if p.get("lie", false):
+		down = (h.middle(0.0) - h.middle(2.0)).normalized()
+	var left := f.x
+	var out := f.z
+	var hang := 1.25
+	var corners := [top - left * 0.52, top + left * 0.50, top + left * 0.60 + down * hang + out * 0.10, top + left * 0.10 + down * (hang + 0.08) + out * 0.14, top - left * 0.35 + down * (hang - 0.04) + out * 0.12, top - left * 0.62 + down * (hang - 0.12) + out * 0.08]
+	var heart := top + down * 0.6 - out * 0.3
+	for i in range(1, corners.size() - 1):
+		k.dark.tri(corners[0], corners[i], corners[i + 1], DARK, heart)
+	# Stitches down its sides, a stain cut across, its hem.
 	for s: int in 2:
-		var side := -1.0 if s == 0 else 1.0
-		var ankle: Vector3 = p.get("rf" if s == 0 else "lf", Vector3(side * 0.34, 0.2, 0.0))
-		var hj := hip + Vector3(side * 0.22, -0.08, 0.0)
-		var bend := Vector3(0, (0.6 if kneel else -0.12), 1.0)
-		var knee := k.limb(k.dark, hj, ankle, Vector2(1.02, 0.98), bend, [0.22, 0.19, 0.16, 0.15, 0.14], INK, 6)
-		var fwd := Vector3(side * 0.12, 0.0, 1.0).normalized()
-		var toe: Vector3
-		if kneel and ankle.z < 0.0:
-			toe = ankle + Vector3(0, -0.06, -0.38)
-		elif ankle.y > 0.28:
-			toe = ankle + fwd * 0.38 + Vector3.DOWN * minf(0.24, ankle.y - 0.06)
-		else:
-			toe = Vector3(ankle.x, 0.08, ankle.z) + fwd * 0.56
-		k.dark.tube([ankle - fwd * 0.14 + Vector3.DOWN * 0.08, ankle + fwd * 0.12, toe], [0.15, 0.17, 0.09], INK, 6)
-		k.sliver(knee + fwd * 0.15, knee.lerp(ankle, 0.45) + fwd * 0.15, 0.045, fwd, BONE)
+		var a: Vector3 = corners[0] if s == 0 else corners[1]
+		var b: Vector3 = corners[5] if s == 0 else corners[2]
+		for u: float in ([0.1, 0.27, 0.36, 0.58, 0.81] if s == 0 else [0.16, 0.3, 0.52, 0.66, 0.9]):
+			var at := a.lerp(b, u) + out * 0.03 + left * (0.06 if s == 0 else -0.06)
+			k.sliver(at - down * 0.04, at + down * 0.04, 0.022, out, BONE)
+	k.sliver(corners[3] - down * 0.10 + left * 0.30 + out * 0.03, corners[4] - down * 0.06 + out * 0.03, 0.04, out, BONE)
+	# Its folds: two long ink hatches from the strap, one cut of light where it rounds the belly.
+	k.sliver(top + left * 0.18 + out * 0.05 + down * 0.1, top + left * 0.30 + down * 1.05 + out * 0.13, 0.07, out, INK, left * 0.04)
+	k.sliver(top - left * 0.22 + out * 0.05 + down * 0.2, top - left * 0.30 + down * 0.95 + out * 0.12, 0.05, out, INK)
+	k.sliver(top - left * 0.45 + out * 0.06 + down * 0.08, top - left * 0.10 + out * 0.07 + down * 0.16, 0.06, out, BONE)
+	k.sliver(top + down * 0.45 - left * 0.25 + out * 0.04, top + down * 0.62 + left * 0.12 + out * 0.05, 0.05, out, BONE, down * 0.05)
+	var strap := []
+	for i in 9:
+		strap.append(h.at(1.15, TAU * i / 8.0, 0.05))
+	k.dark.tube(strap, [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05], DARK, 4)
+	k.dark.box(top + out * 0.03, Vector3(0.16, 0.13, 0.05), Basis(left, -down, out), GREY)
 
 
-## A rope belt and his catch hung from it by their tails at his right hip.
-static func _belt(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
-	var rope := []
-	for i in 13:
-		rope.append(h.at(1.95 + 0.06 * sin(i * 1.3), TAU * i / 12.0, 0.04))
-	k.pale.tube(rope, Knife.taper(0.055, 0.055, 13), LINEN, 5)
-	var swing := float(p.get("bob", 0.0)) * 2.0 + deg_to_rad(float(p.get("twist", 0.0))) * 0.4
-	for c: Array in [[-0.85, 0.50, 1.1], [-1.30, 0.78, 0.9], [-1.80, 0.42, 1.0]]:
-		var at := h.at(1.95, float(c[0]), 0.06)
-		var down := (Vector3.DOWN + Vector3(sin(swing + float(c[0])) * 0.25, 0, 0.15)).normalized()
-		var nose := at + down * (float(c[1]) + 0.55 * float(c[2]))
-		k.dark.tube([at, at + down * float(c[1])], [0.03, 0.035], INK, 4)
-		_dead(k, at + down * float(c[1]), nose, 0.9 * float(c[2]))
+## The ring of keys at his right hip: an iron ring, five great keys off it, bone, each its own.
+static func _keys(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
+	var at := h.at(1.05, -PI * 0.42, 0.08)
+	var f := h.turn(1.0)
+	var down := Vector3.DOWN
+	if p.get("lie", false):
+		down = Vector3(-0.4, -0.2, 0.9).normalized()
+	var ring := []
+	for i in 9:
+		var a := TAU * i / 8.0
+		ring.append(at + down * 0.14 + (f.z * cos(a) + down * sin(a)) * 0.13)
+	k.dark.tube(ring, [0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025], GREY, 4)
+	for c: Array in [[-0.5, 0.52], [-0.2, 0.62], [0.1, 0.48], [0.35, 0.58], [0.6, 0.44]]:
+		var root := at + down * 0.20 + f.z * float(c[0]) * 0.14
+		var way := (down + f.z * float(c[0]) * 0.5 - f.x * 0.25).normalized()
+		var tip := root + way * float(c[1])
+		k.pale.tube([root, root.lerp(tip, 0.5), tip], [0.035, 0.03, 0.03], BONE, 4)
+		var bow := root + way * 0.08
+		k.pale.tube([bow - f.z * 0.06, bow + way * 0.06, bow + f.z * 0.06], [0.03, 0.03, 0.03], BONE, 4)
+		k.pale.box(tip - way * 0.06 + f.z * 0.06, Vector3(0.12, 0.10, 0.03), Basis(f.z, way, f.x), BONE)
 
 
-## A dead rat hung head down: a black body, a lit back.
-static func _dead(k: Knife, tail: Vector3, nose: Vector3, size: float) -> void:
-	var way := (nose - tail).normalized()
-	var mid := tail.lerp(nose, 0.45)
-	k.dark.tube([tail, tail.lerp(nose, 0.2), mid, tail.lerp(nose, 0.82), nose], [0.05, 0.17 * size, 0.21 * size, 0.12 * size, 0.02], INK, 6)
-	var side := way.cross(Vector3.BACK).normalized()
-	k.sliver(tail.lerp(nose, 0.22) + Vector3.BACK * 0.14 * size, tail.lerp(nose, 0.7) + Vector3.BACK * 0.12 * size + side * 0.03, 0.05 * size, Vector3.BACK)
-	for s: float in [-1.0, 1.0]:
-		k.dark.tube([tail.lerp(nose, 0.75) + side * s * 0.08, tail.lerp(nose, 0.66) + side * s * 0.2], [0.05 * size, 0.01], INK, 4)
-
-
-## His sharp face out under the flat cap: a long nose lit along its ridge, two slits.
-static func _head(k: Knife, pts: Array, p: Dictionary) -> void:
-	var neck: Vector3 = pts[-1]
-	var bend: Array = p.bend
-	var b := Basis(Vector3.UP, deg_to_rad(float(p.get("twist", 0.0)) + float(p.get("look", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(bend[3]) * 0.7 + float(bend[2]) * 0.3 - float(p.get("chin", 0.0))))
-	var at := neck + b.y * 0.26 + b.z * 0.14
-	k.dark.tube([at - b.y * 0.26, at + b.z * 0.06, at + b.y * 0.24], [0.26, 0.34, 0.28], INK, 10)
-	# The long face pushed out from under the peak.
-	var snout := at + b.z * 0.30 - b.y * 0.04
-	k.dark.tube([snout - b.z * 0.1, snout + b.z * 0.25 - b.y * 0.06, snout + b.z * 0.50 - b.y * 0.12], [0.20, 0.12, 0.03], INK, 7)
-	k.sliver(snout + b.y * 0.12, snout + b.z * 0.46 - b.y * 0.02, 0.05, b.y)
-	k.slits(at + b.z * 0.30 + b.y * 0.12, b.z, b.x, 0.08, 0.13, BONE, 0.3)
-	# Whiskers of a beard, uneven.
-	for c: Array in [[-1.0, 0.30], [1.0, 0.22], [-0.4, 0.18]]:
-		var root := snout + b.z * 0.18 - b.y * 0.10 + b.x * float(c[0]) * 0.08
-		k.dark.tube([root, root + b.x * float(c[0]) * float(c[1]) - b.y * 0.12 + b.z * 0.05], [0.025, 0.005], INK, 3)
-	_cap(k, at + b.y * 0.04, b)
-
-
-## The flat cap: a slab crown and a peak pulled down over the eyes, its band in the enemy's ink.
-static func _cap(k: Knife, at: Vector3, b: Basis) -> void:
-	var crown := at + b.y * 0.22
-	k.dark.tube([crown - b.y * 0.11, crown + b.z * 0.12, crown + b.y * 0.22, crown + b * Vector3(0.12, 0.30, -0.11)], [0.46, 0.64, 0.56, 0.36], INK, 10)
-	var peak := crown + b.z * 0.36 - b.y * 0.04
-	k.strap(k.dark, [peak - b.x * 0.46, peak + b.z * 0.24, peak + b.x * 0.40], [0.12, 0.40, 0.22], 0.10, b.y, INK)
-	k.sliver(crown + b * Vector3(-0.44, 0.16, 0.42), crown + b * Vector3(0.40, 0.12, 0.48), 0.066, b.z, BONE, b.z * 0.2)
-	k.sliver(crown + b * Vector3(-0.50, 0.22, -0.09), crown + b * Vector3(0.22, 0.34, -0.30), 0.05, b.y, BONE, b.y * 0.03)
-	k.marks.tube([crown - b.y * 0.06, crown + b.y * 0.02], [0.47, 0.48], TRIM, 10)
-
-
-## The arms: the grab (right), long, the hand great; the knot fist (left), the cord wound round
-## the forearm to it and the knot's eye at the fist in the enemy's ink.
-static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
-	var f := h.turn(5.6)
-	for s: int in 2:
-		var side := -1.0 if s == 0 else 1.0
-		var to: Vector3 = p.right if s == 0 else p.left
-		var from := h.at(5.1, side * PI * 0.5, -0.12)
-		var bend := (f.x * side + Vector3.DOWN * 0.8 - f.z * 0.4).normalized()
-		if to.y > from.y + 0.3:
-			bend = (f.x * side * 1.2 + f.z * 0.2).normalized()
-		var reach := (to - from).length()
-		var arm := maxf(1.25, reach * 0.54)
-		var elbow := k.limb(k.dark, from, to, Vector2(arm, arm), bend, [0.22, 0.20, 0.17, 0.15, 0.15], INK, 7)
-		var way := (to - elbow).normalized()
-		var lit := Vector3.UP - way * way.y
-		lit = lit.normalized() if lit.length_squared() > 0.02 else Vector3.BACK
-		k.sliver(from.lerp(elbow, 0.2) + lit * 0.18, elbow + lit * 0.16, 0.055, lit)
-		if s == 0:
-			k.hand(k.dark, to - way * 0.05, way, lit, 1.45, 1.0 - float(p.get("open", 0.5)), INK, 0.3 + 0.25 * float(p.get("open", 0.5)), side)
-			k.sliver(to + lit * 0.14 - way * 0.1, to + lit * 0.14 + way * 0.38, 0.05, lit)
-			if p.has("rat"):
-				var hang := Vector3(0.18 * float(p.rat), -1.0, 0.1).normalized()
-				k.dark.tube([to + way * 0.2, to + way * 0.2 + hang * 0.55], [0.035, 0.04], INK, 4)
-				_dead(k, to + way * 0.2 + hang * 0.55, to + way * 0.2 + hang * 1.55, 1.25)
-		else:
-			# The cord round the forearm, three uneven turns, to the fist.
-			var across := way.cross(lit).normalized()
-			var coil := []
-			for i in 16:
-				var u := i / 15.0
-				var a := u * TAU * 2.6
-				coil.append(elbow.lerp(to, 0.12 + 0.78 * u) + (lit * cos(a) + across * sin(a)) * 0.17)
-			k.pale.tube(coil, Knife.taper(0.045, 0.06, 16), LINEN, 4)
-			k.hand(k.dark, to - way * 0.05, way, lit, 1.05, 0.95, INK, 0.1, side)
-			var knot := to + way * 0.30 - lit * 0.05
-			k.marks.tube([knot - way * 0.10, knot + way * 0.14], [0.20, 0.18], TRIM, 7)
-			k.set_meta("knot_hand", knot + way * 0.18)
-
-## The living knot (token_meshes.gd `knot`; rat_knotter.gd hangs it at the cord's end, grown
-## with every rat tied in, the rats round it): a black fist of cord a metre across, cut to the
-## page (+Z), its turns lit in bone where they cross over, the eye the cord runs into in the
-## enemy's ink, its loose ends and the tied rats' tails hanging out under it.
-static func knot(k: Knife) -> void:
-	k.dark.tube([Vector3(0.0, -0.46, 0.0), Vector3(-0.04, -0.24, 0.06), Vector3(0.03, 0.14, 0.08), Vector3(0.0, 0.44, 0.0)], [0.20, 0.47, 0.50, 0.24], INK, 10)
-	# The turns of cord round it, each a tilted loop proud of the mass, lit along its near half.
-	for c: Array in [[0.0, 0.56, 0.30, 0.11], [1.05, 0.54, 0.27, 0.10], [2.15, 0.58, 0.29, 0.11], [0.55, 0.42, 0.46, 0.09], [2.65, 0.40, 0.44, 0.08]]:
-		var tilt := Basis(Vector3.BACK, float(c[0]))
+## The hood: tight black leather, round, sunk between his shoulders; laced up over the crown;
+## two eye-holes ringed in bone with the dark in them; a laced slit for a mouth.
+static func _hood(k: Knife, h: Knife.Hide, pts: Array, p: Dictionary) -> void:
+	var neck: Vector3 = pts[4]
+	var f := h.turn(5.0)
+	var up := (f.y * 0.7 + Vector3.UP * 0.3).normalized()
+	var chin := deg_to_rad(float(p.get("chin", 0.0)) - 6.0)
+	var face := (Vector3(f.z.x, 0.0, f.z.z).normalized().rotated(Vector3.UP, deg_to_rad(float(p.get("look", 0.0)))) * cos(chin) + Vector3.UP * sin(chin)).normalized()
+	if p.get("lie", false):
+		up = (pts[4] - pts[3]).normalized()
+		face = Vector3.DOWN.lerp(Vector3.BACK, 0.4).normalized()
+	var left := up.cross(face).normalized()
+	face = left.cross(up).normalized()
+	var s := Knife.Hide.new([neck - up * 0.10, neck + up * 0.14, neck + up * 0.36, neck + up * 0.52], [Vector2(0.34, 0.32), Vector2(0.34, 0.33), Vector2(0.31, 0.31), Vector2(0.16, 0.15)], 0.0, 3, Callable(), face)
+	k.skin(k.dark, s, 12, DARK)
+	# The light on it: its crown and its lit cheek.
+	k.gouge(s, Vector2(1.2, 0.9), Vector2(2.7, 0.4), 0.07, BONE, 0.05, 0.03)
+	k.gouge(s, Vector2(0.5, -1.2), Vector2(1.8, -0.9), 0.05, BONE, 0.0, 0.03)
+	# The lacing up the back of it, over the crown.
+	for i in 6:
+		var u := 0.9 + i * 0.36
+		var a := s.at(minf(u, 2.85), PI, 0.03)
+		var across := left * (0.08 if i % 2 == 0 else -0.08)
+		k.sliver(a - across, a + across + up * 0.03, 0.026, (a - s.middle(minf(u, 2.85))).normalized(), BONE)
+	# The cowl: leather off the hood over his shoulders, its hem cut ragged.
+	var cowl := Knife.Hide.new([neck - up * 0.28, neck - up * 0.08, neck + up * 0.10], [Vector2(0.70, 0.52), Vector2(0.52, 0.44), Vector2(0.37, 0.35)], 0.0, 3, Callable(), face)
+	k.skin(k.dark, cowl, 10, DARK, false)
+	k.rags(k.dark, cowl, 0.0, [[0.3, 0.22, 0.24], [1.15, 0.2, 0.34], [2.0, 0.25, 0.2], [2.9, 0.22, 0.3], [3.75, 0.22, 0.22], [4.6, 0.2, 0.32], [5.5, 0.24, 0.24]], DARK, 0.3)
+	k.gouge(cowl, Vector2(0.3, -0.75), Vector2(1.7, -0.35), 0.06, BONE, 0.0, 0.03)
+	k.gouge(cowl, Vector2(0.2, -1.6), Vector2(1.2, -1.2), 0.05, BONE, 0.03, 0.03)
+	k.gouge(cowl, Vector2(0.4, 0.9), Vector2(1.3, 0.55), 0.04, BONE, 0.0, 0.03)
+	# The eye-holes, uneven, ringed.
+	var eyes := neck + up * 0.24 + face * 0.32
+	for e: Array in [[-1.0, 0.085], [1.0, 0.11]]:
+		var at := eyes + left * float(e[0]) * 0.13 + up * (0.01 * float(e[0]))
+		var r := float(e[1])
 		var ring := []
-		for i in 14:
-			var a := TAU * i / 13.0
-			ring.append(tilt * Vector3(cos(a) * float(c[1]), sin(a) * float(c[2]) * 0.55, sin(a) * float(c[2])))
-		k.dark.tube(ring, Knife.taper(float(c[3]), float(c[3]), 14), INK, 5)
-		var lit := tilt * Vector3(0.0, 0.25, 1.0).normalized()
-		k.sliver(ring[1] + lit * float(c[3]) * 0.8, ring[5] + lit * float(c[3]) * 0.8, float(c[3]) * 0.6, lit, BONE, lit * 0.06)
-	# The eye at its crown, where the cord from his fist runs in.
-	k.marks.tube([Vector3(0.02, 0.36, 0.16), Vector3(0.0, 0.52, 0.14), Vector3(-0.03, 0.66, 0.08)], [0.15, 0.16, 0.12], TRIM, 7)
-	# Loose ends of cord, and the tails of the tied, hanging out under it.
-	for c: Array in [[-0.30, 0.62, -0.25, 0.07], [0.05, 0.80, 0.20, 0.05], [0.32, 0.70, 0.35, 0.05], [-0.12, 0.55, 0.40, 0.045]]:
-		var root := Vector3(float(c[0]), -0.36, 0.10)
-		var hang := float(c[1])
-		k.whip(k.dark, [root, root + Vector3(float(c[2]) * 0.3, -hang * 0.4, 0.04), root + Vector3(-float(c[2]) * 0.2, -hang * 0.75, 0.06), root + Vector3(float(c[2]), -hang, 0.08)], float(c[3]), 0.015, INK)
-	k.sliver(Vector3(-0.38, 0.30, 0.42), Vector3(-0.12, 0.44, 0.44), 0.06, Vector3(0.0, 0.4, 1.0).normalized())
+		var w := []
+		for i in 9:
+			var a := TAU * i / 8.0
+			ring.append(at + (left * cos(a) + up * sin(a) * 0.8) * r + face * 0.02)
+			w.append(0.018 + 0.012 * sin(a * 2.0 + float(e[0])))
+		k.pale.tube(ring, w, BONE, 4)
+		k.marks.gem(at + face * 0.01, face, r * 0.85, INK)
+	k.set_meta("eye", eyes + face * 0.05)
+	var mouth := neck + up * 0.04 + face * 0.31
+	k.sliver(mouth - left * 0.10, mouth + left * 0.10 + up * 0.01, 0.025, face, INK)
+	for i in 3:
+		var at := mouth + left * (-0.06 + 0.06 * i)
+		k.sliver(at + up * 0.04 - left * 0.02, at - up * 0.04 + left * 0.02, 0.014, face, BONE)
 
 
-## A hank of spare cord over his right shoulder, two uneven loops down to the hip.
-static func _hank(k: Knife, h: Knife.Hide) -> void:
-	var shoulder := h.at(5.05, -1.35, 0.14)
-	for c: Array in [[0.0, 2.35, 0.36], [0.16, 2.65, 0.26]]:
-		var top := shoulder + Vector3(float(c[0]), 0.30, 0.0)
-		var lower := h.at(float(c[1]), -1.25, 0.40)
-		k.pale.tube(Knife.curve([top, top + Vector3(-0.2, -0.3, float(c[2])), lower + Vector3(-0.1, 0.2, 0.36), lower, lower + Vector3(-0.1, 0.12, -0.36), top + Vector3(-0.14, -0.24, -0.36), top], 2), Knife.taper(0.085, 0.075, 13), LINEN, 5)
+## The legs: thick, in leather breeches, booted, planted wide.
+static func _legs(k: Knife, p: Dictionary, hip: Vector3, kneel: bool, lie: bool) -> void:
+	for s: int in 2:
+		var side := -1.0 if s == 0 else 1.0
+		var foot: Vector3 = p.rf if s == 0 else p.lf
+		var root := hip + Vector3(side * 0.34, -0.08, 0.0)
+		var bend := Vector3(side * 0.3, 0.0, 1.0)
+		if kneel:
+			bend = Vector3(0.0, -1.0, 1.0)
+		if lie:
+			bend = Vector3(0.0, -1.0, 0.0)
+		var knee := k.limb(k.dark, root, foot + Vector3(0.0, 0.30, 0.0) if not lie else foot, Vector2(0.80, 0.74), bend, [0.36, 0.33, 0.27, 0.24, 0.24], DARK, 8)
+		var shin := (foot - knee).normalized()
+		k.dark.tube([knee.lerp(foot, 0.45), foot + Vector3(0, 0.30, 0) if not lie else foot, foot + Vector3(0, 0.08, 0.06), foot + Vector3(0, 0.06, 0.34) if not lie else foot + Vector3(0, 0.06, -0.3)], [0.24, 0.20, 0.20, 0.12], INK, 7)
+		k.sliver(knee + Vector3(0, 0.12, 0.12), knee.lerp(root, 0.6) + Vector3(0, 0, 0.16), 0.06, EYE, BONE)
+		k.sliver(knee + shin * 0.25 + Vector3(0, 0, 0.14), knee + shin * 0.55 + Vector3(0, 0, 0.14), 0.04, EYE, BONE)
+
+
+## The arms: bare, great, cut in the knife's light at the shoulder and the bicep; leather
+## bracers; the iron shackle on the left wrist. Gives back the two fists.
+static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> Array:
+	var f := h.turn(4.4)
+	var both: bool = p.get("both", false)
+	var fists := []
+	var spin: Array = p.get("spin", [])
+	var left_at: Vector3 = p.get("left", Vector3.ZERO)
+	var right_at: Vector3 = p.get("right", Vector3.ZERO)
+	if spin.size() > 0:
+		# Both fists on the chain before his chest, turned toward the ball.
+		var a := float(spin[0])
+		var way := Vector3(sin(a), 0.0, cos(a))
+		left_at = h.middle(4.0) + way * 0.85 + Vector3(0.0, -0.25, 0.0) + Vector3(-way.z, 0, way.x) * 0.10
+		right_at = left_at - way * 0.20 - Vector3(-way.z, 0, way.x) * 0.20
+		both = true
+	for s: int in 2:
+		var side := -1.0 if s == 0 else 1.0
+		var to: Vector3 = right_at if s == 0 else left_at
+		var start: Vector3 = h.middle(4.2) + f.x * side * 0.86 + Vector3.UP * 0.06
+		var elbow := Knife.joint(start, to, 0.78, 0.74, Vector3(side * 0.8, -0.6, -0.3))
+		k.dark.tube([start, start.lerp(elbow, 0.45), elbow, elbow.lerp(to, 0.4), to], [0.32, 0.30, 0.22, 0.24, 0.18], INK, 8)
+		k.sliver(start + Vector3(0, 0.22, 0.10), start.lerp(elbow, 0.7) + Vector3(0, 0.12, 0.14), 0.08, EYE, BONE, Vector3(0, 0.05, 0))
+		k.sliver(elbow.lerp(to, 0.15) + Vector3(0, 0.1, 0.1), elbow.lerp(to, 0.45) + Vector3(0, 0.08, 0.12), 0.05, EYE, BONE)
+		k.dark.tube([elbow.lerp(to, 0.45), elbow.lerp(to, 0.85)], [0.25, 0.22], DARK, 7)
+		var way := (to - elbow).normalized()
+		k.hand(k.dark, to - way * 0.06, way, Vector3.UP + Vector3(0, 0, 0.3), 0.55, 0.9 if (s == 1 or both) else 0.6, INK, 0.12, side)
+		k.sliver(to + Vector3(0, 0.08, 0.05), to + way * 0.16 + Vector3(0, 0.08, 0.05), 0.04, EYE, BONE)
+		if s == 1:
+			# The shackle: a thick iron band, its hinge and its bolt.
+			var ring := []
+			var w := []
+			var across := way.cross(Vector3.UP).normalized()
+			if across.length_squared() < 0.1:
+				across = Vector3.RIGHT
+			var up := across.cross(way).normalized()
+			var at := to - way * 0.22
+			for i in 9:
+				var a := TAU * i / 8.0
+				ring.append(at + (across * cos(a) + up * sin(a)) * 0.17)
+				w.append(0.065)
+			k.dark.tube(ring, w, GREY, 5)
+			k.pale.tube([at + up * 0.17 - way * 0.05, at + up * 0.20 + way * 0.05], [0.04, 0.04], BONE, 4)
+			k.set_meta("knot_hand", to)
+			k.set_meta("chain_hand", to)
+		fists.append(to)
+	return fists
+
+
+## The ball and its chain from the shackle: in his fist, swung, in the street, round him;
+## or (`run`) the chain running out ahead after a ball that is the hunter's.
+static func _ball(k: Knife, p: Dictionary, fists: Array, quarter: int) -> void:
+	var shackle: Vector3 = fists[1]
+	var spin: Array = p.get("spin", [])
+	if spin.size() > 0:
+		var a := float(spin[0])
+		var at := Vector3(sin(a) * float(spin[1]), float(spin[2]), cos(a) * float(spin[1]))
+		chain(k, shackle, at, 0.0, 0.07)
+		ball(k, at, (at - shackle).normalized(), 1.0)
+		k.set_meta("ball", at)
+		_whirl(k, a, float(spin[1]), float(spin[2]))
+		return
+	if p.has("run"):
+		var end: Vector3 = p.run
+		chain(k, shackle, end, float(p.get("sag", 0.1)), 0.07)
+		return
+	if not p.has("ball"):
+		return
+	var at: Vector3 = p.ball
+	if p.has("heave"):
+		at = _ground(at, quarter)
+		_heave(k, at, float(p.heave), quarter)
+	chain(k, shackle, at, float(p.get("sag", 0.3)), 0.07)
+	ball(k, at, (at - shackle).normalized(), 1.0)
+	k.set_meta("ball", at)
+	var arc: Array = p.get("arc", [])
+	if arc.size() > 0 and float(arc[2]) > 0.0:
+		_streak(k, float(arc[0]), float(arc[1]), float(arc[2]), float(arc[3]))
+
+
+## The ball: black iron near a metre through, its studs iron with their points in the enemy's
+## ink; the light caught round its top on the page's side; the eye the chain is made fast to
+## turned toward `toward`. `size` 1 is as he carries it.
+static func ball(k: Knife, at: Vector3, toward: Vector3, size: float) -> void:
+	var r := BALL * size
+	var up := Vector3.UP
+	var ring := [at - up * r, at - up * r * 0.72, at - up * r * 0.25, at + up * r * 0.25, at + up * r * 0.72, at + up * r]
+	k.dark.tube(ring, [0.02 * size, r * 0.69, r * 0.97, r * 0.97, r * 0.69, 0.02 * size], INK, 12)
+	# The light: a crescent round its top on the page's side, a short cut under it.
+	var lit := (EYE + Vector3(-0.35, 0.4, 0.0)).normalized()
+	var side := lit.cross(Vector3.UP).normalized()
+	if side.length_squared() < 0.1:
+		side = Vector3.RIGHT
+	var arc := []
+	var w := []
+	for i in 7:
+		var a := lerpf(-1.1, 1.1, i / 6.0)
+		var d := (lit * cos(a) + side * sin(a)).normalized()
+		arc.append(at + (d * 0.9 + Vector3.UP * 0.45).normalized() * r * 1.01)
+		w.append(0.012 + 0.045 * size * sin(PI * i / 6.0))
+	k.pale.tube(arc, w, BONE, 4)
+	k.sliver(at + (lit * 0.6 - side * 0.5 + Vector3.UP * 0.2).normalized() * r * 1.02, at + (lit * 0.8 - side * 0.1 - Vector3.UP * 0.1).normalized() * r * 1.02, 0.03 * size, lit, BONE)
+	# The studs: uneven, round its middle and over its crown.
+	for c: Array in [[0.3, 0.1], [1.25, -0.25], [2.1, 0.2], [2.95, -0.1], [3.9, 0.15], [4.8, -0.2], [5.6, 0.05], [0.9, 0.75], [3.3, 0.7], [5.0, 0.65], [2.2, -0.75], [4.4, -0.7]]:
+		var a := float(c[0])
+		var e := float(c[1])
+		var out := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
+		var root := at + out * r * 0.95
+		var tip := at + out * r * 1.28
+		k.dark.tube([root, root.lerp(tip, 0.6)], [0.075 * size, 0.05 * size], GREY, 4)
+		k.marks.tube([root.lerp(tip, 0.55), tip], [0.045 * size, 0.006], TRIM, 4)
+	var eye := at - toward.normalized() * r * 0.98
+	var e1 := toward.cross(Vector3.UP).normalized()
+	if e1.length_squared() < 0.1:
+		e1 = Vector3.RIGHT
+	k.dark.tube([eye - e1 * 0.08 - toward * 0.04, eye - toward * 0.14, eye + e1 * 0.08 - toward * 0.04], [0.04, 0.045, 0.04], GREY, 4)
+
+
+## A chain of great links from `start` to `end`, sagging `sag`, its links `thick`: every other
+## link turned to the page as a ring, the rest edge on.
+static func chain(k: Knife, start: Vector3, end: Vector3, sag: float, thick: float) -> void:
+	var d := start.distance_to(end)
+	var n := clampi(int(d / 0.30), 2, 28)
+	var last := start
+	for i in range(1, n + 1):
+		var u := float(i) / n
+		var at := start.lerp(end, u) + Vector3.DOWN * sag * 4.0 * u * (1.0 - u) * d * 0.25
+		var along := at - last
+		var mid := last.lerp(at, 0.5)
+		if i % 2 == 0:
+			k.dark.tube([mid - along * 0.55, mid + along * 0.55], [thick * 0.8, thick * 0.8], GREY, 4)
+			k.sliver(mid - along * 0.4 + Vector3.UP * thick * 0.7, mid + along * 0.4 + Vector3.UP * thick * 0.7, thick * 0.35, EYE, BONE)
+		else:
+			var across := along.cross(EYE).normalized() * thick * 1.4
+			k.dark.tube([mid - along * 0.5, mid - across * 0.9, mid + along * 0.5, mid + across * 0.9, mid - along * 0.5], [thick * 0.5, thick * 0.5, thick * 0.5, thick * 0.5, thick * 0.5], INK, 4)
+		last = at
+
+
+## The swing's smear: the way the ball came, a black sweep round him at its reach, fat behind
+## the ball and gone where it began, two cuts of light along it.
+static func _streak(k: Knife, a0: float, a1: float, reach: float, y: float) -> void:
+	var path := []
+	var wide := []
+	for i in 10:
+		var u := i / 9.0
+		var a := lerpf(a0, a1, u)
+		path.append(Vector3(sin(a) * reach * lerpf(0.8, 1.0, u), y + 0.6 * sin(PI * u) * (1.0 - u), cos(a) * reach * lerpf(0.8, 1.0, u)))
+		wide.append(0.01 + 0.40 * u * u)
+	k.dark.tube(path, wide, INK, 5)
+	for c: Array in [[3, 8, 0.45, 0.03], [5, 9, -0.35, 0.025]]:
+		for i in range(int(c[0]), int(c[1])):
+			var off := Vector3.UP * float(wide[i]) * float(c[2]) + EYE * float(wide[i]) * 0.8
+			var off2 := Vector3.UP * float(wide[i + 1]) * float(c[2]) + EYE * float(wide[i + 1]) * 0.8
+			k.sliver(path[i] + off, path[i + 1] + off2, float(c[3]) + float(wide[i]) * 0.08, EYE, BONE)
+
+
+## The spin's smear: a quarter and more of a ring behind the ball at its reach.
+static func _whirl(k: Knife, a: float, reach: float, y: float) -> void:
+	_streak(k, a - 2.0, a - 0.12, reach, y)
+
+
+## The street broken where the ball comes down: setts starred round it and thrown, cracks run
+## out (the crater the hunter lays after is the token `gaol_crater`). Set down for the
+## quarter the page sees him from (_ground).
+static func _heave(k: Knife, at: Vector3, big: float, q: int) -> void:
+	var foot := Vector3(at.x, 0.03, at.z)
+	var ground := _ground(Vector3.DOWN, q)
+	for c: Array in [[0.3, 1.6, 0.17], [1.2, 1.1, 0.12], [2.1, 1.8, 0.18], [3.0, 1.0, 0.12], [3.9, 1.5, 0.16], [4.8, 1.2, 0.13], [5.6, 1.7, 0.17]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var across := Vector3(-dir.z, 0.0, dir.x) * float(c[2])
+		k.dark.tri(_ground(foot + dir * 0.4 - across, q), _ground(foot + dir * 0.4 + across, q), _ground(foot + dir * float(c[1]) * minf(big, 1.3) * 1.2, q), INK, _ground(foot, q) + ground)
+	for c: Array in [[0.6, 0.9, 0.7, 0.30], [1.9, 1.1, 1.1, 0.24], [2.9, 0.8, 0.8, 0.28], [4.1, 1.0, 1.3, 0.22], [5.2, 0.85, 0.9, 0.26]]:
+		var dir := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var mid := foot + dir * float(c[1]) * (0.8 + 0.4 * big) + Vector3.UP * float(c[2]) * big * 0.8
+		_sett(k, _ground(mid, q), Basis(Vector3(dir.z, 0.3, -dir.x).normalized(), float(c[0]) * big), float(c[3]))
+
+
+## Where the page sees him from, for a drawing cut for the quarter `q` (AIMED); and a point
+## on the street ahead set down against his lean for that quarter (figure.gd LEAN).
+static func _ground(g: Vector3, q: int) -> Vector3:
+	var turn := PI * 0.5 * q
+	return (Basis(Vector3.RIGHT, 0.46) * g.rotated(Vector3.UP, turn)).rotated(Vector3.UP, -turn)
+
+
+## A sett, `at` its middle, turned by `turn`: its top bone, its sides ink.
+static func _sett(k: Knife, at: Vector3, turn: Basis, size: float) -> void:
+	var x := turn.x * size * 0.5
+	var y := turn.y * size * 0.2
+	var z := turn.z * size * 0.4
+	k.pale.quad(at - x + y - z, at + x + y - z, at + x + y + z, at - x + y + z, BONE, at - y)
+	k.dark.quad(at - x - y + z, at + x - y + z, at + x + y + z, at - x + y + z, INK, at - z)
+	k.dark.quad(at + x - y - z, at + x - y + z, at + x + y + z, at + x + y - z, INK, at - x)
+	k.dark.quad(at - x - y - z, at - x - y + z, at - x + y + z, at - x + y - z, INK, at + x)
+
+
+## Half eaten (`eaten`): his back opened where he lies on his face, the ribs bared red.
+static func _gnawed(k: Knife, h: Knife.Hide) -> void:
+	var best := 0.0
+	var top := -99.0
+	for i in 16:
+		var a := TAU * i / 16.0
+		var d: float = (h.at(3.0, a, 0.0) - h.middle(3.0)).normalized().dot(EYE)
+		if d > top:
+			top = d
+			best = a
+	var spine: Vector3 = h.at(3.0, best, 0.10)
+	var along := (h.middle(4.2) - h.middle(2.0)).normalized()
+	var up := (spine - h.middle(3.0)).normalized()
+	var across := along.cross(up).normalized()
+	var rim := [[-0.85, 0.10], [-0.55, 0.52], [-0.20, 0.40], [0.10, 0.66], [0.45, 0.46], [0.75, 0.32], [0.95, -0.05], [0.60, -0.48], [0.25, -0.34], [-0.05, -0.62], [-0.40, -0.42], [-0.70, -0.34]]
+	for i in rim.size():
+		var a: Array = rim[i]
+		var b: Array = rim[(i + 1) % rim.size()]
+		k.marks.tri(spine + up * 0.04, spine + (along * float(a[0]) + across * float(a[1])) * 1.4 - up * 0.02, spine + (along * float(b[0]) + across * float(b[1])) * 1.4 - up * 0.02, RED, spine - up * 0.4)
+	k.pale.tube([spine - along * 1.0 + up * 0.02, spine - along * 0.3 + up * 0.08, spine + along * 0.4 + up * 0.08, spine + along * 1.05], [0.07, 0.10, 0.10, 0.07], BONE, 5)
+	for i in 6:
+		var at := spine + along * (-0.62 + 0.25 * i) + up * 0.06
+		var long: float = [0.66, 0.74, 0.56, 0.78, 0.50, 0.36][i]
+		for s: float in [-1.0, 1.0]:
+			if (i == 2 and s > 0) or (i == 4 and s < 0):
+				continue
+			var tip := at + across * s * long - up * 0.22 + along * 0.06
+			k.pale.tube([at, at + across * s * long * 0.55 + up * 0.10, tip], [0.075, 0.065, 0.025], BONE, 4)
+
+
+## The ball alone (tokens `ball` and `knot`; thrown and dragged, at life): turned to the page,
+## its chain's eye toward -z (the way back to him).
+static func knot(k: Knife) -> void:
+	ball(k, Vector3(0.0, BALL, 0.0), Vector3(0.0, -0.3, 1.0).normalized(), 1.0)
+
+
+## The chain laid in the street behind the ball as he drags it back (token `gaol_chain`, lean 0,
+## laid along +z from the origin, 6 m; turned and stretched along its line as
+## quarantine_master.gd lays its chain: Basis(UP, atan2(way.x, way.z)), scaled in z).
+static func laid_chain(k: Knife) -> void:
+	chain(k, Vector3(0.0, 0.08, 0.0), Vector3(0.0, 0.08, 6.0), 0.0, 0.07)
+
+
+## The slam's crater (token `gaol_crater`, lean 0, at life; 2.4 m in radius to the end of its
+## cracks): as the siege stone's (trebuchet_meshes.gd crater) a third the size: the setts
+## broken into a hole, ink, light caught along its lip; setts heaved round it, cracks out.
+static func crater(k: Knife) -> void:
+	var below := Vector3.DOWN * 5.0
+	var n := 18
+	var hole := []
+	for i in n:
+		var a := TAU * i / n
+		var r: float = 1.10 + 0.09 * sin(a * 3.0 + 0.7) + [0.07, -0.03, 0.03][i % 3]
+		hole.append(Vector3(cos(a) * r, 0.05, sin(a) * r))
+	for i in n:
+		k.dark.tri(Vector3(0, 0.05, 0), hole[i], hole[(i + 1) % n], INK, below)
+	for s: Array in [[1.02, 0.35, 2.55, 0.07], [0.92, 0.85, 2.05, 0.045], [1.05, 3.75, 5.55, 0.055]]:
+		var last := []
+		for i in 13:
+			var u := i / 12.0
+			var a := lerpf(float(s[1]), float(s[2]), u)
+			var half := float(s[3]) * sin(PI * u) + 0.004
+			var out := Vector3(cos(a), 0.0, sin(a))
+			var pair := [out * (float(s[0]) - half) + Vector3.UP * 0.06, out * (float(s[0]) + half) + Vector3.UP * 0.06]
+			if i > 0:
+				k.pale.quad(last[0], last[1], pair[1], pair[0], BONE, out * float(s[0]) + below)
+			last = pair
+	for c: Array in [[0.10, 1.30, 0.30, 0.55], [0.55, 1.40, 0.22, 0.80], [1.30, 1.32, 0.30, 0.65], [1.65, 1.48, 0.20, 0.95], [2.85, 1.30, 0.28, 0.60],
+			[3.25, 1.45, 0.24, 0.85], [3.95, 1.36, 0.26, 0.70], [4.95, 1.30, 0.30, 0.55], [5.35, 1.46, 0.22, 0.90], [6.0, 1.36, 0.24, 0.70]]:
+		var a := float(c[0])
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var side := out.cross(Vector3.UP).normalized()
+		_sett(k, out * float(c[1]) + Vector3.UP * 0.08, Basis(side, -float(c[3])) * Basis(Vector3(side.z, 0.0, -side.x), 0.0) * Basis(side, out.cross(side).normalized(), out), float(c[2]))
+	for c: Array in [[0.4, 1.0, 0.14], [1.2, 0.7, -0.12], [1.9, 1.1, 0.10], [2.8, 0.8, -0.14], [3.6, 1.0, 0.13], [4.4, 0.65, -0.10], [5.1, 0.9, 0.12], [5.8, 0.7, -0.13]]:
+		var out := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var side := out.cross(Vector3.UP)
+		var start: Vector3 = out * 1.35 + Vector3.UP * 0.05
+		var kink: Vector3 = start + out * float(c[1]) * 0.55 + side * float(c[2])
+		var end: Vector3 = kink + (out * 0.9 - side * float(c[2]) * 1.4).normalized() * float(c[1]) * 0.5
+		k.dark.quad(start + side * 0.05, start - side * 0.05, kink - side * 0.025, kink + side * 0.025, INK, start + below)
+		k.dark.tri(kink + side * 0.025, kink - side * 0.025, end, INK, kink + below)

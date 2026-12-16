@@ -12,15 +12,26 @@ class Fire:
 	var lit := 0.0
 	var points := PackedVector3Array()
 	var patch: Light.Patch
+	var tokens: Array[Node3D] = []
 
 	func retire() -> void:
 		if patch:
 			patch.close()
+		for token in tokens:
+			token.queue_free()
 		area.retire()
 
 var fires: Array[Fire] = []
 var _burn_in := 0.0
 var passed := false
+
+
+## The token block already carries its own lean. Face the whole token
+## along the street, leaving the lean and life size on the child.
+func ground_token(key: String, at: Vector3, dir: Vector3) -> Marks.Token:
+	var token := Marks.token(self, key, 1.0)
+	token.global_transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), at)
+	return token
 
 
 func strip(start: Vector3, end: Vector3, half: float, seconds: float) -> Lane:
