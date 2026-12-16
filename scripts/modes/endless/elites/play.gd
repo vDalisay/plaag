@@ -15,21 +15,24 @@ const KINDS := {
 	"Houndmaster": preload("res://scripts/modes/endless/elites/houndmaster_meshes.gd"),
 	"Torchbearer": preload("res://scripts/modes/endless/elites/torchbearer_meshes.gd"),
 	"Bear": preload("res://scripts/modes/endless/elites/bear_meshes.gd"),
+	"Manticore": preload("res://scripts/modes/endless/elites/manticore_meshes.gd"),
 }
 const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 ## Drawn this much larger than they were cut, so that all eight stand over the Crowd.
 const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14,
-	"Bear": 1.12}
+	"Bear": 1.12, "Manticore": 1.12}
 ## Local top-of-head Y of each Elite before SIZE[kind], so numbers clear
 ## heads, hats, sacks and coifs without sitting inside the body. The Bear's is
-## its hump on all fours; reared, its head is at 6.6.
+## its hump on all fours; reared, its head is at 6.6. The Manticore's clears its
+## face and mane; the tail stands higher, to 7.4.
 const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80,
-	"Bear": 3.60}
+	"Bear": 3.60, "Manticore": 5.10}
 const LEAN := 0.46
 ## How far round each is ever seen: the blade or the face has to stay on the page.
-## The Bear turns as far as the hound: the ribs and the length read side on.
+## The Bear and the Manticore turn as far as the hound: the ribs, the length and the
+## tail read side on.
 const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Midwife": 1.2, "Miller": 1.2, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25,
-	"Bear": 1.4}
+	"Bear": 1.4, "Manticore": 1.4}
 
 
 ## World-space point directly above an Elite's leaned head (plus Anointed glory).
@@ -109,13 +112,27 @@ const PLAY := {
 		"eat": [[END, ["eat0", "eat1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
 		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]]},
+	# The spines: planted, the tail drawn back over the rump and boiling, every spine
+	# up; then over, the fan gone off it, and the bare tail coming back. The pounce:
+	# down on its elbows, then the leap held through the flight, then down on the
+	# mark with the mouth wide. A warning or blow with no move is the spines'.
+	"Manticore": {
+		"warning:spines": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
+		"hazard:spines": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
+		"after:spines": [[1.2, ["tail_after"], 1.0]],
+		"warning:pounce": [[END, ["crouch0", "crouch1"], 6.0]],
+		"charge:pounce": [[END, ["leap"], 1.0]],
+		"after:pounce": [[0.17, ["land"], 1.0], [0.60, ["land_after0"], 1.0], [1.4, ["land_after1"], 1.0]],
+		"warning": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
+		"hazard": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
+		"after": [[1.2, ["tail_after"], 1.0]]},
 }
 ## Seconds of the blow's follow-through that walking away may not cut short.
 const KEEPS := 0.42
 const FALL := [0.17, 0.33, 0.50, 1.15]
 ## The drawing of each one's blow, the moment it falls.
 const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep",
-	"Bear": "slam"}
+	"Bear": "slam", "Manticore": "tail_whip"}
 ## How long an Anointed shows its own blow when it strikes with the other's.
 const BORROWED := 0.25
 
