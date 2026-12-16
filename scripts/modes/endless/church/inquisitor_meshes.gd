@@ -36,6 +36,15 @@ const ROOF := 4.6
 ## The page's up on the street (the camera's 62 degrees) and the cross's top above its foot.
 const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
 const TOP := 3.41
+## A cross held aloft (a pose's `aslant`: the side of him, in his own frame, it leans out to)
+## is not drawn smaller under ROOF but leaned out across the page from his fists, flat to it,
+## as far as it must (and `tilt` at least), never further than MOST; only past that is it
+## drawn smaller. Upright on the page it would stand over his head as tall as it is, and at
+## its full size there is no room for that under ROOF unless its foot is on the street.
+const MOST := 1.05
+## Where his side passes across the line of sight the lean goes over to the page's other
+## side: it eases to upright, and back out, inside this share of a turn of him.
+const FADE := 0.15
 ## Where a cross driven into the street stands, from his feet: before his boots, its foot sunk.
 const DRIVEN := Vector3(-0.04, -0.55, 1.0)
 
@@ -45,15 +54,16 @@ const WALK := [{"step": 0.9, "lean": 0.16, "bob": 0.0}, {"step": 0.2, "lean": 0.
 
 ## right, left: the hands from the shoulders (people.gd). aim: the cross's shaft; grip: how far
 ## up it the right hand holds it; both: the left hand that far further up the shaft. No aim: no
-## cross in his hands. book: the Ward's book in the left.
+## cross in his hands. book: the Ward's book in the left. aslant, tilt: held aloft (MOST).
 const POSES := {
 	"inq_bide": {"right": Vector3(-0.30, 0.06, 0.40), "left": Vector3(0.10, -0.36, 0.28), "aim": Vector3(-0.05, 1.0, 0.10), "grip": 1.15},
-	# The cross's tell: down low, gathered across him; up to the shoulder; over the steeple;
-	# further, on his toes, the hood thrown back, held shaking.
+	# The cross's tell: down low, gathered across him; up to the shoulder; over the steeple,
+	# both fists together, leaned out over his right shoulder (`aslant`); further, on his toes,
+	# the hood thrown back, held shaking at its whole size.
 	"inq_gather": {"right": Vector3(-0.06, -0.34, 0.52), "aim": Vector3(0.62, 0.42, -0.66), "both": 0.42, "grip": 1.0, "kneel": 0.34, "lean": 0.60, "bob": -0.10, "step": 0.5, "bend": Vector3(0.0, -0.12, 0.32), "droop": 1.25, "nod": 0.1},
 	"inq_lift": {"right": Vector3(-0.16, 0.46, 0.22), "aim": Vector3(-0.24, 1.0, -0.22), "both": 0.46, "grip": 0.92, "lean": -0.06, "bob": 0.04, "bend": Vector3(0.0, 0.0, -0.12), "droop": 0.6},
-	"inq_high": {"right": Vector3(-0.02, 0.92, 0.02), "aim": Vector3(-0.06, 1.0, -0.42), "both": 0.40, "grip": 0.76, "lean": -0.32, "bob": 0.12, "step": -0.4, "bend": Vector3(0.0, 0.05, -0.40), "droop": 0.3, "nod": 0.7},
-	"inq_hold": {"right": Vector3(0.04, 1.00, -0.12), "aim": Vector3(0.0, 1.0, -0.64), "both": 0.40, "grip": 0.70, "lean": -0.46, "bob": 0.17, "step": -0.6, "wide": 1.10, "bend": Vector3(0.0, 0.06, -0.56), "droop": 0.2, "nod": 0.8},
+	"inq_high": {"right": Vector3(-0.02, 0.92, 0.02), "aim": Vector3(-0.5, 1.0, -0.5), "aslant": Vector3(-1.0, 0.0, -1.0), "tilt": 0.3, "both": 0.12, "grip": 0.76, "lean": -0.32, "bob": 0.12, "step": -0.4, "bend": Vector3(0.0, 0.05, -0.40), "droop": 0.3, "nod": 0.7},
+	"inq_hold": {"right": Vector3(0.04, 1.00, -0.12), "aim": Vector3(-0.5, 1.0, -0.5), "aslant": Vector3(-1.0, 0.0, -1.0), "tilt": 0.45, "both": 0.12, "grip": 0.70, "lean": -0.46, "bob": 0.17, "step": -0.6, "wide": 1.10, "bend": Vector3(0.0, 0.06, -0.56), "droop": 0.2, "nod": 0.8},
 	# Struck: lunged into it, the head of the cross slammed into the street before him; past
 	# it, on one knee; up; planted; and leaning on it, his hood hung.
 	"inq_brand": {"right": Vector3(0.0, -0.04, 0.82), "aim": Vector3(0.0, -0.22, 1.0), "both": 0.40, "grip": 0.86, "lean": 0.80, "step": 1.0, "bob": -0.12, "kneel": 0.16, "bend": Vector3(0.0, -0.16, 0.56), "droop": 0.6, "nod": 0.2},
@@ -94,11 +104,11 @@ const POSES := {
 	"inq_collapse": {"right": Vector3(-0.26, -0.62, 0.62), "left": Vector3(0.26, -0.62, 0.66), "kneel": 1.0, "lean": 1.05, "bob": -0.10, "bend": Vector3(0.0, -0.35, 0.30), "droop": 1.8},
 	"inq_fallen": {"right": Vector3(-0.30, -0.74, 0.92), "left": Vector3(0.32, -0.78, 0.96), "kneel": 1.0, "lean": 1.36, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20), "droop": 2.0},
 	# The Brand: the cross stood upright before him, both fists low on the shaft, crouched to
-	# lift it; hoisted to his chin; heaved up over the steeple foot first, on his toes, held
-	# shaking.
+	# lift it; hoisted to his chin; heaved up over the steeple foot first, both fists together on
+	# its foot, leaned out over his shoulder (`aslant`), on his toes, held shaking.
 	"inq_drive0": {"right": Vector3(-0.02, -0.36, 0.52), "aim": Vector3(0.0, 1.0, 0.06), "both": 0.30, "grip": 0.40, "kneel": 0.34, "lean": 0.62, "bob": -0.12, "step": 0.5, "wide": 1.10, "bend": Vector3(0.0, -0.14, 0.34), "droop": 1.3, "nod": 0.0},
-	"inq_drive1": {"right": Vector3(-0.02, 0.44, 0.40), "aim": Vector3(0.0, 1.0, 0.0), "both": 0.30, "grip": 0.36, "lean": -0.10, "bob": 0.06, "step": -0.2, "bend": Vector3(0.0, 0.02, -0.24), "droop": 0.6, "nod": 0.5},
-	"inq_drive_hold": {"right": Vector3(0.02, 1.04, 0.26), "aim": Vector3(0.0, 1.0, -0.10), "both": 0.30, "grip": 0.30, "lean": -0.44, "bob": 0.20, "step": -0.6, "wide": 1.12, "bend": Vector3(0.0, 0.06, -0.56), "droop": 0.15, "nod": 0.9},
+	"inq_drive1": {"right": Vector3(-0.02, 0.44, 0.40), "aim": Vector3(0.0, 1.0, 0.0), "aslant": Vector3(-1.0, 0.0, -1.0), "both": 0.30, "grip": 0.36, "lean": -0.10, "bob": 0.06, "step": -0.2, "bend": Vector3(0.0, 0.02, -0.24), "droop": 0.6, "nod": 0.5},
+	"inq_drive_hold": {"right": Vector3(0.02, 1.04, 0.26), "aim": Vector3(-0.5, 1.0, -0.5), "aslant": Vector3(-1.0, 0.0, -1.0), "tilt": 0.3, "both": 0.12, "grip": 0.30, "lean": -0.44, "bob": 0.20, "step": -0.6, "wide": 1.12, "bend": Vector3(0.0, 0.06, -0.56), "droop": 0.15, "nod": 0.9},
 	# Driven: its foot rammed into the street before his boots (DRIVEN), crouched over it, the
 	# hood whipped down along the shaft; past it, down on one knee hugging it; up off the knee;
 	# leaning his weight on it, the hood hung (the cost).
@@ -111,7 +121,7 @@ const POSES := {
 	# cross high, held; slammed shut, flung down at the street; held to his chest after.
 	"inq_read0": {"tome": "open", "right": Vector3(-0.42, 0.74, 0.14), "aim": Vector3(-0.10, 1.0, 0.02), "grip": 0.95, "left": Vector3(0.04, 0.02, 0.50), "lean": 0.30, "step": 0.3, "bend": Vector3(0.0, -0.12, 0.30), "droop": 1.1, "nod": 0.2},
 	"inq_read1": {"tome": "turn", "right": Vector3(-0.42, 0.78, 0.12), "aim": Vector3(-0.12, 1.0, 0.0), "grip": 0.95, "left": Vector3(0.06, 0.06, 0.48), "lean": 0.24, "step": 0.3, "bob": 0.03, "bend": Vector3(0.05, -0.10, 0.26), "droop": 1.0, "nod": 0.25},
-	"inq_read_hold": {"tome": "open", "right": Vector3(-0.30, 1.06, 0.04), "aim": Vector3(-0.06, 1.0, -0.12), "grip": 0.85, "left": Vector3(0.04, 0.20, 0.84), "lean": 0.12, "step": 0.8, "bob": 0.10, "wide": 1.10, "bend": Vector3(0.0, 0.02, -0.10), "droop": 0.5, "nod": 0.7},
+	"inq_read_hold": {"tome": "open", "right": Vector3(-0.30, 1.06, 0.04), "aim": Vector3(-0.06, 1.0, -0.12), "aslant": Vector3(-1.0, 0.0, -1.0), "grip": 0.85, "left": Vector3(0.04, 0.20, 0.84), "lean": 0.12, "step": 0.8, "bob": 0.10, "wide": 1.10, "bend": Vector3(0.0, 0.02, -0.10), "droop": 0.5, "nod": 0.7},
 	"inq_sentence": {"tome": "shut", "right": Vector3(-0.34, 0.94, 0.22), "aim": Vector3(-0.08, 1.0, 0.30), "grip": 0.85, "left": Vector3(0.10, -0.28, 0.86), "lean": 0.78, "step": 1.0, "kneel": 0.14, "bob": -0.10, "wide": 1.12, "bend": Vector3(0.0, -0.26, 0.64), "droop": 1.5, "nod": 0.0},
 	"inq_clasp": {"tome": "chest", "right": Vector3(-0.34, 0.04, 0.40), "aim": Vector3(-0.08, 1.0, 0.10), "grip": 1.30, "left": Vector3(-0.30, 0.06, 0.32), "lean": 0.30, "bob": -0.02, "bend": Vector3(0.0, -0.14, 0.24), "droop": 1.2, "nod": 0.1},
 }
@@ -185,6 +195,10 @@ static func cross_at(key: String, xf: Transform3D, size: float, grown: float) ->
 		foot = xf * (p["foot"] as Vector3)
 	var up := (xf.basis * aim).normalized()
 	var big := size * grown
+	if p.has("aslant"):
+		var fist := xf * grip
+		up = _aslant(p, xf, fist, size, grown)
+		foot = fist - up * (xf.basis * aim).length() * float(p["grip"]) * grown
 	# Kept on the page: a cross whose top would stand higher than ROOF of his heights above his
 	# feet is drawn smaller about its foot, so that it stays in his fists.
 	var rise := up.dot(PAGE_UP)
@@ -196,6 +210,23 @@ static func cross_at(key: String, xf: Transform3D, size: float, grown: float) ->
 		face = Vector3.UP - up * up.y
 	face = face.normalized()
 	return Transform3D(Basis(up.cross(face), up, face) * Basis.from_scale(Vector3.ONE * big), foot)
+
+
+## The way up a held-aloft cross stands (`aslant`): upright on the page, leaned out across it
+## to the side of him his pose names, just so far that its top keeps under ROOF.
+static func _aslant(p: Dictionary, xf: Transform3D, fist: Vector3, size: float, grown: float) -> Vector3:
+	var stood := (xf.basis * Vector3.UP).normalized()
+	var to := xf.basis * (p["aslant"] as Vector3)
+	var side := clampf(to.x / maxf(FADE * to.length(), 0.001), -1.0, 1.0)
+	var room := ROOF * size - (fist - xf.origin).dot(PAGE_UP)
+	var tall := size * grown * (TOP - float(p["grip"])) * stood.dot(PAGE_UP)
+	var lean := MOST
+	if room >= tall:
+		lean = 0.0
+	elif room > 0.0:
+		lean = minf(acos(room / tall), MOST)
+	lean = maxf(lean, float(p.get("tilt", 0.0))) * absf(side)
+	return (stood * cos(lean) + Vector3.RIGHT * signf(side) * sin(lean)).normalized()
 
 
 static func figure(pose: Dictionary) -> Set:
