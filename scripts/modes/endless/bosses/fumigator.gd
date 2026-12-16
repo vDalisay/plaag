@@ -398,11 +398,10 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 	if not is_ward:
 		cloud = world_zone("Poison", spot)
 		cloud.set_circle(spot, rad, -1.0)
-		if lm:
-			lane = lm.open(Light.ROUND, spot, wind_dir, Vector2(rad, 0.0), 3)
-			lane.cut().burn()
-			if lane.ink:
-				cloud.set_meta(&"own_mark", true)
+		# The curls over the place are its mark, the enemy's ink round their outside its edge
+		# (throw_meshes.gd cloud). No round of light under them: its ash outlived the cloud
+		# as a black ring.
+		cloud.set_meta(&"own_mark", true)
 	elif lm != null:
 		lane = lm.open(Light.LANE, spot, wind_dir, Vector2(1.4, rad), 3)
 		lane.gaps(0, [])
