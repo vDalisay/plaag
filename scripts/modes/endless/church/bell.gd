@@ -897,5 +897,10 @@ func _draw_fallen() -> void:
 		# Who died (beta 4): the ringer, thrown out of its mouth where it came to rest, on his
 		# face on the stones (bell_meshes.gd `ringer_fallen`; the feast draws `ringer_half_eaten`
 		# in its place).
-		var out := side * (4.0 * BIG - 0.8)
-		cast.place("ringer_fallen", stand(_down + Vector3(out.x, 0.0, out.z), atan2(side.x, side.z), SIZE * BellMeshes.BIGGER))
+		# Beside its lip, on the side of it towards the page, where the lying bell (drawn up off
+		# the stones) does not cover him; thrown out away from it.
+		var by := side.cross(Vector3.UP).normalized()
+		if by.z < 0.0:
+			by = -by
+		var at := _down + side * (4.0 * BIG) + by * 3.4
+		cast.place("ringer_fallen", stand(Vector3(at.x, 0.0, at.z), atan2(by.x, by.z), SIZE * BellMeshes.BIGGER))
