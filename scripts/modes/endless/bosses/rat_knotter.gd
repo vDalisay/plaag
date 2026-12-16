@@ -142,6 +142,7 @@ func advance(lead: Node3D) -> void:
 				else:
 					begin_swing_mark(target_at, false)
 		"flail", "whirl":
+			smash(zone)
 			var at := zone.danger_center
 			if colony:
 				colony.kill_followers_where(zone.danger_contains)
@@ -268,6 +269,7 @@ func _clear_pending_snatch() -> void:
 func _land_snatch() -> void:
 	var at: Vector3 = pending_snatch.get("pos", global_position + heading * 2.5) as Vector3
 	var radius: float = float(pending_snatch.get("radius", SNATCH_RADIUS))
+	Squares.crush(get_parent(), at, radius)
 	_clear_pending_snatch()
 	clear_zone()
 	var caught_now := 0
@@ -418,6 +420,7 @@ func _land_swing() -> void:
 		cone.close()
 	var dz: DangerZone = pending_swing.get("zone") as DangerZone
 	if dz != null and is_instance_valid(dz):
+		smash(dz)
 		dz.retire()
 	pending_swing.clear()
 

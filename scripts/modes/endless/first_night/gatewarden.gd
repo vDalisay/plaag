@@ -234,6 +234,7 @@ func _step(delta: float, lead: Node3D) -> void:
 		"dash":
 			var t := smoothstep(FRAME, duration, duration - remaining)
 			global_position = _from.lerp(focus, t) + Vector3.UP * global_position.y
+			Squares.crush(get_parent(), global_position, 1.0)
 		"lunged":
 			if _lunge_again and duration - remaining >= FRAME - 0.000001:
 				_lunge_again = false
@@ -387,6 +388,7 @@ func _land(lead: Node3D) -> void:
 ## A blow costs the Colony the few it catches, at most MOST of them; the rest
 ## are thrown, or pulled in by the Hook.
 func _hit(shape: Array) -> void:
+	smash(zone)
 	if action == "hook" and colony:
 		var wounded := Impact.marked_boom(colony, zone, _wound(), MOST, 0.58)
 		_catch(lead_rat(), wounded)
@@ -483,6 +485,7 @@ func _knock() -> void:
 		if z is HarbourMark:
 			z.warn(1.0 - left / KNOCK_WARN)
 		if left <= 0.0:
+			smash(z)
 			if colony:
 				var wound := 0.0 if _knock_hit else _wound()
 				if Impact.marked_boom(colony, z, wound, MOST, KNOCK_SHAKE[i]):
@@ -500,6 +503,7 @@ func _wound() -> float:
 ## The lantern comes down: its oil burns in a ring round him, and the rain puts
 ## it out (FIRE_TIME).
 func _burn() -> void:
+	Squares.crush(get_parent(), focus, RING)
 	if colony:
 		Impact.boom(colony, focus, RING, RING + 2.0, 7.0, _wound(), MOST + 1, false)
 	var host := get_parent()
@@ -675,6 +679,7 @@ func _drop_on(lead: Node3D) -> void:
 
 
 func _come_down() -> void:
+	smash(zone)
 	clear_zone()
 	_hide(false)
 	if colony:
@@ -735,6 +740,7 @@ func _on_beaten() -> void:
 	max_meals = MEALS
 	meals_left = MEALS
 	max_gorge = true
+	add_to_group("boss_feast")
 	add_to_group("corpses")
 	enter("death", 1.6)
 	velocity = Vector3.ZERO
@@ -749,6 +755,7 @@ func take_meal() -> bool:
 	meals_left -= 1
 	if meals_left <= 0:
 		remove_from_group("corpses")
+		_visual.hide()
 	return true
 
 

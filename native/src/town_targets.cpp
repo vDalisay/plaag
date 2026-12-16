@@ -93,13 +93,19 @@ Node3D *TownTargets::find_corpse(SceneTree *tree, Vector3 pos, double radius) {
 	ERR_FAIL_NULL_V(tree, nullptr);
 	refresh_bodies(tree);
 	Node3D *best = nullptr;
-	double closest = radius * radius;
+	static const StringName feast("boss_feast");
+	const double reach = radius * radius;
+	double closest = reach;
+	bool found_feast = false;
 	for (int i = 0; i < bodies.size(); ++i) {
 		auto *node = static_cast<Node3D *>(static_cast<Object *>(bodies[i]));
 		if (portions(node) <= 0) continue;
 		const Vector3 d = node->get_global_position() - pos;
 		const double dist = double(d.x) * d.x + double(d.z) * d.z;
-		if (dist <= closest) {
+		if (dist > reach) continue;
+		const bool boss = node->is_in_group(feast);
+		if (boss != found_feast ? boss : dist <= closest) {
+			found_feast = boss;
 			closest = dist;
 			best = node;
 		}

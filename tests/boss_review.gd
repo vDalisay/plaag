@@ -421,6 +421,9 @@ func run(flow: Node) -> void:
 	g.next_hand = INF
 	g._spawner.set_physics_process(false)
 	g.church.next = 4
+	if "--boss-street" in OS.get_cmdline_user_args():
+		await street()
+		return
 	home = g.squares.take(g)
 	lead.position = home
 	lead.god_mode = true
@@ -678,6 +681,99 @@ func run(flow: Node) -> void:
 	await inquisitor()
 	if not film:
 		elite_tells()
+
+
+## The real street and the real feeds, with a staged arrival and a shorter
+## wait between mouthfuls. --boss-street [--film-check]
+func street() -> void:
+	clear_rats()
+	lead.god_mode = true
+	g.quiet_until = INF
+	var chunk: Node = g.chunks[Vector2i.ZERO]
+	var lot: Dictionary = chunk._houses[0]
+	var other: Dictionary = chunk._houses[1]
+	var at := Vector3(lot.center.x, 0, lot.center.y)
+	var next := Vector3(other.center.x, 0, other.center.y)
+	var front := Vector3.FORWARD * signf(at.z)
+	var start: Vector3 = at + front * (lot.size.y * 0.5 + 2.5)
+	lead.position = start + Vector3.RIGHT * signf(next.x - at.x) * 5.0
+	cam.least_view = 24
+	cam.snap()
+	await frames(12)
+	await shot("street_1_before")
+	g.squares.parcels[chunk.coordinate] = [chunk.bounds]
+	g.squares.open(g, chunk.coordinate, chunk)
+	g.squares.waiting = start
+	var b: Node3D = g.call_hunter("executioner")
+	b.has_arrived = true
+	b.enter("walk", 5.0)
+	b._stand_until = 5.0
+	await frames(8)
+	await shot("street_2_arrival")
+	f.check(not lot.house.fallen and lot.root.visible and g._colony.nav.is_blocked_xy(at.x, at.z), "House in view stands at arrival")
+	var elite: RefCounted = g.rites.wear(null, g.perks["reach"], "Knight", start)
+	elite.person.position = start
+	elite.fight._warn(at - start)
+	f.check(elite.fight.marks[0].danger_contains(at + front * lot.size.y * 0.45), "Knight marks the wall")
+	elite.fight.tick(elite.fight.left)
+	f.check(not lot.house.fallen, "Elite leaves the wall standing")
+	g.crowd.leave(elite.person)
+	g.rites._unwear(elite)
+	b.heading = -front
+	b.enter("arc", 1.1)
+	b.arc(b.REACH, b.HALF)
+	await frames(53)
+	await shot("street_3_mark")
+	await frames(46)
+	await shot("street_4_smash")
+	await frames(32)
+	f.check(lot.house.fallen and not other.house.fallen and not g._colony.nav.is_blocked_xy(at.x, at.z), "Only the marked wall falls and opens to the Colony")
+	lead.position = at + Vector3.BACK * (lot.size.y * 0.5 + 1.2)
+	cam.snap()
+	Input.action_press("move_up")
+	for i in 120:
+		if lead.position.z <= at.z:
+			break
+		await frames(1)
+	await shot("street_5_cross")
+	await frames(45)
+	Input.action_release("move_up")
+	f.check(lead.position.z < at.z - lot.size.y * 0.5, "Lead Rat walks across the rubble")
+	b.position = next + front * (other.size.y * 0.5 + 2.0)
+	lead.position = next - front * (other.size.y * 0.5 + 1.5)
+	cam.snap()
+	b.heading = -front
+	b.enter("walk", 6.0)
+	await frames(70)
+	await shot("street_6_walk")
+	await frames(95)
+	f.check(other.house.fallen and b.position.distance_to(next) < other.size.y * 0.5, "Boss walks through the second wall")
+	lead.position = b.position + Vector3.RIGHT * 7.0
+	b.infection._set_value(100.0)
+	await frames(180)
+	var feast: Node3D = g.get_tree().get_first_node_in_group("boss_feast")
+	f.check(is_instance_valid(feast) and feast.meals_left == 8 and feast.max_gorge, "Boss leaves eight heavy meals")
+	if not is_instance_valid(feast):
+		return
+	lead.position = feast.position + Vector3.RIGHT * 2.7
+	cam.least_view = 14
+	cam.snap()
+	var near: Node3D = g.crowd.drop_corpse(lead.position)
+	f.check(g._colony.find_corpse(lead.position, 3.5) == feast, "Boss chosen before nearer body")
+	g._colony.feed_time = 0.28
+	g._colony.breed_cooldown = 0.12
+	lead._feed_left = 0.28
+	await shot("street_7_feast")
+	var eating := false
+	for i in 650:
+		if not is_instance_valid(feast) or feast.meals_left <= 0:
+			break
+		if feast.meals_left == 4 and not eating:
+			await shot("street_8_eating")
+			eating = true
+		await frames(1)
+	f.check(not is_instance_valid(feast) and near.meals_left == 1, "Last meal clears only the boss")
+	await shot("street_9_gone")
 
 
 func elite_tells() -> void:
@@ -965,6 +1061,9 @@ func gate_tells() -> void:
 	b._strike(lead)
 	f.check(b.action == "hook" and b.zone.danger_time_left >= 1.1 and b.zone.danger_radius == 9.0
 		and b.zone.arc_half == 0.16 and not b.zone.danger_contains(home + Vector3.BACK), "Hook line")
+	# A feast in an earlier fight may have bred more Pups. This Hook
+	# needs exactly three Adults and a Pup on its line.
+	clear_rats()
 	for i in 3:
 		sim.add_rat(false, home)
 	var pup := sim.add_rat(true, home)

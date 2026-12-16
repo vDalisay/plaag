@@ -18,6 +18,7 @@ func setup(owner_arms: Node) -> void:
 	set_process(false)
 
 
+const Impact := preload("res://scripts/game/impact.gd")
 const Fallen := preload("res://scripts/modes/endless/fallen_house.gd")
 const BATTERED := 6.0           # seconds until the same house is battered again
 const FALLING := 24             # waiting to come down
@@ -83,6 +84,8 @@ func fell(house: Node3D, source := &"colony") -> void:
 	for person in house.living_occupants():
 		person.get_node("Infection").bite(1000.0, 0.0, source)
 	_remember(house)
+	if source == &"town":
+		Fallen.open_ground(scene, house, true)
 	if arms.figures and house.visual != null and house.visual.visible and _houses.size() < FALLING:
 		_houses.append(house)
 		set_process(true)
@@ -187,4 +190,5 @@ func _settle(house: Node3D) -> void:
 	if not is_instance_valid(house):
 		return
 	_lie(house)
-	GameFeel.shake_camera(get_tree(), 0.22)
+	Impact.shake(scene._rat, house.visual.global_position, 0.22)
+	Impact.jolt(scene._rat, house.visual.global_position, 0.44)

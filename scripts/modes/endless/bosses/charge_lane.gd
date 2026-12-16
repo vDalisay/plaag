@@ -218,6 +218,7 @@ func step(boss, lead: Node3D, time: float, last: float) -> void:
 		# Through the air at one pace: the drawing does the rise and the fall.
 		boss.global_position = from.lerp(start, clampf((time - HOP_FROM) / (HOP_TO - HOP_FROM), 0.0, 1.0))
 		if last < HOP_TO and time >= HOP_TO:
+			boss.Squares.crush(boss.get_parent(), start, 1.0)
 			Impact.land(lead, start, 0.22, direction)
 		# Nothing is marked while he is in the air (the user's ask of 2026-12-14).
 		if time >= HOP_TO and not marked:
@@ -238,6 +239,7 @@ func step(boss, lead: Node3D, time: float, last: float) -> void:
 func cross_front(boss, lead: Node3D, before: Vector3, after: Vector3, damage: float, cause: String) -> void:
 	var here := nearest(lead)
 	_warn(after, 0.01)
+	boss.Squares.lane(boss.get_parent(), before, after, lane_half_width)
 	if boss.colony:
 		boss.colony.kill_followers_in_lane(before, after, lane_half_width)
 	# Catch a Lead that crosses the moving front between two physics samples.

@@ -605,6 +605,7 @@ func _wound(b: Blow) -> float:
 
 ## Like sear(): every rat in it, but never more of the Colony than the blow's ceiling.
 func _burn(b: Blow, inside: Callable, rest := 0.9) -> int:
+	game.squares.fell(game, inside, ring_at, 42.0)
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		var hit_res: Dictionary = Shield.strike_lead(self, _wound(b), global_position, "Church light")
 		if bool(hit_res["hit"]):

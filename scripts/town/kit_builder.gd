@@ -34,6 +34,8 @@ var _blockers: Array[Dictionary] = []
 ## local, "boxes": Array of [centre, half] local occluder boxes (walls, roof),
 ## "cut": bool, "clear": float s since it last occluded, "tween": Tween}.
 var _houses: Array[Dictionary] = []
+## Physical footprints include the Inn and Workshop wings, one house each.
+var _house_walls: Array[Dictionary] = []
 var _house_by_body := {}     # StaticBody3D -> visual root
 
 ## Local footprint AABB per kit prop path (for colliders).
@@ -79,7 +81,10 @@ func _place_kit_house(spec: Dictionary, kind: String, baker := false, shopfront 
 	if dims.has("wing"):
 		var w: Array = dims["wing"]
 		var basis := Basis(Vector3.UP, deg_to_rad(rot))
-		_add_box(Transform3D(basis, pos + basis * (w[0] as Vector3)), w[1])
+		var at := pos + basis * (w[0] as Vector3)
+		_add_box(Transform3D(basis, at), w[1], h.house)
+		h.wing = {"house": h.house, "yaw": rot, "center": Vector2(at.x, at.z), "size": Vector2(w[1].x, w[1].z)}
+		_house_walls.append(h.wing)
 	# A torch in an iron bracket beside most doors (a position hash, so the
 	# layout RNG is untouched); the baker's sign takes the right-hand side.
 	var torch_roll := fposmod(sin(pos.x * 12.9898 + pos.z * 78.233) * 43758.5453, 1.0)
@@ -259,6 +264,7 @@ func _add_house_body(root: Node3D, pos: Vector3, rot: float, length: float, dept
 		"clear": 0.0,
 		"tween": null,
 	})
+	_house_walls.append(_houses.back())
 
 ## Box collider standing on the ground; `xf` is its ground centre and yaw.
 ## It goes on `body`, or on the shared world collision body.

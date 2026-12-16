@@ -143,6 +143,7 @@ func advance(lead: Node3D) -> void:
 			var count: int = 2 if beat_count % 3 == 0 else 1
 			begin_pot_mark(target_at, count)
 		"prime":
+			smash(zone)
 			var at := zone.danger_center
 			enter("fumigate", CLOUD_LIFE)
 			_release(at)
@@ -354,6 +355,7 @@ func _land_pending_marks(is_ward: bool) -> void:
 	var landed: Array[Dictionary] = pending_marks.duplicate()
 	_clear_pending_marks()
 	for m: Dictionary in landed:
+		Squares.crush(get_parent(), m.pos, POT_MARK_RADIUS)
 		place_pot(m["pos"] as Vector3, float(m["max_len"]), float(m["radius"]), is_ward)
 
 

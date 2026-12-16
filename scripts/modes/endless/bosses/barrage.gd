@@ -211,6 +211,7 @@ func _strike(boss, lead: Node3D, wave: Wave) -> void:
 			boss.colony.kill_followers_in_circles(wave.points, wave.radius)
 	var nearest := wave.points[0]
 	for z in wave.zones:
+		boss.smash(z)
 		if not hit and lead.can_take_hit() and z.danger_contains(lead.damage_point(z.danger_center)):
 			hit = true
 			lead.hit(1.0, z.danger_center, "executioner_arc" if boss.kind == "executioner" else boss.kind, boss)

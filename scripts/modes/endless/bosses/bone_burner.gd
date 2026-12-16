@@ -453,6 +453,7 @@ func _take_patch() -> RingPatch:
 
 
 func _spawn_ringed_fire(center: Vector3) -> Dictionary:
+	Squares.crush(get_parent(), center, FIRE_RING_RADIUS + FIRE_RING_HALF, FIRE_RING_RADIUS - FIRE_RING_HALF)
 	if fire_rings.size() >= MAX_FIRE_RINGS:
 		_retire_fire_ring(0)
 	WeaponComponent.warm_fire_patch(FIRE_PATCH_RADIUS)

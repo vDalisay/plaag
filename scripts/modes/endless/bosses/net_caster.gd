@@ -122,6 +122,7 @@ func advance(lead: Node3D) -> void:
 		"haul":
 			enter("recover", 1.35, true)
 		"bolas", "trawl":
+			smash(zone)
 			var at := zone.danger_center
 			if zone.danger_contains(lead.global_position):
 				lead.hit(1.0, at, kind, self)
@@ -442,6 +443,7 @@ func _is_pup_netted(pid: int) -> bool:
 
 
 func _land_net(c: Dictionary) -> Dictionary:
+	Squares.crush(get_parent(), c.to, NET_RADIUS)
 	var at: Vector3 = c["to"] as Vector3
 	var is_ward: bool = bool(c["ward"])
 	var water: Dictionary = c["water"] as Dictionary

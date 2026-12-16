@@ -29,6 +29,7 @@ func clear_zone() -> void:
 
 
 func strike_mark(lead: Node3D, mark: DangerZone) -> void:
+	smash(mark)
 	if colony:
 		if mark is HarbourMark:
 			colony.kill_followers_where(mark.danger_contains)

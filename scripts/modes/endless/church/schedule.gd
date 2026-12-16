@@ -408,7 +408,12 @@ func _process(delta: float) -> void:
 	for e: Encounter in active.values():
 		e.draw()
 	for e in going:
-		e.draw()
+		if is_instance_valid(e.feast):
+			e.draw()
+		elif e.get_script() == KINDS.archangel:
+			# Her plane is separate from the cast cleared each frame.
+			seraph.start()
+			seraph.finish()
 	for ward: Node in objectives:
 		ward.draw_people()
 	bits.draw(cast)
@@ -430,8 +435,25 @@ func _physics_process(delta: float) -> void:
 	for i in range(going.size() - 1, -1, -1):
 		going[i].tick(delta)
 		if going[i].done:
+			_keep_fall(going[i])
 			going[i].queue_free()
 			going.remove_at(i)
+
+
+## Street encounters can outlive their killers by many streets. Retain
+## their last drawing when the scheduler releases the encounter.
+func _keep_fall(e: Encounter) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if e.get_script() == KINDS.archangel:
+		if is_instance_valid(e.feast):
+			e.feast.keep(seraph._pools, seraph._counts, {}, seraph.global_transform)
+		seraph.start()
+		seraph.finish()
+	elif is_instance_valid(e.feast):
+		cast.begin()
+		e.draw()
+		e.feast.keep(cast._pools, cast._counts, {}, cast.global_transform)
 
 
 ## Somewhere in a street, out of sight, `reach` metres off or a little more.

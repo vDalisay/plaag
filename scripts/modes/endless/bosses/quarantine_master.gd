@@ -137,6 +137,7 @@ func advance(lead: Node3D) -> void:
 			_finish_pending_boats()
 			enter("recover", 1.45, true)
 		"gavel", "cordon":
+			smash(zone)
 			var at := zone.danger_center
 			if colony:
 				if action == "gavel":
@@ -656,6 +657,7 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 		var z_axis: Vector3 = x_axis.cross(Vector3.UP).normalized()
 		var mid := Vector3((a.x + b.x) * 0.5, 0.0, (a.z + b.z) * 0.5)
 		blockers.append(_make_segment_blocker(a, b))
+		Squares.lane(get_parent(), a, b, CHAIN_BLOCK_HALF + 0.16)
 
 		# Physics barrier on layer 1 so neither Lead Rat nor folk pass through closed chains.
 		var body := StaticBody3D.new()
@@ -1026,6 +1028,7 @@ func _ignite_boat(pb: Dictionary) -> Dictionary:
 	var start_pt: Vector3 = center - axis * (length * 0.5)
 
 	var burn_lane: Light.Patch = null
+	Squares.lane(get_parent(), start_pt, start_pt + axis * length, half_w + 0.2)
 	var lm := _light_mgr()
 	if lm != null:
 		burn_lane = lm.open(Light.LANE, start_pt, axis, Vector2(length, half_w + 0.2), 3)

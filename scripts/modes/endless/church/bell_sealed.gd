@@ -932,6 +932,7 @@ func _come_down(delta: float) -> void:
 		_rolling += delta
 		var pace := lerpf(5.6, 1.8, clampf(_rolling / ROLL_FALL_TIME, 0.0, 1.0))
 		var to := _down + _down_dir * pace * delta
+		game.squares.crush(game, to, 1.6)
 		if not _inside_ring(to, 2.0) or colony.nav.is_blocked_xy(to.x + _down_dir.x * 1.6, to.z + _down_dir.z * 1.6) or _rolling > ROLL_FALL_TIME:
 			_clang()
 		else:
@@ -943,6 +944,10 @@ func _come_down(delta: float) -> void:
 	if _fell > DYING and not done:
 		done = true
 		church.won("bell_end")
+
+
+func feast_at() -> Vector3:
+	return _down if _split else position
 
 
 func _clang() -> void:

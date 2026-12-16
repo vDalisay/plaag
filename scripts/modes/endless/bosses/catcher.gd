@@ -165,6 +165,7 @@ func advance(lead: Node3D) -> void:
 		"taunt":
 			_start_move("rage", lead)
 		"rage":
+			smash(zone)
 			if colony:
 				Impact.sweep(colony, global_position, SWEEP_REACH, 5.4, 5.0 + lost, 1.0, heading, 1.05, true, "rage_sweep", self)
 			if figure:
@@ -174,6 +175,7 @@ func advance(lead: Node3D) -> void:
 				Vfx.play(get_tree(), &"ward_swing", global_position, heading.rotated(Vector3.UP, 0.70), SWEEP_REACH, 0.0, 0.35)
 			enter("rage_rest", 0.9, true)
 		"drop":
+			smash(zone)
 			if colony:
 				Impact.boom(colony, focus, DROP_RADIUS, 4.4, 7.0, 1.0, -1, true, "impact", self)
 			Impact.land(lead, focus, 0.5)
