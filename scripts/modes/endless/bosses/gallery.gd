@@ -40,7 +40,7 @@ func start(scene: Node, probe: RefCounted, of: PackedStringArray) -> void:
 func _run() -> void:
 	var began := Time.get_ticks_msec()
 	for kind in kinds:
-		for pose: String in Foundry.KINDS[kind].POSES:
+		for pose: String in Foundry.KINDS.get(kind, {"POSES": {}}).POSES:
 			Foundry.now(kind, pose)
 	print("GALLERY cut in ms ", Time.get_ticks_msec() - began)
 	_cam = get_viewport().get_camera_3d()
@@ -57,6 +57,9 @@ func _run() -> void:
 		await get_tree().process_frame
 	var home: Vector3 = game._rat.position
 	for kind in kinds:
+		if kind == "sludge":
+			await _sludge(home)
+			continue
 		await _sheet(kind, home + Vector3(-44, 0, 30))
 		if kind == "wrath":
 			await _signs(home + Vector3(-44, 0, 30))
@@ -130,6 +133,71 @@ func _signs(home: Vector3) -> void:
 		RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
 		await _shot("wrath_sign_%s" % patron)
 		_clear()
+
+
+## Wrath's sludge (colony_cut.gd SLUDGE) beside the Colony's Adults: each drawing
+## close, theirs above and ours below; then a pack of them among the swarm at the
+## four views.
+func _sludge(home: Vector3) -> void:
+	const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+	var baked := Cut.bake(Cut.SLUDGE)
+	var theirs := _batch(baked[0], Cut.ink_sludge(baked[1] as Texture2D))
+	var plain := Cut.bake(Cut.ADULT)
+	var ours := _batch(plain[0], Cut.ink(plain[1] as Texture2D, Cut.ADULT))
+	var sheet := home + Vector3(-44, 0, 30)
+	# Standing, slinking (a trot), the gallop, the bite, slumping, a puddle.
+	var drawn := [0.25, 0.47, 1.0, 0.05, 0.15, 0.21]
+	for i in drawn.size():
+		_rat(theirs, i, sheet + Vector3((i - 2.5) * 1.1, 0, -0.8), drawn[i], -1.27 + 0.05 * i)
+	for i in 4:
+		_rat(ours, i, sheet + Vector3((i - 2.5) * 1.1, 0, 0.8), drawn[i], -1.27 + 0.05 * i)
+	theirs.multimesh.visible_instance_count = drawn.size()
+	ours.multimesh.visible_instance_count = 4
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", sheet)
+	_aim(sheet + Vector3(0, 0.3, 0), 4.2)
+	await _shot("sludge_sheet")
+	_aim(sheet + Vector3(0, 0.3, 0), 13.0)
+	await _shot("sludge_sheet13")
+	# A pack of sixteen coming on at a swarm of ours (twenty-four, drawn as the sim draws them).
+	for i in 24:
+		var at := home + Vector3(-1.0, 0, 0.5) + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4 + 0.7) * sqrt(i + 1.0) * 0.6
+		_rat(ours, i, at, [1.0, 0.47, 0.25, 0.05][i % 4], atan2(-1.0, -0.6) + 0.4 * sin(i * 1.3))
+	ours.multimesh.visible_instance_count = 24
+	for i in 16:
+		var at := home + Vector3(5.0, 0, 3.0) + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * sqrt(i + 1.0) * 0.55
+		_rat(theirs, i, at, [1.0, 0.47, 0.05, 0.25][i % 4], atan2(1.0, 0.6) + 0.3 * sin(i * 1.7))
+	theirs.multimesh.visible_instance_count = 16
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
+	for view: float in [13.0, 34.0, 55.0, 70.0]:
+		_aim(home + Vector3(2.0, 0.5, 1.0), view)
+		await _shot("sludge_%02d" % int(view))
+	theirs.queue_free()
+	ours.queue_free()
+
+
+func _batch(mesh: Mesh, ink: ShaderMaterial) -> MultiMeshInstance3D:
+	const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = 40
+	mm.visible_instance_count = 0
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = ink
+	mmi.custom_aabb = AABB(Vector3(-400, -4, -400), Vector3(800, 12, 800))
+	add_child(mmi)
+	Cut.split_rim(mmi)
+	return mmi
+
+
+func _rat(batch: MultiMeshInstance3D, i: int, at: Vector3, drawing: float, yaw: float) -> void:
+	const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+	var coat := Cut.coat(0.2 + fmod(i * 0.37, 0.8), 0.0)
+	coat.a = drawing
+	batch.multimesh.set_instance_color(i, coat)
+	batch.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 0.92), at))
 
 
 func _clear() -> void:

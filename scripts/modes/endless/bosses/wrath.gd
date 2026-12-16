@@ -611,7 +611,8 @@ func copy_pose(n: int) -> String:
 	return "walk" if action == "walk" else "gather"
 
 
-func show_form(_delta: float) -> void:
+func show_form(delta: float) -> void:
+	swarm.draw(delta)
 	var u := 1.0 - remaining / duration
 	var drawing := floori(arms.clock * 12.0)
 	var n := floori((duration - remaining) * 12.0)

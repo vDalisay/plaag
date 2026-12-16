@@ -201,6 +201,11 @@ func _wrath_cuts(kind: String) -> void:
 		if pose.begins_with("sign_") and not pose.begins_with("sign_%s_" % kind):
 			continue
 		jobs.append(["copy_" + pose, func() -> ArrayMesh: return _copy_cut(pose)])
+	# Its sludge (bosses/sludge.gd): all thirteen drawings baked into the one batch.
+	jobs.append(["sludge_bake13", func() -> ArrayMesh:
+		const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+		Cut._baked.erase("sludge")
+		return Cut.bake(Cut.SLUDGE)[0]])
 	var worst := [0.0, ""]
 	var most := [0, ""]
 	for job: Array in jobs:
