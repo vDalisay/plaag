@@ -51,6 +51,8 @@ class Wave:
 		art.clear()
 
 
+## What flies for a wave's token (throw_meshes.gd), where it is not the token itself.
+const FLIES := {"trap": "jaws", "net_fly": "net_fly0"}
 var lane: Charge
 var waves: Array[Wave] = []
 var elapsed := 0.0
@@ -152,7 +154,8 @@ func _show(boss, lead: Node3D, wave: Wave) -> void:
 			z.set_circle(p, wave.radius, wave.warn)
 		wave.zones.append(z)
 		if boss.figure and not wave.token.is_empty():
-			wave.art.append(Marks.token(boss, wave.token, Marks.Tokens.ASKED[wave.token]))
+			var key: String = FLIES.get(wave.token, wave.token)
+			wave.art.append(Marks.token(boss, key, Marks.Tokens.ASKED[key]))
 
 
 func _fall(boss, wave: Wave, t: float) -> void:
@@ -161,15 +164,21 @@ func _fall(boss, wave: Wave, t: float) -> void:
 		var at := wave.points[i]
 		match wave.token:
 			"trap":
-				prop.global_position = Marks.toss(wave.launched_from + Vector3.UP * 3.0, at, t, 7.0)
+				# The great jaws, wide open, turning over once on their way down.
+				prop.global_position = Marks.toss(wave.launched_from + Vector3.UP * 3.0, at + Vector3.UP * 0.02, t, 7.0)
 				prop.rotation.z = t * TAU * (1.0 if i % 2 else -1.0)
-				prop.scale = Vector3.ONE * 1.6
 			"bottle":
 				Marks.fly_flask(prop, wave.launched_from, at, t, boss.figure.scale_by)
 			"net_fly", "post":
 				var origin := wave.launched_from + Vector3.UP * 2.1
 				prop.global_position = Marks.toss(origin, at, t, 5.6)
 				prop.rotation.z = (t - 1.0) * (1.8 if i % 2 else -1.8)
+				if wave.token == "net_fly":
+					# Its weights swing out and open it as it flies.
+					var open := "net_fly%d" % mini(2, int(t * 3.0))
+					if prop.get_meta(&"drawn", "") != open:
+						prop.set_meta(&"drawn", open)
+						Marks.redraw(prop as Marks.Token, open)
 			"note":
 				prop.global_position = at + wave.dir * (0.8 + 14.0 * t) + Vector3.UP * (1.0 + sin(PI * t))
 			"splinter":

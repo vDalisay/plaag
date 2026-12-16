@@ -120,8 +120,11 @@ static func turn() -> bool:
 	return true
 
 
-## These props need the thrower's visibility settings without changing every token.
+## These props need the thrower's visibility settings without changing every token; what
+## lies flat on the street to be walked in (the Doctor's vitriol) is printed under the walkers.
 static func token_ink(pose: String) -> String:
+	if pose.begins_with("vitriol"):
+		return "laid"
 	return "thrown" if pose in ["bottle", "torch_brand", "hellfire0", "hellfire1", "hellfire2"] else "token"
 
 
@@ -164,7 +167,7 @@ static func now(kind: String, pose: String) -> ArrayMesh:
 static func ink(kind: String) -> Array:
 	if not inks.has(kind):
 		var figures := Figures.new()
-		var cut: Script = KINDS["token" if kind == "thrown" else kind]
+		var cut: Script = KINDS["token" if kind in ["thrown", "laid"] else kind]
 		var rim: float = cut.RIM
 		var marks := ShaderMaterial.new()
 		marks.shader = FLAT
@@ -189,7 +192,7 @@ static func ink(kind: String) -> Array:
 		(inks[kind][3].next_pass.next_pass as ShaderMaterial).set_shader_parameter("print_from", 0.0)
 		# A hunter or his hound fights back: a thin line in his ink round all of him, last
 		# of all, outside each ink's own rim. A dead hound loses it (hound.gd).
-		if kind not in ["token", "thrown"] and EnemyEdge.on():
+		if kind not in ["token", "thrown", "laid"] and EnemyEdge.on():
 			for i in 3:
 				var last: ShaderMaterial = inks[kind][i]
 				while last.next_pass:

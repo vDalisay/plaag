@@ -60,6 +60,9 @@ func _run() -> void:
 		if kind == "sludge":
 			await _sludge(home)
 			continue
+		if kind.begins_with("throws_"):
+			await _throws(kind.trim_prefix("throws_"), home)
+			continue
 		await _sheet(kind, home + Vector3(-44, 0, 30))
 		if kind == "wrath":
 			await _signs(home + Vector3(-44, 0, 30))
@@ -173,6 +176,79 @@ func _sludge(home: Vector3) -> void:
 		await _shot("sludge_%02d" % int(view))
 	theirs.queue_free()
 	ours.queue_free()
+
+
+## A thrower and his throws (throw_meshes.gd) at life about the Lead Rat, under the lantern:
+## what flies in the air, what lands and lies, at 22 m; then close at 13 m and with a swarm of
+## ours walking in it at 34 m (--boss-gallery=throws_<kind>).
+func _throws(kind: String, home: Vector3) -> void:
+	const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+	const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
+	Foundry.each(kind, "lift", 0.5)
+	Foundry.each(kind, "window_radius", 0.0)
+	var holder := Node3D.new()
+	add_child(holder)
+	_props.append(holder)
+	var plain := Cut.bake(Cut.ADULT)
+	var ours := _batch(plain[0], Cut.ink(plain[1] as Texture2D, Cut.ADULT))
+	# [drawing, where from the Lead Rat, size, turned about z (in the air), about y]
+	var laid: Array = []
+	var close := Vector3.ZERO
+	match kind:
+		"fumigator":
+			_stand(kind, "bellows2", home + Vector3(-13, 0, -4))
+			_stand(kind, "bellows_hit", home + Vector3(-7, 0, -4))
+			laid = [["gust1", Vector3(-7, 0, -4), 1.0, 0.0, 0.0], ["pot", Vector3(-1, 4.2, -5), 0.085 * 1.8, 0.9, 0.0],
+				["burst_pot", Vector3(3.4, 0, -1.6), 1.0, 0.0, 0.0], ["cloud0", Vector3(4.2, 0, -0.6), 1.0, 0.0, 0.0], ["cloud2", Vector3(10.5, 0, -0.6), 1.0, 0.0, 0.0]]
+			close = Vector3(4.2, 0, -0.6)
+		"doctor":
+			_stand(kind, "aloft1", home + Vector3(-10, 0, -3))
+			laid = [["bottle", Vector3(-3.5, 3.6, -4), 0.085 * 1.6, 1.3, 0.0], ["vitriol0", Vector3(3.5, 0, -0.6), 1.0, 0.0, 0.0], ["vitriol1", Vector3(9.5, 0, -0.6), 1.0, 0.0, 0.0]]
+			close = Vector3(3.5, 0, -0.6)
+		"catcher":
+			_stand(kind, "wind1", home + Vector3(-11, 0, -3))
+			laid = [["jaws", Vector3(-4.5, 3.2, -4), 1.0, 0.7, 0.0], ["jaws_wait0", Vector3(1.8, 0, -0.8), 1.0, 0.0, 0.0], ["jaws_shut", Vector3(6.4, 0, -0.8), 1.0, 0.0, 0.0],
+				["bait", Vector3(10.6, 0, -0.8), 1.0, 0.0, 0.0]]
+			close = Vector3(3.8, 0, -0.8)
+		"net_caster":
+			_stand(kind, "throw1", home + Vector3(-12, 0, -3))
+			laid = [["net_fly0", Vector3(-7, 3.0, -6), 1.0, 0.3, 0.0], ["net_fly1", Vector3(-2.5, 3.4, -6), 1.0, -0.2, 0.0], ["net_fly2", Vector3(3.5, 3.2, -6), 1.0, 0.15, 0.0],
+				["net_laid", Vector3(6.5, 0, 0.5), 1.0, 0.0, 0.0]]
+			close = Vector3(6.5, 0, 0.5)
+		"quarantine_master":
+			_stand(kind, "hurl", home + Vector3(-12, 0, -4))
+			laid = [["post", Vector3(-6.5, 3.4, -5), 1.35, 0.8, 0.0]]
+			for i in 4:
+				laid.append(["post", Vector3(-1.5 + 3.0 * i, 0, -1.0), 1.35, 0.0, 0.0])
+			for i in 3:
+				laid.append(["chain_ground", Vector3(-1.5 + 3.0 * i, 0, -1.0), 1.0, 0.0, PI * 0.5])
+			laid.append(["chain_loose", Vector3(-1.5, 0, -1.0), 1.0, 0.0, -PI * 0.5])
+			laid.append(["chain_loose", Vector3(7.5, 0, -1.0), 1.0, 0.0, PI * 0.5])
+			laid.append(["post_down", Vector3(12.5, 0, 2.5), 1.35, 0.0, 0.0])
+			laid.append(["chain_fallen", Vector3(9.5, 0, 2.5), 1.0, 0.0, PI * 0.5])
+			close = Vector3(3.0, 0, -1.0)
+	for l: Array in laid:
+		var art := Marks.token(holder, l[0], float(Marks.Tokens.ASKED[l[0]]) * float(l[2]))
+		art.global_transform = Transform3D(Basis(Vector3.UP, float(l[4])) * Basis(Vector3.BACK, float(l[3])), home + (l[1] as Vector3))
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
+	_aim(home + Vector3(0, 1.0, -1.0), 22.0)
+	await _shot("throws_%s" % kind)
+	_aim(home + close + Vector3(0, 0.5, 0), 13.0)
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home + close)
+	await _shot("throws_%s13" % kind)
+	# A swarm of ours walking in what lies there.
+	for i in 30:
+		var at := home + close + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4 + 0.3) * sqrt(i + 1.0) * 0.62
+		_rat(ours, i, at, [1.0, 0.47, 0.25, 0.05][i % 4], 0.7 * sin(i * 1.3) - 1.2)
+	ours.multimesh.visible_instance_count = 30
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home + close)
+	_aim(home + close + Vector3(0, 0.5, 0), 13.0)
+	await _shot("throws_%s13_rats" % kind)
+	_aim(home + Vector3(0, 1.0, -1.0), 34.0)
+	RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
+	await _shot("throws_%s34" % kind)
+	ours.queue_free()
+	_clear()
 
 
 func _batch(mesh: Mesh, ink: ShaderMaterial) -> MultiMeshInstance3D:

@@ -10,8 +10,12 @@ const Play := preload("res://scripts/modes/endless/elites/play.gd")
 const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 const Siege := preload("res://scripts/modes/endless/trebuchet_meshes.gd")
-## Cerberus's fire in flight; the Piper's note.
-const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note"]
+## Cerberus's fire in flight; the Piper's note; what the throwers' throws fly as and leave
+## lying (throw_meshes.gd).
+const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note",
+	"cloud0", "cloud1", "cloud2", "burst_pot", "gust0", "gust1", "gust2", "vitriol0", "vitriol1", "vitriol2",
+	"jaws", "jaws_wait0", "jaws_wait1", "jaws_shut", "bait", "net_fly0", "net_fly1", "net_fly2", "net_laid",
+	"chain_ground", "chain_loose", "chain_fallen"]
 
 
 static func asked() -> bool:

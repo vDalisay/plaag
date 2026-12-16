@@ -4,6 +4,7 @@ extends RefCounted
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Master := preload("res://scripts/modes/endless/bosses/quarantine_master_meshes.gd")
+const Throws := preload("res://scripts/modes/endless/bosses/throw_meshes.gd")
 const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const GREY := Knife.GREY
@@ -18,14 +19,21 @@ const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "pot": {}, "fume": {}, 
 	"chain_laid": {}, "chain_haul": {}, "chain_end": {}, "torch_brand": {}, "clod": {}, "skull": {}, "bone": {}, "sheaf": {}, "tom": {}, "tom_run0": {}, "tom_run1": {}, "knot": {}, "sore": {},
 	"hellfire0": {}, "hellfire1": {}, "hellfire2": {},
 	"bone_wall0": {}, "bone_wall1": {}, "bone_wall2": {}, "bone_wall3": {}, "bone_wall4": {}, "skull_roll0": {}, "skull_roll1": {}, "skull_roll2": {}, "skull_roll3": {}, "bone_laid": {},
-	"bale_roll0": {}, "bale_roll1": {}, "bale_roll2": {}, "bale_roll3": {}, "bale_burst": {}, "ball": {}, "gaol_chain": {}, "gaol_crater": {}}
+	"bale_roll0": {}, "bale_roll1": {}, "bale_roll2": {}, "bale_roll3": {}, "bale_burst": {}, "ball": {}, "gaol_chain": {}, "gaol_crater": {},
+	"cloud0": {}, "cloud1": {}, "cloud2": {}, "burst_pot": {}, "gust0": {}, "gust1": {}, "gust2": {}, "vitriol0": {}, "vitriol1": {}, "vitriol2": {},
+	"jaws": {}, "jaws_wait0": {}, "jaws_wait1": {}, "jaws_shut": {}, "bait": {}, "net_fly0": {}, "net_fly1": {}, "net_fly2": {}, "net_laid": {},
+	"chain_ground": {}, "chain_loose": {}, "chain_fallen": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0, "hellfire0": 1.0, "hellfire1": 1.0, "hellfire2": 1.0, "bone_wall0": 1.0, "bone_wall1": 1.0, "bone_wall2": 1.0, "bone_wall3": 1.0, "bone_wall4": 1.0, "skull_roll0": 1.0, "skull_roll1": 1.0, "skull_roll2": 1.0, "skull_roll3": 1.0, "bone_laid": 1.0, "bale_roll0": 1.0, "bale_roll1": 1.0, "bale_roll2": 1.0, "bale_roll3": 1.0, "bale_burst": 1.0, "ball": 1.0, "gaol_chain": 1.0, "gaol_crater": 1.0}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0, "hellfire0": 1.0, "hellfire1": 1.0, "hellfire2": 1.0, "bone_wall0": 1.0, "bone_wall1": 1.0, "bone_wall2": 1.0, "bone_wall3": 1.0, "bone_wall4": 1.0, "skull_roll0": 1.0, "skull_roll1": 1.0, "skull_roll2": 1.0, "skull_roll3": 1.0, "bone_laid": 1.0, "bale_roll0": 1.0, "bale_roll1": 1.0, "bale_roll2": 1.0, "bale_roll3": 1.0, "bale_burst": 1.0, "ball": 1.0, "gaol_chain": 1.0, "gaol_crater": 1.0,
+	"cloud0": 1.0, "cloud1": 1.0, "cloud2": 1.0, "burst_pot": 1.0, "gust0": 1.0, "gust1": 1.0, "gust2": 1.0, "vitriol0": 1.0, "vitriol1": 1.0, "vitriol2": 1.0,
+	"jaws": 1.0, "jaws_wait0": 1.0, "jaws_wait1": 1.0, "jaws_shut": 1.0, "bait": 1.0, "net_fly0": 1.0, "net_fly1": 1.0, "net_fly2": 1.0, "net_laid": 1.0,
+	"chain_ground": 1.0, "chain_loose": 1.0, "chain_fallen": 1.0}
 ## How far each leans back to the page. The links lean as the chain they hang in is turned.
-const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8, "hellfire0": HELL_LEAN, "hellfire1": HELL_LEAN, "hellfire2": HELL_LEAN, "skull_roll0": 0.62, "skull_roll1": 0.62, "skull_roll2": 0.62, "skull_roll3": 0.62, "bone_laid": 0.5, "bale_roll0": 0.5, "bale_roll1": 0.5, "bale_roll2": 0.5, "bale_roll3": 0.5, "bale_burst": 0.5, "ball": 0.46}
+const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8, "hellfire0": HELL_LEAN, "hellfire1": HELL_LEAN, "hellfire2": HELL_LEAN, "skull_roll0": 0.62, "skull_roll1": 0.62, "skull_roll2": 0.62, "skull_roll3": 0.62, "bone_laid": 0.5, "bale_roll0": 0.5, "bale_roll1": 0.5, "bale_roll2": 0.5, "bale_roll3": 0.5, "bale_burst": 0.5, "ball": 0.46,
+	"jaws": 0.12, "jaws_wait0": 0.12, "jaws_wait1": 0.12, "jaws_shut": 0.12, "bait": 0.12, "net_fly0": 0.26, "net_fly1": 0.26, "net_fly2": 0.26}
 ## Cerberus's fire faces the page square (the camera looks 62 degrees down) and is
 ## turned in that plane the way it flies (elites.gd).
 const HELL_LEAN := 1.08
@@ -132,6 +140,24 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		"bale_roll0", "bale_roll1", "bale_roll2", "bale_roll3":
 			preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd").bale_roll(k, int(name.right(1)))
 		"bale_burst": preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd").bale_burst(k)
+		# What the throws leave lying, and fly as (throw_meshes.gd): the Fumigator's cloud (three
+		# drawings, boiling), his burst pot and his bellows' gust; the Doctor's vitriol (three,
+		# printed under what walks in it: foundry.gd token_ink); the Catcher's great jaws flying,
+		# set (two, glinting by turns) and sprung, and his bait; the Net-Caster's net opening in
+		# three and lying; the Quarantine Master's chain on the ground, its loose end, and fallen.
+		"cloud0", "cloud1", "cloud2": Throws.cloud(k, int(name.right(1)))
+		"burst_pot": Throws.burst_pot(k)
+		"gust0", "gust1", "gust2": Throws.gust(k, int(name.right(1)))
+		"vitriol0", "vitriol1", "vitriol2": Throws.pool(k, int(name.right(1)))
+		"jaws": Throws.jaws(k, 0.0, -1)
+		"jaws_wait0", "jaws_wait1": Throws.jaws(k, 0.08, int(name.right(1)))
+		"jaws_shut": Throws.jaws(k, 1.35, -1)
+		"bait": Throws.bait(k)
+		"net_fly0", "net_fly1", "net_fly2": Throws.net_fly(k, int(name.right(1)) * 0.5)
+		"net_laid": Throws.net_laid(k)
+		"chain_ground": Throws.chain_ground(k)
+		"chain_loose": Throws.chain_loose(k)
+		"chain_fallen": Throws.chain_fallen(k)
 	return k
 
 
