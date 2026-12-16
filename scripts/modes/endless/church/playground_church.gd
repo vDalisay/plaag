@@ -8,7 +8,7 @@ const MOVES := {
 	"cherub": ["plough", "roar", "rise", "stoop", "dart", "sweep", "ways", "name"],
 	"forsworn": ["drag", "cut", "round", "plant", "split", "gaze", "hooks", "reach"],
 	"archangel": ["sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
-		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave"],
+		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave", "lull"],
 }
 ## In enum order, for the contact sheet.
 const STREET := {
@@ -121,6 +121,10 @@ func _turn() -> void:
 		boss._begin_great()
 		if not boss.great.active():
 			return
+	elif kind == "archangel" and move == "lull":
+		# Its Ward: it rises out of reach while the pilgrims run, comes down, and the
+		# next phase begins (archangel.gd `_lull`, ward.gd `lift`).
+		boss.raid.playground_ward()
 	elif kind == "archangel":
 		for i in boss.PLANS.size():
 			if move in boss.PLANS[i]:
