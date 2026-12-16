@@ -844,7 +844,7 @@ func elite_tells() -> void:
 			for row: Array in Play.PLAY[kind][key]:
 				for pose: String in row[1]:
 					var poses: Dictionary = Play.KINDS[kind].POSES
-					if not poses.has(pose) and not poses.has(Play.BORROW.get(pose, Play.FALLBACK.get(pose, ""))):
+					if not poses.has(pose):
 						missing.append(pose)
 		f.check(missing.is_empty(), kind + " missing poses " + str(missing))
 		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home)
@@ -910,6 +910,8 @@ func elite_tells() -> void:
 					f.check(fight.marks.size() == 1, "Second thrust waits for aim")
 					fight.tick(0.01)
 					f.check(fight.marks.size() == 2 and fight.marks[1].danger_time_left >= 0.8 and fight.marks[1].start == fight.goal, "Second thrust warned from first end")
+					for strip: DangerZone in fight.marks:
+						f.check(strip.has_meta(&"spear") and strip.has_meta(&"priority_telegraph") and strip.lane_half_width == 0.35, "Priority spear print spans the thrust")
 				if fight.move != "hurl":
 					lead.position = mark0.danger_center
 				fight.tick(fight.left)

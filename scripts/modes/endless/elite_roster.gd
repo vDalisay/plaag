@@ -147,8 +147,6 @@ func wear(found: Person, perk: PerkDef, kind := "", at := Vector3.ZERO) -> RefCo
 
 ## These outlive the wearer. One budget for the street, including Anointed casts.
 const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
-const Marks := preload("res://scripts/modes/endless/bosses/marks.gd")
-const Play := preload("res://scripts/modes/endless/elites/play.gd")
 const CALTROP := 0.9
 const ROLL := 0.45
 const LENGTH := 5.0
@@ -165,8 +163,6 @@ class Ground:
 	func _init(mark: DangerZone, seconds: float, source: String) -> void:
 		zone = mark
 		zone.danger_time_left = -1.0
-		# The warning printer hid this node. Its children now carry the landed prop.
-		zone.show()
 		left = seconds
 		wearer = source
 
@@ -181,9 +177,6 @@ func stick(circle: DangerZone, wearer: String) -> void:
 		_centres.remove_at(0)
 	patches.append(Ground.new(circle, 10.0, wearer))
 	_centres.append(circle.danger_center)
-	if DisplayServer.get_name() != "headless":
-		var art := Marks.thrown(circle, Play.BORROW.caltrop, 1.0)
-		art.global_position = circle.danger_center
 
 
 func safe_line(lane: Charge) -> bool:
@@ -215,10 +208,15 @@ func ignite(lane: Charge, wearer: String, brand: Node3D, hit: bool) -> void:
 	if lines.size() == 3:
 		lines.pop_front().zone.retire()
 	var fire := Ground.new(lane, BURN, wearer)
-	fire.brand = brand
 	fire.inside = hit
 	if brand:
-		brand.reparent(lane)
+		if wearer == "Houndmaster":
+			# The warning printer hid the lane. Its child carries the rolling hellfire.
+			lane.show()
+			brand.reparent(lane)
+			fire.brand = brand
+		else:
+			brand.queue_free()  # The stage takes over with the rolling brand.
 	lines.append(fire)
 	_roll(fire, lane)
 
