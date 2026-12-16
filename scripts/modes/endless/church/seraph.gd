@@ -144,8 +144,8 @@ static func _at(p: Vector2, z: float) -> Vector3:
 ## black; the tip stays black. The mass over the roots is lit nearly to its torn edge. Both
 ## stay inside a black edge, so that the wing is still one black shape on a lit page.
 const BLADE_LIGHT := [[-0.50, 0], [-0.82, 1], [-0.84, 2], [-0.82, 3], [-0.76, 4], [-0.70, 5], [-0.62, 6], [-0.42, 8], [-0.30, 6], [-0.08, 8], [0.16, 6], [0.46, 7], [0.62, 5], [0.78, 4], [0.82, 3], [0.82, 2], [0.76, 1], [0.52, 0]]
-const SHADE_LIGHT := [[-0.30, 0], [-0.62, 1], [-0.66, 3], [-0.56, 5], [-0.30, 7], [-0.12, 5], [0.10, 6], [0.40, 4], [0.58, 3], [0.60, 1], [0.30, 0]]
-const MASS_LIGHT := [[-0.35, 0], [-0.66, 1], [-0.70, 3], [-0.62, 5], [-0.52, 6], [-0.30, 7], [-0.10, 6], [0.12, 8], [0.30, 6], [0.56, 5], [0.68, 3], [0.64, 1], [0.35, 0]]
+const SHADE_LIGHT := [[-0.42, 0], [-0.76, 1], [-0.80, 3], [-0.72, 5], [-0.56, 6], [-0.34, 8], [-0.14, 6], [0.08, 7], [0.32, 6], [0.58, 5], [0.74, 3], [0.74, 1], [0.42, 0]]
+const MASS_LIGHT := [[-0.42, 0], [-0.76, 1], [-0.80, 3], [-0.74, 5], [-0.62, 6], [-0.38, 8], [-0.12, 6], [0.14, 8], [0.36, 6], [0.64, 5], [0.78, 3], [0.74, 1], [0.42, 0]]
 
 
 static func _lit_blade(s: Cut, left: Array, right: Array, shaft: Array, way: float, z: float, light: Array) -> void:
