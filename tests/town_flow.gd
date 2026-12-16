@@ -62,7 +62,7 @@ func exercise(host: Node) -> void:
 	_test_contact_weights()
 	_test_roles()
 	_clear()
-	await _damage_numbers()
+	_damage_numbers()
 	game.director.start_area_clock(12.0)
 	_grant(26)
 	await flow.wait_seconds(0.45)
@@ -180,7 +180,7 @@ func _test_roles() -> void:
 	lead.god_mode = true
 
 
-## Two people use one walker before either number can rise.
+## One walker is reused before the next rendered frame.
 func _damage_numbers() -> void:
 	var overlay: WorldOverlay = game.get_node("HUD/WorldOverlay")
 	var band = crowd.place_band("ratters", lead.position, 2)
@@ -198,20 +198,23 @@ func _damage_numbers() -> void:
 	var there: Vector3 = next.global_position + Vector3.UP * WorldOverlay.NUMBER_HEIGHT
 	preload("res://scripts/modes/endless/grabs.gd").seize(next)
 	next.infection.apply_direct(100.0)
-	# The preceding jab stops time briefly. The overlay uses game time too.
-	await flow.get_tree().create_timer(WorldOverlay.NUMBER_WINDOW + 0.1).timeout
 	if not Settings.damage_numbers:
-		flow.check(overlay._numbers.is_empty() and overlay._pending.is_empty(), "Damage numbers are off")
+		flow.check(overlay._count == 0, "Damage numbers are off")
 		return
-	var mixed := false
+	var hits := 0
+	var swipes := 0
+	var sum := 0.0
 	var separate := false
-	for hit in overlay._numbers:
+	for i in overlay._count:
+		var hit := overlay._numbers[(overlay._first + i) % WorldOverlay.NUMBER_MAX]
 		if hit.world == at:
-			mixed = hit.swipe and is_equal_approx(hit.amount, total)
+			hits += 1
+			swipes += int(hit.swipe)
+			sum += hit.amount
 		if hit.world == there:
-			separate = not hit.swipe and hit.text == "+100%"
-	flow.check(first == next and mixed and separate,
-		"Damage numbers keep the Swipe in a mixed sum and separate the next person on a reused walker")
+			separate = not hit.swipe and hit.amount == 100.0
+	flow.check(first == next and hits == 3 and swipes == 1 and is_equal_approx(sum, total) and separate,
+		"Each hit prints at once, only the Swipe is bold and reuse keeps both positions")
 
 
 func _arrival(tier: int, kind: String) -> void:

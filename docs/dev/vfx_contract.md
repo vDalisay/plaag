@@ -22,7 +22,7 @@ The whole picture goes through `shaders/parchment_ink.gdshader`, a full-screen p
 - **Use opaque meshes (or alpha scissor) to get outlines.** Alpha-blended meshes write no depth or normals, so they get no outline.
   - Fading by alpha is fine for the last ~30% of a life.
   - Shrinking to zero scale reads better in this style, so prefer it.
-- **No 2D particle overlays in the world.** They would sit on top of the paper grain and look pasted on. The HUD's `WorldOverlay` handles Damage numbers, boss emblems, the Journeyman's bar, siege wear and flying pickups. Street hits sum by person. A Swipe makes the sum larger and bone. People show Infection through their figures, and indoor Bites show on the house.
+- **No 2D particle overlays in the world.** They would sit on top of the paper grain and look pasted on. The HUD's `WorldOverlay` handles Damage numbers, boss emblems and flying pickups. Each street hit prints immediately, including siege wear. A Swipe prints larger in bone. One batch carries up to 128 numbers, oldest replaced first. They rise 0.6 m in 0.6 s and cut away. Only the HUD has a boss bar. People show Infection through their figures, and indoor Bites show on the house.
 - **No textures from disk.** Shapes are geometry or procedural shaders, like the rest of the project.
 
 ## Colour rules (unchanged, now also for effects)

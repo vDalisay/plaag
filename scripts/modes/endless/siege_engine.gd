@@ -629,7 +629,7 @@ func _look(e: Trebuchet) -> void:
 		var teeth := int(crowd.colony.query_crowd(e.at, 3.3).count)
 		if teeth > 0:
 			e.shaken = 0.35
-			e.gnawed += minf(GNAW_MOST, 1.3 * teeth) * 0.2
+			_wear(e, minf(GNAW_MOST, 1.3 * teeth) * 0.2)
 	e.shaken = maxf(0.0, e.shaken - 0.2)
 	if e.gnawed >= TOUGH * (1.0 + 0.12 * late()) * _area_health_mult():
 		_wreck(e)
@@ -659,7 +659,7 @@ func struck(at: Vector3, radius: float, power: float) -> void:
 			continue
 		var off := e.at - at
 		if off.x * off.x + off.z * off.z < (radius + 2.2) * (radius + 2.2):
-			e.gnawed += clampf(power * 0.02, 0.2, 5.0)
+			_wear(e, clampf(power * 0.02, 0.2, 5.0))
 			e.shaken = 0.35
 
 
@@ -936,10 +936,8 @@ func unseen() -> Array:
 	return out
 
 
-## [where, how far gone] for the bars.
-func bars() -> Array:
-	var out := []
-	for e in engines:
-		if e.phase != DOWN and e.gnawed > 0.0:
-			out.append([e.at + Vector3(0, 8.4, 0), worn(e)])
-	return out
+func _wear(e: Trebuchet, amount: float) -> void:
+	e.gnawed += amount
+	var overlay := get_tree().get_first_node_in_group(&"infection_feedback") as WorldOverlay
+	if overlay:
+		overlay.add_impact(e.at + Vector3.UP * 8.4, amount, false)

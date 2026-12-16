@@ -23,8 +23,8 @@ const ORTHO_BACKOFF := 70.0
 ## ink edge and hatch, so the town shimmers as it scrolls; a whole-pixel step
 ## just moves the picture.
 @export var pixel_snap := true
-## Follow stiffness (1/s): higher = tighter follow.
-@export var damping := 5.5
+## At a steady speed the focus trails by about a quarter second.
+@export var damping := 4.0
 ## District rectangle on the ground (x -> X, y -> Z).
 @export var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
 ## How far (units) the view may show past the bounds.

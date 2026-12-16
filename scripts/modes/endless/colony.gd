@@ -364,13 +364,13 @@ const LEAD_EXTRA := 15.0
 func configure_bite(bite: BiteComponent) -> void:
 	super(bite)
 	if bite.is_lead:
-		bite.bite_range += (lead.bulk - 1.0) * 0.62
+		# Keep the same reach bonuses as the Adults, starting at 3.5 m.
+		bite.extra_bulk = lead.bulk - 1.0
+		bite.bite_range += 3.5 - 1.6 + bite.extra_bulk * 0.62
 		# What the Maw King swallowed bites only while he is with the Colony: it sleeps
 		# in his Wrath and burns when he is renounced (ADR 0016).
 		var fed: float = lead.swallowed if lead.get("glutton") != null else 0.0
 		bite.chunk += LEAD_EXTRA + 2.8 * sqrt(fed) + 4.0 * (lead.bulk - 1.0)
-		# Each point of extra bulk opens both cuts another 20 degrees, up to a full circle.
-		bite.swipe_arc = minf(360.0, BiteComponent.SWIPE_ARC + 20.0 * (lead.bulk - 1.0))
 
 func _refresh_surge_targets() -> void:
 	preload("res://scripts/modes/endless/bosses/ward.gd").aim_surge(self)

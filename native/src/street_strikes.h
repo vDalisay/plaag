@@ -13,14 +13,13 @@ class StreetStrikes : public Node {
 	GDCLASS(StreetStrikes, Node)
 
 	uint64_t run_id = 0, overlay_id = 0;
-	Ref<Script> meter_type, bite_type, hit_type;
+	Ref<Script> meter_type, bite_type;
 	double height = 0;
 	int64_t accent = 0, calm_gap = 0, gap = 0;
-	Dictionary windows;
 	bool measure = false, in_strike = false;
 	int64_t strike_us = 0, numbers = 0;
 	void mark(StreetWalker *person, Object *inf, double gained);
-	void number(StreetWalker *person, Object *inf, double amount);
+	void number(StreetWalker *person, double amount);
 	static void apply(Object *inf, double gained);
 	static bool ordinary(Object *inf);
 
@@ -56,7 +55,7 @@ public:
 	void land(Node3D *person, double power, const String &kind, int generation, int budget);
 	void plague(Node3D *person, Object *inf, double rate, double chunk);
 	void bite_host(Node3D *person, Object *inf, double chunk, double bonus);
-	static TypedArray<Node3D> swipe_targets(Node3D *owner, Vector3 heading, double front, double rear, double half);
+	static TypedArray<Node3D> swipe_targets(Node3D *owner, Vector3 direction, double length, double half_width);
 	static Node3D *swipe(Node3D *owner, const TypedArray<Node3D> &people, Vector3 origin);
 };
 } // namespace godot

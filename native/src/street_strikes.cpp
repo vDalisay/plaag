@@ -30,30 +30,27 @@ void StreetStrikes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("strike_numbers"), &StreetStrikes::strike_numbers);
 	ClassDB::bind_method(D_METHOD("setup_hits", "run", "meter", "bite", "hit", "height", "hit_ms", "gap", "calm_gap"), &StreetStrikes::setup_hits);
 	ClassDB::bind_method(D_METHOD("land", "person", "power", "kind", "generation", "budget"), &StreetStrikes::land);
-	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe_targets", "owner", "heading", "front", "rear", "half"), &StreetStrikes::swipe_targets);
+	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe_targets", "owner", "direction", "length", "half_width"), &StreetStrikes::swipe_targets);
 	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe", "owner", "people", "origin"), &StreetStrikes::swipe);
 }
 
-void StreetStrikes::setup_hits(Node *run, const Ref<Script> &meter, const Ref<Script> &bite, const Ref<Script> &hit,
+void StreetStrikes::setup_hits(Node *run, const Ref<Script> &meter, const Ref<Script> &bite, const Ref<Script> &,
 		double number_height, int64_t hit_ms, int64_t normal_gap, int64_t reduced_gap) {
 	run_id = run->get_instance_id();
 	meter_type = meter;
 	bite_type = bite;
-	hit_type = hit;
+	// StreetArms still supplies the overlay script as part of setup_hits.
 	height = number_height;
 	accent = hit_ms;
 	gap = normal_gap;
 	calm_gap = reduced_gap;
 }
 
-// Write the overlay's actual Hit in place. Its insertion order, opening time
-// and life key are observable even when a walker is reused before print time.
-// The overlay still closes, groups, animates and prints its own windows.
-void StreetStrikes::number(StreetWalker *p, Object *inf, double amount) {
-	static const StringName feedback("infection_feedback"), pending("_pending"), settings("_settings"), enabled("damage_numbers"),
-			indoors("indoors"), crowd("crowd"), townsfolk("townsfolk"), life("life_id"), make("new"),
-			meter("meter"), started("started"), time("_time"), sum("amount"), swipe("swipe"),
-			biting("lead_biting"), world("world"), resisted("resisted");
+// Keep the fast walker's anchor (including roofs and held poses), but
+// submit the same individual impact as InfectionComponent, before reuse.
+void StreetStrikes::number(StreetWalker *p, double amount) {
+	static const StringName feedback("infection_feedback"), impact("add_impact"),
+			indoors("indoors"), crowd("crowd"), townsfolk("townsfolk"), biting("lead_biting");
 	if (!p->is_inside_tree() || p->state == 0 || p->is_in_group(indoors) ||
 			(!p->is_in_group(crowd) && !p->is_in_group(townsfolk))) return;
 	auto *overlay = static_cast<Node *>(ObjectDB::get_instance(overlay_id));
@@ -61,29 +58,9 @@ void StreetStrikes::number(StreetWalker *p, Object *inf, double amount) {
 		overlay = p->get_tree()->get_first_node_in_group(feedback);
 		if (!overlay) return;
 		overlay_id = overlay->get_instance_id();
-		windows = overlay->get(pending);
 	}
-	Object *prefs = overlay->get(settings);
-	if (prefs && !bool(prefs->get(enabled))) return;
 	const Vector3 feet = p->held && p->held_pose >= 0 ? p->held_xf.origin : p->get_global_position() + p->perch;
-	const Vector3 anchor = feet + Vector3(0, height, 0);
-	if (!anchor.is_finite()) return;
-	const int64_t id = inf->get(life);
-	Variant entry = windows.get(id, Variant());
-	Object *hit = entry;
-	if (!hit) {
-		entry = hit_type->call(make);
-		hit = entry;
-		ERR_FAIL_NULL(hit);
-		hit->set(meter, inf);
-		hit->set(started, overlay->get(time));
-		windows[id] = entry;
-	}
-	hit->set(sum, double(hit->get(sum)) + amount);
-	if (bool(bite_type->get(biting))) hit->set(swipe, true);
-	hit->set(resisted, false); // Ordinary Crowd only. Bosses keep the Cleanse path.
-	hit->set(world, anchor);
-	if (measure) ++numbers;
+	if (feet.is_finite() && bool(overlay->call(impact, feet + Vector3(0, height, 0), amount, bite_type->get(biting))) && measure) ++numbers;
 }
 
 bool StreetStrikes::ordinary(Object *inf) {
@@ -95,7 +72,7 @@ bool StreetStrikes::ordinary(Object *inf) {
 void StreetStrikes::mark(StreetWalker *person, Object *inf, double gained) {
 	if (gained <= 0) return;
 	static const StringName pinned("pinned"), clock("_frames_s"), struck("struck"), until("struck_until"), calm("calm"), from("flash_from");
-	number(person, inf, gained);
+	number(person, gained);
 	auto *run = ObjectDB::get_instance(run_id);
 	// Match Run.now_ms(), including the pinned clock, for each impact.
 	const int64_t now = run && bool(run->get(pinned)) ? int64_t(double(run->get(clock)) * 1000.0)
@@ -196,25 +173,22 @@ void StreetStrikes::land(Node3D *p, double power, const String &kind, int genera
 
 // The Swipe samples the scene group once. Arms' spatial grid may be 0.12 s
 // old, has a cap and uses cell order, so it cannot supply this list.
-TypedArray<Node3D> StreetStrikes::swipe_targets(Node3D *owner, Vector3 heading, double front, double rear, double half) {
+TypedArray<Node3D> StreetStrikes::swipe_targets(Node3D *owner, Vector3 direction, double length, double half_width) {
 	TypedArray<Node3D> result;
 	ERR_FAIL_COND_V(!owner || !owner->is_inside_tree(), result);
 	static const StringName folk("townsfolk"), shared("shared_meter"), dead("_dead"), ward("ward_left");
 	const auto people = owner->get_tree()->get_nodes_in_group(folk);
 	const auto here = owner->get_global_position();
-	const Vector3 up(0, 1, 0);
+	const Vector3 across(-direction.z, 0, direction.x);
 	auto eligible = [](Object *inf) {
 		return inf && !bool(inf->get(dead)) && !std::isinf(double(inf->get(ward)));
 	};
 	for (int i = 0; i < people.size(); ++i) {
 		auto *target = dynamic_cast<Node3D *>(static_cast<Object *>(people[i]));
 		if (!target) continue;
-		Vector3 d = target->get_global_position() - here;
-		d.y = 0;
-		const double dist2 = d.length_squared();
-		// DangerZone.arc_contains with feet = 0, including the origin.
-		if (dist2 > 0 && !(dist2 <= front * front && std::abs(heading.signed_angle_to(d, up)) <= half) &&
-				!(rear > 0 && dist2 <= rear * rear && std::abs((-heading).signed_angle_to(d, up)) <= half)) continue;
+		const Vector3 d = target->get_global_position() - here;
+		const double along = d.dot(direction);
+		if (along < 0 || along > length || std::abs(d.dot(across)) > half_width) continue;
 		auto *inf = infection(target);
 		if (!eligible(inf)) continue;
 		Object *carrier = inf->get(shared);

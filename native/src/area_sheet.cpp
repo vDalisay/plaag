@@ -8,7 +8,7 @@
 using namespace godot;
 
 // vfx_areas.gd's kinds.
-enum { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH };
+enum { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, TEETH = 27 };
 static constexpr int THIN = 100;
 static constexpr double MARGIN = 1.4;
 static constexpr double FPS = 12.0;
@@ -153,7 +153,13 @@ void AreaSheet::put(int kind, const Vector3 &at, double yaw, double radius, doub
 void AreaSheet::write(int i, int kind, const Vector3 &at, double yaw, double radius, double half, double t,
 		double seed, const Color &ink, double print_radius) {
 	const real_t wide = radius * 2.0 * MARGIN;
-	const Basis b(Vector3(0, 1, 0), yaw);
+	Basis b(Vector3(0, 1, 0), yaw);
+	// Lay the existing teeth cut across the Swipe strip. Its arc spans
+	// local X and occupies approximately the forward half of the print.
+	if (kind % THIN == TEETH) {
+		b.set_column(2, b.get_column(2) * (half / radius));
+		half = Math_PI * 0.4;
+	}
 	// Endless cuts its blood anew (spill, gnash in the shader).
 	if (endless && kind % THIN == SPLASH) {
 		kind += 3;

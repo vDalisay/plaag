@@ -45,14 +45,6 @@ signal ward_broken
 
 var shared_meter: InfectionComponent  # A carried shrine is bitten through its bearers.
 
-## The same pooled node can be two different people within one number window.
-static var _last_life := 0
-var life_id := _new_life()
-
-static func _new_life() -> int:
-	_last_life += 1
-	return _last_life
-
 ## Real-time end of the hit accent on a boss bar.
 var struck_until := 0
 const HIT_MS := 167
@@ -69,12 +61,12 @@ const CALM_FLASH_MS := 250
 const CALM_GAP_MS := 1000
 
 ## The overlay that prints Damage numbers, found once rather than on every
-## physics tick of every person whose plague is climbing.
+## hit of a crowded street.
 static var _feedback: WeakRef = weakref(null)
 # The Round has one StreetArms. A later Round may reuse this script.
 static var _arms: Node
 
-func _report_gain(amount: float) -> void:
+func _report_gain(amount: float, colony_hit := true) -> void:
 	if not is_inside_tree():
 		return
 	var feedback: Node = _feedback.get_ref()
@@ -83,13 +75,13 @@ func _report_gain(amount: float) -> void:
 		if feedback == null:
 			return
 		_feedback = weakref(feedback)
-	feedback.add_hit(self, amount)
+	feedback.add_hit(self, amount, colony_hit)
 
 
 ## A shared meter takes the Infection, but the hit belongs to the bearer.
-func _mark_hit(amount: float, bearer: InfectionComponent) -> void:
+func _mark_hit(amount: float, bearer: InfectionComponent, colony_hit := true) -> void:
 	if amount > 0.0 and ward_left <= 0.0:
-		(bearer if bearer else self)._report_gain(amount)
+		(bearer if bearer else self)._report_gain(amount, colony_hit)
 		var now := RunClock.now_ms()
 		struck_until = now + HIT_MS
 		if now - flash_from >= (CALM_GAP_MS if calm else FLASH_GAP_MS):
@@ -181,7 +173,7 @@ func bite(chunk: float, rate_bonus: float, source := &"colony", bearer: Infectio
 	if bites_raise_rate:
 		bonus_rate += eff_bonus * gain_multiplier
 	var gained := chunk * gain_multiplier * chunk_multiplier
-	_mark_hit(gained, bearer)
+	_mark_hit(gained, bearer, source == &"colony")
 	if gain_cap > 0.0:
 		_pending_source = source
 		_pending += gained
@@ -201,7 +193,7 @@ func catch_plague(rate: float, chunk := 1.0, source := &"colony", bearer: Infect
 		return
 	if _dead or is_inf(ward_left):
 		return
-	_mark_hit(chunk * gain_multiplier, bearer)
+	_mark_hit(chunk * gain_multiplier, bearer, source == &"colony")
 	slow_rate = maxf(slow_rate, rate * gain_multiplier)
 	if gain_cap > 0.0:
 		_pending_source = source

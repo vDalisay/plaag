@@ -6,7 +6,7 @@
 ## step at 12 fps. Marks show the true radius of what they stand for.
 ##
 ## add() prints a mark once; renew() keeps one going while it is asked for;
-## hold() shows a standing mark for this frame only (the Surge ring).
+## hold() shows a mark for one frame, hold_surge() for one physics tick.
 ##
 ## Late in a Round hundreds are asked for at once. A mark over a fresh one of its
 ## kind joins it, one that overlaps another is only a thin outline, and so is
@@ -209,12 +209,42 @@ func hold(kind: Kind, pos: Vector3, radius: float, ink := RED, along := 0.5, sty
 	_held.append([kind, pos, radius, ink, along, style * PI / 8.0, radius / _warning_scale if warning else radius])
 
 
+# The Lead Rat renews this in physics. Keep it on every rendered frame
+# between ticks, even when the display runs faster than the simulation.
+var _surge_tick := -1
+var _surge_at := Vector3.ZERO
+var _surge_reach := 0.0
+var _surge_open := 0.0
+var _last_pop := -INF
+
+
+func hold_surge(at: Vector3, reach: float, opening: float) -> void:
+	_surge_tick = Engine.get_physics_frames()
+	_surge_at = at
+	_surge_reach = reach
+	_surge_open = opening
+
+
+func surge_hit(at: Vector3) -> void:
+	if _clock - _last_pop < 0.12 or _surge_tick < Engine.get_physics_frames() - 1:
+		return
+	var dx := at.x - _surge_at.x
+	var dz := at.z - _surge_at.z
+	if dx * dx + dz * dz <= _surge_reach * _surge_reach:
+		_last_pop = _clock
+
+
 func update(dt: float, tree: SceneTree, near: Vector3) -> void:
 	_look(tree)
 	_read_street(near, tree, dt)
 	for s: AreaSheet in [_marks, _cuts, _warnings]:
 		s.set_endless(true)
-	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size())
+	var surge := _surge_tick == Engine.get_physics_frames()
+	_spent = _marks.run(dt, _view, 0.0, MOST, EnemyInk.on, _held.size() + int(surge))
+	if surge:
+		var kick := 1.08 if _clock - dt - _last_pop < 1.0 / FPS else 1.0
+		var radius := _surge_reach * _surge_open * kick
+		_marks.put(Kind.SURGE, Vector3(_surge_at.x, 0.12, _surge_at.z), 0.0, radius, 0.0, 0.5, 0.3, RED, radius)
 	for h in _held:
 		_marks.put(h[0], Vector3(h[1].x, 0.12, h[1].z), 0.0, h[2], h[5], h[4], 0.3, h[3], h[6])
 	_marks.flush()

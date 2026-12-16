@@ -148,12 +148,12 @@ const BURN_STRIKE := 2.2
 ## The rats at the Lead Rat's heel, in a conga line (shire_colony.gd; the user's ask
 ## of 2026-12-10: ten at the most, where the plan had a swarm of 30).
 const START_RATS := 10
-## Owner decision: a threshold is gnawed through in 1.5 s of Surge.
-const GNAW_TIME := 1.5
+## Owner decision: a threshold is gnawed through in half a second of Surge.
+const GNAW_TIME := 0.5
 ## Let go, the damage heals back over this long.
-const HEAL_TIME := 1.0
+const HEAL_TIME := GNAW_TIME * 2.0 / 3.0
 ## Seconds between the bites and splinters thrown while gnawing.
-const BITE_GAP := 0.09
+const BITE_GAP := 0.03
 ## After the last drawing of the break, this long before the scene goes.
 const BREAK_HOLD := 0.35
 ## The view's least height: close enough that the Lead Rat and its swarm read on
@@ -847,7 +847,7 @@ func _process(delta: float) -> void:
 		_colony.gnaw_at = places[at]["marker"]
 		_bite_left -= delta
 		if _bite_left <= 0.0:
-			_bite_left = BITE_GAP
+			_bite_left = maxf(0.0, _bite_left + BITE_GAP)
 			_throw_bite(at)
 		if gnawed >= 1.0:
 			_break(at)
