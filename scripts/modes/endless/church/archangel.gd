@@ -28,9 +28,9 @@ const Seraph := preload("res://scripts/modes/endless/church/seraph.gd")
 const Wings := preload("res://scripts/modes/endless/church/wings.gd")
 const Shield := preload("res://scripts/modes/endless/church/shield.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
-const REACH := 110.0            # every blow runs this far: past the page's edges
-const HOLE := 5.5               # close in under it nothing of its own burns
-const ARM_HOLE := 8.0           # under its sword arm, its sword and its wheel cut nothing
+const REACH := 110.0 * MARK            # every blow runs this far: past the page's edges
+const HOLE := 5.5 * MARK               # close in under it nothing of its own burns
+const ARM_HOLE := 8.0 * MARK           # under its sword arm, its sword and its wheel cut nothing
 const GUARD := 0.15
 const PACE := 3.4
 const DYING := 7.0
@@ -52,16 +52,16 @@ const SHADE_CAP := 6.0          # %/s a shade's Infection climbs at most
 const SHADES := ["reliquary", "inquisitor", "bell"]
 const EYE_BURN := 0.85          # how long an eye stays open
 const FLY := 30.0               # a thrown feather, metres a second
-const QUILL_HALF := 0.6         # half the width a thrown feather cuts
-const CASCADE := 70.0           # how fast feathers drive in along a cross's arms
-const CLOSE_WARN := 2.0
-const CLEAVE_WARN := 1.8
-const RECALL_WARN := 1.05
+const QUILL_HALF := 0.6 * MARK         # half the width a thrown feather cuts
+const CASCADE := 70.0 * MARK           # how fast feathers drive in along a cross's arms
+const CLOSE_WARN := 3.2
+const CLEAVE_WARN := 2.1
+const RECALL_WARN := 1.35
 ## What each phase does, in turn, over and over until its Ward closes.
 const PLANS := [
-	["sweep", "fan", "cross", "sweep", "rain", "fan"],
-	["wheel", "eyes", "close", "fan", "judge", "rain", "eyeline", "cross"],
-	["field", "fan2", "close", "star", "sweep2", "wheel_eyes", "cleave", "eyeline", "tempest"],
+	["sweep", "fan", "seals", "cross", "sweep", "rain", "fan"],
+	["wheel", "eyes", "seals", "close", "fan", "judge", "rain", "eyeline", "cross"],
+	["field", "fan2", "seals", "close", "star", "sweep2", "wheel_eyes", "cleave", "eyeline", "tempest"],
 ]
 ## What each blow takes off a bare Lead Rat, as a share of his greatest health (he grows
 ## in the fight by eating its pilgrims, so a flat wound would come to nothing). A packed
@@ -80,6 +80,7 @@ enum { DESCEND, IDLE, SWEEP_WARN, SWEEP, STRIKE_WARN, STRIKE, RAIN, RECALL, WHEE
 
 ## One blow: told for `warn` seconds, then it burns for `burn`. Several stand at once.
 class Blow extends RefCounted:
+	var arcs: Holy
 	var name := ""            # what the probe counts it as
 	var kind := ""            # sweep, lanes, cross, wheel, blaze, judge, beam, toll, eyes, field, fly
 	var t := 0.0
@@ -101,8 +102,8 @@ class Blow extends RefCounted:
 	## fly: [from, dir, length, run, patch, was, gone, delay, standing, yaw, size, off]
 	var fly: Array = []
 	var rows := Vector2(1e3, -1e3)  # field: the rows left shut
-	var cell := Vector2(7.0, 4.2)
-	var eye := Vector2(2.9, 1.5)
+	var cell := Vector2(7.0, 4.2) * MARK
+	var eye := Vector2(2.9, 1.5) * MARK
 	var reach := 0.0
 	var group := -1
 	var struck := false
@@ -203,8 +204,6 @@ func begin() -> void:
 	heart.infection.cleanse_rate = 0.4
 	heart.infection.bitten.connect(func(_c: float) -> void: _struck = 0.1)
 	plane = church.seraph
-	# Its light is never whiter than bone: the page's palest (light.gd white).
-	light.white = Seraph.BONE
 	var free: Vector2 = colony.nav.resolve_xy(Vector2(position.x, position.z))
 	position = Vector3(free.x, 0, free.y)
 	base_at = position
@@ -216,7 +215,7 @@ func begin() -> void:
 		# The clock has told its landing already: it comes straight down into the seal.
 		left = 1.8
 	else:
-		blaze = light.open(Light.ROUND, position, Vector3.RIGHT, Vector2(0.6, 0))
+		blaze = light.open_holy(Light.ROUND, position, Vector3.RIGHT, Vector2(0.6 * MARK, 0))
 		blaze.burn()
 	rec = {"came": _now(), "sealed": -1.0, "fell": -1.0, "fight": -1.0, "phases": [], "lulls": [], "costs": {}, "lead_hits": 0, "shield_blows": 0, "shield_rats": 0, "wounds_through": 0.0, "colony_at_seal": 0, "colony_at_fall": 0, "taken": 0, "shades": [], "naive": naive}
 	church.set_meta(&"archangel", rec)
@@ -232,6 +231,8 @@ func step(delta: float) -> void:
 	if halo_broken >= 0.0:
 		halo_broken += delta
 	_step_blows(delta)
+	if _seals_left:
+		_step_seals(delta)
 	_step_feathers(delta)
 	if sealed:
 		_hold_ring(delta)
@@ -304,7 +305,7 @@ func _descend(delta: float) -> void:
 	want_lower = "veil"
 	var open := 4.4 - left
 	if blaze:
-		blaze.put(position, Vector3.RIGHT, Vector2(minf(5.5, 0.6 + open * 2.0), 0))
+		blaze.put(position, Vector3.RIGHT, Vector2(minf(5.5, 0.6 + open * 2.0) * MARK, 0))
 	if fmod(clock, 0.12) < 0.02:
 		church.bits.toss("feather", position + Vector3(dice.randf_range(-9, 9), 8.0, dice.randf_range(-8, 2)), Vector3(dice.randf_range(-1, 1), -2.4, dice.randf_range(-0.6, 0.6)), 2.6, dice.randf_range(1.4, 2.8), dice.randf_range(-1.4, 1.4), 0.0)
 	if not _announced and left < 1.6:
@@ -403,8 +404,6 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	super._exit_tree()
-	if light != null and is_instance_valid(light):
-		light.white = Color.WHITE
 	if sealed:
 		RenderingServer.global_shader_parameter_set(&"endless_ring", Vector4.ZERO)
 		if ring_falls < 0.0:
@@ -475,6 +474,36 @@ func _warn_time() -> float:
 	return [2.4, 2.1, 1.8, 1.7][mini(phase, 3)] / haste()
 
 
+const SEAL_GAP := 0.45
+const SEAL_RADIUS := 2.2
+const SEAL_BURN := 0.32
+var _seals_left := 0
+var _seal_in := 0.0
+
+
+func _cast_seals() -> void:
+	state = RAIN
+	body = "call"
+	want_wide = "spread"
+	_seals_left = 7
+	_seal_in = 0.0
+	left = _warn_time() + 6.0 * SEAL_GAP + SEAL_BURN + 0.2
+	_strike_left = left
+	_step_seals(0.0)
+
+
+func _step_seals(delta: float) -> void:
+	_seal_in -= delta
+	while _seals_left > 0 and _seal_in <= 0.0:
+		_seals_left -= 1
+		_seal_in += SEAL_GAP
+		var b := _blow("seals", "seal", _warn_time(), SEAL_BURN)
+		var ahead: Vector3 = lead.global_position + lead.velocity.limit_length(7.0) * 0.55
+		ahead.y = 0.0
+		b.at = ring_at + (ahead - ring_at).limit_length(ring_r - SEAL_RADIUS)
+		b.patches.append(light.open_holy(Light.ROUND, b.at, Vector3.RIGHT, Vector2(SEAL_RADIUS, 0)))
+
+
 func _next() -> void:
 	if plan.is_empty():
 		plan = PLANS[mini(phase, 2)].duplicate()
@@ -484,6 +513,8 @@ func _next() -> void:
 	_cast_body = ""
 	_cast_clock = clock
 	match what:
+		"seals":
+			_cast_seals()
 		"sweep":
 			_cast_sweep(false)
 		"sweep2":
@@ -606,7 +637,21 @@ func _wound(b: Blow) -> float:
 
 ## Like sear(): every rat in it, but never more of the Colony than the blow's ceiling.
 func _burn(b: Blow, inside: Callable, rest := 0.9) -> int:
-	game.squares.fell(game, inside, ring_at, 42.0)
+	# The long strokes can cross lots well beyond the seal. Flying
+	# feathers and individual eyes test their own small footprints.
+	match b.kind:
+		"fly", "eyes":
+			pass
+		"sweep", "wheel", "blaze", "lanes", "cleave", "beam":
+			game.squares.fell(game, inside, b.at, REACH + ring_r)
+		"cross":
+			game.squares.fell(game, inside, b.at, b.reach + MARK)
+		"toll":
+			game.squares.fell(game, inside, b.at, b.swept + b.half)
+		"arcs", "seal":
+			game.squares.fell(game, inside, b.at, Holy.ARC.x if b.arcs else SEAL_RADIUS)
+		_:
+			game.squares.fell(game, inside, ring_at, maxf(42.0, (ring_r + 2.0) * MARK))
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		var hit_res: Dictionary = Shield.strike_lead(self, _wound(b), global_position, "Church light")
 		if bool(hit_res["hit"]):
@@ -636,15 +681,15 @@ func _sweep_blow(at: Vector3, aim: float, flank: float, warn: float) -> Blow:
 	b.at = at
 	b.angle = aim
 	b.flank = flank
-	b.half = 0.8 if phase == 0 else 0.95
-	var cone := light.open(Light.CONE, at, _dir(aim), Vector2(REACH, b.half), 4)
+	b.half = (0.8 if phase == 0 else 0.95) * MARK
+	var cone := light.open_holy(Light.CONE, at, _dir(aim), Vector2(REACH, b.half), 4)
 	cone.hole(ARM_HOLE)
 	b.patches.append(cone)
 	return b
 
 
 func _cast_sweep(twice: bool) -> void:
-	var w := _warn_time()
+	var w := _warn_time() + 0.5
 	var aim := _lead_angle()
 	var flank := 1.0 if dice.randf() < 0.5 else -1.0
 	_sweep_blow(position, aim, flank, w)
@@ -684,10 +729,10 @@ func _cast_fan(volleys: int) -> void:
 			var d := _dir(a)
 			# They leave the wing high and come down to cut beyond the swarm at its feet.
 			var start := from + d * 6.0
-			var p := light.open(Light.LANE, start, d, Vector2(REACH, QUILL_HALF), 4)
+			var p := light.open_holy(Light.LANE, start, d, Vector2(REACH, QUILL_HALF), 4)
 			b.patches.append(p)
-			b.fly.append([start, d, 75.0, 0.0, p, 0.0, false, absf(k - (n - 1) * 0.5) * 0.03, false, 0.0, 1.9, false])
-			longest = maxf(longest, 75.0 / b.speed + absf(k - (n - 1) * 0.5) * 0.03)
+			b.fly.append([start, d, REACH, 0.0, p, 0.0, false, absf(k - (n - 1) * 0.5) * 0.03, false, 0.0, 1.9, false])
+			longest = maxf(longest, REACH / b.speed + absf(k - (n - 1) * 0.5) * 0.03)
 		b.burn = longest + 0.05
 		total = maxf(total, b.warn + 0.7)
 	state = RAIN
@@ -704,7 +749,7 @@ func _cast_rain(waves: int, turn := 0.0) -> void:
 	var a := dice.randf() * PI
 	# Wide enough between two for a whole Colony to stand.
 	var period := 11.5
-	var half := 0.9
+	var half := 0.9 * MARK
 	var start := dice.randf() * period
 	for k in waves:
 		# They strike as they drive in; then they only stand there.
@@ -720,7 +765,7 @@ func _cast_rain(waves: int, turn := 0.0) -> void:
 			if absf(o) > ring_r + 10.0:
 				continue
 			b.offsets.append(o)
-			b.patches.append(light.open(Light.LANE, ring_at + n * o - d * REACH, d, Vector2(REACH * 2.0, half), 4))
+			b.patches.append(light.open_holy(Light.LANE, ring_at + n * o - d * REACH, d, Vector2(REACH * 2.0, half), 4))
 	recalls.append([w + (waves - 1) * 0.95 / _hastes() + 1.8, strokes])
 	state = RAIN
 	left = w + (waves - 1) * 0.95 / _hastes() + 0.5 + 0.4
@@ -736,9 +781,9 @@ func _cross_blow(at: Vector3, angle: float, warn: float, half: float, name := "c
 	var b := _blow(name, "cross", warn, 0.65)
 	b.at = at
 	b.angle = angle
-	b.half = half
+	b.half = half * MARK
 	b.speed = CASCADE * haste()
-	b.patches.append(light.open(Light.CROSS, at, _dir(angle), Vector2(REACH, half), 4))
+	b.patches.append(light.open_holy(Light.CROSS, at, _dir(angle), Vector2(REACH, b.half), 4))
 	return b
 
 
@@ -764,12 +809,15 @@ func _cast_cross(star: bool) -> void:
 
 ## Two vertical slabs leave the middle third of the seal bare.
 func _cast_close() -> void:
-	var b := _blow("close", "close", CLOSE_WARN / haste(), 0.3)
+	# Grow about the old centres, retaining a central aisle. Even the
+	# farthest edge has a walk to the aisle at the Lead Rat's current pace.
+	var walk := (ring_r * 5.0 / 6.0) / maxf(1.0, lead.max_speed) + 0.4
+	var b := _blow("close", "close", maxf(CLOSE_WARN / haste(), walk), 0.3)
 	b.at = ring_at
-	b.half = ring_r / 3.0
+	b.half = ring_r / 3.0 * MARK
 	for side: float in [-1.0, 1.0]:
-		var start := b.at + Vector3(side * 2.0 * b.half, 0.0, -ring_r)
-		b.patches.append(light.open(Light.LANE, start, Vector3.BACK, Vector2(2.0 * ring_r, b.half), 4))
+		var start := b.at + Vector3(side * 2.0 * ring_r / 3.0, 0.0, -ring_r * MARK)
+		b.patches.append(light.open_holy(Light.LANE, start, Vector3.BACK, Vector2(2.0 * ring_r * MARK, b.half), 4))
 	# Keep the sword suspended as for judgement. Only the wings strike.
 	state = JUDGE_WARN
 	left = b.warn + b.burn + 0.8
@@ -785,9 +833,9 @@ func _cast_cleave() -> void:
 	b.at = attack_point()
 	b.at.y = 0.0
 	b.angle = PI * 0.5
-	b.half = 1.5
+	b.half = 1.5 * MARK
 	b.speed = CASCADE * haste()
-	b.patches.append(light.open(Light.LANE, b.at - Vector3.BACK * REACH, Vector3.BACK, Vector2(REACH * 2.0, b.half), 4))
+	b.patches.append(light.open_holy(Light.LANE, b.at - Vector3.BACK * REACH, Vector3.BACK, Vector2(REACH * 2.0, b.half), 4))
 	recalls.append([b.warn + 1.6, strokes])
 	state = STRIKE_WARN
 	left = b.warn + b.burn + 0.2
@@ -826,11 +874,15 @@ func _cast_recall(group: int) -> void:
 				church.bits.toss("feather", at + Vector3(0, 1.2, 0), Vector3(0, 9.0, 0) + off.normalized() * 3.0, 0.6, 2.0, 0.0, 0.0)
 			continue
 		var d := off / far
-		var p := light.open(Light.LANE, at, d, Vector2(far - HOLE, QUILL_HALF), 4)
+		# Extend the light outwards. It picks up the planted quill on its
+		# way back, leaving the full enlarged refuge under the wings.
+		var start := -far * (MARK - 1.0)
+		var length := far - HOLE - start
+		var p := light.open_holy(Light.LANE, at + d * start, d, Vector2(length, QUILL_HALF), 4)
 		b.patches.append(p)
 		var delay := b.fly.size() * 0.03
-		b.fly.append([at, d, far - HOLE, 0.0, p, 0.0, false, delay, true, float(q[1]), float(q[3]), false])
-		longest = maxf(longest, (far - HOLE) / b.speed + delay)
+		b.fly.append([at, d, far - HOLE, start, p, start, false, delay, true, float(q[1]), float(q[3]), false])
+		longest = maxf(longest, length / b.speed + delay)
 	if b.fly.is_empty():
 		b.done = true
 		return
@@ -841,14 +893,14 @@ func _cast_recall(group: int) -> void:
 ## turning one way and then the other. Between two spokes, walking with them, or
 ## close in under it. In phase III eyes open in the street while it turns.
 func _cast_wheel(with_eyes: bool) -> void:
-	var w := 1.6 / haste()
+	var w := 2.0 / haste()
 	var b := _blow("wheel", "wheel", w, 6.0 if phase < 2 else 5.2)
 	b.at = position
 	b.count = 5 if phase < 2 else 6
-	b.half = 0.13
+	b.half = 0.13 * MARK
 	b.angle = _lead_angle() + PI / b.count
 	b.spin = (0.27 if phase < 2 else 0.34) * (1.0 if dice.randf() < 0.5 else -1.0) * haste()
-	var cone := light.open(Light.CONE, position, _dir(b.angle), Vector2(REACH, b.half), 4)
+	var cone := light.open_holy(Light.CONE, position, _dir(b.angle), Vector2(REACH, b.half), 4)
 	cone.hole(ARM_HOLE)
 	cone.gaps(b.count, [])
 	cone.stare(lead.global_position)
@@ -886,17 +938,17 @@ func _cast_judge() -> void:
 		for s: Vector4 in shelters:
 			ok = ok and Vector2(s.x - at.x, s.y - at.z).length() > 14.0
 		if ok:
-			shelters.append(Vector4(at.x, at.z, 7.0, 5.4))
+			shelters.append(Vector4(at.x, at.z, 7.0 * MARK, 5.4 * MARK))
 	# The near one: where the Lead Rat can get to in time, never under it.
 	var refuge := raid.Cast.reachable(game, here, spin, 6.0)
 	var inside := refuge - ring_at
 	inside.y = 0.0
 	if inside.length() > ring_r - 5.0:
 		refuge = ring_at + inside.normalized() * (ring_r - 5.0)
-	shelters.push_front(Vector4(refuge.x, refuge.z, 7.0, 5.4))
+	shelters.push_front(Vector4(refuge.x, refuge.z, 7.0 * MARK, 5.4 * MARK))
 	shelters.resize(mini(shelters.size(), 4))
 	b.shelters = shelters
-	var judge := light.open(Light.JUDGE, position, Vector3.RIGHT, Vector2(60, 0), 4)
+	var judge := light.open_holy(Light.JUDGE, position, Vector3.RIGHT, Vector2(60 * MARK, 0), 4)
 	judge.gaps(shelters.size(), shelters)
 	judge.cover(crowd.view)
 	judge.stare(here)
@@ -910,7 +962,9 @@ func _cast_judge() -> void:
 
 
 func _add_eye(b: Blow, at: Vector3, yaw: float, opens: float, a: float, h: float) -> void:
-	var p := light.open(Light.EYE, at, _dir(yaw), Vector2(a, h), 4)
+	a *= MARK
+	h *= MARK
+	var p := light.open_holy(Light.EYE, at, _dir(yaw), Vector2(a, h), 4)
 	p.stare(lead.global_position, false)
 	b.patches.append(p)
 	b.eyes.append([at, opens, a, h, p, 0, yaw])
@@ -931,7 +985,7 @@ func _seal_eyes(b: Blow) -> void:
 func _cast_eyes(as_cast := true) -> Blow:
 	var b := _blow("eyes", "eyes", 0.0, 0.0)
 	var here := _lead_soon(0.6)
-	var opens := (1.8 if phase < 2 else 1.5) / haste()
+	var opens := (2.1 if phase < 2 else 1.8) / haste()
 	var spots: Array[Vector3] = [here]
 	var want := 9 if phase < 2 else 11
 	for k in 90:
@@ -964,7 +1018,7 @@ func _cast_eyeline(lines: int) -> void:
 	var b := _blow("eyeline", "eyes", 0.0, 0.0)
 	var aim := _lead_angle()
 	var each := 0.11 / haste()
-	var first := 1.6 / haste()
+	var first := 1.9 / haste()
 	var spread := 0.55 if lines <= 3 else 0.42
 	for li in lines:
 		var a := aim + (li - (lines - 1) * 0.5) * spread
@@ -985,7 +1039,7 @@ func _cast_eyeline(lines: int) -> void:
 ## A field of its eyes over the whole ring, shut, and one lane across it left bare:
 ## the eyes open together and burn everything but the lane.
 func _cast_field() -> void:
-	var b := _blow("field", "field", 2.6 / haste(), 1.0)
+	var b := _blow("field", "field", 3.4 / haste(), 1.0)
 	b.at = ring_at
 	b.angle = dice.randf() * PI
 	var d := _dir(b.angle)
@@ -999,7 +1053,7 @@ func _cast_field() -> void:
 	lane = clampf(lane, -most, most)
 	var lane_to := lane + (1.0 if lane < most else -1.0)
 	b.rows = Vector2(minf(lane, lane_to), maxf(lane, lane_to))
-	var p := light.open(Light.EYES, ring_at, d, Vector2(ring_r + 2.0, 0), 4)
+	var p := light.open_holy(Light.EYES, ring_at, d, Vector2((ring_r + 2.0) * MARK, 0), 4)
 	p.gaps(1, [Vector4(b.cell.x, b.cell.y, b.rows.x, b.rows.y), Vector4(b.eye.x, b.eye.y, 0, 0)])
 	p.stare(lead.global_position, false)
 	b.patches.append(p)
@@ -1020,7 +1074,7 @@ func _cast_beam() -> void:
 	var b := _blow("beam", "beam", 1.5, 0.0)
 	b.at = ring_at
 	b.angle = a
-	b.half = 1.7
+	b.half = 1.7 * MARK
 	b.speed = 4.6 * haste() * -side
 	b.swept = side * (ring_r + 3.0)
 	b.burn = (2.0 * ring_r + 6.0) / absf(b.speed)
@@ -1028,7 +1082,7 @@ func _cast_beam() -> void:
 	var here: Vector3 = lead.global_position - ring_at
 	b.gap = clampf(here.x * d.x + here.z * d.z + dice.randf_range(-9.0, 9.0), -ring_r + 4.0, ring_r - 4.0)
 	for k in 2:
-		var p := light.open(Light.LANE, ring_at, d, Vector2(1, b.half), 4)
+		var p := light.open_holy(Light.LANE, ring_at, d, Vector2(1, b.half), 4)
 		p.stare(lead.global_position)
 		b.patches.append(p)
 	_put_beam(b)
@@ -1039,7 +1093,7 @@ func _put_beam(b: Blow) -> void:
 	var d := _dir(b.angle)
 	var n := Vector3(-d.z, 0, d.x)
 	var mid := b.at + n * b.swept
-	var g := 3.3
+	var g := 3.3 * MARK
 	(b.patches[0] as Light.Patch).put(mid - d * REACH, d, Vector2(REACH + b.gap - g, b.half))
 	(b.patches[1] as Light.Patch).put(mid + d * (b.gap + g), d, Vector2(REACH - b.gap - g, b.half))
 
@@ -1070,7 +1124,7 @@ func _in_field(b: Blow, p: Vector3, m: float) -> bool:
 	var shift := fposmod(j, 2.0) * 0.5 * b.cell.x
 	var i := floorf((qx - shift) / b.cell.x + 0.5)
 	var cc := Vector2(i * b.cell.x + shift, j * b.cell.y)
-	if cc.length() >= ring_r + 2.0:
+	if cc.length() >= (ring_r + 2.0) * MARK:
 		return false
 	var size := 0.86 + 0.07 * fposmod(i * 7.0 + j * 13.0, 4.0)
 	return _in_lens(qx - cc.x, -(qy - cc.y), b.eye.x * size, b.eye.y * size, m)
@@ -1079,10 +1133,14 @@ func _in_field(b: Blow, p: Vector3, m: float) -> bool:
 ## Whether `p` is in what `b` burns, `ahead` seconds from now: a moving blow counts
 ## all it will cross meanwhile (for the warnings on the ground and for the bot).
 func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
+	if b.arcs:
+		return b.arcs.hits(p, ahead)
 	var off := p - b.at
 	off.y = 0.0
 	var r := off.length()
 	match b.kind:
+		"seal":
+			return r <= SEAL_RADIUS
 		"sweep":
 			if r < ARM_HOLE or r > REACH:
 				return false
@@ -1092,41 +1150,41 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var from := b.angle + b.flank * b.half * (2.0 * (b.was if ahead < 0.0 else b.swept) - 1.0)
 			var later := b.swept if ahead < 0.0 else clampf(b.swept + ahead / b.burn, 0.0, 1.0)
 			var to := b.angle + b.flank * b.half * (2.0 * later - 1.0)
-			return absf(angle_difference((from + to) * 0.5, a)) < absf(to - from) * 0.5 + 0.05 + 1.2 / maxf(r, 1.0)
+			return absf(angle_difference((from + to) * 0.5, a)) < absf(to - from) * 0.5 + asin(1.4 * MARK / r)
 		"close":
-			return absf(off.x) >= b.half and absf(off.x) <= 3.0 * b.half and absf(off.z) <= ring_r
+			return absf(absf(off.x) - 2.0 * ring_r / 3.0) <= b.half and absf(off.z) <= ring_r * MARK
 		"cleave":
 			return absf(off.x) <= b.half and absf(off.z) <= REACH
 		"lanes":
 			var d := _dir(b.angle)
 			var across := off.x * -d.z + off.z * d.x
 			for o: float in b.offsets:
-				if absf(across - o) < b.half + 0.15:
+				if absf(across - o) < b.half and absf(off.dot(d)) <= REACH:
 					return true
 			return false
 		"cross":
 			# Struck, it takes only where the feathers drive in now: behind them they
 			# stand in the street and burn nothing.
-			if b.live() and ahead <= 0.0 and (r > b.reach + 1.0 or r < b.was - 1.0):
+			if b.live() and ahead <= 0.0 and (r > b.reach + MARK or r < b.was - MARK):
 				return false
 			var d := _dir(b.angle)
 			var u := absf(off.x * d.x + off.z * d.z)
 			var v := absf(off.x * -d.z + off.z * d.x)
-			return v < b.half or u < b.half
+			return (v < b.half and u <= REACH) or (u < b.half and v <= REACH)
 		"wheel", "blaze":
-			if r < (ARM_HOLE if b.kind == "wheel" else 1.2) or r > REACH:
+			if r < (ARM_HOLE if b.kind == "wheel" else 1.2 * MARK) or r > REACH:
 				return false
 			var a := atan2(off.z, off.x)
 			var step_a := TAU / b.count
 			var reach := maxf(ahead, 0.0) if b.live() else maxf(0.0, ahead - b.until())
 			var turn := b.angle + b.spin * reach * 0.5
 			var near := absf(fposmod(a - turn + step_a * 0.5, step_a) - step_a * 0.5)
-			return near < b.half + absf(b.spin) * reach * 0.5 + 0.9 / maxf(r, 1.0)
+			return near < b.half + absf(b.spin) * reach * 0.5 + (0.9 / maxf(r, 1.0) if ahead > 0.0 else 0.0)
 		"judge":
 			for s: Vector4 in b.shelters:
 				var x := (p.x - s.x) / s.z
 				var z := (p.z - s.y) / s.w
-				if x * x + z * z < 0.92:
+				if x * x + z * z < 1.0:
 					return false
 			return true
 		"beam":
@@ -1137,7 +1195,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var s1 := b.swept + b.speed * maxf(ahead, 0.0) * (1.0 if b.live() else maxf(0.0, ahead - b.until()) / maxf(ahead, 0.01))
 			if v < minf(b.swept, s1) - b.half or v > maxf(b.swept, s1) + b.half:
 				return false
-			return absf(u - b.gap) > 3.0
+			return absf(u - b.gap) > 3.3 * MARK and absf(u) <= REACH
 		"toll":
 			var a := atan2(off.z, off.x)
 			if absf(angle_difference(b.gap, a)) < 0.40:
@@ -1149,13 +1207,13 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			for e: Array in b.eyes:
 				if int(e[5]) == 2 or float(e[1]) - b.t > maxf(ahead, 0.0) + 0.01:
 					continue
-				if _in_eye(e, p, 0.15 if ahead <= 0.0 else 0.6):
+				if _in_eye(e, p, 0.0 if ahead <= 0.0 else 0.6):
 					return true
 			return false
 		"field":
 			if b.until() > maxf(ahead, 0.0) + 0.01:
 				return false
-			return _in_field(b, p, 0.15 if ahead <= 0.0 else 0.6)
+			return _in_field(b, p, 0.0 if ahead <= 0.0 else 0.6)
 		"fly":
 			for f: Array in b.fly:
 				if f[6]:
@@ -1163,12 +1221,12 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 				var d: Vector3 = f[1]
 				var o: Vector3 = p - (f[0] as Vector3)
 				var u := o.x * d.x + o.z * d.z
-				if u < float(f[3]) - 0.8 or u > float(f[2]) + 0.8:
+				if u < float(f[5]) or u > float(f[2]):
 					continue
 				if absf(o.x * -d.z + o.z * d.x) > QUILL_HALF + (0.35 if ahead > 0.0 else 0.0):
 					continue
-				var when := b.warn + float(f[7]) + maxf(0.0, u - float(f[3])) / b.speed - b.t
-				if when <= maxf(ahead, 0.0) + 0.05:
+				var wait := maxf(0.0, b.warn + float(f[7]) - b.t)
+				if wait <= ahead and u <= float(f[3]) + (ahead - wait) * b.speed:
 					return true
 			return false
 	return false
@@ -1186,6 +1244,17 @@ func _step_blows(delta: float) -> void:
 
 func _step_blow(b: Blow, delta: float) -> void:
 	b.t += delta
+	if b.arcs:
+		b.arcs.advance(b.t)
+		if b.live() and not b.struck:
+			b.struck = true
+			b.before = colony_size()
+		if b.live() and b.t >= b.arcs.next_hit:
+			b.arcs.next_hit = b.t + 0.05
+			_sear(b, b.arcs.hits)
+		if b.t >= b.warn + b.burn:
+			_end_blow(b)
+		return
 	if b.kind in ["wheel", "judge", "beam", "eyes", "field"]:
 		var eyed := b.kind in ["wheel", "judge", "beam"]
 		for p: Light.Patch in b.patches:
@@ -1209,7 +1278,7 @@ func _step_blow(b: Blow, delta: float) -> void:
 			b.was = b.swept
 			b.swept = clampf(into / b.burn, 0.0, 1.0)
 			var a := b.angle + b.flank * b.half * (2.0 * b.swept - 1.0)
-			(b.patches[1] as Light.Patch).put(b.at, _dir(a), Vector2(REACH, 1.4))
+			(b.patches[1] as Light.Patch).put(b.at + _dir(a) * ARM_HOLE, _dir(a), Vector2(REACH - ARM_HOLE, 1.4 * MARK))
 			var rest := b.half * (1.0 - b.swept)
 			(b.patches[0] as Light.Patch).put(b.at, _dir(a + b.flank * rest), Vector2(REACH, maxf(0.02, rest)))
 			# Only what the blade crosses (it throws nobody: under its arm stays safe).
@@ -1262,6 +1331,7 @@ func _step_eyes(b: Blow, delta: float) -> void:
 				if b.t >= float(e[1]):
 					e[5] = 1
 					p.burn()
+					game.squares.fell(game, func(q: Vector3) -> bool: return _in_eye(e, q, 0.0), e[0], float(e[2]))
 					if lead.global_position.distance_squared_to(e[0]) < lead.global_position.distance_squared_to(nearest):
 						nearest = e[0]
 					if crowd.in_sight(e[0], 2.0) and dice.randf() < 0.5:
@@ -1282,7 +1352,7 @@ func _step_eyes(b: Blow, delta: float) -> void:
 			b.sear_left = 0.1
 			var inside := func(q: Vector3) -> bool:
 				for e: Array in b.eyes:
-					if int(e[5]) == 1 and _in_eye(e, q, 0.15):
+					if int(e[5]) == 1 and _in_eye(e, q, 0.0):
 						return true
 				return false
 			_sear(b, inside)
@@ -1303,12 +1373,15 @@ func _step_fly(b: Blow, delta: float, into: float) -> void:
 			f[11] = true
 			if p:
 				p.burn()
-		f[5] = f[3]
-		f[3] = minf(float(f[2]), float(f[3]) + b.speed * delta)
-		var tail := maxf(0.0, float(f[3]) - 9.0)
+		var previous := float(f[3])
+		f[3] = minf(float(f[2]), previous + b.speed * delta)
+		var start := -(float(f[2]) + HOLE) * (MARK - 1.0) if f[8] else 0.0
+		f[5] = maxf(start, minf(previous, float(f[3]) - 9.0 * MARK))
 		if p:
-			p.put((f[0] as Vector3) + d * tail, d, Vector2(maxf(0.5, float(f[3]) + 1.0 - tail), QUILL_HALF * 0.8))
-		cuts.append([f[0], d, float(f[5]) - 0.8, float(f[3]) + 0.8])
+			p.put((f[0] as Vector3) + d * float(f[5]), d, Vector2(float(f[3]) - float(f[5]), QUILL_HALF))
+		var origin: Vector3 = f[0]
+		game.squares.lane(game, origin + d * float(f[5]), origin + d * float(f[3]), QUILL_HALF)
+		cuts.append([origin, d, f[5], f[3]])
 		if float(f[3]) >= float(f[2]):
 			f[6] = true
 			if p:
@@ -1339,7 +1412,8 @@ func _land(b: Blow) -> void:
 		"sweep":
 			for p: Light.Patch in b.patches:
 				p.burn()
-			var blade := light.open(Light.LANE, b.at, _dir(b.angle - b.flank * b.half), Vector2(REACH, 1.4), 4)
+			var edge := _dir(b.angle - b.flank * b.half)
+			var blade := light.open_holy(Light.LANE, b.at + edge * ARM_HOLE, edge, Vector2(REACH - ARM_HOLE, 1.4 * MARK), 4)
 			blade.burn()
 			b.patches.append(blade)
 			impact(b.at, 0.5)
@@ -1387,7 +1461,7 @@ func _land(b: Blow) -> void:
 		"close":
 			var off := lead.global_position - b.at
 			var side := 1.0 if off.x >= 0.0 else -1.0
-			impact(b.at + Vector3(side * maxf(b.half, absf(off.x)), 0.0, off.z), 0.7)
+			impact(b.at + Vector3(side * maxf(ring_r / 6.0, absf(off.x)), 0.0, off.z), 0.7)
 		"judge":
 			if UiKit.reduce_motion() or Settings.effects_level == 0:
 				(b.patches[0] as Light.Patch).warn(1.0)
@@ -1395,8 +1469,15 @@ func _land(b: Blow) -> void:
 		"field":
 			impact(b.at, 0.8)
 		"toll":
+			var origin: Vector3 = b.shade.global_position
+			var h := Holy.new(light, "arcs", origin, lead.global_position - origin)
+			var waves := _blow("arcs", "arcs", h.warn, h.burn)
+			waves.arcs = h
+			waves.patches = h.patches
+			waves.shade = b.shade
+			waves.at = h.at
 			impact(b.at, 0.6)
-		"beam", "wheel", "blaze":
+		"beam", "wheel", "blaze", "seal":
 			impact(b.at, 0.3)
 
 
@@ -1450,6 +1531,7 @@ func _zone_round(here: Vector3) -> void:
 
 
 func hush() -> void:
+	_seals_left = 0
 	shrug.cancel()
 	for b in blows:
 		for p: Light.Patch in b.patches:
@@ -1557,12 +1639,12 @@ func _begin_lull() -> void:
 	colony.knockback_rats_in_circle(base_at, 5.0, 6.0, false, 0.0)
 	shake(0.8)
 	_feathers_off(22)
-	var ring := light.open(Light.RING, base_at, Vector3.RIGHT, Vector2(1, 0.7), 4)
+	var ring := light.open_holy(Light.RING, base_at, Vector3.RIGHT, Vector2(1, 0.7) * MARK, 4)
 	ring.gaps(0, [])
 	ring.burn()
 	var from := base_at
 	var tw := create_tween()
-	tw.tween_method(func(r: float) -> void: ring.put(from, Vector3.RIGHT, Vector2(r, 0.7)), 1.0, ring_r, 0.9)
+	tw.tween_method(func(r: float) -> void: ring.put(from, Vector3.RIGHT, Vector2(r, 0.7) * MARK), 1.0, ring_r, 0.9)
 	tw.tween_callback(ring.close)
 	_send_pilgrims()
 	# [phase, from, to, pilgrims sent, eaten, the Colony when it began]
@@ -1680,7 +1762,7 @@ func _lull(delta: float) -> void:
 			at = ring_at + inside.normalized() * (ring_r - 4.0)
 		var free: Vector2 = colony.nav.resolve_xy(Vector2(at.x, at.z))
 		landing = Vector3(free.x, 0, free.y)
-		land_patch = light.open(Light.ROUND, landing, Vector3.RIGHT, Vector2(4.6, 0), 4)
+		land_patch = light.open_holy(Light.ROUND, landing, Vector3.RIGHT, Vector2(4.6 * MARK, 0), 4)
 	if landing != Vector3.INF:
 		# Bowed down onto where it lands, as it first came down (DESCEND).
 		body = "down"
@@ -1688,13 +1770,13 @@ func _lull(delta: float) -> void:
 		base_at = position
 		if land_patch:
 			land_patch.warn(1.0 - left / 1.7)
-		danger(landing, 4.6, maxf(0.05, left), false)
+		danger(landing, 4.6 * MARK, maxf(0.05, left), false)
 		want_hover = lerpf(15.0, 1.6, clampf(1.0 - left / 1.7, 0.0, 1.0))
 	if left <= 0.0:
 		position = landing if landing != Vector3.INF else position
 		base_at = position
 		var at := position
-		var hit := func(p: Vector3) -> bool: return Vector2(p.x - at.x, p.z - at.z).length() < 4.6
+		var hit := func(p: Vector3) -> bool: return Vector2(p.x - at.x, p.z - at.z).length() < 4.6 * MARK
 		var down := Blow.new()
 		down.name = "landing"
 		down.before = colony_size()
@@ -1817,12 +1899,12 @@ func _step_shade(s: Soul, delta: float) -> void:
 			var b := _blow("blaze", "blaze", 1.3 / haste(), 2.4)
 			b.at = s.global_position
 			b.count = 3
-			b.half = 0.24
+			b.half = 0.24 * MARK
 			b.angle = atan2(off.z, off.x) + PI / 3.0
 			b.spin = 0.4 * (1.0 if dice.randf() < 0.5 else -1.0)
 			b.shade = s
-			var cone := light.open(Light.CONE, b.at, _dir(b.angle), Vector2(REACH, b.half), 4)
-			cone.hole(1.2)
+			var cone := light.open_holy(Light.CONE, b.at, _dir(b.angle), Vector2(REACH, b.half), 4)
+			cone.hole(1.2 * MARK)
 			cone.gaps(3, [])
 			b.patches.append(cone)
 			s.set_meta(&"next", 7.0)
@@ -1831,22 +1913,22 @@ func _step_shade(s: Soul, delta: float) -> void:
 			var b := _blow("shade_cross", "cross", 1.4 / haste(), 0.45)
 			b.at = s.global_position
 			b.angle = atan2(off.z, off.x)
-			b.half = 1.8
+			b.half = 1.8 * MARK
 			b.speed = REACH / 0.2
 			b.shade = s
-			b.patches.append(light.open(Light.CROSS, b.at, _dir(b.angle), Vector2(REACH, b.half), 4))
+			b.patches.append(light.open_holy(Light.CROSS, b.at, _dir(b.angle), Vector2(REACH, b.half), 4))
 			s.set_meta(&"next", 6.0)
 		"bell":
 			# Its toll: a ring of light that runs out from it over the whole page, one
 			# gap in it, towards the Lead Rat's left or right.
 			var b := _blow("toll", "toll", 1.25 / haste(), 4.6)
 			b.at = s.global_position
-			b.half = 1.3
-			b.speed = 11.0
-			b.swept = 2.0
+			b.half = 1.3 * MARK
+			b.speed = 11.0 * MARK
+			b.swept = 2.0 * MARK
 			b.gap = atan2(off.z, off.x) + (0.9 if dice.randf() < 0.5 else -0.9)
 			b.shade = s
-			var toll := light.open(Light.RING, b.at, Vector3.RIGHT, Vector2(2.0, b.half), 4)
+			var toll := light.open_holy(Light.RING, b.at, Vector3.RIGHT, Vector2(b.swept, b.half), 4)
 			toll.gaps(1, [Vector4(b.gap, 0.40, 0, 0)])
 			b.patches.append(toll)
 			s.set_meta(&"next", 8.0)
@@ -2133,12 +2215,12 @@ func _die(delta: float) -> void:
 		if patch == null and not UiKit.reduce_motion() and Settings.effects_level > 0:
 			# The light breaks out from under it, cut as the street foes' is (light.gd
 			# `Patch.cut()`: strokes of bone with the street between them); never a flood.
-			patch = light.open(Light.ROUND, position, Vector3.RIGHT, Vector2(3.0, 0), 1).cut()
+			patch = light.open_holy(Light.ROUND, position, Vector3.RIGHT, Vector2(3.0 * MARK, 0), 1).cut()
 			patch.burn()
 			GameFeel.hitstop(get_tree(), 0.3, 0.05, 2)
 		if patch:
 			# Widening by drawings, out to where the burst's spears will fall.
-			patch.put(position, Vector3.RIGHT, Vector2(3.0 + 9.0 * floorf((t - 3.3) * 12.0) / 9.6, 0))
+			patch.put(position, Vector3.RIGHT, Vector2((3.0 + 9.0 * floorf((t - 3.3) * 12.0) / 9.6) * MARK, 0))
 	elif not _stood:
 		_stood = true
 		if patch:
@@ -2254,7 +2336,7 @@ func _draw_feathers() -> void:
 				continue
 			var d: Vector3 = f[1]
 			var flat := Basis(d.cross(Vector3.UP), d, Vector3.UP)
-			if not f[11]:
+			if not f[11] or float(f[3]) < 0.0:
 				if f[8]:
 					# Called: it shivers and leans towards the wing.
 					var lean := 0.15 + 0.55 * clampf(b.t / maxf(b.warn, 0.01), 0.0, 1.0) + 0.05 * sin(clock * 40.0)
@@ -2289,10 +2371,13 @@ func _draw_shades() -> void:
 			"bell":
 				var turn := Basis(Vector3.RIGHT, -0.62) * Basis(Vector3.UP, s.yaw)
 				var swing := 0.0
+				var pop := Vector3.ONE
 				for b in blows:
-					if b.shade == s:
+					if b.shade == s and b.kind == "toll":
+						if b.live():
+							pop = bell_scale(b.t - b.warn)
 						swing = 0.6 * sin(b.t * 9.0)
-				_shade_print("bell", Transform3D(turn * Basis(Vector3.RIGHT, floorf(swing * 10.0) / 10.0) * Basis.from_scale(Vector3.ONE * 1.6), at + Vector3(0, 2.6, 0)), white)
+				_shade_print("bell", Transform3D(turn * Basis(Vector3.RIGHT, floorf(swing * 10.0) / 10.0) * Basis.from_scale(pop * 1.6), at + Vector3(0, 2.6, 0)), white)
 
 
 const SHADE_KEYS := ["shrine2", "inq_stand", "inq_walk0", "bell"]

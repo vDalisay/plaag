@@ -37,21 +37,21 @@ const RING_CHAIN_LINKS := 3
 const WARD1_ORBIT_FRAC := 0.10    # tight orbit round the middle so tolls sweep every metre inside the seal
 const WARD1_PACE := 2.7
 const WARD1_ROLL_TIME := 2.6
-const WARD1_WIND_TIME := 1.9
+const WARD1_WIND_TIME := 2.2
 const WARD1_HANG_TIME := 4.0
 const WARD1_CLIMB_TIME := 1.4
 const WARD1_GAPS := 3
 const WARD1_GAP_HALF := 0.29
-const WARD1_ECHO_WARN := 1.85     # counter-gap echo on every 2nd toll
-const TOLL_START_R := 1.5
+const WARD1_ECHO_WARN := 2.15     # counter-gap echo on every 2nd toll
+const TOLL_START_R := 1.5 * MARK
 const TOLL_SPEED := 10.5
-const TOLL_THICK := 0.95
+const TOLL_THICK := 0.95 * MARK
 const WARD1_CREW := 5             # 1 initial ringer + 4 pulling team
 const WARD1_CREW_SHARE := 6.5     # % of boss bar drained per crew (5 * 6.5 = 32.5%; last 17.5% while exhausted)
 const RINGER_CAP := 12.0
 const RINGER_HALF := 34.0
 const RINGER_CLEANSE := 1.8
-const RINGER_MARK_R := 1.55
+const RINGER_MARK_R := 1.55 * MARK
 const PULL_CAP := 8.0
 const PULL_HALF := 44.0
 const PULL_CLEANSE := 2.0
@@ -69,9 +69,9 @@ const PENITENT_HALF := 40.0
 const PENITENT_CLEANSE := 1.8
 const PENITENT_RUN := 8.5
 const PENITENT_SIZE := 1.48
-const PENITENT_MARK_R := 1.55
-const WARD2_WARN := 1.95
-const WARD2_IN_WARN := 2.0
+const PENITENT_MARK_R := 1.55 * MARK
+const WARD2_WARN := 2.25
+const WARD2_IN_WARN := 2.3
 const WARD2_IN_DELAY := 1.25      # stagger so outward and inward rings cross in opposite directions
 const WARD2_OUT_SPEED := 10.2
 const WARD2_IN_SPEED := 9.8
@@ -129,7 +129,7 @@ var _pending_echo_gaps: Array = []
 var _last_out_gaps: Array = []
 var _inward_pending := -1.0
 var _idle_toll_left := 4.0
-var _hang_elapsed := 0.0
+var _tolled := -INF
 var _split := false
 var _down := Vector3.ZERO
 var _down_dir := Vector3.RIGHT
@@ -281,6 +281,13 @@ func step(delta: float) -> void:
 			_step_ward2_toll(delta)
 		WARD2_REST_STATE:
 			_step_ward2_rest(delta)
+	# Echoes, exhausted tolls and the inward ring all strike off the
+	# ringer's animation clock. Settle from the actual last strike.
+	var since := clock - _tolled
+	if since < 2.8 and state not in [WARD1_WIND, WARD2_INTRO_STATE]:
+		swing = 1.05 * cos(since * 5.0) * exp(-since * 0.82)
+	elif state in [WARD1_HANG, WARD2_TOLL, WARD2_REST_STATE, WARD1_EXHAUSTED]:
+		swing = 0.0
 	heart.global_position = position
 	if ward == 1 and state != WARD1_EXHAUSTED and state != LULL:
 		_follow_crew(delta)
@@ -289,7 +296,7 @@ func step(delta: float) -> void:
 			active_penitent.global_position = _rope_spot()
 			active_penitent.yaw = _yaw()
 		if penitent_mark != null:
-			penitent_mark.put(active_penitent.global_position, Vector3.RIGHT, Vector2(PENITENT_MARK_R, 0.20))
+			penitent_mark.put(active_penitent.global_position, Vector3.RIGHT, Vector2(PENITENT_MARK_R, 0.20 * MARK))
 
 
 # ------------------------------------------------------------------ arrival & seal hooks
@@ -399,11 +406,10 @@ func _step_ward1_wind(_delta: float) -> void:
 			_cast_toll("toll_echo", false, position, _pending_echo_gaps, ew, TOLL_SPEED * haste())
 			_pending_echo_gaps = []
 		state = WARD1_HANG
-		_hang_elapsed = 0.0
 		left = WARD1_HANG_TIME
 		_set_soul_open(ringer, true)
 		_close_ringer_mark()
-		ringer_mark = light.open(Light.RING, _rope_spot(), Vector3.RIGHT, Vector2(RINGER_MARK_R, 0.20), 3)
+		ringer_mark = light.open_holy(Light.RING, _rope_spot(), Vector3.RIGHT, Vector2(RINGER_MARK_R, 0.20 * MARK), 3)
 		ringer_mark.gaps(0, [])
 		ringer_mark.warn(1.0)
 
@@ -414,10 +420,8 @@ func _step_ward1_hang(delta: float) -> void:
 		return
 	if ringer == null or not is_instance_valid(ringer) or ringer.dead >= 0.0:
 		return
-	_hang_elapsed += delta
-	swing = -cos(_hang_elapsed * 5.0) * 0.94 * exp(-maxf(_hang_elapsed, 0.0) * 0.82)
 	if ringer_mark != null:
-		ringer_mark.put(_rope_spot(), Vector3.RIGHT, Vector2(RINGER_MARK_R, 0.20))
+		ringer_mark.put(_rope_spot(), Vector3.RIGHT, Vector2(RINGER_MARK_R, 0.20 * MARK))
 	if left <= 0.0 and not shrug.active:
 		_set_soul_open(ringer, false)
 		_close_ringer_mark()
@@ -561,7 +565,7 @@ func _summon_seal_penitent() -> void:
 	# Must be bitten down at the cart once they take the rope.
 	_set_soul_open(s, false)
 	active_penitent = s
-	penitent_mark = light.open(Light.RING, spawn_at, Vector3.RIGHT, Vector2(PENITENT_MARK_R, 0.20), 3)
+	penitent_mark = light.open_holy(Light.RING, spawn_at, Vector3.RIGHT, Vector2(PENITENT_MARK_R, 0.20 * MARK), 3)
 	penitent_mark.gaps(0, [])
 	penitent_mark.warn(1.0)
 	state = WARD2_SUMMON
@@ -618,11 +622,10 @@ func _start_ward2_cycle() -> void:
 	_last_out_gaps = _make_gaps(ring_at, WARD2_GAPS, WARD2_GAP_HALF, out_warn)
 	_cast_toll("toll_out", false, ring_at, _last_out_gaps, out_warn, WARD2_OUT_SPEED * haste())
 	_inward_pending = in_delay
-	left = in_delay + in_warn + (ring_r - TOLL_START_R) / maxf(in_speed, 1.0)
+	left = in_delay + in_warn + (ring_r * MARK - TOLL_START_R) / maxf(in_speed, 1.0)
 
 
 func _step_ward2_toll(delta: float) -> void:
-	swing = -0.72 * sin(clock * 6.5)
 	if _inward_pending >= 0.0:
 		_inward_pending -= delta
 		if _inward_pending <= 0.0:
@@ -690,8 +693,8 @@ func _keep_gap_reachable(origin: Vector3, open: Array, warning: float) -> void:
 
 
 func _cast_toll(label: String, inward_dir: bool, origin: Vector3, open_gaps: Array, warn_t: float, speed_val: float) -> Blow:
-	var r_start := ring_r if inward_dir else TOLL_START_R
-	var r_end := TOLL_START_R if inward_dir else ring_r
+	var r_start := ring_r * MARK if inward_dir else TOLL_START_R
+	var r_end := TOLL_START_R if inward_dir else ring_r * MARK
 	var burn_t := absf(r_end - r_start) / maxf(speed_val, 1.0)
 	var b := _new_blow(label, "ring_in" if inward_dir else "ring_out", warn_t, burn_t)
 	b.at = origin
@@ -702,14 +705,8 @@ func _cast_toll(label: String, inward_dir: bool, origin: Vector3, open_gaps: Arr
 	b.thick = TOLL_THICK
 	b.inward = inward_dir
 	b.gaps = open_gaps.duplicate()
-	var preview_size: Vector2
-	if inward_dir:
-		# Warn along the seal's edge so inward rings read apart from outward tolls.
-		preview_size = Vector2(ring_r - 1.9, 1.9)
-	else:
-		var outer := ring_r - 4.0 if ward == 2 else ring_r
-		preview_size = Vector2((outer + TOLL_START_R) * 0.5, maxf(1.5, (outer - TOLL_START_R) * 0.5))
-	var patch := light.open(Light.RING, origin, Vector3.RIGHT, preview_size, 4)
+	var preview_size := Vector2((r_start + r_end) * 0.5, absf(r_end - r_start) * 0.5 + b.thick)
+	var patch := light.open_holy(Light.RING, origin, Vector3.RIGHT, preview_size, 4)
 	patch.gaps(open_gaps.size(), open_gaps)
 	b.patches.append(patch)
 	return b
@@ -737,16 +734,13 @@ func _ceiling_share(b: Blow) -> float:
 
 
 func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
-	# Nothing hits outside the seal.
-	if sealed and Vector2(p.x - ring_at.x, p.z - ring_at.z).length() > ring_r + 0.5:
-		return false
+	if b.holy:
+		return b.holy.hits(p, ahead)
 	if b.kind != "ring_out" and b.kind != "ring_in":
 		return false
 	var dx := p.x - b.at.x
 	var dz := p.z - b.at.z
 	var dist := sqrt(dx * dx + dz * dz)
-	if dist < 1.0:
-		return false
 	var a := atan2(dz, dx)
 	var gap_margin := 0.06 if ahead > 0.0 else 0.0
 	for g: Vector4 in b.gaps:
@@ -770,6 +764,8 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 
 
 func _on_blow_strike(b: Blow) -> void:
+	_tolled = clock
+	cast_holy("arcs", position, to_lead())
 	if ward == 2:
 		if b.kind == "ring_out":
 			ward2_saw_out = true
@@ -810,6 +806,8 @@ func _blow_finished(b: Blow, into: float) -> bool:
 
 
 func _on_hush() -> void:
+	swing = 0.0
+	_tolled = -INF
 	_wind_blow = null
 	_pending_echo_gaps = []
 	_inward_pending = -1.0
@@ -955,12 +953,12 @@ func _clang() -> void:
 	shake(0.9)
 	GameFeel.hitstop(get_tree(), 0.12, 0.08, 2)
 	InkEffects.mark(get_tree(), &"crack", _down, 0.0, 7.0, 24.0)
-	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0)
+	var sound := light.open_holy(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5) * MARK, 0)
 	sound.gaps(0, [])
 	sound.burn()
 	var run := create_tween()
 	var stop_r := minf(ring_r, 20.0)
-	run.tween_method(func(r: float) -> void: sound.put(_down, Vector3.RIGHT, Vector2(r, 0.5)), 2.0, stop_r, 1.0)
+	run.tween_method(func(r: float) -> void: sound.put(_down, Vector3.RIGHT, Vector2(r, 0.5) * MARK), 2.0, stop_r, 1.0)
 	run.tween_callback(sound.close)
 	for k in 16:
 		church.bits.toss("shard", _down + Vector3(0.0, 1.4, 0.0), Vector3(cos(float(k)), 0.0, sin(float(k))) * dice.randf_range(2.0, 6.0) + Vector3.UP * dice.randf_range(3.0, 7.0), 1.0, 1.0, 8.0)
@@ -1099,6 +1097,8 @@ func _draw_boss() -> void:
 		tip = 0.28 if _split else 0.10 * sin(at12 * 40.0)
 	elif state == WARD1_EXHAUSTED:
 		tip = 0.18
+	if clock - _tolled < 0.16 and not UiKit.reduce_motion():
+		bob.y = 0.32 if clock - _tolled < 1.0 / 12.0 else 0.12
 	var hit_flash := heart != null and is_instance_valid(heart) and heart.infection.flashing(Run.now_ms())
 	var frame_xf := Transform3D(turn * Basis(Vector3.BACK, tip) * scale_by, position + bob)
 	cast.place("cart", frame_xf, state == WARD1_EXHAUSTED and hit_flash)
@@ -1106,12 +1106,12 @@ func _draw_boss() -> void:
 		if _split and k == 1:
 			continue
 		cast.place("wheel", frame_xf * Transform3D(Basis(Vector3.RIGHT, floorf(rolled / 0.8 * 2.2) / 2.2), Works.WHEELS[k]))
-	var shown := floorf(swing * 10.0) / 10.0
+	var shown := roundf(swing * 10.0) / 10.0
 	if (over or state == DIE) and not _split:
 		shown = sin(at12 * 30.0) * 0.6
 	if not _split:
 		var bell_pose := "bell_split" if cracked else "bell_spent" if state == WARD1_EXHAUSTED else "bell"
-		cast.place(bell_pose, frame_xf * Transform3D(Basis(Vector3.RIGHT, shown), Works.BELL_AT), state == WARD1_EXHAUSTED and hit_flash)
+		cast.place(bell_pose, frame_xf * Transform3D(Basis(Vector3.RIGHT, shown) * Basis.from_scale(bell_scale(clock - _tolled)), Works.BELL_AT), state == WARD1_EXHAUSTED and hit_flash)
 	else:
 		_draw_fallen()
 	for s in souls:

@@ -620,23 +620,23 @@ static func _check_field_streets(flow: Node, fields: Node) -> void:
 	nav = fields._colony.nav
 	var ring_at: Vector3 = cherub.get("ring_at")
 	var ring_r: float = float(cherub.get("ring_r"))
-	var ring: Array = cherub.get("ring_kit") as Array
 	var square: Vector3 = cherub.get("square")
-	var in_hedge := 0
-	for link: Variant in ring:
-		var at: Vector3 = (link as Array)[0]
-		if nav.bounds.has_point(Vector2(at.x, at.z)) and nav.is_blocked_xy(at.x, at.z):
-			in_hedge += 1
+	# The seal now crosses hedges continuously. Sample the same 44 positions
+	# as before to check that at least a third still lies on open ground.
+	var rim: RefCounted = cherub.get("_rim")
+	var open := 0
+	for i in 44:
+		var p := Vector2(ring_at.x, ring_at.z) + Vector2.from_angle(TAU * i / 44) * ring_r
+		if nav.bounds.has_point(p) and not nav.is_blocked_xy(p.x, p.y):
+			open += 1
 	var cherub_top := Vector2i(roundi((square.x - 14.0) / 28.0), roundi((square.z - 14.0) / 28.0))
 	flow.check(bool(cherub.get("sealed")) and not nav.is_blocked_xy(ring_at.x, ring_at.z) and str(fields.street_kind_at(cherub_top)) == "green",
 		"Field streets: the Cherub's seal closes on the green (square %.1f, %.1f on %s; ring at %.1f, %.1f)" % [
 			square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z])
-	flow.check(ring.size() * 3 >= CherubSealed.RING_FLAMES and in_hedge == 0,
-		"Field streets: the Cherub's ring of flame stands on open ground (%d of %d stand, %d in a hedge, r=%.1f)" % [
-			ring.size(), CherubSealed.RING_FLAMES, in_hedge, ring_r])
-	print("FIELD_CHERUB square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f flames=%d/%d in_hedge=%d" % [
-		square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z, ring_r, ring.size(),
-		CherubSealed.RING_FLAMES, in_hedge])
+	flow.check(rim != null and rim.size.is_equal_approx(Vector2(ring_r, CherubSealed.RING_BAND)) and open * 3 >= 44,
+		"Field streets: the joined ring crosses open ground (%d of 44 samples)" % open)
+	print("FIELD_CHERUB square=(%.1f, %.1f) street=%s ring=(%.1f, %.1f) r=%.1f open=%d/44" % [
+		square.x, square.z, str(fields.street_kind_at(cherub_top)), ring_at.x, ring_at.z, ring_r, open])
 
 	# Past the Cherub, Walk on takes this Colony through the Abbey gates.
 	var church: Node = fields.church

@@ -696,6 +696,7 @@ func run(flow: Node) -> void:
 		await harbour_tells()
 		await pits_tells()
 		church_tells()
+		holy_marks()
 		await country_tells()
 		sealed_turns()
 		await gate_tells()
@@ -1503,7 +1504,7 @@ func sealed_turns() -> void:
 					b._begin_pattern()
 		var blow: RefCounted = b.blows.front()
 		f.check(blow.name == move and blow.warn >= turn[2] and blow.burn == turn[3]
-			and blow.patches[0].size.is_equal_approx(turn[5]) and is_equal_approx(b._wound(blow), lead.max_health * turn[4]), move + " tell and mark")
+			and blow.patches[0].size.is_equal_approx(turn[5] * (1.0 if turn[0] == "forsworn" else 1.5)) and is_equal_approx(b._wound(blow), lead.max_health * turn[4]), move + " tell and mark")
 		b.tick(blow.warn - 0.01)
 		var held: String = b._drawn()[0] if angel else b._drawn_action()[0]
 		var expected := ("call" if move == "close" else "raise") if angel else move + "_warn"
@@ -1520,13 +1521,13 @@ func sealed_turns() -> void:
 				b.tick(0.11)
 				var back: RefCounted = b.blows.front()
 				f.check(back.warn >= 0.8 and back.lanes[0][1] == -blow.lanes[0][1], "Dart reverses")
-				b.tick(1.16)
+				b.tick(back.warn + back.burn + 0.01)
 				f.check(b.lowered == "eagle" and b._drawing()[0] == "land1", "Eagle open")
 			"ways":
 				f.check(b.blows.size() == 8 and is_equal_approx(b.blows[4].angle - blow.angle, PI / 4.0), "Four diagonals told")
 				b.tick(1.21)
 				f.check(b.blows.size() == 4 and b._drawn_action()[0] == "ways_warn", "Gather for the diagonals")
-				b.tick(0.4)
+				b.tick(b.blows[0].until() + 0.01)
 				f.check(b.blows[0].live() and not b.burns(home), "Diagonals spare the first lanes")
 			"round":
 				f.check(not b.burns(at + Vector3.RIGHT * 2.49) and not b.burns(at + Vector3.RIGHT * 10.51), "Round spares centre and edge")
@@ -1542,7 +1543,7 @@ func sealed_turns() -> void:
 				f.check(blow.group == b.strokes and blow.patches.size() == 2 and b.want_wide == "low" and not b.burns(at)
 					and b.burns(at - Vector3.RIGHT * 8.0), "Wings spare middle")
 			"cleave":
-				f.check(not b.burns(home + Vector3.RIGHT * 1.51) and not b.quills.is_empty(), "Cleave quills")
+				f.check(not b.burns(home + Vector3.RIGHT * 2.26) and not b.quills.is_empty(), "Cleave quills")
 				b.tick(1.61)
 				f.check(b.blows.back().name == "recall" and b.blows.back().group == blow.group, "Cleave recalled")
 		b.hush()
@@ -1607,17 +1608,36 @@ func church_tells() -> void:
 	const Inq := preload("res://scripts/modes/endless/church/inquisitor.gd")
 	const Bell := preload("res://scripts/modes/endless/church/bell.gd")
 	const Rel := preload("res://scripts/modes/endless/church/reliquary.gd")
+	const Shrine := preload("res://scripts/modes/endless/church/reliquary_sealed.gd")
+	const Cart := preload("res://scripts/modes/endless/church/bell_sealed.gd")
+	const Pyre := preload("res://scripts/modes/endless/church/inquisitor_sealed.gd")
+	const Cherub := preload("res://scripts/modes/endless/church/cherub_sealed.gd")
+	const Angel := preload("res://scripts/modes/endless/church/archangel.gd")
+	f.check(Vector3(Rel.REACH, Rel.HALF, Rel.GREAT_HALF).is_equal_approx(Vector3(16, 0.36, 0.34) * 1.5)
+		and Vector3(Shrine.WARD1_ARM_HALF, Shrine.WARD2_ARM_HALF, Shrine.CANDLE_FLARE_R).is_equal_approx(Vector3(0.34, 0.28, 3.8) * 1.5)
+		and Vector3(Bell.REACH, Bell.THICK, Bell.GREAT_THICK).is_equal_approx(Vector3(25, 0.95, 1.35) * 1.5)
+		and Vector2(Cart.TOLL_START_R, Cart.TOLL_THICK).is_equal_approx(Vector2(1.5, 0.95) * 1.5), "Shrine and Bell mark scale")
+	f.check(Vector3(Inq.ARM, Inq.LENGTH, Inq.CHAIN_HALF).is_equal_approx(Vector3(9.5, 15, 0.85) * 1.5)
+		and Vector3(Pyre.TRENCH_HALF, Pyre.LATTICE_HALF, Pyre.PYRE_R).is_equal_approx(Vector3(1.1, 1.2, 3.1) * 1.5)
+		and Vector3(Cherub.ROAR_HALF, Cherub.FURROW_HALF, Cherub.STOOP_R).is_equal_approx(Vector3(0.46, 1.05, 4.2) * 1.5)
+		and Vector3(Cherub.SWEEP_HALF, Cherub.SPENT_R, Cherub.MARK_R).is_equal_approx(Vector3(0.85, 4.4, 3) * 1.5)
+		and Vector3(Angel.REACH, Angel.ARM_HOLE, Angel.QUILL_HALF).is_equal_approx(Vector3(110, 8, 0.6) * 1.5), "Crosses, fire and wing mark scale")
+	f.check(Shrine.WARD1_WARN >= 1.9 and Shrine.WARD2_WARN >= 1.9 and Shrine.CANDLE_FLARE_WARN >= 1.85
+		and Cart.WARD1_WIND_TIME >= 1.9 and Cart.WARD1_ECHO_WARN >= 1.85 and Cart.WARD2_WARN >= 1.95 and Cart.WARD2_IN_WARN >= 2.0
+		and Pyre.CROSS_WARN >= 1.9 and Pyre.TRENCH_WARN >= 1.9 and Cherub.ROAR_WARN >= 1.55
+		and Cherub.LOCK_TIME >= 0.55 and Cherub.MARK_LOCK >= 0.55 and Cherub.SWEEP_WARN >= 1.9
+		and Cherub.SPENT_WARN >= 1.7 and Angel.RECALL_WARN >= 1.05, "Sealed warning floors")
 	f.check(Inq.CROSS_WARN >= 1.25 and Inq.CAST_AIM >= 0.75 and Inq.CAST_LOCK >= 0.42
 		and Bell.WIND >= 1.7 and Bell.COUNTER_WAIT >= 1.15 and Rel.WARN >= 1.3
 		and Rel.GreatBlow.CHARGE_TIME >= 2.2, "Church warning floors")
 	# Distance, warning, damage, recovery, first drawing and blow.
 	const TURNS := {
-		"inquisitor": {"brand": [4, 1.4, 1.0, 1.5, "inq_drive0", "inq_driven"],
-			"sentence": [14, 1.4, 1.0, 1.3, "inq_read0", "inq_sentence"]},
-		"bell": {"knell": [4, 1.8, 1.25, 2.8, "ringer_over", "ringer_drop"],
-			"run": [10, 1.8, 1.25, 2.8, "pull_brace", "pull_run0"]},
-		"reliquary": {"setdown": [4, 1.4, 0.75, 1.5, "bearer_brace0", "bearer_drop"],
-			"hand": [14, 1.4, 0.75, 0.8, "shrine_cock", "shrine_fling"]},
+		"inquisitor": {"brand": [4, 1.7, 1.0, 1.5, "inq_drive0", "inq_driven"],
+			"sentence": [14, 1.7, 1.0, 1.3, "inq_read0", "inq_sentence"]},
+		"bell": {"knell": [4, 2.1, 1.25, 2.8, "ringer_over", "ringer_drop"],
+			"run": [10, 2.1, 1.25, 2.8, "pull_brace", "pull_run0"]},
+		"reliquary": {"setdown": [4, 1.7, 0.75, 1.5, "bearer_brace0", "bearer_drop"],
+			"hand": [14, 1.7, 0.75, 0.8, "shrine_cock", "shrine_fling"]},
 	}
 	var sim: ColonySim = g._colony.sim
 	for kind: String in TURNS:
@@ -1641,22 +1661,22 @@ func church_tells() -> void:
 			match move:
 				"brand", "sentence":
 					var single := move == "brand"
-					safe = at + Vector3(1.2, 0, 1.2)
+					safe = at + Vector3(1.8, 0, 1.8)
 					f.check(b.crosses.size() == (1 if single else 3), move + " cross count")
 					for i in b.crosses.size():
 						var c: RefCounted = b.crosses[i]
 						var centre: Vector3 = at if single else at + Vector3.RIGHT * (6 + i * 4)
 						f.check(c.patch.at.is_equal_approx(centre) and c.wait >= 1.4 + i * 0.3
-							and c.patch.size == (Vector2(7, 1.15) if single else Vector2(4.5, 1)), move + " mark")
+							and c.patch.size.is_equal_approx((Vector2(7, 1.15) if single else Vector2(4.5, 1)) * 1.5), move + " mark")
 				"run":
-					safe = home + Vector3.BACK * 2.41
-					f.check(b.preview.size == Vector2(13, 2.4) and b.preview.at.is_equal_approx(at + Vector3.RIGHT * b.FRONT), "Run lane")
+					safe = home + Vector3.BACK * 3.61
+					f.check(b.preview.size.is_equal_approx(Vector2(13, 2.4) * 1.5) and b.preview.at.is_equal_approx(at + Vector3.RIGHT * b.FRONT), "Run lane")
 				"knell":
-					f.check(b.preview.size == Vector2(4.35, 2.15) and b.preview.at == at, "Knell band")
+					f.check(b.preview.size.is_equal_approx(Vector2(4.35, 2.15) * 1.5) and b.preview.at == at, "Knell band")
 				"setdown":
-					f.check(b._patch.size == Vector2(3.5, 1.5) and b._patch.at == at, "Set Down band")
+					f.check(b._patch.size.is_equal_approx(Vector2(3.5, 1.5) * 1.5) and b._patch.at == at, "Set Down band")
 				"hand":
-					f.check(b._patch.size == Vector2(2.4, 0) and b._patch.at == home, "Hand spot")
+					f.check(b._patch.size.is_equal_approx(Vector2(2.4, 0) * 1.5) and b._patch.at == home, "Hand spot")
 					b.heading = Vector3.BACK # Throw across the shrine, towards the locked spot.
 			var caught := sim.add_rat(false, home)
 			var spared := sim.add_rat(true, safe)
@@ -1668,10 +1688,10 @@ func church_tells() -> void:
 			print("CHURCH ", move, " ", first, " -> ", strike)
 			f.check(strike == turn[5], move + " strike")
 			if move == "run":
-				b.tick(0.3)
+				b.tick(0.18)
 				f.check(sim.has_rat(caught) and lead.health == lead.max_health, "Cart hits only as it crosses")
-				b.tick(0.5)
-				f.check(b.position.is_equal_approx(at + Vector3.RIGHT * 12) and church_pose(b, move) == "pull_spent", "Cart stop")
+				b.tick(0.62)
+				f.check(b.position.is_equal_approx(at + Vector3.RIGHT * 18) and church_pose(b, move) == "pull_spent", "Cart stop")
 			elif move == "hand":
 				var hand: Vector3 = b._fling_hand()
 				f.check(hand.x > at.x + 3.5 and hand.x < at.x + 5.5 and hand.y > b.POLE, "Relic leaves the extended palm")
@@ -1694,11 +1714,95 @@ func church_tells() -> void:
 				var dropped: Vector3 = b.ringer.global_position
 				b.tick(0.31)
 				f.check(dropped.is_equal_approx(post + rail) and b.ringer.global_position.is_equal_approx(post), "Bite follows the ringer back to his post")
+			if kind == "bell":
+				f.check(b.holy.size() == 1 and b.holy[0].kind == "arcs" and b.swing != 0.0, move + " rings")
 			b.raid_pose(true)
+			if kind == "bell":
+				f.check(b.swing == 0.0 and b.holy.is_empty(), move + " silenced on Ward")
 			if move == "run":
 				f.check(b.ringer.global_position.is_equal_approx(b._out(Vector3(0, 0, b.RINGER_AT.z))), "Ward returns the ringer to his post")
 			b.free()
 			clear_rats()
+	reset()
+
+
+func holy_marks() -> void:
+	const Encounter := preload("res://scripts/modes/endless/church/encounter.gd")
+	var right := Vector3.RIGHT
+	for action: String in ["_wind", "_knell", "_run", "_begin_great"]:
+		reset()
+		lead.god_mode = true
+		var bell: Node3D = g.church.KINDS.bell.new()
+		g.church.add_child(bell)
+		bell.setup(g.church, home - right * 10)
+		bell.raid.setup(g, bell, "bell", bell.raid_meter(), 1)
+		bell.tolls = 2 # Exercise the counter too.
+		bell.call(action)
+		var tolls := 0
+		var last := -INF
+		for i in 400:
+			bell.tick(0.05)
+			if bell._tolled != last:
+				last = bell._tolled
+				tolls += 1
+			if bell.state == bell.ROLL:
+				break
+		f.check(bell.state == bell.ROLL and absf(bell.swing) <= 0.1 and tolls == (2 if action == "_wind" else 1),
+			action + " rings and settles")
+		bell.free()
+	reset()
+	var sun := Encounter.Holy.new(g.church.light, "sunburst", home, right)
+	f.check(not sun.hits(home + right * 5) and sun.patches[0].holy, "Holy warning is harmless")
+	sun.advance(sun.warn)
+	f.check(sun.patches.size() == 12 and sun.hits(home + right * 17.9) and not sun.hits(home + right * 18.1)
+		and not sun.hits(home + right.rotated(Vector3.UP, PI / 12) * 10), "Sunburst ends and wedges")
+	var stakes := Encounter.Holy.new(g.church.light, "stakes", home, right)
+	var between := right.rotated(Vector3.UP, PI / 10)
+	stakes.advance(stakes.warn)
+	f.check(stakes.patches.size() == 10 and stakes.hits(home + right * 7) and not stakes.hits(home + between * 7), "Early stake gap")
+	stakes.advance(stakes.warn + 2.99)
+	f.check(stakes.hits(home + between * 2) and not stakes.hits(home + right * 7) and not stakes.hits(home), "Closing stakes")
+	var arcs := Encounter.Holy.new(g.church.light, "arcs", home, right)
+	arcs.advance(arcs.warn + 1.0)
+	var bands := true
+	for i in 3:
+		var r := 9.0 * (1.0 - i * 0.35) + 0.7
+		bands = bands and arcs.hits(home + right * r) and not arcs.hits(home + right * (r + 0.8))
+		bands = bands and not arcs.hits(home + right.rotated(Vector3.UP, deg_to_rad(31)) * r)
+	f.check(bands, "Three separate 60 degree toll arcs")
+	for h in [sun, stakes, arcs]:
+		for patch in h.patches:
+			patch.close()
+	for kind: String in ["cherub_end", "archangel"]:
+		reset()
+		var b: Node3D = g.church.KINDS[kind].new()
+		g.church.add_child(b)
+		b.setup(g.church, home - right * 8)
+		b.raid.setup(g, b, kind, b.raid_meter(), 1)
+		if kind == "cherub_end":
+			b._wheel()
+			var w: RefCounted = b.blows.front()
+			b._step_blow(w, w.warn + 2.0)
+			var mid: Vector3 = w.patches[1].at
+			f.check(not b._hits(w, mid) and b._hits(w, mid + right * 1.4) and not b._hits(w, mid + right * 1.8)
+				and is_equal_approx(mid.distance_to(w.at), 10.0), "Wheel rolls with a safe hole")
+		else:
+			b._cast_seals()
+			var ordered := true
+			var struck := 0
+			for i in 330:
+				lead.position = home + Vector3.BACK * (i / 60.0)
+				b._step_blows(1.0 / 60.0)
+				if b._seals_left:
+					b._step_seals(1.0 / 60.0)
+				for s in b.blows:
+					if s.struck and not s.has_meta("counted"):
+						s.set_meta("counted", true)
+						ordered = ordered and absf(s.at.z - home.z - struck * 0.45) < 0.03 and s.warn >= b._warn_time()
+						ordered = ordered and b._hits(s, s.at) and not b._hits(s, s.at + right * 2.21)
+						struck += 1
+			f.check(ordered and struck == 7, "Seven warned seals re-aim and land in order")
+		b.free()
 	reset()
 
 

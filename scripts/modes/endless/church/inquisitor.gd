@@ -8,25 +8,26 @@ const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd
 const Meshes := preload("res://scripts/modes/endless/church/inquisitor_meshes.gd")
 const BIG := 3.1                # a boss at the Church's usual 55-70 m view (8-14 % of its height)
 const PACE := 2.9
-const ARM := 9.5                # of a burning cross
-const HALF := 1.15
+const ARM := 9.5 * MARK                # of a burning cross
+const HALF := 1.15 * MARK
 const BURN := 4.2
-const CROSS_WARN := 1.25
-const VERDICT_WARN := 1.4
-const BRAND_SIZE := Vector2(7.0, HALF)
-const SENTENCE_SIZE := Vector2(4.5, 1.0)
+const CROSS_WARN := 1.55
+const VERDICT_WARN := 1.7
+const BRAND_SIZE := Vector2(7.0 * MARK, HALF)
+const SENTENCE_SIZE := Vector2(4.5, 1.0) * MARK
 const TAKES := 0.10             # of the Colony, by one cross
 const CAST_AIM := 0.75
-const CAST_LOCK := 0.42
-const LENGTH := 15.0
-const SNAP := 11.5              # metres of chain before it breaks
+const CHAIN_HALF := 0.85 * MARK
+const CAST_LOCK := 0.65
+const LENGTH := 15.0 * MARK
+const SNAP := 11.5 * MARK              # metres of chain before it breaks
 const HELD_AT_LEAST := 0.5
 const DRAG := 3.7               # metres a second
-const PYRE := 3.1
+const PYRE := 3.1 * MARK
 const PYRE_AT := 3.4            # in front of him
 const LINKS := 3
 const LEAD_DAMAGE := 1.0        # usual cross strike hit on the Lead Rat
-const GREAT_HALF := 1.45        # half-width of each arm of the great cross
+const GREAT_HALF := 1.45 * MARK        # half-width of each arm of the great cross
 const GREAT_BURN := 2.6         # seconds the great cross burns across the street
 
 enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT, BRAND, SENTENCE }
@@ -139,9 +140,9 @@ func step(delta: float) -> void:
 			if left > CAST_LOCK / haste():
 				aim = aim.lerp(off.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
 			him.yaw = lerp_angle(him.yaw, atan2(aim.x, aim.z), 1.0 - exp(-12.0 * delta))
-			lane.put(position + aim * 0.6, aim, Vector2(LENGTH, 0.85))
+			lane.put(position + aim * 0.6, aim, Vector2(LENGTH, CHAIN_HALF))
 			lane.warn(1.0 - left / ((CAST_AIM + CAST_LOCK) / haste()))
-			danger_lane(position + aim, aim, LENGTH, 0.8, maxf(0.05, left))
+			danger_lane(position + aim * 0.6, aim, LENGTH, CHAIN_HALF, maxf(0.05, left))
 			if left <= 0.0:
 				_throw()
 		HAUL:
@@ -176,9 +177,11 @@ func step(delta: float) -> void:
 
 # ------------------------------------------------------------------ crosses
 func _turn(distance: float) -> void:
-	# Keep every third chain. Only the second cross can reach out to 20 m.
+	# Every fourth attack is the stake ring. Only the second cross can reach out to 20 m.
 	var far := to_lead().length()
-	if turns % 3 == 1 and far > 12.0 and far <= 20.0 and crosses.size() <= 2:
+	if turns % 4 == 3:
+		_stakes()
+	elif turns % 3 == 1 and far > 12.0 and far <= 20.0 and crosses.size() <= 2:
 		_sentence()
 	elif distance >= attack_reach():
 		return
@@ -189,6 +192,12 @@ func _turn(distance: float) -> void:
 	else:
 		_raise()
 	turns += 1
+
+
+func _stakes() -> void:
+	state = SENTENCE
+	cast_holy("stakes", lead.global_position, to_lead())
+	left = holy.back().warn
 
 
 func _brand() -> void:
@@ -256,14 +265,15 @@ func _step_crosses(delta: float) -> void:
 				c.patch.burn()
 				_struck = clock
 				colony.knockback_rats_in_circle(c.at, 3.4, 8.0, false, 0.0)
-				c.quota -= sear(c.inside, ceili(c.quota * 0.6), LEAD_DAMAGE)
+				game.squares.fell(game, c.inside, c.at, c.size.x + c.size.y)
+				c.quota -= sear_rats(c.inside, LEAD_DAMAGE, 0.9)
 				for k in 4:
 					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
 				impact(c.at, 0.4)
 		else:
 			_cross_zones(c, -1.0)
 			if now:
-				c.quota -= sear(c.inside, ceili(minf(c.quota, 2.0 + c.quota * 0.1)), 0.75)
+				c.quota -= sear_rats(c.inside, 0.75, 0.9)
 				bless(c.inside, 8.0, 10)
 			if c.t <= 0.0:
 				c.patch.close()
@@ -355,6 +365,8 @@ func great_contains(p: Vector3) -> bool:
 
 
 func burns(p: Vector3) -> bool:
+	if super.burns(p):
+		return true
 	if state == GREAT and great != null and great.striking() and great_contains(p):
 		return true
 	for c in crosses:
@@ -367,7 +379,7 @@ func _in_lane(p: Vector3) -> bool:
 	var q := p - position
 	q.y = 0.0
 	var u := q.dot(aim)
-	return u > 0.6 and u < LENGTH + 0.6 and absf(q.x * aim.z - q.z * aim.x) < 0.85
+	return u > 0.6 and u < LENGTH + 0.6 and absf(q.x * aim.z - q.z * aim.x) < CHAIN_HALF
 
 
 # ------------------------------------------------------------------ the chain
@@ -375,7 +387,7 @@ func _aim_chain() -> void:
 	state = CASTING
 	left = (CAST_AIM + CAST_LOCK) / haste()
 	aim = (attack_point() - position).normalized()
-	lane = PrintedMark.new(self, Light.LANE, position + aim * 0.6, aim, Vector2(LENGTH, 0.85))
+	lane = PrintedMark.new(self, Light.LANE, position + aim * 0.6, aim, Vector2(LENGTH, CHAIN_HALF))
 
 
 func _throw() -> void:
@@ -389,7 +401,7 @@ func _throw() -> void:
 	sear(_in_lane, share(0.04, 2))
 	impact(position, 0.3)
 	if not held:
-		end = position + aim * LENGTH
+		end = position + aim * (LENGTH + 0.6)
 		thrown = 1.0
 		_drop_links(6)
 		_reel(2.2, "miss")  # the weight of it turns him round
@@ -602,7 +614,8 @@ func _doing() -> Array:
 		return [bearing(), 0.0, 1.0]
 	match state:
 		BRAND, SENTENCE:
-			return ["drive" if state == BRAND else "read", VERDICT_WARN / haste() - left, VERDICT_WARN / haste()]
+			var wind: float = holy.back().warn if not holy.is_empty() else VERDICT_WARN / haste()
+			return ["drive" if state == BRAND else "read", wind - left, wind]
 		RAISE, CASTING, OPEN:
 			return [{RAISE: "raise", CASTING: "cast", OPEN: "open"}[state], _in, _in + left]
 		HAUL:

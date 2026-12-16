@@ -8,14 +8,12 @@ const SHADER := preload("res://shaders/church/light.gdshader")
 const MOST := 96
 enum { ROUND, LANE, CONE, RING, JUDGE, CROSS, EYE, EYES }
 enum { WARN, LIT, ASH }
-## The palest a patch opened from now on prints (the shader's `white`). The Archangel
-## sets it to bone for its fight, so its light never floods the page past bone.
-var white := Color.WHITE
 
 
 class Patch extends RefCounted:
 	var node: MeshInstance3D
 	var ink: ShaderMaterial
+	var holy := false
 	var kind := ROUND
 	var mode := WARN
 	var at := Vector3.ZERO
@@ -118,6 +116,12 @@ func behind(plane: Node3D, reach: float) -> void:
 			p.ink.set_shader_parameter("slab_reach", reach)
 
 
+func open_holy(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Patch:
+	var p := open(kind, at, dir, size, over)
+	p.holy = true
+	return p
+
+
 func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Patch:
 	var p := Patch.new()
 	p.kind = kind
@@ -133,7 +137,7 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Pa
 		p.ink.set_shader_parameter("hole", 1.2)
 		p.ink.set_shader_parameter("slab_reach", 0.0)
 		p.ink.set_shader_parameter("eyed", 0.0)
-		p.ink.set_shader_parameter("white", white)
+		p.ink.set_shader_parameter("white", Cast.K_BONE)
 		p.ink.set_shader_parameter("cut_body", 0.0)
 		node.show()
 	p.put(at, dir, size)

@@ -13,10 +13,159 @@ const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Shrug := preload("res://scripts/modes/endless/bosses/shrug.gd")
 const GreatBlow := preload("res://scripts/modes/endless/church/great_blow.gd")
+# Scale legacy distances at their source. A sealed Square itself stays fixed.
+const MARK := 1.5
 const SIZE := 1.35
 const LEAN := 0.42
 const FAR := 44.0               # it is not outrun: it comes round another street
 const ZONES := 40
+
+
+class Holy extends RefCounted:
+	# Both fights use the same patches, dimensions and clocks. The sealed fight
+	# still owns its Shield, casualty ceiling, threat predictions and ledger.
+	const SUN := Vector2(18.0, 0.6)
+	const STAKE := 0.78
+	const ARC := Vector2(14.0, PI / 6.0)
+	const DEPTH := 1.4
+	const SPEED := 9.0
+	const STEP := 0.35
+	var kind: String
+	var at: Vector3
+	var axis: Vector3
+	var patches: Array[Light.Patch] = []
+	var directions: Array[Vector3] = []
+	var warn := 1.8
+	var burn := 1.0
+	var t := 0.0
+	var next_hit := 0.0
+
+	func _init(light: Light, name: String, origin: Vector3, aim: Vector3) -> void:
+		kind = name
+		at = Vector3(origin.x, 0, origin.z)
+		axis = Vector3(aim.x, 0, aim.z).normalized()
+		if axis.is_zero_approx():
+			axis = Vector3.RIGHT
+		match kind:
+			"sunburst":
+				for i in 12:
+					var d := axis.rotated(Vector3.UP, TAU * i / 12)
+					directions.append(d)
+					patches.append(light.open_holy(Light.LANE, at, d, SUN).cut())
+			"stakes":
+				burn = 3.0
+				for i in 10:
+					var d := axis.rotated(Vector3.UP, TAU * i / 10)
+					directions.append(d)
+					patches.append(light.open_holy(Light.ROUND, at + d * 7.0, d, Vector2(STAKE, 0)).cut())
+			"arcs":
+				warn = 0.65
+				burn = (ARC.x - DEPTH) / SPEED + 2.0 * STEP
+				# One warning for the shared path. Reveal each band on its own beat.
+				for i in 3:
+					var p := light.open_holy(Light.CONE, at, axis, ARC).cut()
+					p.hole(0.0)
+					if i and p.node:
+						p.node.hide()
+					patches.append(p)
+
+	func radius(time: float) -> float:
+		return lerpf(7.0, 2.0, clampf(time / burn, 0.0, 1.0))
+
+	func advance(time: float) -> void:
+		t = time
+		for i in patches.size():
+			var p := patches[i]
+			if p.dying >= 0.0:
+				continue
+			var age := time - warn
+			if kind == "arcs":
+				age -= STEP * i
+				if age < 0.0 and i:
+					continue
+			if age < 0.0:
+				p.warn(time / warn)
+				continue
+			if p.mode == Light.WARN:
+				if p.node:
+					p.node.show()
+				p.burn()
+			if kind == "stakes":
+				p.put(at + directions[i] * radius(age))
+			elif kind == "arcs":
+				var inner := age * SPEED
+				if inner > ARC.x - DEPTH:
+					p.close()
+				else:
+					p.put(at, axis, Vector2(inner + DEPTH, ARC.y))
+					p.hole(inner)
+
+	func hits(p: Vector3, ahead := 0.0) -> bool:
+		var age := t - warn
+		if age + ahead < 0.0 or age > burn:
+			return false
+		var q := Vector3(p.x - at.x, 0, p.z - at.z)
+		match kind:
+			"sunburst":
+				for d in directions:
+					var along := q.dot(d)
+					if along >= 0.0 and along <= SUN.x and absf(q.x * d.z - q.z * d.x) <= SUN.y:
+						return true
+			"stakes":
+				var inner := radius(age + ahead)
+				var outer := radius(age)
+				for d in directions:
+					var r := clampf(q.dot(d), inner, outer)
+					if q.distance_squared_to(d * r) <= STAKE * STAKE:
+						return true
+			"arcs":
+				var r := q.length()
+				if r > ARC.x or q.dot(axis) < r * cos(ARC.y):
+					return false
+				for i in 3:
+					var inner := (age - i * STEP) * SPEED
+					if inner <= ARC.x - DEPTH and inner + ahead * SPEED >= 0.0 and r >= inner and r <= inner + ahead * SPEED + DEPTH:
+						return true
+		return false
+
+
+var holy: Array[Holy] = []
+
+
+static func bell_scale(since: float) -> Vector3:
+	if since >= 0.2 or UiKit.reduce_motion():
+		return Vector3.ONE
+	return Vector3.ONE * lerpf(1.25, 1.0, smoothstep(0.06, 0.2, since))
+
+
+func cast_holy(kind: String, origin: Vector3, aim: Vector3) -> void:
+	holy.append(Holy.new(light, kind, origin, aim))
+
+
+func _step_holy(delta: float) -> void:
+	for i in range(holy.size() - 1, -1, -1):
+		var h := holy[i]
+		var strike := h.t < h.warn
+		h.advance(h.t + delta)
+		if h.t < h.warn:
+			continue
+		if strike and h.kind != "arcs":
+			impact(h.at, 0.45)
+		if h.t >= h.next_hit:
+			h.next_hit = h.t + (0.05 if h.kind == "arcs" else 0.1)
+			game.squares.fell(game, h.hits, h.at, 19.0)
+			sear_rats(h.hits, 1.0 if h.kind == "stakes" else 0.75, 0.9)
+		if h.t >= h.warn + h.burn:
+			for p in h.patches:
+				p.close()
+			holy.remove_at(i)
+
+
+func _clear_holy() -> void:
+	for h in holy:
+		for p in h.patches:
+			p.close()
+	holy.clear()
 
 
 ## Somebody on foot, who can be bitten.
@@ -157,11 +306,15 @@ func bait() -> Vector3:
 
 ## Where it burns.
 func burns(_p: Vector3) -> bool:
+	for h in holy:
+		if h.hits(_p):
+			return true
 	return false
 
 
 ## What it has warned of and not done yet comes to nothing.
 func hush() -> void:
+	_clear_holy()
 	shrug.cancel()
 	if great != null:
 		great.cancel()
@@ -195,6 +348,8 @@ func tick(delta: float) -> void:
 		if souls[i].dead > 14.0:
 			souls[i].queue_free()
 			souls.remove_at(i)
+	if not holy.is_empty():
+		_step_holy(delta)
 	if over or not raid.tick(delta):
 		if not over:
 			defence.step(delta, colony, position, lead.global_position, attack_reach())
@@ -493,7 +648,7 @@ func burst(at: Vector3, r: float, shards := 26, spears := 18) -> void:
 	for k in 14:
 		var a := TAU * k / 14
 		church.bits.toss("puff%d" % (2 + k % 2), at + Vector3(cos(a), 0.1, sin(a)) * r * 0.3, Vector3(cos(a), 0.12, sin(a)) * r * 0.9, 0.8, dice.randf_range(1.0, 1.9), 0.0)
-	var flash := light.open(Light.ROUND, at, Vector3.RIGHT, Vector2(r, 0), 1).cut()
+	var flash := light.open_holy(Light.ROUND, at, Vector3.RIGHT, Vector2(r * MARK, 0), 1).cut()
 	flash.burn()
 	get_tree().create_timer(0.34, false).timeout.connect(flash.close)
 	impact(at, 0.7)
@@ -506,6 +661,7 @@ func feast_at() -> Vector3:
 func fall() -> void:
 	if over:
 		return
+	_clear_holy()
 	over = true
 	feast = Feast.new()
 	feast.leave(game, position)

@@ -1,6 +1,6 @@
 // Holy light and what warns of it, printed over the finished page. The shape lies
 // on whatever the page shows there (found again from the depth), so it climbs
-// walls and roofs. Light is cut, not poured: a torn opening of pure white, the
+// walls and roofs. Light is cut, not poured: a torn opening of bone, the
 // Church's bright ink in its edge and its cuts, and the black only a bite round it.
 // A warning is the same shape as an outline of that ink with a few strokes of it
 // over the ground it will take. Nothing on the page is louder.
@@ -15,10 +15,10 @@ uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nea
 
 uniform vec4 bright : source_color;
 uniform vec4 ink : source_color = vec4(0.098, 0.082, 0.07, 1.0);
-uniform vec4 white : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 white : source_color = vec4(0.956863, 0.901961, 0.764706, 1.0);
 // The street foes' light (light.gd `Patch.cut()`): its body cut, not poured. The street shows
 // between strokes of bone laid along the light's way; the Church's ink stays round its edge and
-// in its gouges. 0 leaves the poured white (the Archangel's, the wards').
+// in its gouges. 0 leaves the poured bone (the Archangel's, the wards').
 uniform float cut_body = 0.0;
 
 const int ROUND = 0;

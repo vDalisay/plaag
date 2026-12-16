@@ -11,18 +11,19 @@ const PrintedMark := preload("res://scripts/modes/endless/church/printed_mark.gd
 const BIG := 1.48
 const PACE := 2.7
 const NEAR := 13.0
-const WIND := 1.7
-const HEAVE := 1.8
+const WIND := 2.0
+const HEAVE := 2.1
 const RUN_TIME := 0.8
-const RUN_DISTANCE := 12.0
-const RUN_LANE := Vector2(13.0, 2.4)
+const SCAR_STEP := 2.25
+const RUN_DISTANCE := 12.0 * MARK
+const RUN_LANE := Vector2(13.0, 2.4) * MARK
 const FRONT := 2.5 * BIG # front of the cart bed, before the shafts
-const KNELL_BAND := Vector2(4.35, 2.15)
-const REACH := 25.0
+const KNELL_BAND := Vector2(4.35, 2.15) * MARK
+const REACH := 25.0 * MARK
 const SPEED := 10.5
-const THICK := 0.95
+const THICK := 0.95 * MARK
 const HANGS := 2.8
-const COUNTER_WAIT := 1.15
+const COUNTER_WAIT := 1.4
 const CLIMB := 1.5
 const TAKES := 0.13             # of the Colony, by one ring
 const RINGERS := 3              # that ever climb up, at most
@@ -30,7 +31,7 @@ const TEAM := [Vector3(1.1, 0, 4.5), Vector3(-1.1, 0, 4.5), Vector3(0.45, 0, 5.9
 const RINGER_AT := Vector3(0, 1.2, -1.55)
 const ROLL_TIME := 3.4
 const LEAD_DAMAGE := 1.25       # usual toll hit on the Lead Rat
-const GREAT_THICK := 1.35       # half-thickness of the screen-wide toll ring
+const GREAT_THICK := 1.35 * MARK       # half-thickness of the screen-wide toll ring
 const GREAT_SPEED := 16.0       # m/s outward speed of the great toll
 const GREAT_GAP_HALF := 0.44    # half-angle (rad) of the dodge gap
 
@@ -70,6 +71,7 @@ var _run_start := Vector3.ZERO
 var _swept_from := 0.0
 var _swept_to := 0.0
 var _run_hit := false
+var _next_scar := 0.0
 var _spent_until := 0.0
 var _knelled := -INF
 var ringer: Soul
@@ -120,14 +122,29 @@ func raid_meter() -> InfectionComponent:
 
 
 func raid_pose(warded: bool) -> void:
-	hush()
+	if warded:
+		hush()
+	# Ending the Ward lets its last three waves run out.
 	# A Ward can interrupt the drop. Both held poses put him back on the cart.
 	ringer.global_position = _out(Vector3(0, 0, RINGER_AT.z))
 	state = WINDING if warded else HANGING
-	swing = -0.75 if warded else 0.1
+	swing = 0.0
+
+
+func ward_toll() -> void:
+	_ring_bell()
+
+
+func tick(delta: float) -> void:
+	super.tick(delta)
+	# A Ward suspends step(), including its normal pendulum updates.
+	if (raid.active or raid.exhausted > 0.0) and not over:
+		var since := clock - _tolled
+		swing = 1.05 * cos(since * 5.0) * exp(-since * 0.82) if since < 2.8 else 0.0
 
 
 func raid_resume() -> void:
+	swing = 0.0
 	state = ROLL
 	left = 1.5
 
@@ -198,7 +215,7 @@ func step(delta: float) -> void:
 				_toll(gaps)
 				if not counter.is_empty():
 					_second = COUNTER_WAIT
-					preview2 = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0)).cut()
+					preview2 = light.open_holy(Light.RING, position, Vector3.RIGHT, Vector2((REACH + 1.5 * MARK) * 0.5, (REACH - 1.5 * MARK) * 0.5 + THICK)).cut()
 					_keep_gap_reachable(counter, COUNTER_WAIT)
 					preview2.gaps(counter.size(), counter)
 				state = HANGING
@@ -209,7 +226,7 @@ func step(delta: float) -> void:
 			if preview and clock - _knelled >= 0.16:
 				preview.close()
 				preview = null
-			swing = BellMeshes.tolled(clock - _tolled, HANGS, clock, 0.94 if _knelled == _tolled else 1.05)[0]
+			swing = BellMeshes.tolled(clock - _tolled, HANGS, clock, 0.94 if _knelled == _tolled else 1.05)[0] if left > 0.0 else 0.0
 			if left <= 0.0 and not shrug.active:
 				if not begin_shrug(false, -1.0, func() -> void:
 					if not over and state == HANGING:
@@ -263,6 +280,7 @@ func _run() -> void:
 	_swept_from = 0.0
 	_swept_to = 0.0
 	_run_hit = false
+	_next_scar = 0.0
 	preview = PrintedMark.new(self, Light.LANE, position + heading * FRONT, heading, RUN_LANE)
 
 
@@ -274,10 +292,11 @@ func _in_lane(p: Vector3) -> bool:
 
 func _step_run(delta: float) -> void:
 	if left > 0.0:
+		swing = BellMeshes.tell(1.0 - left / (HEAVE / haste()), clock)[0]
 		preview.warn(1.0 - left / (HEAVE / haste()))
 		danger_lane(preview.at, heading, RUN_LANE.x, RUN_LANE.y, left)
 		return
-	# A metre of deck sweeps the print. Test the whole step even on a long tick.
+	# The leading edge sweeps the print. Test the whole step even on a long tick.
 	if preview.mode == Light.WARN:
 		preview.burn()
 		impact(position, 0.3)
@@ -286,7 +305,12 @@ func _step_run(delta: float) -> void:
 	_swept_to = distance + RUN_LANE.x - RUN_DISTANCE
 	position = _run_start + heading * distance
 	rolled += distance - _swept_from
-	swing = -1.05
+	# The bell rocks on its axle as the team runs. Sample by distance,
+	# including all wheel prints crossed on a long tick.
+	swing = -0.82 * cos(TAU * distance / RUN_DISTANCE)
+	while _next_scar <= distance:
+		_wheel_print(_run_start + heading * _next_scar)
+		_next_scar += SCAR_STEP
 	danger_lane(preview.at + heading * distance, heading, RUN_LANE.x - distance, RUN_LANE.y, 0.05)
 	game.squares.lane(game, preview.at + heading * _swept_from, preview.at + heading * _swept_to, RUN_LANE.y)
 	sear_rats(_in_lane, 0.0 if _run_hit else LEAD_DAMAGE, 0.9, 1.5)
@@ -298,12 +322,23 @@ func _step_run(delta: float) -> void:
 		_hang()
 
 
+func _wheel_print(at: Vector3) -> void:
+	var vfx := InkEffects.get_vfx(get_tree())
+	if not vfx:
+		return
+	# The same printed cracks as the other charges stay legible on cobbles.
+	vfx.areas.add(InkEffects.Areas.Kind.FISSURE, at, 2.2, 6.0, InkEffects.Areas.BONE, heading)
+	var wheel: Vector3 = Works.WHEELS[int(_next_scar / SCAR_STEP) % 2]
+	var edge := at + (heading * wheel.z - heading.cross(Vector3.UP) * wheel.x) * BIG
+	InkEffects.play(get_tree(), &"endless_collapse", edge, -heading, 0.65)
+
+
 func _knell() -> void:
 	state = KNELL
 	left = HEAVE / haste()
 	_knell_ready = clock + 8.0
 	swing = 0.0
-	preview = light.open(Light.RING, position, Vector3.RIGHT, KNELL_BAND).cut()
+	preview = light.open_holy(Light.RING, position, Vector3.RIGHT, KNELL_BAND).cut()
 	preview.gaps(0, [])
 
 
@@ -311,10 +346,15 @@ func _in_knell(p: Vector3) -> bool:
 	return absf(Vector2(p.x - position.x, p.z - position.z).length() - KNELL_BAND.x) <= KNELL_BAND.y
 
 
+func _ring_bell() -> void:
+	_tolled = clock
+	cast_holy("arcs", position, to_lead())
+
+
 func _hang() -> void:
 	state = HANGING
 	left = HANGS
-	_tolled = clock
+	_ring_bell()
 	swing = 0.94 if _knelled == clock else 1.05
 	impact(position, 0.6)
 
@@ -337,7 +377,7 @@ func _wind() -> void:
 		for g: Vector4 in gaps:
 			counter.append(Vector4(wrapf(g.x + PI / n, -PI, PI), half, 0, 0))
 	_keep_gap_reachable(gaps, left)
-	preview = light.open(Light.RING, position, Vector3.RIGHT, Vector2(REACH * 0.5 + 1.0, REACH * 0.5 - 1.0)).cut()
+	preview = light.open_holy(Light.RING, position, Vector3.RIGHT, Vector2((REACH + 1.5 * MARK) * 0.5, (REACH - 1.5 * MARK) * 0.5 + THICK)).cut()
 	preview.gaps(n, gaps)
 
 
@@ -374,10 +414,10 @@ func _begin_great() -> void:
 	var turn := dice.randf_range(0.55, 0.85) * (1.0 if dice.randf() < 0.5 else -1.0)
 	_great_gaps = [Vector4(wrapf(mine + turn, -PI, PI), half, 0.0, 0.0)]
 	_keep_gap_reachable(_great_gaps, GreatBlow.CHARGE_TIME)
-	_great_preview = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0), 4).cut()
+	_great_preview = light.open_holy(Light.RING, _great_at, Vector3.RIGHT, Vector2((great.reach + 1.5 * MARK) * 0.5, (great.reach - 1.5 * MARK) * 0.5 + GREAT_THICK), 4).cut()
 	_great_preview.gaps(_great_gaps.size(), _great_gaps)
 	_great_preview.warn(0.0)
-	_great_charge = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(2.4, 0.25), 4).cut()
+	_great_charge = light.open_holy(Light.RING, _great_at, Vector3.RIGHT, Vector2(2.4, 0.25) * MARK, 4).cut()
 	_great_charge.gaps(_great_gaps.size(), _great_gaps)
 	_great_charge.warn(0.0)
 
@@ -398,13 +438,13 @@ func _step_great(delta: float) -> void:
 			_great_charge.close()
 			_great_charge = null
 		_great_at = Vector3(position.x, 0.0, position.z)
-		_great_r = 1.5
-		_great_prev_r = 1.5
-		_great_ring = light.open(Light.RING, _great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK), 4).cut()
+		_great_r = 1.5 * MARK
+		_great_prev_r = 1.5 * MARK
+		_great_ring = light.open_holy(Light.RING, _great_at, Vector3.RIGHT, Vector2(_great_r, GREAT_THICK), 4).cut()
 		_great_ring.gaps(_great_gaps.size(), _great_gaps)
 		_great_ring.burn()
 		swing = 1.15
-		_tolled = clock
+		_ring_bell()
 		for k in 12:
 			church.bits.spear(position + Vector3(0.0, 3.2, -1.6), TAU * float(k) / 12.0, 4.6, 0.30)
 		great.sear_step(delta, _great_ring_inside, 0.0, 1.5, _great_at)
@@ -415,10 +455,10 @@ func _step_great(delta: float) -> void:
 		swing = BellMeshes.tell(u, clock, 1.15)[0]
 		_great_at = Vector3(position.x, 0.0, position.z)
 		if _great_preview:
-			_great_preview.put(_great_at, Vector3.RIGHT, Vector2(great.reach * 0.5 + 1.0, great.reach * 0.5 - 1.0))
+			_great_preview.put(_great_at, Vector3.RIGHT, Vector2((great.reach + 1.5 * MARK) * 0.5, (great.reach - 1.5 * MARK) * 0.5 + GREAT_THICK))
 			_great_preview.warn(u)
 		if _great_charge:
-			_great_charge.put(_great_at, Vector3.RIGHT, Vector2(2.4 + 0.8 * u, 0.25 + 1.15 * u))
+			_great_charge.put(_great_at, Vector3.RIGHT, Vector2(2.4 + 0.8 * u, 0.25 + 1.15 * u) * MARK)
 			_great_charge.warn(u)
 		_great_preview_zones(maxf(0.05, great.charge_left()))
 	elif great.striking():
@@ -446,6 +486,7 @@ func _step_great(delta: float) -> void:
 
 
 func _end_great() -> void:
+	swing = 0.0
 	if _great_preview:
 		_great_preview.close()
 		_great_preview = null
@@ -507,14 +548,14 @@ func _toll(open: Array) -> void:
 	var ring := Ring.new()
 	ring.at = position
 	ring.gaps = open.duplicate()
-	ring.r = 1.5
+	ring.r = 1.5 * MARK
 	ring.quota = float(share(TAKES, 3))
-	ring.patch = light.open(Light.RING, position, Vector3.RIGHT, Vector2(ring.r, THICK)).cut()
+	ring.patch = light.open_holy(Light.RING, position, Vector3.RIGHT, Vector2(ring.r, THICK)).cut()
 	ring.patch.gaps(open.size(), open)
 	ring.patch.burn()
 	rings.append(ring)
 	impact(position, 0.6)
-	_tolled = clock
+	_ring_bell()
 	swing = 1.05
 	for k in 12:
 		church.bits.spear(position + Vector3(0, 3.2, -1.6), TAU * k / 12, 3.4, 0.25)
@@ -523,9 +564,9 @@ func _toll(open: Array) -> void:
 func _step_rings(delta: float) -> void:
 	for i in range(rings.size() - 1, -1, -1):
 		var ring := rings[i]
-		ring.r += SPEED * delta
+		ring.r = minf(REACH, ring.r + SPEED * delta)
 		if ring.r >= ring.felled_to + 1.0 or ring.r >= REACH:
-			var outer := minf(REACH, ring.r + THICK)
+			var outer := ring.r + THICK
 			game.squares.fell(game, func(p: Vector3):
 				var off := p - ring.at
 				var distance := off.length()
@@ -540,12 +581,14 @@ func _step_rings(delta: float) -> void:
 		for k in 8:
 			var a := TAU * k / 8 + 0.2
 			danger(ring.at + Vector3(cos(a), 0, sin(a)) * (ring.r + 1.4), 1.2, 0.15)
-		if ring.r > REACH:
+		if ring.r >= REACH:
 			ring.patch.close()
 			rings.remove_at(i)
 
 
 func burns(p: Vector3) -> bool:
+	if super.burns(p):
+		return true
 	if state == KNELL:
 		return _in_knell(p)
 	if state == RUNNING and preview:
@@ -592,28 +635,10 @@ func bait() -> Vector3:
 func lost(s: Soul) -> void:
 	if s != ringer or over:
 		return
-	shrug.cancel()
-	if preview:
-		preview.close()
-		preview = null
-	if _great_preview:
-		_great_preview.close()
-		_great_preview = null
-	if _great_charge:
-		_great_charge.close()
-		_great_charge = null
-	if _great_ring:
-		_great_ring.close()
-		_great_ring = null
-	if great != null and great.active():
-		great.cancel()
+	hush()
 	s.global_position.y = 1.6
 	var next := nearest(position, "pull")
 	if raid.phase == 2 or next == null or climbed >= RINGERS:
-		if preview2:
-			preview2.close()
-			preview2 = null
-		_second = -1.0
 		fall()
 		return
 	climbed += 1
@@ -627,6 +652,9 @@ func lost(s: Soul) -> void:
 
 func hush() -> void:
 	super.hush()
+	swing = 0.0
+	_tolled = -INF
+	_knelled = -INF
 	_spent_until = 0.0
 	if _great_preview:
 		_great_preview.close()
@@ -697,11 +725,11 @@ func _clang() -> void:
 	impact(_down, 0.9)
 	crowd.rout(26.0)
 	InkEffects.mark(get_tree(), &"crack", _down, 0.0, 7.0, 24.0)
-	var sound := light.open(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5), 0).cut()
+	var sound := light.open_holy(Light.RING, _down, Vector3.RIGHT, Vector2(2.0, 0.5) * MARK, 0).cut()
 	sound.gaps(0, [])
 	sound.burn()
 	var run := create_tween()
-	run.tween_method(func(r: float) -> void: sound.put(_down, Vector3.RIGHT, Vector2(r, 0.5)), 2.0, 24.0, 1.1)
+	run.tween_method(func(r: float) -> void: sound.put(_down, Vector3.RIGHT, Vector2(r, 0.5) * MARK), 2.0, 24.0, 1.1)
 	run.tween_callback(sound.close)
 	for k in 16:
 		church.bits.toss("shard", _down + Vector3(0, 1.4, 0), Vector3(cos(k), 0, sin(k)) * dice.randf_range(2, 6) + Vector3.UP * dice.randf_range(3, 7), 1.0, 1.0, 8.0)
@@ -726,6 +754,8 @@ func pull_now(s: Soul) -> String:
 ## bell's squash (bell_meshes.gd): [key, lift, squash, bell squash].
 func ringer_now() -> Array:
 	var one := Vector3.ONE
+	if over:
+		return ["ringer_drop", 0.0, one, one]
 	if bearing() == "ward":
 		return ["ringer_wait%d" % frame(clock, 2.0, 2), 0.0, one, one]
 	if bearing() == "exhausted":
@@ -764,7 +794,7 @@ func draw() -> void:
 	elif not UiKit.reduce_motion():
 		if state == RUNNING and left > 0.0:
 			turn *= Basis(Vector3.RIGHT, -0.12 * smoothstep(0.0, 0.5, 1.0 - left / (HEAVE / haste())))
-		elif state == HANGING and clock - _knelled < 0.16:
+		elif clock - _tolled < 0.16:
 			bob.y = 0.32 if clock - _knelled < 1.0 / 12.0 else 0.12
 	var frame_xf := Transform3D(turn * Basis(Vector3.BACK, tip) * scale_by, position + bob)
 	cast.place("cart", frame_xf)
@@ -772,12 +802,12 @@ func draw() -> void:
 		if _split and k == 1:
 			continue
 		cast.place("wheel", frame_xf * Transform3D(Basis(Vector3.RIGHT, floorf(rolled / 0.8 * 2.2) / 2.2 * 1.0), Works.WHEELS[k]))
-	var shown := floorf(swing * 10.0) / 10.0
+	var shown := roundf(swing * 10.0) / 10.0
 	if over and not _split:
 		shown = sin(at12 * 30.0) * 0.6
 	var ringer_shown := ringer_now()
 	if not _split:
-		var rung: Vector3 = ringer_shown[3] if not over and not UiKit.reduce_motion() else Vector3.ONE
+		var rung := bell_scale(clock - _tolled) if not over else Vector3.ONE
 		cast.place("bell", frame_xf * Transform3D(Basis(Vector3.RIGHT, shown) * Basis.from_scale(rung), Works.BELL_AT))
 	else:
 		_draw_fallen()

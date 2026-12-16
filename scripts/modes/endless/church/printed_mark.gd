@@ -7,10 +7,12 @@ var zones: Array[DangerZone] = []
 
 
 func _init(owner: Node, shape: int, centre: Vector3, direction: Vector3, extent: Vector2) -> void:
+	holy = true
 	kind = shape
 	for i in (2 if kind == Light.CROSS else 1):
 		var zone := DangerZone.new()
 		zone.set_meta(&"priority_telegraph", true)
+		zone.set_meta(&"holy", holy)
 		owner.add_child(zone)
 		zone.add_to_group(DangerZone.PRINT_ONLY)
 		zones.append(zone)
