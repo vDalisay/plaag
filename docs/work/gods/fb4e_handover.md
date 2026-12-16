@@ -111,3 +111,68 @@ Two additional headless playground runs reached PLAYGROUND PASS at 40.02 s of si
 
 - 121119, 57.95 s, exit 0. knight:butcher took strike,chop,thrust,strike,bite,death in order.
 - 121220, 42.63 s, exit 0. houndmaster:manticore took jaws,strike,fire,bite,death. The Manticore chose Pounce on its turn.
+
+## Wiring round
+
+16 December 2026, gods-fb4e at bae72268. Opus merged the behaviour pass as 4670b056 and supplied draw6’s drawings. This section supersedes the temporary Elite mappings and prop costs above. The original films and logs remain available for comparison.
+
+### Files
+
+Paths are relative to `scripts/modes/endless/` unless rooted at the repository.
+
+| File | Change |
+|---|---|
+| `elites/play.gd` | Removed both substitution tables. Regular and flared poses use each kind’s own drawings. The new generic rows now cover other kinds’ moves on an Anointed, including the Manticore’s tail warning. |
+| `elites.gd` | Both thrusts set the spear flag before Charge marks the lane and sets warning priority. The stage and damage sweep share the projectile position. The ordinary airborne brand still uses `torch_brand`. Cerberus uses hellfire. |
+| `elite_roster.gd` | Landed spines no longer create token nodes. On landing, release the ordinary thrown token. Only the hound carries its hellfire token along the advancing end of the line. |
+| `elites/stage.gd` | Register both prop pools. Face each spine along its flight at 1.8×. Keep each patch variant fixed to its zone. Place the rolling brand at the growing end at 12 fps. Mirror alternate patches 0.62 m apart and cycle the three prints at 8 fps. Shrink the fire in eight steps over its last second. |
+| `docs/work/gods/fb4e_handover.md` | Recorded this round’s evidence and art review. |
+
+### Outside my files
+
+- `scripts/modes/endless/round.gd` clears the two new prop caches with the other street meshes.
+- `tests/boss_review.gd` requires every row of all eight kinds to name real poses and checks both priority spear marks at 0.35 m half-width.
+
+The last timestamp in a recovery row also sets standing rest. I kept draw6’s drawings and their transitions, and restored the reviewed rests of 1.5 s for Rush, 1.2 s for Maul, 1.8 s for Spines and 1.6 s for Pounce. Rush switches to `bite` at the start of recovery, on arrival. No changes to warnings, damage footprints, gallery, shaders or mesh sources.
+
+### Cost
+
+Eleven new MultiMesh pools reserve 184 slots in total. The spine pool has 24, the three caltrop pools 16 each, the four brand pools 4 each and the three fire pools 32 each. Each fan makes up to five flight placements. The street can show ten caltrop patches, three rolling brands and 24 fire patches at once. Each hound line uses five existing hellfire placements. No per-spine or per-caltrop art node. Physics still owns the marks and expiry clocks. These are counts, without a frame-time benchmark.
+
+### Rendered takes
+
+Use `builds/fb4e/wiring/` for this round. Each stem has a 1280 × 720, 30 fps MP4, a JPG contact sheet and the runner log. Frames start at zero. The same hidden desktop settings as above used `-Rendered -FixedFps -Resolution 1280x720` and `--endless-probe --god --rats=0 --seed=43 --playground-no-intro --playground-frame=16 --limit=40`. The two longer scripts add a walk so the camera stays on the hazards until they clear. The takes exercise actual fights with an invulnerable Lead Rat and an empty Colony. Boss review checks damage, followers and lifetimes separately.
+
+| Stem | Playground | Moves | Frames | Seconds / ID | What to look for |
+|---|---|---|---:|---|---|
+| bear | bear | rush,eat,maul | 275 | 61.24 / 131314 | Crouch at 45, gallop at 60, bite at 68 and head down for the meal from 132 through 176. It rears at 221 and brings its paws down at 237. |
+| manticore | manticore | spines,pounce,walk=8 | 402 | 58.71 / 131026 | Five lanes at 51, tail at 61 and five live spines at 72. Five patches from 79. Airborne at 220 and down on the circle at 225. Patches visible at 378 and gone at 379. |
+| knight | knight | thrust | 132 | 44.51 / 131228 | First spear at 41. At 54 the first is in enemy ink while the second is filling. Lunge at 57, recoil at 66, second spear in enemy ink at 67 and second lunge at 69. The body passes the rat. |
+| torchbearer | torchbearer | hurl,walk=10 | 320 | 84.27 / 131843 | Line and landing circle at 51. The brand lands at 57 and rolls through 70. Full line at 76, shrinking at 281, last flecks at 296 and clear at 297. |
+| anointed-cerberus | houndmaster:torchbearer | fire,hurl | 270 | 63.33 / 131418 | Three jaw shots at 55–62 and three bursts by 78. One jaw shot at 213, rolling hellfire at 231 and a line of hellfire at 247. No brand or torch flame. |
+| anointed-torchbearer | torchbearer:houndmaster | hurl,fire | 306 | 74.38 / 132009 | Own brand at 46 and roll at 60–67. The basket stays still as the three hellfires leave face height at 249 and separate by 258. |
+| cerberus | houndmaster | fire | 115 | 45.48 / 132126 | Three jaw paths at 40, the three fires at 55–69 and three bursts by 75. |
+
+### Art notes for Opus
+
+- In `manticore-release.jpg` (63, 66, 69, 72, 76, 80), the fan included in `tail_whip` reaches ahead of the live projectiles. When the tail comes back the body briefly hides them, then they emerge at the face. The live spines track the actual hit positions. Consider cutting the fan out of that pose or pulling it back. The top of the cocked tail and part of the leap leave the frame at this close zoom.
+- Bear frames 68–72 show the extended muzzle well beyond the end of the lane. The body reaches the warned end and the bite pose starts there. The Lead Rat overlaps the snout during the meal in this setup. Check the reach of the head before changing any damage.
+- `knight-strips.jpg` (41, 50, 54, 57, 67, 69) shows the spear prints on the production Charge lanes. The shield covers the near end of the first strip. The second point and guard are visible before the first lunge. The thrust drawing angles down the page from the horizontal strip.
+- `torchbearer-roll.jpg` (51, 58, 61, 65, 68, 76, 281, 296, 297) shows the handoff, roll and fade. Compare `torchbearer-first` (59.97 s / 131127, same settings and 320 frames) at the original width. I kept 1.3× across the road because the initial patches looked thin inside the 1.2 m mark. The printed boundary stays full size until expiry. Near the Lead Rat, diagonal hatching breaks up the near part of the fire and the impact partly obscures the rolling stick. Check the pool material’s Lead Rat window if the tongues should remain solid there.
+- The playground still labels the hound “The Houndmaster” and “The Anointed Houndmaster”. I left those existing names in place.
+
+### Checks
+
+Godot 4.6.3, `pwsh -NoProfile` and `tests/run_tests.ps1 -LockWaitSeconds 600`, one job at a time with the same temporary Git CA override and isolated data as above. All films and checks exited 0. Seconds include lock waits. Check logs are under `builds/test-runs/20261216-<ID>-*/`. All Endless checks used `--endless-check --seed=43`.
+
+| Route | Checks | Runner seconds | ID |
+|---|---:|---:|---|
+| run_checks | 138 | 41.36 | 130903 |
+| --boss-review | 570 | 38.45 | 130946 |
+| Endless | 358 | 61.61 | 131523 |
+| --first-night=0 --first-night-check | 61 | 69.58 | 131626 |
+| --rites-check --beasts-check | 19 | 55.57 | 131738 |
+| run_checks after widening | 138 | 17.87 | 132213 |
+| --boss-review after widening | 570 | 267.00 | 132232 |
+
+Verified each frame count before clearing the raw frames. All eight encodes match the logged totals and play at 1280 × 720, 30 fps. The Elite files and their review have no substitution table left. The separate Exterminator mappings belong to lane X and draw7. The temporary override and capture scripts are gone. No commit.

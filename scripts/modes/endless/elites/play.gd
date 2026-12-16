@@ -41,9 +41,6 @@ static func head_anchor(feet: Vector3, kind: String, anointed := false) -> Vecto
 		h += 1.15 * float(Anoint.SIZE.get(kind, 1.0)) * scale_
 	return feet + Vector3(0.0, h * cos(LEAN), -h * sin(LEAN))
 const END := 99.0
-# The Manticore's spine and caltrops and the Torchbearer's roll, until their own
-# drawings are wired into the throws.
-const BORROW := {"spine": "splinter", "caltrop": "snapped", "roll": "torch_brand"}
 const PLAY := {
 	"Butcher": {
 		"warning:chop": [[0.2, ["chop_raise"], 1.0], [END, ["chop_hold0", "chop_hold1"], 6.0]],
@@ -97,13 +94,13 @@ const PLAY := {
 	# blow with no move is the maul's.
 	"Bear": {
 		"warning:maul": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
-		"after:maul": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]],
+		"after:maul": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]],
 		"warning:rush": [[END, ["crouch0", "crouch1"], 6.0]],
 		"charge:rush": [[END, ["rush0", "rush1", "rush2"], 9.0]],
-		"after:rush": [[0.17, ["bite"], 1.0], [1.4, ["bite_after"], 1.0]],
+		"after:rush": [[0.17, ["bite"], 1.0], [1.5, ["bite_after"], 1.0]],
 		"eat": [[END, ["eat0", "eat1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
-		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]]},
+		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]]},
 	# The spines: planted, the tail drawn back over the rump and boiling, every spine
 	# up; then over, the fan gone off it, and the bare tail coming back. The pounce:
 	# down on its elbows, then the leap held through the flight, then down on the
@@ -111,13 +108,13 @@ const PLAY := {
 	"Manticore": {
 		"warning:spines": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
 		"hazard:spines": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
-		"after:spines": [[1.2, ["tail_after"], 1.0]],
+		"after:spines": [[1.8, ["tail_after"], 1.0]],
 		"warning:pounce": [[END, ["crouch0", "crouch1"], 6.0]],
 		"charge:pounce": [[END, ["leap"], 1.0]],
-		"after:pounce": [[0.17, ["land"], 1.0], [0.60, ["land_after0"], 1.0], [1.4, ["land_after1"], 1.0]],
+		"after:pounce": [[0.17, ["land"], 1.0], [0.60, ["land_after0"], 1.0], [1.6, ["land_after1"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["tail_cock0", "tail_cock1"], 6.0]],
 		"hazard": [[0.17, ["tail_whip"], 1.0], [END, ["tail_after"], 1.0]],
-		"after": [[1.2, ["tail_after"], 1.0]]},
+		"after": [[1.8, ["tail_after"], 1.0]]},
 }
 ## Seconds of the blow's follow-through that walking away may not cut short.
 const KEEPS := 0.42
@@ -126,7 +123,7 @@ const FALL := [0.17, 0.33, 0.50, 1.15]
 const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep",
 	"Bear": "slam", "Manticore": "tail_whip"}
 ## How long an Anointed shows its own blow when it strikes with the other's.
-const BORROWED := 0.25
+const FLARE_TIME := 0.25
 
 
 ## An Anointed's drawings, all but the falls (the glory goes when it goes down):
@@ -140,9 +137,8 @@ static func anointed(kind: String) -> Array[String]:
 		if key.begins_with("warning"):
 			for part: Array in PLAY[kind][key]:
 				for drawing: String in part[1]:
-					var key_pose: String = BORROW.get(drawing, drawing)
-					if KINDS[kind].POSES.has(key_pose) and not flared.has(key_pose):
-						flared.append(key_pose)
+					if not flared.has(drawing):
+						flared.append(drawing)
 	for drawing: String in KINDS[kind].POSES.keys():
 		if not drawing.begins_with("fall"):
 			out.append(drawing + "+a")
@@ -170,36 +166,16 @@ static func borrowed(kind: String, acting: String, phase: String, since: float, 
 	var suffix := ":" + move if move != "" else ""
 	var prolonged := own.has("charge" + suffix) or own.has("wall" + suffix) or own.has("hazard" + suffix)
 	var blow := phase in ["charge", "wall", "hazard"] or (phase == "after" and not prolonged)
-	if blow and since < BORROWED:
+	if blow and since < FLARE_TIME:
 		return STRIKE[kind] + "+r"
-	var after := pose(kind, "after", since - (BORROWED if blow else 0.0), moving, move)
+	var after := pose(kind, "after", since - (FLARE_TIME if blow else 0.0), moving, move)
 	return after + "+a" if after != "" else ""
 
 
 static func rows(kind: String, phase: String, move: String) -> Array:
 	var play: Dictionary = PLAY[kind]
 	var key := phase + ":" + move
-	if not play.has(key) and kind in ["Bear", "Manticore"]:
-		key = phase + (":maul" if kind == "Bear" else ":pounce")
 	return play.get(key, play.get(phase, []))
-
-
-## Until the new blocks are cut, borrow the old tell, blow or recovery.
-## Keep this list explicit so an unrelated missing drawing still fails review.
-const FALLBACK := {
-	"chop_raise": "gather", "chop_hold0": "hold0", "chop_hold1": "hold1",
-	"chop": "charge0", "chop_stuck": "through", "chop_wrench0": "haul0", "chop_wrench1": "haul1",
-	"lurch_gather": "gather", "lurch_hold0": "hold0", "lurch_hold1": "hold1",
-	"lurch_air": "release", "lurch_land": "sag0", "lurch_up0": "sag0", "lurch_up1": "sag1",
-	"box_shrug": "gather", "box_hold0": "hold0", "box_hold1": "hold1",
-	"box_slam": "raise", "box_lid": "raise1", "box_hoist0": "lean0", "box_hoist1": "lean1",
-	"thrust_couch": "gather", "thrust_hold0": "hold0", "thrust_hold1": "hold1",
-	"thrust": "strike", "thrust_over": "past", "thrust_back": "lift",
-	"throw_pull": "gather", "throw_light": "hold0", "throw_hold0": "hold2", "throw_hold1": "hold3",
-	"throw": "sweep", "throw_after": "sag0",
-	"snarl0": "hold0", "snarl1": "hold1", "breathe0": "hold2", "breathe1": "hold3",
-	"spit": "loose", "bayed": "point",
-}
 
 
 ## The drawing `since` seconds into a phase; "" once the phase has nothing left to show.
@@ -211,8 +187,7 @@ static func pose(kind: String, phase: String, since: float, moving: bool, move :
 	for part: Array in list:
 		if since < float(part[0]):
 			var poses: Array = part[1]
-			var key: String = poses[int((since - from) * float(part[2])) % poses.size()]
-			return key if KINDS[kind].POSES.has(key) else BORROW.get(key, FALLBACK.get(key, key))
+			return poses[int((since - from) * float(part[2])) % poses.size()]
 		from = part[0]
 	return ""
 
