@@ -112,8 +112,9 @@ func advance(lead: Node3D) -> void:
 				strike_mark(lead, mark)
 				var fire := ignite(mark, 6.0)
 				if figure != null:
-					# The quicklime burning where it came down, each turned its own way.
-					fire.tokens.append(ground_token("lime_burn", mark.danger_center, heading.rotated(Vector3.UP, 2.1 * i)))
+					# The quicklime burning where it came down, splashed on the way it flew.
+					var flew := flat(mark.danger_center - global_position)
+					fire.tokens.append(ground_token("lime_burn", mark.danger_center, flew if flew.length_squared() > 0.01 else heading))
 				var at := mark.danger_center
 				Vfx.play(get_tree(), &"topple", at, heading)
 				if at.distance_squared_to(lead.global_position) < nearest.distance_squared_to(lead.global_position):
