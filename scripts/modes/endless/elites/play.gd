@@ -77,7 +77,12 @@ const PLAY := {
 		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [0.9, ["over0"], 1.0], [1.6, ["over1"], 1.0]]},
 	"Knight": {
 		"warning:thrust": [[0.2, ["thrust_couch"], 1.0], [END, ["thrust_hold0", "thrust_hold1"], 6.0]],
-		"after:thrust": [[0.12, ["thrust"], 1.0], [0.42, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
+		# Two lunges down the street: the first, the blade pulled back with his weight
+		# left forward, the second; then overreached and back behind the shield.
+		"charge:thrust": [[0.20, ["thrust"], 1.0], [END, ["thrust_recoil"], 1.0]],
+		"charge:thrust2": [[END, ["thrust2"], 1.0]],
+		"after:thrust": [[0.30, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
+		"after:thrust2": [[0.30, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.45, ["hold0", "hold1"], 4.0], [END, ["hold2", "hold3"], 4.0]],
 		"wall": [[0.12, ["strike"], 1.0], [0.25, ["past"], 1.0], [0.38, ["plant"], 1.0], [1.5, ["wall0", "wall1"], 4.0], [END, ["lift"], 1.0]],
 		"after": [[0.5, ["lift"], 1.0]]},

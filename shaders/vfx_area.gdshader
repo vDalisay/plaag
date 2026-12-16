@@ -296,10 +296,46 @@ void stave(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
 	lay(page, strike > 0.5 ? accent : black_ink.rgb, note * body);
 }
 
+// The Knight's thrust, a lane with a seed of a half to one (vfx_areas.gd "spear"):
+// the run of his blade down the street. Its sides straight, its far end drawn to a
+// point as full as the round of the danger, a black fuller down its middle to the
+// point and a guard across it at his end. It fills from him as any lane does; at
+// the strike its edges and the fuller turn to the enemy's ink.
+void spear(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
+	float m = 1.0 / radius;
+	float side = half_arc;
+	float head = clamp(0.95 * m, 0.18, 0.5);
+	float u = clamp((p.y - (1.0 - head)) / head, 0.0, 1.0);
+	float half_w = side * pow(max(1.0 - pow(u, 1.7), 0.0), 0.62);
+	float d = max(abs(p.x) - half_w, abs(p.y) - 1.0) + 0.10 * m * (ink_noise(p * radius * 0.9 + 3.0) - 0.5);
+	float body = inside(d, aa);
+	float fill = step(p.y, mix(-1.0, 1.0, t)) * body;
+	float hatch = fract((pix.x - pix.y + 3.0 * ink_noise(pix * 0.06)) / 9.0);
+	lay(page, bone_ink.rgb, step(hatch, 0.46) * fill);
+	lay(page, accent, step(hatch, 0.30) * fill);
+	float edge_w = 0.06 + 0.03 * (ink_noise(p * radius * 1.4 + 7.0) - 0.4);
+	float struck = step(0.72, t);
+	lay(page, bone_ink.rgb, line(d, (edge_w + 0.08) * m, aa));
+	lay(page, struck > 0.5 ? accent : black_ink.rgb, line(d, edge_w * m, aa));
+	// The fuller: thin, from the guard to short of the point, wavering a little.
+	float run = step(-0.86, p.y) * step(p.y, 1.0 - head * 0.25);
+	float fuller = abs(p.x - 0.012 * sin(p.y * radius * 1.7));
+	lay(page, bone_ink.rgb, line(fuller, 0.075 * m, aa) * run * body);
+	lay(page, struck > 0.5 ? accent : black_ink.rgb, line(fuller, 0.035 * m, aa) * run * body);
+	// The guard, across at his end, a hair over its sides so it reads as a cross.
+	float guard = line(p.y + 0.86, 0.05 * m, aa) * step(abs(p.x), side * 1.05);
+	lay(page, bone_ink.rgb, line(p.y + 0.86, 0.10 * m, aa) * step(abs(p.x), side * 1.12));
+	lay(page, black_ink.rgb, guard);
+}
+
 // A lane: `half_arc` is its half width over its half length.
 void lane(inout vec4 page, vec2 p, float aa, float t, vec2 pix) {
 	if (seed < 0.0) {
 		stave(page, p, aa, t, pix);
+		return;
+	}
+	if (seed > 0.5 && seed < 1.0) {
+		spear(page, p, aa, t, pix);
 		return;
 	}
 	float m = 1.0 / radius;

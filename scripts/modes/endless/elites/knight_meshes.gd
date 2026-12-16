@@ -52,7 +52,14 @@ const POSES := {
 	"thrust_couch": {"bend": [12, 16, 20, 8], "twist": -20, "sink": 0.24, "step": 0.8, "right": Vector3(-1.4, 1.9, -0.6), "axis": Vector3(0.1, 0.02, 1), "edge": Vector3(0, 1, 0), "left": Vector3(0.55, 1.6, 1.35), "shield": Vector3(0.55, 1.6, 1.55), "face": Vector3(0, 0.15, 1), "roll": 0.02, "blade": 1.05},
 	"thrust_hold0": {"bend": [18, 22, 26, 8], "twist": -30, "sink": 0.32, "step": 0.95, "fore": -0.1, "right": Vector3(-1.45, 2.0, -1.0), "axis": Vector3(0.12, 0.0, 1), "edge": Vector3(0, 1, 0), "left": Vector3(0.6, 1.5, 1.4), "shield": Vector3(0.6, 1.5, 1.6), "face": Vector3(0, 0.16, 1), "roll": 0.0, "blade": 1.2},
 	"thrust_hold1": {"bend": [21, 25, 28, 8], "twist": -34, "sink": 0.36, "step": 0.95, "fore": -0.14, "right": Vector3(-1.45, 2.0, -1.15), "axis": Vector3(0.13, -0.01, 1), "edge": Vector3(0, 1, 0), "left": Vector3(0.62, 1.46, 1.45), "shield": Vector3(0.62, 1.45, 1.66), "face": Vector3(0, 0.18, 1), "roll": -0.03, "blade": 1.3},
-	"thrust": {"bend": [32, 38, 42, 10], "twist": 12, "sink": 0.3, "step": 1.45, "fore": 0.6, "right": Vector3(-0.35, 1.85, 1.8), "axis": Vector3(0.04, -0.03, 1), "edge": Vector3(0, 1, 0), "left": Vector3(1.25, 1.95, -0.55), "shield": Vector3(1.45, 1.75, -0.4), "face": Vector3(0.7, 0.1, -0.5), "roll": 0.3, "blade": 1.6},
+	# Two lunges, each thrown down the street on the point, the front knee deep, the
+	# blade level and half again as long as it is; between them the blade pulled
+	# back and the weight left on the front foot. The streak is where the point went.
+	"thrust": {"bend": [40, 46, 50, 12], "twist": 16, "sink": 0.62, "step": 1.95, "fore": 0.95, "right": Vector3(-0.22, 1.72, 2.55), "axis": Vector3(0.03, -0.05, 1), "edge": Vector3(0, 1, 0), "left": Vector3(1.25, 1.95, -0.75), "shield": Vector3(1.45, 1.75, -0.6), "face": Vector3(0.75, 0.1, -0.5), "roll": 0.32, "blade": 1.75,
+		"lunge": [Vector3(-0.62, 1.98, -1.10), Vector3(-0.44, 1.84, 0.70), Vector3(-0.26, 1.74, 2.30)]},
+	"thrust_recoil": {"bend": [30, 36, 40, 10], "twist": 4, "sink": 0.50, "step": 1.75, "fore": 0.72, "right": Vector3(-0.85, 1.95, 0.55), "axis": Vector3(0.08, 0.02, 1), "edge": Vector3(0, 1, 0), "left": Vector3(1.0, 1.85, 0.1), "shield": Vector3(1.15, 1.7, 0.3), "face": Vector3(0.5, 0.1, 0.4), "roll": 0.22, "blade": 1.3},
+	"thrust2": {"bend": [44, 50, 54, 14], "twist": 22, "sink": 0.68, "step": 2.1, "fore": 1.05, "right": Vector3(-0.10, 1.62, 2.75), "axis": Vector3(0.0, -0.10, 1), "edge": Vector3(0, 1, 0), "left": Vector3(1.3, 2.0, -0.85), "shield": Vector3(1.5, 1.8, -0.7), "face": Vector3(0.8, 0.1, -0.55), "roll": 0.36, "blade": 1.85,
+		"lunge": [Vector3(-0.70, 2.04, -1.30), Vector3(-0.40, 1.80, 0.80), Vector3(-0.12, 1.64, 2.50)]},
 	"thrust_over": {"bend": [42, 50, 54, 14], "twist": 8, "sink": 0.42, "step": 1.5, "fore": 0.7, "right": Vector3(-0.3, 1.5, 2.1), "axis": Vector3(0.05, -0.22, 0.97), "edge": Vector3(0, 1, 0), "left": Vector3(1.3, 1.7, -0.2), "shield": Vector3(1.35, 1.6, -0.15), "face": Vector3(0.8, 0.1, -0.3), "roll": 0.26, "blade": 1.45},
 	"thrust_back": {"bend": [8, 12, 16, 10], "twist": -8, "sink": 0.16, "step": 0.55, "right": Vector3(-1.2, 2.0, 0.2), "axis": Vector3(-0.3, 0.9, -0.2), "edge": Vector3(-1, 0, 0), "left": Vector3(0.6, 1.7, 1.3), "shield": Vector3(0.55, 1.6, 1.6), "face": Vector3(0, 0.12, 1), "roll": 0.08, "blade": 1.1},
 	"flinch": {"bend": [-14, -18, -8, 6], "twist": 20, "step": -0.5, "fore": -0.2, "right": Vector3(-1.6, 2.2, 0.3), "axis": Vector3(-0.8, 0.55, -0.2), "edge": Vector3(-0.2, 0.9, 0.3), "left": Vector3(1.5, 2.1, 0.6), "shield": Vector3(1.8, 1.95, 0.8), "face": Vector3(0.6, 0.3, 0.8), "roll": 0.35},
@@ -79,7 +86,22 @@ static func cut(name: String) -> Knife:
 	_shield(k, p)
 	if p.has("swept"):
 		_swept(k, p.swept)
+	if p.has("lunge"):
+		_lunge(k, p.lunge)
 	return k
+
+
+## Where the lunge went: a black streak along behind the hilt, nothing at its tail
+## and fat at the hand, a bone tear along its top.
+static func _lunge(k: Knife, path: Array) -> void:
+	var pts := Knife.curve(path, 3)
+	var n := pts.size()
+	var widths := []
+	for i in n:
+		widths.append(0.01 + 0.22 * pow(i / float(n - 1), 1.8))
+	k.strap(k.dark, pts, widths, 0.06, Parts.EYE, INK)
+	k.sliver((pts[2] as Vector3) + Vector3.UP * 0.08, (pts[n - 2] as Vector3) + Vector3.UP * 0.20, 0.05, Parts.EYE)
+	k.strap(k.marks, [(pts[1] as Vector3) + Vector3(0.30, -0.36, 0), (pts[int(n * 0.5)] as Vector3) + Vector3(0.26, -0.30, 0), (pts[n - 2] as Vector3) + Vector3(0.18, -0.24, 0)], [0.0, 0.05, 0.08], 0.04, Parts.EYE, INK)
 
 
 ## The arc the blade went round, cut into the street out at its reach: nothing
