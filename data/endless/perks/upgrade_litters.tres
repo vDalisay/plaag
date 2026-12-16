@@ -10,6 +10,6 @@ ring = 3
 parked = true
 title = "Burrow Feast"
 text = "Finishing a Corpse raises three Adults at the meal."
-prerequisite = "litters"
+prerequisite = "red"
 upgrade_hook = "burrow"
 archetype = "Brood"

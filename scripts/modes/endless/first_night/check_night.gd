@@ -201,7 +201,7 @@ static func _gate(flow: Node, scene: Node, night: Node) -> void:
 			await _shot(scene, "mauled")
 		_put(scene, dead.call("page_at"))
 		flow.check(await _until(flow, func() -> bool: return bool(dead.taken), 6.0), "Gate: his page taken by walking over it")
-		await _hand(flow, scene, ["rend"], "Gate")
+		await _hand(flow, scene, [FirstNight.Mauled.PERK], "Gate")
 	if _filming():
 		_put(scene, Vector3(night.yard.gate_x() - 5.0, 0.0, night.yard.wall_z() + 4.0))
 		await flow.wait_seconds(7.0)

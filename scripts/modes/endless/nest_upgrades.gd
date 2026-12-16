@@ -43,7 +43,7 @@ const UPGRADES := {
 	"lean": ["heap", "Starting Lean", "Lean towards one Abomination from the start.", ["+25% lean", "+50% lean", "+75% lean"]],
 	"curse": ["ossuary", "Curse", "A thicker Crowd and a harder town, for more Bones and Blight.", ["+10% everything", "+20% everything", "+30% everything", "+40% everything", "+50% everything"]],
 	"revival": ["ossuary", "Revival", "The Lead Rat rises once from death.", ["Once, at half its wounds"]],
-	"unlock_burrow": ["throne", "Burrow", "Tunnel beneath the street, untouchable.", ["Unlocks move"]],
+	"unlock_burrow": ["throne", "Quick Burrow", "Burrow recovers a second sooner before other bonuses.", ["8 s to 7 s"]],
 	"unlock_rooftop": ["throne", "Rooftop Run", "Race over roofs beyond every blow.", ["Unlocks move"]],
 	"unlock_swap": ["throne", "Swap", "Trade places with your farthest follower.", ["Unlocks move"]],
 	"unlock_bloaters": ["larder", "Bloaters", "Adds Bloaters to the Pale Rider's blue Ring.", ["Unlocks Breed"]],
@@ -52,7 +52,7 @@ const UPGRADES := {
 	"unlock_runners": ["brood", "Runners", "Adds Runners to the Perk pool.", ["Unlocks Breed"]],
 	"unlock_tally": ["brood", "The Reckoning", "Adds The Reckoning to the Colony Perks.", ["Unlocks Colony Perk"]],
 	"unlock_knot": ["brood", "Knotted Tails", "Adds Knotted Tails to the Rat King's blue Ring.", ["Unlocks blue Perk"]],
-	"unlock_rib": ["heap", "Rib Cage", "Adds Rib Cage to the Colony Perks.", ["Unlocks Cursed Perk"]],
+	"unlock_rib": ["heap", "The Flagellants", "Adds The Flagellants to the Colony Perks.", ["Unlocks Cursed Perk"]],
 	"unlock_glass": ["heap", "Porcelain Teeth", "Adds Porcelain Teeth to the Colony Perks.", ["Unlocks Cursed Perk"]],
 }
 ## What one rank adds (boost()). Recovery counts seconds instead (recovery_every()).

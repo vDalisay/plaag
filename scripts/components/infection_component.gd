@@ -32,7 +32,10 @@ signal ward_broken
 @export var base_rate := 0.0         # %/s once infected (0: ordinary townsfolk never climb on their own)
 @export var gain_multiplier := 1.0   # scales Bite chunk + rate bonus (Exterminators < 1)
 @export var bites_raise_rate := false  # Exterminators: each Bite also raises bonus_rate
-@export var chunk_multiplier := 1.0  # extra scale on Bite chunks only (Exterminators < 1)
+@export var chunk_multiplier := 1.0:  # extra scale on Bite chunks only (Exterminators < 1)
+	get:
+		return chunk_multiplier * swipe_multiplier if swipe_multiplier != 1.0 and BiteComponent.lead_biting else chunk_multiplier
+var swipe_multiplier := 1.0
 @export var cleanse_rate := 0.0      # %/s self-Cleanse (Exterminators > 0)
 @export var bonus_decay := 0.0       # 1/s fade of bonus_rate (0 = permanent; Exterminators > 0)
 

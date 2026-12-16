@@ -65,7 +65,7 @@ const STARTS: Array[float] = [-9.0, 22.0, 50.0, 80.0, 110.0, 148.0, 178.0, 228.0
 ## How big it is drawn as each lesson begins, of a grown Lead Rat.
 const SIZES: Array[float] = [0.35, 0.35, 0.55, 0.55, 0.74, 0.74, 0.74, 1.0]
 ## The fixed hands, dealt after the lesson named.
-const HANDS := {HEN: ["swift", "heart", "long_teeth"], SURGE: ["birth", "maturing", "hardy"], FARM: ["reach", "gnaw", "wave"]}
+const HANDS := {HEN: ["swift", "skin", "long_teeth"], SURGE: ["birth", "maturing", "hardy"], FARM: ["reach", "gnaw", "wave"]}
 const MOVES := ["scurry", "burrow", "leap"]
 ## The Hanged King's tree stands by the road at the west end.
 const TREE_AT := Vector3(-5.0, 0.0, 11.0)

@@ -539,7 +539,7 @@ func check_arsenal() -> void:
 	for item_id: String in ARSENAL_SCRIPT.LOCKS:
 		var nid: String = String(ARSENAL_SCRIPT.LOCKS[item_id])
 		trunk_ok = trunk_ok and NEST_SCRIPT.UPGRADES.has(nid) and NEST_SCRIPT.top(nid) == 1 and int(children_of.get(nid, 0)) >= 1
-	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 11, "All 11 Arsenal unlocks still sit on the trunk")
+	check(trunk_ok and ARSENAL_SCRIPT.LOCKS.size() == 10, "All 10 Arsenal unlocks still sit on the trunk")
 	check(NEST_SCRIPT.parent("curse") == "" and NEST_SCRIPT.parent("revival") == "curse"
 		and NEST_SCRIPT.choices_open().size() == 10 and NEST_SCRIPT.choices_open().has("Rat King"),
 		"Curse opens Revival. Starting Lean offers all ten Abominations")
@@ -550,7 +550,7 @@ func check_arsenal() -> void:
 	for id: String in ARSENAL_SCRIPT.LOCKS:
 		locked_ok = locked_ok and not ARSENAL_SCRIPT.open(id)
 	check(base_ok and locked_ok and ARSENAL_SCRIPT.open_count() == 0,
-		"Base-set Arsenal opens starting Abominations/moves and locks all 11 unlockables")
+		"Base-set Arsenal opens starting Abominations/moves and locks all 10 unlockables")
 	# Buying/forcing each unlock opens its item and leaves the rest closed.
 	var single_ok := true
 	for id: String in ARSENAL_SCRIPT.LOCKS:
@@ -563,7 +563,7 @@ func check_arsenal() -> void:
 	ARSENAL_SCRIPT.probe_mode(PackedStringArray())
 	var probe_all: bool = ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and ARSENAL_SCRIPT.open("burrow") and ARSENAL_SCRIPT.open("bloaters") and ARSENAL_SCRIPT.open("glass")
 	ARSENAL_SCRIPT.probe_mode(PackedStringArray(["--arsenal=base"]))
-	var probe_base: bool = not ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and not ARSENAL_SCRIPT.open("burrow") and not ARSENAL_SCRIPT.open("bloaters") and not ARSENAL_SCRIPT.open("glass")
+	var probe_base: bool = not ARSENAL_SCRIPT.all_open and ARSENAL_SCRIPT.open("danse") and ARSENAL_SCRIPT.open("burrow") and not ARSENAL_SCRIPT.open("rooftop") and not ARSENAL_SCRIPT.open("bloaters") and not ARSENAL_SCRIPT.open("glass")
 	NEST_SCRIPT.probe_ranks(PackedStringArray(["--nest=full"]))
 	var full_opens: bool = ARSENAL_SCRIPT.open_count() == ARSENAL_SCRIPT.LOCKS.size()
 	NEST_SCRIPT.probe_ranks(PackedStringArray())

@@ -6,6 +6,7 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 |---|---|---|---|
 | Royal Belch (bellow) | His roar knocks down everyone below a Knight for 1.5 s. | | Manners are for the fed. |
 | Second Stomach (belly) | +4 health. Each rat he devours heals half a hit. | | There is always room. |
+| Funeral Bell (bell) | Bubo Rupture deals 30 more Infection and reaches 3 m farther. | Another +30 Infection and +3 m. | One toll for the whole parish. |
 | Blight Litter (birth) | Birth 4 Pups now and each time Blight fills. | 4 more Pups each time. | Every bad harvest is somebody's good one. |
 | Bloaters (bloaters) | 15% of births are Bloaters. A Bloater bursts as it dies: 24 Infection within 3 m. | Another 15% of births. | Fed on the drowned. |
 | Cleanse Breaker (breaker) | Bites beat Cleanse 0.6 faster. | Another 0.6. | Holy water is only water. |
@@ -31,7 +32,6 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | Gnaw (gnaw) | Bites land 0.18 s sooner. | Another 0.18 s. | Chew faster. |
 | Gorge (gorge) | Feeding takes 0.12 s less. | Another 0.12 s. | Barely touches the sides. |
 | Hardy Pelt (hardy) | Adults take one more hit. | One more hit. | Scar on scar. |
-| Lead Rat Heart (heart) | +2 health, and heal 2. | The same again. | It beats for the swarm. |
 | Heel Bones (heel) | +0.6 m/s, and raise 2 Adults. | | Picked clean and still running. |
 | And Hell Followed (hell_follows) | The Hellmouth swallows those the Rider kills: a Pup for every 3 swallowed. | One fewer swallowed per Pup. | And Hell followed with him. |
 | The Wild Hunt (hunt) | Every 27 s hounds and riders tear down one street: 115 Infection a Bite, houses battered. A red lane warns 1.7 s before: stand clear. | Every 19 s, 160 Infection a Bite. | Do not look up when the horns blow. |
@@ -40,9 +40,7 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | Knotted Tails (knot) | Every birth that feeds the Giants counts twice. | | Tied for life. |
 | Dirty Lancet (lancet) | Every 8th Bite sprays 12 Infection within 3 m and lances a nearby sore. | | The barber-surgeon never washed. |
 | Tail Flail (lash) | A braid of rats circles you, 2.3 m out: 22 Infection a Bite. | +22 Infection and a longer reach, up to 4 m. | Never let go of each other. |
-| Plague Litters (litters) | Birth 2 Pups now. Each Feed births one more Pup. | 2 more Pups, and one more per Feed. | Eat for two. |
 | Locusts (locusts) | Every 30 s a cloud of locusts eats along the Crowd for 14 s: 72 Infection a second, roofs stripped. | They stay 3 s longer, spread wider and bite harder. | The eighth plague, early. |
-| Long Stride (long_stride) | Move 8% faster. | Another 8%. | Every step a little further. |
 | Long Teeth (long_teeth) | Bites reach 0.35 m further. | Another 0.35 m. | The better to bite you with. |
 | The Black Mother (manifest_danse) | Her young follow in a herd; the fallen are born among them. Each kill they make births 2 Pups. | | A thousand young, and all of them hungry. |
 | The Drowned God (manifest_drowned) | The street sinks into black water. Limbs slam, sweep crowds and wring houses; those its eye rests on walk in. | | It has waited under the town for a long time. |
@@ -55,10 +53,10 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | The Living Tide (manifest_tide) | The Colony rears into a wave that carries the Crowd; each kill under it births a Pup. Surge throws it. | | Here comes the flood. |
 | The Bone Wyrm (manifest_wyrm) † | Surge aims its hellfire. With wings (300 fed) it takes to the air. | | The dragon wakes. |
 | Dark Young (march) | Every 4 s a Young takes root in the thick of the Crowd. Each lash deals 24 Infection within 2.4 m. | +24 Infection. | Mind the cracks. |
+| Bone Magnet (magnet) | Scraps drift from 4 m farther away. | Another 4 m. | Even the bones come when he calls. |
 | Hungry Pups (maturing) | Pups Mature 2 s sooner. | Another 2 s. | They grow up so fast. |
 | Miasma (miasma) | Every 2 s, pulse 12 Infection within 3 m. | +2 Infection, +0.5 m, 0.1 s sooner. | Bad air. |
 | Needle Teeth (milk) | Each Pup Bites for 3 Infection a second within 1.5 m. | +3 Infection. | Small, but there are many. |
-| Keen Nose (nose) | Scraps drift to you from 1 m further. | Another 1 m. | You smell it before you see it. |
 | Strength in Numbers (numbers) | Every 100 rats: +5% blow strength. | Another 5% per 100. | One rat is vermin; ten thousand are a plague. |
 | Overbite (overbite) | Every 4th Bite strikes again. | The repeat strikes twice as hard. | Seconds. |
 | Pied Piper (piper) | Half again as many people come out, armed ones among them. | Half again more. | He took the children; we take the rest. |
@@ -68,11 +66,11 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | The Press (press) | Every 3.3 s a rank of your rats rushes ahead and back: 26 Infection. Wider with more rats. | +26 Infection. | Shoulder to shoulder. |
 | Quarantine (quarantine) | Every 9 s a nearby house is boarded up with a red cross; 6 s later it bursts open with Pups. | Every 4.5 s, then every 3 s. | Lord have mercy on us. |
 | Surge Reach (reach) | Surge finds prey 1.5 m further away. | Another 1.5 m. | Nowhere to hide. |
+| Red Litter (red) | Birth 2 Pups now. Each Feed births 3 more Pups. | 2 more Pups now and 3 more per Feed. | Eat for two. |
 | Red Heels (red_heels) | A kill or Feed: +20% speed for 1.5 s. | Another +20%. | Bloody footprints, fast. |
 | Second Wind (regen) | Heal 0.14 health a second. | Another 0.14. | Not yet. |
 | Pilgrim Teeth (relic) | Each fallen Landmark: +40% street weapon damage. | | Saints' bones make good teeth. |
-| Rend (rend) | Bites give +5 Infection. | Another +5. | Tear, don't nibble. |
-| Rib Cage (rib) | Double street weapon damage. Rerolls cost Adults; Chests charge only once. | | (see C2: a swap is proposed) |
+| The Flagellants (rib) | Double street weapon damage. Every reroll scourges Adults, and a Chest charges only once. | | They whipped themselves bloody to buy God off. |
 | The Pale Horse (rider) † | Death guards you, circling. When his scythe fills he cuts the nearest foe for 180 Infection; Surge sends him riding your line instead. | +60 Infection a cut. | And his name that sat on him was Death. |
 | The Sickle (rider_sickle) | The Rider cuts a line three times as wide. | | Harvest time. |
 | Rosary of Teeth (rosary) | The Chain holds 0.6 s longer. | Another 0.6 s. | Count them twice. |
@@ -83,7 +81,7 @@ Every card in play gets three parts. **First** is what it does at level 1, with 
 | Drawn Sinew (sinew) | Bites reach 0.6 m further; during Surge the Tail Flail swings 2 m wider. | | Stretched taut. |
 | Iron Pelt (skin) | +6 health, and heal 6. | The same again. | Hard as a cellar door. |
 | The Blazing Star (star) | Every 34 s a comet falls where the Crowd is thickest: 520 Infection within 8.5 m. Its shadow warns 2.6 s before: it does not spare you. | Every 23 s. | The sky has a sense of humour. |
-| Swift Paws (swift) | +0.45 m/s. | Another 0.45 m/s. | Gone before the broom lands. |
+| Swift Paws (swift) | Move 8% faster. | Another 8%. | Gone before the broom lands. |
 | The Reckoning (tally) | Every Chain tier also looses your street weapons at once, larger each tier. | | All debts come due. |
 | Tide of Teeth (teeth) | Raise an Adult every 18 Bites. | Every 9 Bites. | Every mouthful a new mouth. |
 | Thick Hide (thick) | Pups +1 health. Every 4th Pup born spreads 18 Infection within 4 m. | +18 Infection. | Born scarred. |

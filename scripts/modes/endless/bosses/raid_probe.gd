@@ -200,7 +200,7 @@ func _start() -> void:
 	game.hunts = maxi(0, floori(hour / 240.0) - 1)
 	game.level = 8
 	game.effects.apply({})
-	var kit := {"weak": [], "typical": ["gnaw", "rend", "teeth"], "strong": ["gnaw", "gnaw", "gnaw", "rend", "rend", "hollow", "reach", "teeth"]}
+	var kit := {"weak": [], "typical": ["gnaw", "long_teeth", "teeth"], "strong": ["gnaw", "gnaw", "gnaw", "long_teeth", "long_teeth", "hollow", "reach", "teeth"]}
 	for id: String in kit[build]:
 		game._chosen(id)
 	_stock_colony()

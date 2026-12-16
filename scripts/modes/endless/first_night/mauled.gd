@@ -19,7 +19,7 @@ const PK := preload("res://scripts/town/pits_kit.gd")
 const Kit := preload("res://scripts/town/field_kit.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 
-const PERK := "rend"
+const PERK := "gnaw"
 ## Whose clothes he died in (crowd_figures.gd ROLES), which way he lies.
 const ROLE := "lantern_watchman"
 const YAW := 0.5

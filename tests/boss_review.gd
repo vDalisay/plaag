@@ -698,6 +698,8 @@ func run(flow: Node) -> void:
 		await gate_tells()
 		f.check(wrath_blows(), "Wrath blows on their drawings")
 		await frames(2) # Let the departed gods leave the Exterminator group.
+	if not film:
+		await swarm_crossing()
 	await defend()
 	await inquisitor()
 	if not film:
@@ -1643,6 +1645,50 @@ func gnaw(t: RefCounted, kind: String) -> void:
 	print("GNAW ", kind, " ", t.state, " feeding=", lead.is_feeding, " card=", card.current_kind())
 	f.check(not lead.gnawing and card.is_showing() and card.current_kind() == "perk" and int(g.stacks.get(t.perk, 0)) == count+1, "Card second " + kind)
 	await shot("perk_" + kind)
+
+# As in defend(), hold the Colony still so it cannot make way or kill the walker.
+func swarm_crossing() -> void:
+	reset()
+	lead.god_mode = true
+	clear_rats()
+	var sim: ColonySim = g._colony.sim
+	g._colony.set_physics_process(false)
+	var start := home - Vector3.RIGHT * 12.0
+	for i in 300:
+		sim.add_rat(false, start + Vector3(0.5 + 0.18 * (i % 20), 0, 0.2 * (i / 20 - 7)))
+	sim.relayout()
+	g._colony.settle()
+	for kind in ["gatewarden", "executioner", "inquisitor"]:
+		var boss: Node3D
+		if kind == "inquisitor":
+			boss = g.church.KINDS[kind].new()
+			g.church.add_child(boss)
+			boss.setup(g.church, start)
+			boss.raid.setup(g, boss, kind, boss.raid_meter(), 1)
+			boss.left = 5.0
+		else:
+			if kind == "gatewarden":
+				boss = preload("res://scenes/modes/endless/first_night/gatewarden.tscn").instantiate()
+				g.add_child(boss)
+			else:
+				boss = hunter(kind)
+			boss.position = start
+			boss.heading = Vector3.RIGHT
+			boss.enter("walk", 5.0)
+			boss.set_physics_process(true)
+		for frame in 235:
+			await frames(1)
+			if kind == "inquisitor":
+				boss.tick(g.get_physics_process_delta_time())
+			if boss.position.distance_to(home) <= 7.5:
+				break
+		print("SWARM_CROSS ", kind, " rats=", sim.rat_count(), " distance=", boss.position.distance_to(home))
+		f.check(sim.rat_count() >= 300 and boss.position.distance_to(home) <= 7.5, kind + " walks through a packed Colony")
+		boss.queue_free()
+		await frames(2)
+	clear_rats()
+	g._colony.set_physics_process(true)
+
 
 func defend() -> void:
 	reset()

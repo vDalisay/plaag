@@ -64,6 +64,7 @@ func renew(gain: float, limit := 0.0) -> void:
 	value = 0.0
 	slow_rate = 0.0
 	gain_multiplier = gain
+	swipe_multiplier = 1.0
 	_was_infected = false
 	_dead = false
 	killed_by = &""
