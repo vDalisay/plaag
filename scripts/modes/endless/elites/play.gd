@@ -14,16 +14,22 @@ const KINDS := {
 	"Knight": preload("res://scripts/modes/endless/elites/knight_meshes.gd"),
 	"Houndmaster": preload("res://scripts/modes/endless/elites/houndmaster_meshes.gd"),
 	"Torchbearer": preload("res://scripts/modes/endless/elites/torchbearer_meshes.gd"),
+	"Bear": preload("res://scripts/modes/endless/elites/bear_meshes.gd"),
 }
 const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 ## Drawn this much larger than they were cut, so that all eight stand over the Crowd.
-const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14}
+const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14,
+	"Bear": 1.12}
 ## Local top-of-head Y of each Elite before SIZE[kind], so numbers clear
-## heads, hats, sacks and coifs without sitting inside the body.
-const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80}
+## heads, hats, sacks and coifs without sitting inside the body. The Bear's is
+## its hump on all fours; reared, its head is at 6.6.
+const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80,
+	"Bear": 3.60}
 const LEAN := 0.46
 ## How far round each is ever seen: the blade or the face has to stay on the page.
-const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Midwife": 1.2, "Miller": 1.2, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25}
+## The Bear turns as far as the hound: the ribs and the length read side on.
+const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Midwife": 1.2, "Miller": 1.2, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25,
+	"Bear": 1.4}
 
 
 ## World-space point directly above an Elite's leaned head (plus Anointed glory).
@@ -90,12 +96,26 @@ const PLAY := {
 		"warning": [[0.20, ["gather"], 1.0], [0.60, ["hold0", "hold1"], 6.0], [END, ["hold2", "hold3"], 6.0]],
 		"hazard": [[0.17, ["sweep"], 1.0], [0.8, ["run0", "run1"], 6.0], [2.25, ["stoke0", "stoke1"], 6.0], [END, ["sag0"], 1.0]],
 		"after": [[1.5, ["sag0", "sag1"], 3.0]]},
+	# The maul: up off its forefeet and reared, boiling, the whole warning; both
+	# paws down, past, and the heaving after. The rush: down on its elbows, the
+	# gallop, the bite at the end of it. It eats with its head down. A warning or
+	# blow with no move is the maul's.
+	"Bear": {
+		"warning:maul": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
+		"after:maul": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]],
+		"warning:rush": [[END, ["crouch0", "crouch1"], 6.0]],
+		"charge:rush": [[END, ["rush0", "rush1", "rush2"], 9.0]],
+		"after:rush": [[0.17, ["bite"], 1.0], [1.4, ["bite_after"], 1.0]],
+		"eat": [[END, ["eat0", "eat1"], 3.0]],
+		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
+		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.8, ["slam_after0", "slam_after1"], 3.0]]},
 }
 ## Seconds of the blow's follow-through that walking away may not cut short.
 const KEEPS := 0.42
 const FALL := [0.17, 0.33, 0.50, 1.15]
 ## The drawing of each one's blow, the moment it falls.
-const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep"}
+const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep",
+	"Bear": "slam"}
 ## How long an Anointed shows its own blow when it strikes with the other's.
 const BORROWED := 0.25
 
