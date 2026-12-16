@@ -328,9 +328,24 @@ func _wheel_print(at: Vector3) -> void:
 		return
 	# The same printed cracks as the other charges stay legible on cobbles.
 	vfx.areas.add(InkEffects.Areas.Kind.FISSURE, at, 2.2, 6.0, InkEffects.Areas.BONE, heading)
+	# Its scars (beta 4): the wheels tear the cobbles up down both tracks, a black
+	# gouge with its lips broken and stones thrown (the dragged axe's furrow), one
+	# piece a stride so the pieces run into one torn track, and they lie as long as
+	# the cracks.
+	var across := heading.cross(Vector3.UP).normalized()
+	for side: float in [-1.0, 1.0]:
+		var track := at + heading * SCAR_STEP * 0.5 - across * side * 1.62 * BIG
+		vfx.areas.add(InkEffects.Areas.Kind.FURROW, track, SCAR_STEP * 0.62, 6.0, InkEffects.Areas.BONE, heading, 0.58 / (SCAR_STEP * 0.62), true)
 	var wheel: Vector3 = Works.WHEELS[int(_next_scar / SCAR_STEP) % 2]
-	var edge := at + (heading * wheel.z - heading.cross(Vector3.UP) * wheel.x) * BIG
+	var edge := at + (heading * wheel.z - across * wheel.x) * BIG
 	InkEffects.play(get_tree(), &"endless_collapse", edge, -heading, 0.65)
+	# Dust thrown off the front wheels, back and out, big enough for the street's zoom.
+	if church and crowd.in_sight(at, 0.0):
+		for side: float in [-1.0, 1.0]:
+			var front := at + (heading * 1.55 - across * side * 1.62) * BIG + Vector3(0, 0.3, 0)
+			for k in 2:
+				var out := -heading * dice.randf_range(1.5, 3.5) - across * side * dice.randf_range(1.0, 3.0)
+				church.bits.toss("puff%d" % dice.randi_range(0, 3), front, out + Vector3(0, dice.randf_range(0.6, 1.4), 0), dice.randf_range(0.7, 1.0), dice.randf_range(1.6, 2.3), dice.randf_range(-1.5, 1.5))
 
 
 func _knell() -> void:
@@ -878,3 +893,9 @@ func _draw_fallen() -> void:
 	var spin := Basis(side, -turned)
 	var xf := Transform3D(Basis(Vector3.RIGHT, -0.2) * spin * lying * Basis.from_scale(Vector3.ONE * BIG), _down + Vector3(0, lerpf(3.0, r, land), 0) + side * 1.4 * BIG)
 	cast.place("bell_split", xf)
+	if _clanged:
+		# Who died (beta 4): the ringer, thrown out of its mouth where it came to rest, on his
+		# face on the stones (bell_meshes.gd `ringer_fallen`; the feast draws `ringer_half_eaten`
+		# in its place).
+		var out := side * (4.0 * BIG - 0.8)
+		cast.place("ringer_fallen", stand(_down + Vector3(out.x, 0.0, out.z), atan2(side.x, side.z), SIZE * BellMeshes.BIGGER))

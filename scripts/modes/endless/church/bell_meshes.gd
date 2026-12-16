@@ -9,6 +9,7 @@ extends RefCounted
 
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Robe := People.Robe
+const Eaten := preload("res://scripts/modes/endless/church/eaten.gd")
 const ONE := Vector3.ONE
 const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.97, 1.03)
@@ -51,6 +52,10 @@ const POSES := {
 	"ringer_over": {"left": Vector3(-0.08, 1.14, -0.04), "right": Vector3(0.10, 1.20, -0.02), "lean": -0.34, "bob": 0.30, "step": 0.8, "side": 0.08, "bend": Vector3(0.0, 0.08, -0.40)},
 	"ringer_over_heave": {"left": Vector3(-0.12, 0.62, 0.40), "right": Vector3(0.12, 0.70, 0.40), "lean": -0.66, "kneel": 0.34, "bob": -0.04, "step": 0.9, "bend": Vector3(0.0, -0.04, -0.46)},
 	"ringer_over_hold": {"left": Vector3(-0.12, 0.66, 0.62), "right": Vector3(0.12, 0.74, 0.62), "lean": -0.96, "kneel": 0.62, "bob": -0.12, "step": 1.0, "wide": 1.06, "bend": Vector3(0.0, -0.06, -0.52)},
+	# Dead (beta 4): thrown out of the bell's mouth where it came to rest, on his face, the rope
+	# still in his fists (bell.gd `_draw_fallen`); and as the rats leave him, his back opened on the red.
+	"ringer_fallen": {"left": Vector3(-0.30, -0.70, 0.90), "right": Vector3(0.34, -0.62, 0.86), "lean": 1.36, "kneel": 1.0, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20)},
+	"ringer_half_eaten": {"left": Vector3(-0.30, -0.70, 0.90), "right": Vector3(0.34, -0.62, 0.86), "lean": 1.36, "kneel": 1.0, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20), "eaten": true},
 }
 
 ## The cart's team, on the ropes to its shafts (people.gd's `pull%d` beside them), the cone hood
@@ -88,6 +93,14 @@ static func list() -> Dictionary:
 	var sets := {}
 	for key: String in keys():
 		sets[key] = People.person(pose(key))
+	# Half eaten: his back, uppermost as he lies, opened from the shoulders to the girdle and at
+	# the hip, and a bone of him dragged out beside him (church/eaten.gd).
+	var eaten: Variant = sets["ringer_half_eaten"]
+	var robe := Robe.new(pose("ringer_half_eaten"))
+	var along := robe.middle(1.42) - robe.middle(0.86)
+	Eaten.wound(eaten, robe.skin(1.14, -PI * 0.5, 0.03), robe.out(1.14, -PI * 0.5), along, 0.92, 0.78, 5)
+	Eaten.wound(eaten, robe.skin(0.70, -PI * 0.40, 0.03), robe.out(0.70, -PI * 0.40), along, 0.46, 0.40, 2)
+	Eaten.bone(eaten, Vector3(0.62, 0.05, 0.42), Vector3(0.96, 0.05, 0.02), 0.045)
 	return sets
 
 

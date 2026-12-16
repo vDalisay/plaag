@@ -8,6 +8,7 @@ extends RefCounted
 const Works := preload("res://scripts/modes/endless/church/works.gd")
 const People := preload("res://scripts/modes/endless/church/people.gd")
 const Knife := preload("res://scripts/modes/endless/church/knife.gd")
+const Eaten := preload("res://scripts/modes/endless/church/eaten.gd")
 const ONE := Vector3.ONE
 const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.97, 1.03)
@@ -50,7 +51,7 @@ const POSES := {
 
 
 static func list() -> Dictionary:
-	var sets := {"shrine_strain": Works.shrine(0.12), "shrine_burst": Works.shrine(1.5), "shrine_cock": body(0.0), "shrine_fling": body(0.0)}
+	var sets := {"shrine_strain": Works.shrine(0.12), "shrine_burst": Works.shrine(1.5), "shrine_cock": body(0.0), "shrine_fling": body(0.0), "shrine_half_eaten": half_eaten()}
 	for key: String in THROWS:
 		sets[key] = throw(key)
 	for key: String in POSES:
@@ -60,7 +61,7 @@ static func list() -> Dictionary:
 
 static func slots(key: String, otherwise: int) -> int:
 	if key.begins_with("shrine_"):
-		return 2 if key in ["shrine_strain", "shrine_burst", "shrine_cock", "shrine_fling", "shrine_arm_cock", "shrine_arm_fling"] else otherwise
+		return 2 if key in ["shrine_strain", "shrine_burst", "shrine_cock", "shrine_fling", "shrine_arm_cock", "shrine_arm_fling", "shrine_half_eaten"] else otherwise
 	if key in POSES:
 		return 8
 	return otherwise
@@ -74,6 +75,32 @@ static func body(open: float) -> Variant:
 	Works._roof(s)
 	for side in 4:
 		Works._door(s, side, open, false)
+	Works._warp(s, func(p: Vector3) -> Vector3:
+		var up := maxf(0.0, p.y - 0.1)
+		return (p + Vector3(0.085 * up + 0.012 * up * up, 0.05 * p.x * minf(up, 1.0), -0.04 * up)).rotated(Vector3.UP, 0.045 * minf(up, 2.0)))
+	return s
+
+
+## Half eaten (beta 4): the fallen shrine (works.gd `shrine1`, which it is drawn in place of, at the
+## same transform) as the rats leave it. Its doors are dark and gaping; through both long walls,
+## one of which is uppermost wherever it fell, the saint inside is opened on the red and its ribs;
+## the arm out of the roof is gnawed to the bone, and bones of the saint lie on the bier.
+static func half_eaten() -> Variant:
+	var s := Works.Cut.new()
+	Works._bier(s)
+	Works._casket(s)
+	Works._roof(s)
+	for side in 4:
+		Works._door(s, side, 0.5, true)
+	for f: float in [-1.0, 1.0]:
+		Eaten.wound(s, Vector3(f * 0.97, 0.86, 0.0), Vector3(f, -0.10, 0.0), Vector3.BACK, 1.85, 1.25, 5)
+	var root := Vector3(0.0, 2.05, 0.05)
+	var elbow := root + Vector3(0.45, 0.95, 0.10)
+	s.dark.tube([root - Vector3(0, 0.1, 0), root + Vector3(0.10, 0.30, 0.02)], [0.52, 0.40], Works.INK, 10)
+	Eaten.bone(s, root + Vector3(0.08, 0.25, 0.02), elbow, 0.11)
+	Eaten.bone(s, elbow, elbow + Vector3(0.62, -0.30, 0.20), 0.09)
+	Eaten.bone(s, Vector3(-0.55, 0.30, 1.45), Vector3(0.40, 0.30, 1.75), 0.10)
+	Eaten.bone(s, Vector3(0.62, 0.30, -1.35), Vector3(0.10, 0.30, -1.95), 0.09)
 	Works._warp(s, func(p: Vector3) -> Vector3:
 		var up := maxf(0.0, p.y - 0.1)
 		return (p + Vector3(0.085 * up + 0.012 * up * up, 0.05 * p.x * minf(up, 1.0), -0.04 * up)).rotated(Vector3.UP, 0.045 * minf(up, 2.0)))
