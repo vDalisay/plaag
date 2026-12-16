@@ -1,6 +1,6 @@
 ## The Lead Rat: the one rat the player steers. Scurries over the ground plane
 ## (move_* actions) and turns to face where it runs. In Endless it Swipes
-## along its last heading on the beat of its BiteComponent.
+## to the last side it faced on the beat of its BiteComponent.
 ## With `bot_mode` it steers itself to the nearest healthy townsperson (--bot);
 ## once an Exterminator is in the town it goes for it and circles it so
 ## the Colony crowds round and Bites (M6 boss tests). It dodges danger zones
@@ -326,7 +326,7 @@ func bite_range_val() -> float:
 
 
 func has_bite_target() -> bool:
-	return _bite != null and _bite.enabled and not is_hidden and not is_dead and not _bite.swipe_targets(heading).is_empty()
+	return _bite != null and _bite.enabled and not is_hidden and not is_dead and not _bite.swipe_targets(_bite.swipe_side).is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -464,7 +464,7 @@ func _update_surge_ring(delta: float) -> void:
 	var open := minf(1.0, floorf(_surge_ring_t * 12.0 + 1.0) / 12.0 / 0.17)
 	var v := Vfx.get_vfx(get_tree())
 	if v != null:
-		v.areas.hold(v.Areas.Kind.SURGE, at, c.surge_range() * (0.6 + 0.4 * open))
+		v.areas.hold_surge(at, c.surge_range(), 0.6 + 0.4 * open)
 
 
 ## The ground ring: one thin near-black torus, flattened, under the rat.

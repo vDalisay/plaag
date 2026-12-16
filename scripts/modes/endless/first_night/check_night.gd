@@ -58,7 +58,7 @@ static func _hunt(flow: Node, scene: Node, kinds: Array, done: Callable, most: f
 			if c.kind in kinds and c.state != Prey.AWAY and (best == null or c.position.distance_to(scene._rat.position) < best.position.distance_to(scene._rat.position)):
 				best = c
 		if best != null:
-			_put(scene, best.position + Vector3(0.3, 0.0, 0.0))
+			_put(scene, best.position - scene._rat._bite.swipe_side * 0.3)
 		await flow.wait_seconds(0.25)
 		left -= 0.25
 		if left <= 0.0:
@@ -125,7 +125,7 @@ static func _walk_through(flow: Node, scene: Node, night: Node) -> void:
 		_put(scene, drunk.global_position + Vector3(-3.9, 0.0, 1.3))
 		await flow.wait_seconds(1.0)
 		await _shot(scene, "asleep")
-	# Approach on foot, then hold the last heading for all four Swipes.
+	# Approach on foot, then hold the last side for all four Swipes.
 	_put(scene, drunk.global_position + Vector3.LEFT * 2.6)
 	Input.action_press("move_right")
 	await flow.wait_seconds(0.25)
@@ -289,7 +289,7 @@ static func _farm(flow: Node, scene: Node, night: Node) -> void:
 			if person != null and (best == null or person.position.distance_to(scene._rat.position) < best.position.distance_to(scene._rat.position)):
 				best = person
 		if best != null:
-			_put(scene, best.position - scene._rat.heading * 0.6)
+			_put(scene, best.position - scene._rat._bite.swipe_side * 0.6)
 			scene._rat.aim_override = best.position
 			Input.action_press("surge")
 		await flow.wait_seconds(0.5)
@@ -329,7 +329,7 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 				if person != null and (near == null or person.position.distance_to(lead.position) < near.position.distance_to(lead.position)):
 					near = person
 			if near != null:
-				_put(scene, near.position - lead.heading * 0.9)
+				_put(scene, near.position - lead._bite.swipe_side * 0.9)
 				lead.aim_override = near.position
 				Input.action_press("surge")
 			else:
@@ -343,7 +343,7 @@ static func _fight(flow: Node, scene: Node, warden: Node3D) -> void:
 				_put(scene, warden.focus + Vector3(float(warden.DROP_RING) + 3.0, 0.0, 1.0))
 		elif bool(warden.weak):
 			# Put his opening in front of the teeth. Surge only aims the Adults.
-			_put(scene, warden.global_position - lead.heading * 1.5)
+			_put(scene, warden.global_position - lead._bite.swipe_side * 1.5)
 			lead.aim_override = warden.global_position
 			Input.action_press("surge")
 		else:

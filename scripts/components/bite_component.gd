@@ -1,6 +1,6 @@
 ## Adults Bite the nearest living person in reach, or a random occupant
 ## indoors. The Lead Rat steps its own Swipe after moving. Every beat cuts
-## along its heading, even in an empty street. Only a hit emits bit, once.
+## to the last side faced, even in an empty street. Only a hit emits bit, once.
 class_name BiteComponent
 extends Node3D
 
@@ -10,8 +10,7 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 
 ## Seconds between Adult scans while no target is in range (~10 Hz).
 const SCAN_INTERVAL := 0.1
-## The Swipe's full width in degrees: the claw cut as the player has always seen it drawn.
-const SWIPE_ARC := 144.0
+const RETURN_DELAY := 0.15
 
 @export var bite_range := 1.6
 @export var cooldown := 1.2
@@ -22,14 +21,13 @@ const SWIPE_ARC := 144.0
 var house: House
 
 var is_lead := false
-var swipe_arc := SWIPE_ARC
-## Today's reach (the owner's call of 2026-12-15): the cut is drawn exactly as far as it hits.
-var swipe_front: float:
-	get: return bite_range
-var swipe_rear: float:
-	get: return bite_range - 0.5 if bite_range > 2.6 else 0.0
-var swipe_half: float:
-	get: return deg_to_rad(swipe_arc * 0.5)
+var extra_bulk := 0.0
+var swipe_width: float:
+	get: return 1.0 + extra_bulk * 0.4
+var swipe_side := Vector3.RIGHT
+var _return_side := Vector3.ZERO
+var _return_left := 0.0
+var _hit_this_beat := false
 
 ## True during each Swipe victim's Infection call, for whoever prints its number.
 static var lead_biting := false
@@ -53,23 +51,34 @@ func is_ready() -> bool:
 func step_swipe(delta: float, heading: Vector3) -> bool:
 	if not enabled or house:
 		return false
+	if absf(heading.x) > 0.05:
+		swipe_side = Vector3.RIGHT if heading.x > 0.0 else Vector3.LEFT
+	if _return_left > 0.0:
+		_return_left -= delta
+		if _return_left <= 0.000001:
+			_return_left = 0.0
+			_lash(_return_side)
 	if _cooldown_left > 0.0:
 		_cooldown_left -= delta
 	if _cooldown_left > 0.000001:
 		return false
 	_cooldown_left += cooldown
-	var front := swipe_front
-	var rear := swipe_rear
-	var half_arc := swipe_half
-	var origin := global_position
-	var primary := StreetStrikes.swipe(self, swipe_targets(heading), origin)
-	# Print last so a packed street's bite marks cannot recycle the Swipe.
-	Vfx.play(get_tree(), &"swipe", origin, heading, front, clampf(cooldown * 0.6, 0.26, 0.34), half_arc)
-	if rear > 0.0:
-		Vfx.play(get_tree(), &"swipe", origin, -heading, rear, 0.28, half_arc)
-	if primary != null:
-		bit.emit(primary)
+	_hit_this_beat = false
+	if extra_bulk > 0.0:
+		_return_side = -swipe_side
+		_return_left = RETURN_DELAY
+	_lash(swipe_side)
 	return true
+
+
+func _lash(side: Vector3) -> void:
+	var origin := global_position
+	var primary := StreetStrikes.swipe(self, swipe_targets(side), origin)
+	# Print last so a packed street's bite marks cannot recycle the Swipe.
+	Vfx.play(get_tree(), &"swipe", origin, side, bite_range, clampf(cooldown * 0.6, 0.26, 0.34), swipe_width)
+	if primary != null and not _hit_this_beat:
+		_hit_this_beat = true
+		bit.emit(primary)
 
 
 func _swipe_marks(at: Vector3, origin: Vector3) -> void:
@@ -78,8 +87,8 @@ func _swipe_marks(at: Vector3, origin: Vector3) -> void:
 
 
 ## Snapshot in SceneTree order before the first hit can change membership.
-func swipe_targets(heading: Vector3) -> Array[Node3D]:
-	return StreetStrikes.swipe_targets(self, heading, swipe_front, swipe_rear, swipe_half)
+func swipe_targets(side: Vector3) -> Array[Node3D]:
+	return StreetStrikes.swipe_targets(self, side, bite_range, swipe_width * 0.5)
 
 
 ## Adults wait for a target before spending their cooldown.

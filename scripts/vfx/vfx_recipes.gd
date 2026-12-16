@@ -178,11 +178,12 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			areas.add(A.WAVE, pos, scale, clampf(0.32 + scale * 0.03, 0.42, 0.75))
 			_dust_ring(pos, _n(6), 0.18, 1.4, Vector2(0.10, 0.16), 0.32)
 		&"swipe":
-			# The Lead Rat supplies its hit angle in radians: one cut of its teeth through
-			# all of it, out to where it hits (vfx_area.gdshader teeth()). Other moves
-			# keep the claws' cut.
+			# For the Lead Rat, scale is length and the last argument is
+			# width. Centre the existing teeth cut along the strip.
 			if half_arc > 0.0:
-				areas.add(A.TEETH, pos, scale, 0.34 if extra <= 0.0 else extra, RED, flat, half_arc)
+				var across := flat.cross(Vector3.UP)
+				var middle := pos + flat * (scale * 0.5) - across * (half_arc * 0.5)
+				areas.add(A.TEETH, middle, scale * 0.56, extra, RED, across, half_arc, true)
 			else:
 				areas.add(A.SWIPE, pos, scale, 0.34 if extra <= 0.0 else extra, RED, flat, deg_to_rad(72.0))
 		&"cleave":

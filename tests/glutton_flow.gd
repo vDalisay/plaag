@@ -93,17 +93,21 @@ static func _swipe(flow: Node, rat: LeadRat) -> void:
 		and is_equal_approx(rat.eye_charge(), 0.5), "An empty Swipe spends the beat without Rage and the eyes refill")
 	var people := []
 	var hits := []
-	for spot: Vector2 in [Vector2(180, 0.5), Vector2(80, 1.0), Vector2(0, 1.65), Vector2(0, 1.58), Vector2(70, 1.2), Vector2(-70, 1.2)]:
-		var offset := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(spot.x)) * spot.y
+	for spot: Vector2 in [Vector2(-3.9, 0.7), Vector2(1, -0.51), Vector2(3.51, 0), Vector2(3.49, 0.49), Vector2(1, -0.49), Vector2(2, 0)]:
+		var offset := Vector3(spot.x, 0, spot.y)
 		var p: Node3D = game.crowd.recruit(band, rat.position + offset, Vector2.ZERO)
 		p.infection.bitten.connect(func(_amount: float): hits.append(BiteComponent.lead_biting), CONNECT_ONE_SHOT)
 		people.append(p)
-	teeth.step_swipe(0.6, Vector3.RIGHT)
+	teeth.step_swipe(0.6, Vector3.FORWARD)
 	flow.check(hits == [true, true, true] and not BiteComponent.lead_biting and game.rage._lead_bites == before + 1
-		and people.slice(0, 3).all(func(p): return p.infection.value == 0.0), "Swipe reaches three, misses the nearer rear, 80 degrees and 1.65 m")
+		and people.slice(0, 3).all(func(p): return p.infection.value == 0.0), "Running north keeps the 3.5 by 1 m Swipe on the right")
 	rat.set_bulk(3.0)
 	teeth.step_swipe(teeth.cooldown, Vector3.RIGHT)
-	flow.check(people.all(func(p): return p.infection.value > 0.0) and game.rage._lead_bites == before + 2, "Bulk opens the arc and the rear cut")
+	teeth.step_swipe(0.14, Vector3.LEFT)
+	flow.check(people[0].infection.value == 0.0 and people[1].infection.value > 0.0 and people[2].infection.value > 0.0,
+		"Bulk lengthens and widens the first lash before the return")
+	teeth.step_swipe(0.01, Vector3.LEFT)
+	flow.check(people.all(func(p): return p.infection.value > 0.0) and game.rage._lead_bites == before + 2, "The return lands opposite at 0.15 s despite a turn, with one Rage gain")
 	rat.set_bulk(1.0)
 	for p in people:
 		game.crowd.leave(p)

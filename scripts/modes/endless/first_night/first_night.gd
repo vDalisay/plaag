@@ -292,7 +292,7 @@ func _hen_lesson() -> bool:
 		return false
 	var cats: int = int(game.prey.kinds_eaten.get("cat", 0))
 	game.prey.flock("cat", _ahead(11.0, 0.0), 1)
-	line.say("A cat hunts you. Face it to Swipe")
+	line.say("A cat hunts you. Swipe left or right")
 	while int(game.prey.kinds_eaten.get("cat", 0)) <= cats:
 		if not await _wait(0.4) or run != _run:
 			return false
@@ -327,7 +327,7 @@ func _drunkard_lesson() -> bool:
 	drunkard = Drunkard.new()
 	game.add_child(drunkard)
 	drunkard.setup(game, Vector3(maxf(96.0, rat.global_position.x + 12.0), 0.0, ROAD_Z + 0.75), DRUNK_MEALS)
-	line.say("Stand close and face the drunkard. You Swipe on every beat")
+	line.say("Keep the drunkard on the side you face. You Swipe on every beat")
 	if not await _until(func() -> bool: return drunkard.dead):
 		return false
 	rat.no_litters = false

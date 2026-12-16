@@ -54,7 +54,6 @@ func catch_plague(rate: float, chunk := 1.0, source := &"colony", bearer: Infect
 
 
 func renew(gain: float, limit := 0.0) -> void:
-	life_id = _new_life()
 	struck_until = 0
 	flash_from = -100000
 	gain_cap = limit

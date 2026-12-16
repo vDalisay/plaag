@@ -845,7 +845,7 @@ func _debug_boss_bar_film() -> void:
 		ok = false
 		notes.append("FAIL:spawn_two_bosses")
 
-	# Journeyman exclusion: head bar only, never on the top HUD boss bar.
+	# Journeymen keep the shield emblem alone.
 	if scene.get("vigil") != null and scene.vigil.has_method("bring_journeyman"):
 		var jm: Node3D = scene.vigil.bring_journeyman(scene._rat.position + Vector3(5.0, 0.0, 0.0), true, "catcher")
 		_refresh_boss()

@@ -229,7 +229,7 @@ func _check() -> void:
 	Input.action_release("surge")
 	print("  gnawed %s through in %.2f s" % [far, took])
 	_expect(String(shire.get("broke")) == far, far + " should be gnawed through")
-	_expect(took >= 1.3 and took <= 2.4, "the gnaw took %.2f s, wants about 1.5" % took)
+	_expect(took >= 0.48 and took <= 0.65, "the gnaw took %.2f s, wants about 0.5" % took)
 	var round := await _await_scene(Run.config.round_scene, 90.0)
 	_expect(Run.shire_at == far, "shire_at should be " + far)
 	if round != null:
@@ -435,7 +435,7 @@ func _film(names: PackedStringArray) -> void:
 				await _stand_at(shire, id, 2.0)
 				Input.action_press("surge")
 				for k in 8:
-					await _wait(0.19)
+					await _wait(0.05)
 					await _still("bite_%s_%02d" % [id, k])
 				Input.action_release("surge")
 				return

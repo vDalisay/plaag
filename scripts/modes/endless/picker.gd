@@ -1569,9 +1569,13 @@ func _move_pad_focus(key: JoyButton) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var pressed: bool = (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo()
-	if pressed and (closing or _dealing()):
-		_haste = HASTE
+	if event.is_pressed() and not event.is_echo() and (closing or _dealing()):
+		if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
+				or event is InputEventKey and event.keycode in [KEY_SPACE, KEY_ESCAPE]
+				or event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]):
+			_haste = HASTE
+			get_viewport().set_input_as_handled()
+			return
 	if closing:
 		get_viewport().set_input_as_handled()
 		return

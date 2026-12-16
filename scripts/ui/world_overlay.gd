@@ -1,11 +1,9 @@
 ## World feedback drawn over the 3D view and under the HUD panels: the HUD adds
 ## it as its first child, full screen and unscaled, so world points map 1:1
 ## through camera.unproject_position.
-## * Damage numbers (Settings.damage_numbers) sum street Infection per person
-##   over NUMBER_WINDOW. One number speaks for close neighbours. A Swipe makes
-##   the sum larger and bone, with the usual rise and rim. Resisted hits keep
-##   their own style. At most NUMBER_MAX alive, oldest replaced first.
-## * Boss emblems, including the Journeyman's bar, and siege engine wear.
+## * Each street impact prints immediately in one batched draw. A Swipe is
+##   larger and bone. The oldest of NUMBER_MAX hits is replaced first.
+## * Boss emblems. Health bars belong only to the HUD.
 ## * Flying payouts (Nodebuster): add_payout() pops a currency icon at the
 ##   world point and flies it on a curve to `target_for.call(kind)` (the
 ##   HUD's wallet counter) in FLY_TIME s, then emits `landed(kind, amount)`.
@@ -21,18 +19,13 @@ class_name WorldOverlay
 extends Control
 
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
-const RunClock := preload("res://scripts/game/run_clock.gd")
-const CutBar := preload("res://scripts/ui/cut_bar.gd")
+const Vfx := preload("res://scripts/vfx/vfx.gd")
 
 signal landed(kind: String, amount: int)
 
-const BAR_RIM := 1.5
-const JOURNEYMAN_BAR := Vector2(54, 6)
-const SIEGE_BAR := Vector2(74, 7)
-const NUMBER_WINDOW := 0.35
-const NUMBER_RISE := 20.0
-const NUMBER_TIME := 0.7
-const NUMBER_MAX := 24
+const NUMBER_RISE := 0.6
+const NUMBER_TIME := 0.6
+const NUMBER_MAX := 128
 const SWIPE_SIZE := roundi(UiKit.SIZE_BODY * 1.3)
 const SWIPE_INK := Color("f4e6c3")
 const NUMBER_HEIGHT := 3.1
@@ -58,9 +51,11 @@ var _camera_transform := Transform3D()
 var _projection := Projection()
 var _had_camera := false
 var _empty := false
-var _pending: Dictionary[int, Hit] = {}   # life_id -> one open window
-var _closing: Array[int] = []
 var _numbers: Array[Hit] = []
+var _first := 0
+var _count := 0
+var _batch: NumberBatch
+var _numbers_changed := false
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
 var _vignette := 0.0
 var _font: Font
@@ -68,13 +63,13 @@ var _font: Font
 
 
 class Hit:
-	var meter: InfectionComponent
 	var world: Vector3
-	var amount := 0.0
-	var swipe := false
-	var resisted := false
+	var amount: float
+	var swipe: bool
 	var started: float
 	var text: String
+	var row: int
+	var lane: int
 
 
 func _ready() -> void:
@@ -82,6 +77,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_priority = 1001  # sample the camera after the recorder zoom
 	_font = UiKit.body_font()
+	for i in NUMBER_MAX:
+		_numbers.append(Hit.new())
+	if DisplayServer.get_name() != "headless":
+		_batch = NumberBatch.new(self, _font)
 	add_to_group(&"infection_feedback")
 
 
@@ -112,6 +111,11 @@ func _process(delta: float) -> void:
 		moved = moved or view != _camera_transform or projection != _projection
 		_camera_transform = view
 		_projection = projection
+	# Redraw numbers once after physics, even if several impacts and
+	# payout redraws were requested before the camera finished moving.
+	if _batch and (_numbers_changed or (_count > 0 and (moved or drawing != _last_drawing))):
+		_batch.layer.queue_redraw()
+		_numbers_changed = false
 	if moved or drawing != _last_drawing:
 		if not _empty or not _nothing_to_draw(cam):
 			queue_redraw() # including the first empty frame, to clear the old commands
@@ -124,22 +128,48 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------------- API
 ## Called by the meter before death, even for the Crowd's pooled members.
-func add_hit(meter: InfectionComponent, amount: float) -> void:
-	if not _numbers_on():
-		return
+func add_hit(meter: InfectionComponent, amount: float, colony_hit := true) -> void:
 	var world := _number_anchor(meter.get_parent() as Node3D)
-	if not world.is_finite():
-		return
-	var hit: Hit = _pending.get(meter.life_id)
-	if hit == null:
-		hit = Hit.new()
-		hit.meter = meter
-		hit.started = _time
-		_pending[meter.life_id] = hit
-	hit.amount += amount
-	hit.swipe = hit.swipe or BiteComponent.lead_biting
-	hit.resisted = not meter.is_overwhelmed() and meter.get_parent().is_in_group(&"exterminator")
+	if world.is_finite():
+		var resisted := not meter.is_overwhelmed() and meter.get_parent().is_in_group(&"exterminator")
+		add_impact(world, amount, BiteComponent.lead_biting, resisted, colony_hit)
+
+
+## Ordinary Crowd hits come here directly from StreetStrikes. The ring
+## responds even when Damage numbers are switched off.
+func add_impact(world: Vector3, amount: float, swipe: bool, resisted := false, colony_hit := true) -> bool:
+	if colony_hit and is_instance_valid(Vfx._instance):
+		Vfx._instance.areas.surge_hit(world)
+	if not _numbers_on():
+		return false
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
+	if _count == NUMBER_MAX:
+		_first = (_first + 1) % NUMBER_MAX
+		_count -= 1
+	var hit := _numbers[(_first + _count) % NUMBER_MAX]
 	hit.world = world
+	hit.started = _time
+	hit.amount = amount
+	hit.swipe = swipe
+	hit.row = 2 if swipe else (1 if resisted else 0)
+	# Format only after surviving the frame's other hits and view culling.
+	hit.text = ""
+	# Fan repeated hits on the same spot out from the first. Bound the
+	# search even when the entire street takes a hit at once.
+	hit.lane = 0
+	for i in mini(_count, 12):
+		var other := _numbers[(_first + _count - 1 - i) % NUMBER_MAX]
+		if _time - other.started > 0.4:
+			break
+		if other.world.distance_squared_to(world) < 0.64:
+			hit.lane = (other.lane + 1) % 12
+			break
+	_count += 1
+	_numbers_changed = true
+	if PerfCounters.on:
+		PerfCounters.add(&"number_spawn", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"number_hits", 1000)
+	return true
 
 
 func _number_anchor(target: Node3D) -> Vector3:
@@ -216,57 +246,15 @@ func _numbers_on() -> bool:
 
 
 func _step_numbers() -> void:
-	if _pending.is_empty() and _numbers.is_empty():
+	if _count == 0:
 		return
 	if not _numbers_on():
-		_pending.clear()
-		_numbers.clear()
-		queue_redraw()
-		return
-	while not _numbers.is_empty() and _time - _numbers[0].started >= NUMBER_TIME:
-		_numbers.pop_front()
-		queue_redraw()
-	for id: int in _pending:
-		# Windows open in insertion order. Further hits never extend them.
-		if _time - _pending[id].started < NUMBER_WINDOW:
-			break
-		_closing.append(id)
-	if _closing.is_empty():
-		return
-	var crowd := get_tree().get_first_node_in_group(&"crowd_host") != null
-	for id in _closing:
-		var hit := _pending[id]
-		_pending.erase(id)
-		# Follow a moving person until print time. If gone or replaced, use
-		# the last impact, even when the killing blow was the only hit.
-		if is_instance_valid(hit.meter) and hit.meter.life_id == id and hit.meter.is_inside_tree() and not hit.meter.is_dead():
-			var world := _number_anchor(hit.meter.get_parent() as Node3D)
-			if world.is_finite():
-				hit.world = world
-		hit.meter = null
-		_spawn_number(hit, crowd)
-	_closing.clear()
-
-
-func _spawn_number(hit: Hit, crowd: bool) -> void:
-	if hit.resisted and hit.amount < 0.8:
-		return  # The shield already shows Cleanse resisting.
-	if crowd:
-		# In a press one number speaks for its neighbours. Give the Swipe
-		# the spot even if a nearby Adult's window closed first.
-		for i in _numbers.size():
-			var other := _numbers[i]
-			if _time - other.started < 0.3 and other.world.distance_squared_to(hit.world) < 1.7:
-				if not hit.swipe or other.swipe:
-					return
-				_numbers.remove_at(i)
-				break
-	if _numbers.size() >= NUMBER_MAX:
-		_numbers.pop_front()
-	hit.text = "+%.1f%%" % hit.amount if hit.resisted or hit.amount < 1.0 else "+%d%%" % roundi(hit.amount)
-	hit.started = _time
-	_numbers.append(hit)
-	queue_redraw()
+		_count = 0
+		_numbers_changed = true
+	while _count > 0 and _time - _numbers[_first].started >= NUMBER_TIME:
+		_first = (_first + 1) % NUMBER_MAX
+		_count -= 1
+		_numbers_changed = true
 
 
 func _target(kind: String) -> Vector2:
@@ -277,10 +265,9 @@ func _target(kind: String) -> Vector2:
 
 
 # ---------------------------------------------------------------------- drawing
-# Keep this list alongside _draw. Pending damage has no ink yet. Closing
-# a window or landing a flight also invalidates the canvas directly.
+# Keep this list alongside _draw.
 func _nothing_to_draw(cam: Camera3D) -> bool:
-	if not _numbers.is_empty() or not _flights.is_empty() or _vignette > 0.0:
+	if not _flights.is_empty() or _vignette > 0.0:
 		return false
 	if not cam:
 		return true
@@ -288,7 +275,7 @@ func _nothing_to_draw(cam: Camera3D) -> bool:
 	if tree.has_group(&"piper_lanes") or tree.has_group(&"exterminator"):
 		return false
 	var host := tree.get_first_node_in_group(&"crowd_host")
-	if host and ((host.siege and not host.siege.engines.is_empty()) or not host.call("edge_marks").is_empty()):
+	if host and not host.call("edge_marks").is_empty():
 		return false
 	return not is_instance_valid(_prompt_house(tree.get_first_node_in_group(&"colony")))
 
@@ -306,9 +293,7 @@ func _draw() -> void:
 	if cam != null:
 		_draw_music(cam)
 		_draw_hide_prompt(cam)
-		_draw_siege(cam)
 		_draw_boss_emblem(cam)
-		_draw_numbers(cam)
 		_draw_boss_arrow(cam)
 		_draw_edge_marks(cam)
 	_draw_flights()
@@ -425,12 +410,6 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 			c.y -= 16.0
 		elif towering:
 			c.y -= 52.0
-		if b.has_meta("journeyman"):
-			var jval: float = float(inf.get("value")) if inf.get("value") is float else 0.0
-			var jstruck: int = int(inf.get("struck_until")) if inf.get("struck_until") is int else 0
-			if jval > 0.0 or jstruck > RunClock.now_ms():
-				_cut_bar(c + Vector2(0.0, 4.0), JOURNEYMAN_BAR, jval * 0.01, jstruck)
-				c.y -= 18.0
 		var pressure := float(inf.call("cleanse_pressure")) if inf.has_method("cleanse_pressure") else 0.0
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
 		if b.has_method("is_exposed"):
@@ -524,50 +503,129 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 		draw_arc(Vector2(px + i * 10.0, py), 3.6, 0.0, TAU, 12, UiKit.INK, 1.0, true)
 
 
-## A siege engine's wear belongs to the machine, independent of its crew.
-func _draw_siege(cam: Camera3D) -> void:
-	var host := get_tree().get_first_node_in_group(&"crowd_host")
-	if host and host.siege and not host.siege.engines.is_empty():
-		for bar: Array in host.siege.bars():
-			if not cam.is_position_behind(bar[0]):
-				_cut_bar(cam.unproject_position(bar[0]), SIEGE_BAR, 1.0 - float(bar[1]))
-
-
-func _cut_bar(at: Vector2, bar: Vector2, share: float, struck_until := 0) -> void:
-	var struck := struck_until > RunClock.now_ms()
-	var o := (at - bar * 0.5).round()
-	CutBar.strip(self, o, bar.x, bar.y, BAR_RIM, clampf(share, 0.0, 1.0), EnemyInk.bright(), 1.0, struck)
-	CutBar.nick(self, o, bar.x * 0.64, bar.y, BAR_RIM, 0.62, minf(2.6, bar.y * 0.5), Woodcut.BONE_COLOR)
-
-
-func _draw_numbers(cam: Camera3D) -> void:
-	if _numbers.is_empty():
+func _draw_numbers() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if _count == 0 or not cam:
 		return
-	var host := get_tree().get_first_node_in_group(&"crowd_host")
-	var focus := Vector2.INF
-	if host and is_instance_valid(host.get("lead")):
-		focus = cam.unproject_position(host.get("lead").global_position + Vector3.UP)
-	for num in _numbers:
-		if cam.is_position_behind(num.world):
-			continue
-		var t := floorf((_time - num.started) * 12.0) / (12.0 * NUMBER_TIME)
-		var p := cam.unproject_position(num.world) + Vector2(0, -NUMBER_RISE * t)
-		var text := num.text
-		var fs := UiKit.SIZE_BODY
-		var col := UiKit.SEPIA if num.amount < 1.0 else UiKit.RED
-		if num.resisted:
-			col = UiKit.SAGE
-		elif num.swipe:
-			fs = SWIPE_SIZE
-			col = SWIPE_INK
-		var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		# Lift the readout clear of the rat and its crown. The hit stays put.
-		if absf(p.x - focus.x) < tw * 0.5 + 27.0 and absf(p.y - focus.y) < 60.0:
-			p.y = focus.y - 65.0 - t * NUMBER_RISE
-		var at := p - Vector2(tw * 0.5, 0)
-		var a := 1.0 - t * t
-		draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(UiKit.OUTLINE, UiKit.OUTLINE.a * a))
-		draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, a))
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
+	var lead := get_tree().get_first_node_in_group(&"lead_rat") as Node3D
+	var focus := cam.unproject_position(lead.global_position + Vector3.UP) if lead else Vector2.INF
+	var rise := NUMBER_RISE * size.y / maxf(cam.size, 1.0)
+	var calm := UiKit.reduce_motion()
+	_batch.used = 0
+	for i in _count:
+		var hit := _numbers[(_first + i) % NUMBER_MAX]
+		var at := cam.unproject_position(hit.world)
+		if absf(at.x - focus.x) < 46.0 and absf(at.y - focus.y) < 60.0:
+			at.y = focus.y - 65.0
+		var age := floorf((_time - hit.started) * 12.0) / 12.0
+		var scale := 1.0 if calm else (1.22 if age == 0.0 else (1.08 if age < 0.16 else 1.0))
+		at.x += 32 * ((hit.lane + 1) % 3 - 1)
+		at.y -= 16 + 22 * floori(hit.lane / 3.0)
+		at.y -= rise * age / NUMBER_TIME
+		if at.x >= -60 and at.y >= -20 and at.x <= size.x + 60 and at.y <= size.y + 40:
+			_batch.append(hit, at.round(), scale)
+	_batch.submit()
+	if PerfCounters.on:
+		PerfCounters.add(&"numbers", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"numbers_live", _count * 1000)
+
+
+## Print the existing font and rims once. One textured triangle array
+## carries all visible glyphs, including the Swipe and resisted styles.
+class NumberBatch:
+	const CHARS := "0123456789.<"
+	const CELL := 48
+	const ROWS := 3
+	const ATLAS_SIZE := Vector2(12 * CELL, ROWS * CELL)
+	var layer := Node2D.new()
+	var atlas: SubViewport
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var used := 0
+	var previous := 0
+	const CORNERS := [0, 1, 2, 0, 2, 3]
+
+	func _init(owner: WorldOverlay, font: Font) -> void:
+		# Grow in blocks and reuse the storage across changing hit counts.
+		_reserve(32)
+		layer.name = "DamageNumbers"
+		owner.add_child(layer)
+		layer.draw.connect(owner._draw_numbers)
+		atlas = SubViewport.new()
+		atlas.size = Vector2i(ATLAS_SIZE)
+		atlas.transparent_bg = true
+		atlas.disable_3d = true
+		atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
+		owner.add_child(atlas)
+		var sheet := Node2D.new()
+		atlas.add_child(sheet)
+		sheet.draw.connect(_print_font.bind(sheet, font), CONNECT_ONE_SHOT)
+
+	func _print_font(sheet: Node2D, font: Font) -> void:
+		var canvas := sheet.get_canvas_item()
+		for row in ROWS:
+			var fs := SWIPE_SIZE if row == 2 else UiKit.SIZE_BODY
+			var ink := SWIPE_INK if row == 2 else (UiKit.SAGE if row == 1 else UiKit.RED)
+			var rim := UiKit.INK if row == 2 else UiKit.OUTLINE
+			for i in CHARS.length():
+				var ch := CHARS[i]
+				var width := font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var pos := Vector2((i + 0.5) * CELL - width * 0.5, (row + 0.5) * CELL + fs * 0.33).round()
+				font.draw_string_outline(canvas, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, rim)
+				font.draw_string(canvas, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+	func _reserve(glyphs: int) -> void:
+		var first := points.size() / 4
+		points.resize(glyphs * 4)
+		uvs.resize(glyphs * 4)
+		indices.resize(glyphs * 6)
+		for i in range(first, glyphs):
+			for j in 6:
+				indices[i * 6 + j] = i * 4 + CORNERS[j]
+
+	func append(hit: Hit, at: Vector2, scale: float) -> void:
+		if hit.text.is_empty():
+			if hit.amount < 0.05:
+				hit.text = "<0.1"
+			elif hit.row == 1 or hit.amount < 1.0:
+				hit.text = "%.1f" % hit.amount
+			else:
+				hit.text = str(roundi(hit.amount))
+		var n := hit.text.length()
+		var pitch := (16.0 if hit.swipe else 13.0) * scale
+		var side := CELL * scale
+		var corner := at - Vector2((n - 1) * pitch + side, side) * 0.5
+		var du := Vector2(CELL / ATLAS_SIZE.x, 0)
+		var dv := Vector2(0, CELL / ATLAS_SIZE.y)
+		for j in n:
+			var code := hit.text.unicode_at(j)
+			var column := 10 if code == 46 else (11 if code == 60 else code - 48)
+			var uv := Vector2(column * du.x, hit.row * dv.y)
+			var v := used * 4
+			if v == points.size():
+				_reserve(used + 32)
+			points[v] = corner
+			points[v + 1] = corner + Vector2(side, 0)
+			points[v + 2] = corner + Vector2(side, side)
+			points[v + 3] = corner + Vector2(0, side)
+			uvs[v] = uv
+			uvs[v + 1] = uv + du
+			uvs[v + 2] = uv + du + dv
+			uvs[v + 3] = uv + dv
+			used += 1
+			corner.x += pitch
+
+	func submit() -> void:
+		if used == 0:
+			return
+		# Collapse the previous tail so idle slots never cover a pixel.
+		for i in range(used * 4, previous * 4):
+			points[i] = Vector2.ZERO
+		previous = used
+		RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), indices, points, PackedColorArray(), uvs,
+				PackedInt32Array(), PackedFloat32Array(), atlas.get_texture().get_rid())
 
 
 func _draw_flights() -> void:
