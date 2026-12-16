@@ -22,7 +22,6 @@ func pose_action() -> String:
 	match action:
 		"cast_out": return "throw"
 		"haul": return "drag"
-		"whirling": return "spin"
 	return action
 
 
@@ -148,22 +147,23 @@ func _reach(t: float) -> float:
 	return minf(7.0, 3.0 + 6.0 * t)
 
 
+## How high the spun ball's middle flies (the drawing only; the arc is on the street).
+const SWUNG := 1.1
+
+
 func fly() -> void:
-	if action not in ["throw", "cast_out", "haul", "drag"]:
+	if action not in ["throw", "cast_out", "haul", "drag", "whirling"]:
 		return
 	var block := figure.block
 	var mesh := block.mesh
-	# Wind-up and spin include the iron in the figure. Only the release
-	# and the hauling drawings leave the end of the chain to the flight.
+	# Wind-up and the Ward's spin include the iron in the figure. The release,
+	# the hauling drawings and the spin out to the arc leave ball and chain to
+	# the flight: the chain one straight pull from the shackle.
 	if not mesh or mesh.has_meta(&"ball") or not mesh.has_meta(&"chain_hand"):
 		for token in flights:
 			token.hide()
 		return
-	# These three poses include the links from chain_hand up to run.
-	# Continue at their last link, or at the hand on a bare-wrist cut.
-	var pose: Dictionary = Drawings.POSES[figure.pose_key]
-	var hand: Vector3 = mesh.get_meta(&"chain_hand")
-	var joint := block.to_global(pose.get("run", hand))
+	var joint := block.to_global(mesh.get_meta(&"chain_hand"))
 	if flights.is_empty():
 		flights.append(ground_token("ball", joint, heading))
 		flights.append(ground_token("gaol_chain", joint, heading))
@@ -180,6 +180,9 @@ func fly() -> void:
 			ball.global_position = Marks.toss(released_at, zone.finish, t, released_at.y + 1.2)
 		"haul", "drag":
 			ball.global_position = zone.start.lerp(zone.finish, t if action == "drag" else 0.0)
+		"whirling":
+			# On the arc's leading edge at its true reach, swung low.
+			ball.global_position = flat(global_position) + heading * _reach(t) + Vector3.UP * SWUNG - centre
 	ball.show()
 	var d := ball.global_position + centre - joint
 	chain.visible = d.length() > Drawings.BALL

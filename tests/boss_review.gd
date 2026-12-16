@@ -397,7 +397,7 @@ func moving_blows() -> void:
 		["rat_knotter", "throw", 1.5, 0.95, "throw1"],
 		["rat_knotter", "swing", 1.43, 5.6, "swing_hit"],
 		["rat_knotter", "slam", 1.63, 2.5, "slam_hit"],
-		["rat_knotter", "barrage", 1.35, 7.1, "spin0"],
+		["rat_knotter", "barrage", 1.35, 7.1, "spinning0"],
 		["bone_burner", "barrage", 1.5, 0.8, "sky0"],
 	]:
 		reset()
@@ -1114,7 +1114,8 @@ func pits_blows() -> bool:
 
 
 ## Sample the contacts on the drawing clock. The rides and the spin loop
-## on the street beat. Check both lengths of the spinning chain.
+## on the street beat. Check both lengths of the wound-up chain, then the spin out
+## to the arc, whose ball and chain are the hunter's.
 func country_blows() -> bool:
 	var seen := [
 		struck_at("mother_of_cats", "recover", 1.45, 0.01),
@@ -1144,8 +1145,9 @@ func country_blows() -> bool:
 		struck_at("rat_knotter", "throw", 1.5, 0.01),
 		struck_at("rat_knotter", "throw", 1.5, 1.5),
 		struck_at("rat_knotter", "drag", 1.1, 0.01),
-		struck_at("rat_knotter", "spin", 3.0, 0.01),
-		struck_at("rat_knotter", "spin", 3.0, 2.01),
+		struck_at("rat_knotter", "spin", 1.5, 0.01),
+		struck_at("rat_knotter", "spin", 1.5, 0.76),
+		struck_at("rat_knotter", "whirling", 3.0, 2.01),
 		struck_at("rat_knotter", "spin_rest", 1.65, 0.01),
 		struck_at("rat_knotter", "ward_swing", 1.45, 0.01),
 		struck_at("rat_knotter", "ward_swung", 0.33, 0.01),
@@ -1155,7 +1157,7 @@ func country_blows() -> bool:
 		"fling_tom", "tom_back", "rake0", "gather",
 		"rear0", "gal0", "turn0", "ring0", "fling", "bale_back", "charge0", "skid0", "ring0",
 		"brace", "swing_hit", "slam0", "slam_hit", "throw0", "throw1", "drag0",
-		"spin0", "spin4", "spun", "brace", "swing_hit"]
+		"spin0", "spin4", "spinning0", "spun", "brace", "swing_hit"]
 
 
 func gate_blows() -> bool:

@@ -26,7 +26,7 @@ const BALL := 0.6
 const AIMED := {"brace": false, "wind0": false, "wind1": false, "swing_hit": false, "swing_past": false, "slam0": false, "slam1": false, "slam_hit": true, "slam_hold": true, "throw0": false, "throw1": false, "spun": false}
 const SHOWN := ["walk0", "wind1", "swing_hit", "walk2", "spent0", "slam1", "slam_hit", "spin5"]
 ## Timed from their own start (figure.gd): the new moves and the old ones they answer.
-const BLOWS := ["swing", "swing_rest", "slam", "slam_rest", "throw", "spin_rest", "ward_swing", "mark_snatch", "tie", "miss", "mark_swing", "recover", "ward_swung", "great_swing", "great_rest", "flail", "flail_rest", "whirl", "whirl_rest"]
+const BLOWS := ["swing", "swing_rest", "slam", "slam_rest", "throw", "spin_rest", "ward_swing", "mark_snatch", "tie", "miss", "mark_swing", "recover", "ward_swung", "great_swing", "great_rest", "flail", "flail_rest", "whirl", "whirl_rest", "whirling"]
 const JOLT := Vector3(1.06, 0.93, 1.06)
 const SHAKE := Vector3(1.03, 0.98, 1.03)
 const HIT := Vector3(1.08, 0.9, 1.08)
@@ -66,13 +66,14 @@ const POSES := {
 	"slam1": {"bend": [-22, -20, -12, 4], "sink": 0.18, "rf": Vector3(-0.75, 0.0, 0.45), "lf": Vector3(0.75, 0.0, -0.35), "right": Vector3(-0.15, 3.65, -0.30), "left": Vector3(0.20, 3.70, -0.35), "both": true, "ball": Vector3(0.40, 6.30, -1.70), "sag": 0.0, "chin": 18},
 	"slam_hit": {"bend": [38, 52, 56, 40], "sink": 0.55, "fore": 0.35, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.80, 0.14, -0.55), "right": Vector3(-0.10, 1.25, 1.75), "left": Vector3(0.25, 1.20, 1.85), "both": true, "ball": Vector3(0.15, BALL * 0.55, 4.15), "sag": 0.0, "heave": 1.0, "arc": [0.0, 0.0, 0.0, 0.0]},
 	"slam_hold": {"bend": [30, 42, 46, 36], "sink": 0.45, "fore": 0.25, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.80, 0.10, -0.55), "right": Vector3(-0.10, 1.45, 1.55), "left": Vector3(0.25, 1.40, 1.65), "both": true, "ball": Vector3(0.15, BALL * 0.55, 4.15), "sag": 0.1, "heave": 0.6},
-	# The throw: wound back low behind him, the ball swinging; cast ahead and up, the chain
-	# running out of his fist after it (the ball is the hunter's from here).
+	# The throw: wound back low behind him, the ball swinging; cast ahead and up out of his
+	# fist (the ball and the whole of its chain are the hunter's from here, the chain one
+	# straight pull from the shackle: a run of links cut here met it at an angle).
 	"throw0": {"bend": [24, 26, 20, 14], "sink": 0.42, "twist": 40, "rf": Vector3(-0.80, 0.0, 0.70), "lf": Vector3(0.75, 0.0, -0.45), "right": Vector3(-0.85, 1.75, 0.60), "left": Vector3(1.05, 1.05, -0.85), "ball": Vector3(1.75, 1.30, -2.60), "sag": 0.0, "arc": [2.0, 2.9, 2.6, 1.1]},
-	"throw1": {"bend": [20, 26, 24, 12], "sink": 0.30, "fore": 0.30, "twist": -20, "rf": Vector3(-0.75, 0.0, 0.85), "lf": Vector3(0.75, 0.25, -0.60), "right": Vector3(-1.05, 1.80, -0.15), "left": Vector3(0.45, 2.85, 1.85), "run": Vector3(0.40, 3.40, 4.40), "sag": 0.1},
+	"throw1": {"bend": [20, 26, 24, 12], "sink": 0.30, "fore": 0.30, "twist": -20, "rf": Vector3(-0.75, 0.0, 0.85), "lf": Vector3(0.75, 0.25, -0.60), "right": Vector3(-1.05, 1.80, -0.15), "left": Vector3(0.45, 2.85, 1.85)},
 	# Dragging it back along the line, hand over hand, leaning back on it.
-	"drag0": {"bend": [-20, -16, -4, 12], "sink": 0.40, "twist": -10, "rf": Vector3(-0.60, 0.0, 0.95), "lf": Vector3(0.60, 0.0, -0.35), "right": Vector3(-0.05, 1.65, 1.15), "left": Vector3(0.40, 1.25, 0.25), "both": false, "run": Vector3(0.0, 0.10, 4.6), "sag": 0.2},
-	"drag1": {"bend": [-24, -20, -6, 10], "sink": 0.44, "twist": 6, "rf": Vector3(-0.60, 0.0, 1.00), "lf": Vector3(0.60, 0.0, -0.30), "right": Vector3(-0.30, 1.20, 0.35), "left": Vector3(0.30, 1.70, 1.10), "both": false, "run": Vector3(0.0, 0.10, 4.6), "sag": 0.2},
+	"drag0": {"bend": [-20, -16, -4, 12], "sink": 0.40, "twist": -10, "rf": Vector3(-0.60, 0.0, 0.95), "lf": Vector3(0.60, 0.0, -0.35), "right": Vector3(-0.05, 1.65, 1.15), "left": Vector3(0.40, 1.25, 0.25), "both": false},
+	"drag1": {"bend": [-24, -20, -6, 10], "sink": 0.44, "twist": 6, "rf": Vector3(-0.60, 0.0, 1.00), "lf": Vector3(0.60, 0.0, -0.30), "right": Vector3(-0.30, 1.20, 0.35), "left": Vector3(0.30, 1.70, 1.10), "both": false},
 	# The spin: turning, leaning back against the ball's pull, both fists on the chain, the ball
 	# round him at arm's length and chain's; near in its first half, far in its second.
 	"spin0": {"bend": [-6, -4, 4, 10], "sink": 0.30, "sway": [-12, -8, 0, 0], "twist": 30, "rf": Vector3(-0.75, 0.0, 0.30), "lf": Vector3(0.75, 0.0, -0.30), "spin": [1.57, SPIN_NEAR, 1.5]},
@@ -83,6 +84,11 @@ const POSES := {
 	"spin5": {"bend": [-18, -14, -2, 10], "sink": 0.36, "twist": 0, "rf": Vector3(-0.85, 0.0, 0.40), "lf": Vector3(0.85, 0.0, -0.20), "spin": [0.0, SPIN_FAR, 1.6]},
 	"spin6": {"bend": [-10, -6, 2, 10], "sink": 0.36, "sway": [16, 10, 0, 0], "twist": -34, "rf": Vector3(-0.85, 0.0, 0.20), "lf": Vector3(0.85, 0.0, -0.40), "spin": [-1.57, SPIN_FAR, 1.6]},
 	"spin7": {"bend": [18, 16, 8, 10], "sink": 0.36, "twist": 0, "rf": Vector3(-0.85, 0.0, 0.20), "lf": Vector3(0.85, 0.0, -0.40), "spin": [3.14, SPIN_FAR, 1.6]},
+	# Spinning (`whirling`): the same lean back on the chain, both fists on it toward the ball,
+	# the ball and the chain the hunter's (rat_knotter.gd fly), out on the arc's true reach as
+	# it grows from 3 m to 7; he turns with the arc. Two drawings, his weight rocking.
+	"spinning0": {"bend": [-18, -14, -2, 10], "sink": 0.36, "twist": 0, "rf": Vector3(-0.85, 0.0, 0.40), "lf": Vector3(0.85, 0.0, -0.20), "spin": [0.0, SPIN_FAR, 1.6], "free": true},
+	"spinning1": {"bend": [-24, -18, -4, 10], "sink": 0.42, "sway": [-6, -4, 0, 0], "twist": 8, "rf": Vector3(-0.90, 0.0, 0.46), "lf": Vector3(0.85, 0.0, -0.26), "spin": [0.0, SPIN_FAR, 1.4], "free": true},
 	# Spun out: flung at full stretch, then dizzy, staggering, the ball dropped by him.
 	"spun": {"bend": [-20, -16, -4, 10], "sink": 0.40, "sway": [-14, -8, 0, 0], "twist": 20, "rf": Vector3(-0.90, 0.0, 0.40), "lf": Vector3(0.85, 0.0, -0.20), "spin": [0.9, SPIN_FAR + 0.5, 1.5]},
 	"dizzy0": {"bend": [16, 20, 24, 30], "sink": 0.20, "sway": [10, 8, 6, 10], "twist": 14, "rf": Vector3(-0.70, 0.0, 0.10), "lf": Vector3(0.40, 0.20, 0.30), "right": Vector3(-0.45, 2.75, 0.70), "left": Vector3(1.05, 1.25, 0.35), "ball": Vector3(1.60, BALL, 0.90), "sag": 0.6, "look": 18},
@@ -141,6 +147,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["drag%d" % posmod(floori(beat / 3.0), 2), 0.0, 1.0, 0.0, 0.0, JOLT if beat % 3 == 0 else Vector3.ONE]
 		"spin", "whirl":
 			return _spin(t, since, beat)
+		"whirling":
+			return ["spinning%d" % posmod(floori(beat / 2.0), 2), 0.0, 1.0, 0.0, 0.0, JOLT if n == 0 else (SHAKE if beat % 4 == 1 else Vector3.ONE)]
 		"spin_rest", "whirl_rest":
 			if n < 2:
 				return ["spun", 0.0, 1.0, 0.0, 0.0, HIT if n == 0 else Vector3.ONE]
@@ -469,11 +477,13 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> Array:
 	return fists
 
 
-## The ball and its chain from the shackle: in his fist, swung, in the street, round him;
-## or (`run`) the chain running out ahead after a ball that is the hunter's.
+## The ball and its chain from the shackle: in his fist, swung, in the street, round him.
+## Thrown, dragged back or spun out to the arc (`free`), ball and chain are the hunter's.
 static func _ball(k: Knife, p: Dictionary, fists: Array, quarter: int) -> void:
 	var shackle: Vector3 = fists[1]
 	var spin: Array = p.get("spin", [])
+	if p.get("free", false):
+		return
 	if spin.size() > 0:
 		var a := float(spin[0])
 		var at := Vector3(sin(a) * float(spin[1]), float(spin[2]), cos(a) * float(spin[1]))
@@ -481,10 +491,6 @@ static func _ball(k: Knife, p: Dictionary, fists: Array, quarter: int) -> void:
 		ball(k, at, (at - shackle).normalized(), 1.0)
 		k.set_meta("ball", at)
 		_whirl(k, a, float(spin[1]), float(spin[2]))
-		return
-	if p.has("run"):
-		var end: Vector3 = p.run
-		chain(k, shackle, end, float(p.get("sag", 0.1)), 0.07)
 		return
 	if not p.has("ball"):
 		return
