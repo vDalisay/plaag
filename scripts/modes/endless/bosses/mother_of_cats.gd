@@ -25,6 +25,9 @@ class Claw extends HarbourMark:
 		if not has_meta(&"own_mark"):
 			retire()
 			return null
+		# One cone: `_open` asks for no gaps, which a cone reads as no cones (light.gdshader
+		# divides the round by `count`), and the whole round printed solid.
+		patch.gaps(1, [])
 		patch.hole(inner)
 		return self
 
