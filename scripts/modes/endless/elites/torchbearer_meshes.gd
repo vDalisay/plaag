@@ -4,6 +4,8 @@ extends RefCounted
 
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Parts := preload("res://scripts/modes/endless/elites/parts.gd")
+const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
+const FLAT := preload("res://shaders/ink/ink_titan_flat.gdshader")
 const BONE := Knife.BONE
 const LINEN := Knife.LINEN
 const INK := Knife.INK
@@ -56,6 +58,10 @@ const POSES := {
 
 
 static func cut(name: String) -> Knife:
+	if name.begins_with("brand_roll"):
+		return brand_roll(int(name.right(1)))
+	if name.begins_with("fireline"):
+		return fireline(int(name.right(1)))
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	var body: Dictionary = Parts.trunk(k, p, BUILD)
@@ -159,8 +165,9 @@ static func torch(k: Knife, grip: Vector3, axis: Vector3, butt: float, f: Array)
 		flame(k, top + axis * 0.42, (axis * 0.45 + Vector3.UP * 0.75).normalized(), float(f[0]), int(f[1]))
 
 
-## A fire: black tongues, the enemy's ink in them, a bone heart.
-static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int) -> void:
+## A fire: black tongues, the enemy's ink in them, a bone heart. `edge`: how much of
+## each tongue's width its enemy's ink takes.
+static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int, edge := 0.30) -> void:
 	var eye := Vector3(0, 0.59, 0.81)
 	var side := way.cross(eye).normalized()
 	for c: Array in [[-0.50, 0.95, 0.26, -0.35], [-0.18, 1.45, 0.32, 0.22], [0.14, 1.90, 0.36, -0.20], [0.44, 1.15, 0.28, 0.35], [0.0, 0.8, 0.30, 0.1]]:
@@ -170,8 +177,104 @@ static func flame(k: Knife, at: Vector3, way: Vector3, size: float, beat: int) -
 		var bend := side * (float(c[3]) + flick) * 0.6 * size
 		var w := float(c[2]) * size
 		k.dark.tube([root - way * 0.1, root + way * tall * 0.28, root + way * tall * 0.60 + bend * 0.7, root + way * tall + bend * 0.2], [w * 0.8, w, w * 0.55, 0.02], Knife.INK_FAR, 7)
-		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * 0.30, eye, TRIM, bend * 0.35)
+		k.sliver(root + eye * w * 1.02 - way * 0.06, root + way * tall * 0.86 + bend * 0.45 + eye * w * 0.7, w * edge, eye, TRIM, bend * 0.35)
 	k.sliver(at + eye * 0.46 * size - way * 0.14, at + way * 0.85 * size + eye * 0.46 * size + side * 0.05, 0.13 * size, eye, BONE, side * 0.08 * size)
+
+
+## The brand on the stones once it has landed, rolling on: a stick out of his
+## bundle as long as a man's leg, lying along x and rolling toward +z, the hewn end
+## pale, a snapped twig and a split in the bark going round with it a quarter turn
+## a drawing (four, a loop), its fire laid back off the lit end along the stones
+## and a few sparks left behind. About its own middle on the ground.
+static func brand_roll(n: int) -> Knife:
+	var k := Knife.new()
+	var turn := TAU * n / 4.0 + 0.4
+	var r := 0.13
+	var lit := Vector3(0.78, r, 0.0)
+	var butt := Vector3(-0.86, r, 0.0)
+	# Not quite straight: it bows a little, and the bow goes round as it rolls.
+	var bow := Vector3(0, cos(turn), -sin(turn)) * 0.05
+	k.dark.tube([butt, butt.lerp(lit, 0.35) + bow, butt.lerp(lit, 0.7) + bow * 0.6, lit], [r * 0.85, r, r * 1.05, r * 0.95], INK, 7)
+	k.marks.gem(butt - Vector3(0.02, 0, 0), Vector3(-1, 0.3, 0).normalized(), r * 0.9, BONE)
+	# The twig and the split, where the turn has them now.
+	var round_ := func(a: float, out: float) -> Vector3: return Vector3(0, cos(a), -sin(a)) * out
+	var stub_at := butt.lerp(lit, 0.42) + bow
+	var stub := (round_.call(turn, 1.0) as Vector3) + Vector3(0.35, 0, 0)
+	k.dark.tube([stub_at, stub_at + stub.normalized() * 0.22, stub_at + stub.normalized() * 0.36 + Vector3(0.06, 0, 0)], [0.07, 0.05, 0.02], INK, 5)
+	for c: Array in [[0.10, 0.34, 0.9, 0.05], [0.52, 0.80, 2.2, 0.04], [0.22, 0.48, 3.6, 0.035]]:
+		var a := turn + float(c[2])
+		var face := round_.call(a, 1.0) as Vector3
+		# Only the bark facing up and to the page shows the knife.
+		if face.dot(Vector3(0, 0.59, 0.81)) < 0.15:
+			continue
+		k.sliver(butt.lerp(lit, float(c[0])) + bow * 0.5 + face * r * 1.02, butt.lerp(lit, float(c[1])) + bow * 0.5 + face * r * 1.02, float(c[3]), face)
+	# The fire lies back the way it has come, low and long.
+	flame(k, lit + Vector3(0.10, 0.0, 0.02), Vector3(0.25, 0.52, -0.82).normalized(), 0.66, n % 3, 0.16)
+	flame(k, butt.lerp(lit, 0.72) + Vector3(0, r * 0.6, -0.04), Vector3(0.0, 0.48, -0.88), 0.34, (n + 1) % 3, 0.16)
+	# Sparks off it, left behind on the stones.
+	for c: Array in [[0.55, -0.70, 0.30, 0.09], [0.95, -1.20, 0.12, 0.07], [0.20, -1.55, 0.20, 0.06], [-0.30, -0.95, 0.06, 0.06]]:
+		var at := Vector3(float(c[0]) + 0.08 * float(n % 2), float(c[2]), float(c[1]) - 0.10 * float(n % 3))
+		k.marks.gem(at, Vector3(0, 0.6, 0.8), float(c[3]), TRIM if int(float(c[0]) * 10.0) % 2 == 0 else BONE)
+	return k
+
+
+## A run of the fire the brand lays as it rolls, one patch of it: the stones burnt
+## black in a torn patch 0.95 m across and 0.75 deep about its own middle, the
+## enemy's ink thin and broken round its edge, two low black tongues standing in it
+## with bone hearts, a cinder or two. Laid every 0.62 m along the brand's road they
+## are the line (0.9 m wide), never turned (the tongues lean off the page as the
+## blaze's do) but every other one mirrored; three drawings that boil, laid a beat
+## apart so no two side by side match.
+static func fireline(n: int) -> Knife:
+	var k := Knife.new()
+	var rim: Array[Vector3] = []
+	var torn := [1.0, 0.86, 1.04, 0.92, 0.78, 1.0, 0.95, 0.84, 1.06, 0.90, 0.97, 0.82]
+	for i in 12:
+		var a := TAU * i / 12.0 + 0.2 * n
+		var r := float(torn[(i + n * 5) % 12])
+		rim.append(Vector3(cos(a) * 0.48 * r, 0.03, sin(a) * 0.38 * r))
+	for i in 12:
+		k.marks.tri(Vector3(0, 0.03, 0), rim[i], rim[(i + 1) % 12], INK, Vector3(0, -1, 0))
+	# Its edge in the enemy's ink, broken: three short runs, not round all of it.
+	for c: Array in [[1, 3, 0.045], [5, 6, 0.04], [8, 10, 0.05]]:
+		var i0 := (int(c[0]) + n * 3) % 12
+		var i1 := (int(c[1]) + n * 3) % 12
+		var out0: Vector3 = rim[i0] * 1.04
+		var out1: Vector3 = rim[i1] * 1.04
+		k.sliver(Vector3(out0.x, 0.05, out0.z), Vector3(out1.x, 0.05, out1.z), float(c[2]), Vector3.UP, TRIM)
+	for c: Array in [[-0.22, 0.16, 0.06], [0.26, -0.12, 0.05]]:
+		k.marks.gem(Vector3(float(c[0]) * (1.0 if n % 2 else -1.0), 0.06, float(c[1])), Vector3.UP, float(c[2]), BONE)
+	# The tongues stand up off the stones and lean off the page, as the blaze's do.
+	var lay: Array = [[[-0.14, 0.06, 0.46], [0.20, -0.10, 0.32]], [[0.10, 0.10, 0.40], [-0.20, -0.08, 0.36]], [[-0.04, -0.06, 0.50], [0.24, 0.12, 0.28]]][n % 3]
+	for i in lay.size():
+		var c: Array = lay[i]
+		flame(k, Vector3(c[0], 0.06, c[1]), Vector3(0.08 * (1.0 if i % 2 else -1.0), 0.88, -0.46).normalized(), float(c[2]), (n + i) % 3, 0.18)
+	return k
+
+## The rolling brand and the run of fire, pooled with the Exterminators' knife
+## (as street_meshes.gd pools the blaze): "brand_roll0".."brand_roll3",
+## "fireline0".."fireline2".
+static var _mesh_cache := {}
+
+
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
+
+static func pools(into: Figures) -> void:
+	if not _mesh_cache.has("fireline0"):
+		var flat_mat := ShaderMaterial.new()
+		flat_mat.shader = FLAT
+		flat_mat.set_shader_parameter("tint", Color.WHITE)
+		var mats: Array = [into.ink(Color.WHITE, Figures.BONE, RIM), into.ink(Color.WHITE, Figures.INK, RIM * 0.5), flat_mat]
+		for n in 4:
+			_mesh_cache["brand_roll%d" % n] = brand_roll(n).commit(mats)
+		for n in 3:
+			_mesh_cache["fireline%d" % n] = fireline(n).commit(mats)
+	for n in 4:
+		into.pool("brand_roll%d" % n, _mesh_cache["brand_roll%d" % n] as ArrayMesh, 4)
+	for n in 3:
+		into.pool("fireline%d" % n, _mesh_cache["fireline%d" % n] as ArrayMesh, 32)
 
 
 ## Sparks and a torn black line on the stones behind the basket.
