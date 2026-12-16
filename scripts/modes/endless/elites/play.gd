@@ -9,8 +9,6 @@ const KINDS := {
 	"Butcher": preload("res://scripts/modes/endless/elites/butcher_meshes.gd"),
 	"Leper": preload("res://scripts/modes/endless/elites/leper_meshes.gd"),
 	"Sexton": preload("res://scripts/modes/endless/elites/sexton_meshes.gd"),
-	"Midwife": preload("res://scripts/modes/endless/elites/midwife_meshes.gd"),
-	"Miller": preload("res://scripts/modes/endless/elites/miller_meshes.gd"),
 	"Knight": preload("res://scripts/modes/endless/elites/knight_meshes.gd"),
 	"Houndmaster": preload("res://scripts/modes/endless/elites/houndmaster_meshes.gd"),
 	"Torchbearer": preload("res://scripts/modes/endless/elites/torchbearer_meshes.gd"),
@@ -19,19 +17,19 @@ const KINDS := {
 }
 const Anoint := preload("res://scripts/modes/endless/elites/anoint.gd")
 ## Drawn this much larger than they were cut, so that all eight stand over the Crowd.
-const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Midwife": 1.14, "Miller": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14,
+const SIZE := {"Butcher": 1.14, "Leper": 1.18, "Sexton": 1.12, "Knight": 1.12, "Houndmaster": 1.12, "Torchbearer": 1.14,
 	"Bear": 1.12, "Manticore": 1.12}
 ## Local top-of-head Y of each Elite before SIZE[kind], so numbers clear
-## heads, hats, sacks and coifs without sitting inside the body. The Bear's is
+## heads, hats and coifs without sitting inside the body. The Bear's is
 ## its hump on all fours; reared, its head is at 6.6. The Manticore's clears its
 ## face and mane; the tail stands higher, to 7.4.
-const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Midwife": 4.90, "Miller": 5.15, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80,
+const HEAD_HEIGHT := {"Butcher": 4.55, "Leper": 4.25, "Sexton": 5.05, "Knight": 4.80, "Houndmaster": 4.95, "Torchbearer": 4.80,
 	"Bear": 3.60, "Manticore": 5.10}
 const LEAN := 0.46
 ## How far round each is ever seen: the blade or the face has to stay on the page.
 ## The Bear and the Manticore turn as far as the hound: the ribs, the length and the
 ## tail read side on.
-const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Midwife": 1.2, "Miller": 1.2, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25,
+const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Knight": 1.1, "Houndmaster": 1.4, "Torchbearer": 1.25,
 	"Bear": 1.4, "Manticore": 1.4}
 
 
@@ -43,8 +41,9 @@ static func head_anchor(feet: Vector3, kind: String, anointed := false) -> Vecto
 		h += 1.15 * float(Anoint.SIZE.get(kind, 1.0)) * scale_
 	return feet + Vector3(0.0, h * cos(LEAN), -h * sin(LEAN))
 const END := 99.0
-const Elite := preload("res://scripts/modes/endless/elites.gd")
-const FIRST_RING: float = Elite.KINDS["Miller"][5]
+# The Manticore's spine and caltrops and the Torchbearer's roll, until their own
+# drawings are wired into the throws.
+const BORROW := {"spine": "splinter", "caltrop": "snapped", "roll": "torch_brand"}
 const PLAY := {
 	"Butcher": {
 		"warning:chop": [[0.2, ["chop_raise"], 1.0], [END, ["chop_hold0", "chop_hold1"], 6.0]],
@@ -64,25 +63,13 @@ const PLAY := {
 		"after:coffin": [[0.12, ["box_slam"], 1.0], [0.52, ["box_lid"], 1.0], [1.9, ["box_hoist0", "box_hoist1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.51, ["hold0", "hold1"], 4.0], [0.82, ["hold2", "hold3"], 4.0], [0.94, ["plant"], 1.0], [END, ["dig0", "dig1"], 6.0]],
 		"after": [[0.17, ["raise"], 1.0], [0.5, ["raise1"], 1.0], [1.1, ["beckon"], 1.0], [1.9, ["lean0", "lean1"], 3.0]]},
-	"Midwife": {
-		"warning:cup": [[0.2, ["cup_lift"], 1.0], [0.5, ["cup_hold0"], 1.0], [END, ["cup_hold1"], 1.0]],
-		"after:cup": [[0.2, ["cup"], 1.0], [1.2, ["cup_after"], 1.0]],
-		"warning": [[0.20, ["gather"], 1.0], [0.42, ["beckon"], 1.0], [0.57, ["hold0"], 1.0], [END, ["hold1"], 1.0]],
-		"after": [[0.20, ["ring"], 1.0], [0.9, ["call0", "call1"], 6.0], [1.5, ["lower"], 1.0]]},
-	"Miller": {
-		"warning:bowl": [[0.3, ["bowl_back"], 1.0], [END, ["bowl_hold0", "bowl_hold1"], 6.0]],
-		"hazard:bowl": [[END, ["bowl"], 1.0]],
-		"after:bowl": [[1.8, ["bowl_haul0", "bowl_haul1"], 4.0]],
-		"warning": [[0.25, ["gather"], 1.0], [0.42, ["lift"], 1.0], [FIRST_RING, ["hold0", "hold1"], 6.0], [1.27, ["thump"], 1.0], [1.45, ["thump1"], 1.0], [1.62, ["hoist"], 1.0], [END, ["hold2", "hold3"], 6.0]],
-		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [0.9, ["over0"], 1.0], [1.6, ["over1"], 1.0]]},
 	"Knight": {
 		"warning:thrust": [[0.2, ["thrust_couch"], 1.0], [END, ["thrust_hold0", "thrust_hold1"], 6.0]],
 		# Two lunges down the street: the first, the blade pulled back with his weight
 		# left forward, the second; then overreached and back behind the shield.
-		"charge:thrust": [[0.20, ["thrust"], 1.0], [END, ["thrust_recoil"], 1.0]],
+		"charge:thrust": [[0.16, ["thrust"], 1.0], [END, ["thrust_recoil"], 1.0]],
 		"charge:thrust2": [[END, ["thrust2"], 1.0]],
-		"after:thrust": [[0.30, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
-		"after:thrust2": [[0.30, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
+		"after:thrust": [[0.42, ["thrust_over"], 1.0], [1.2, ["thrust_back"], 1.0]],
 		"warning": [[0.20, ["gather"], 1.0], [0.45, ["hold0", "hold1"], 4.0], [END, ["hold2", "hold3"], 4.0]],
 		"wall": [[0.12, ["strike"], 1.0], [0.25, ["past"], 1.0], [0.38, ["plant"], 1.0], [1.5, ["wall0", "wall1"], 4.0], [END, ["lift"], 1.0]],
 		"after": [[0.5, ["lift"], 1.0]]},
@@ -136,7 +123,7 @@ const PLAY := {
 const KEEPS := 0.42
 const FALL := [0.17, 0.33, 0.50, 1.15]
 ## The drawing of each one's blow, the moment it falls.
-const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Midwife": "ring", "Miller": "slam", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep",
+const STRIKE := {"Butcher": "charge0", "Leper": "release", "Sexton": "raise", "Knight": "strike", "Houndmaster": "loose", "Torchbearer": "sweep",
 	"Bear": "slam", "Manticore": "tail_whip"}
 ## How long an Anointed shows its own blow when it strikes with the other's.
 const BORROWED := 0.25
@@ -148,12 +135,14 @@ static func anointed(kind: String) -> Array[String]:
 	var out: Array[String] = []
 	var flared: Array[String] = []
 	flared.append(STRIKE[kind])
+	flared.append("idle0")
 	for key: String in PLAY[kind]:
 		if key.begins_with("warning"):
 			for part: Array in PLAY[kind][key]:
 				for drawing: String in part[1]:
-					if KINDS[kind].POSES.has(drawing) and not flared.has(drawing):
-						flared.append(drawing)
+					var key_pose: String = BORROW.get(drawing, drawing)
+					if KINDS[kind].POSES.has(key_pose) and not flared.has(key_pose):
+						flared.append(key_pose)
 	for drawing: String in KINDS[kind].POSES.keys():
 		if not drawing.begins_with("fall"):
 			out.append(drawing + "+a")
@@ -166,9 +155,15 @@ static func anointed(kind: String) -> Array[String]:
 ## whose warning it gave): `phase` `since` seconds in. Its own warning, flared; at
 ## the other's blow its own, flared, then its own follow-through. "" for its walk.
 static func borrowed(kind: String, acting: String, phase: String, since: float, moving: bool, move := "") -> String:
+	if kind == "Houndmaster" and acting == "Torchbearer" and move == "hurl":
+		if phase == "warning":
+			return "breathe0+r" if since < 0.38 else "spit+r"
+		if phase == "hazard":
+			return "point+a"
+	if acting == "Houndmaster" and move == "fire" and phase in ["warning", "hazard"]:
+		# Keep the wearer's head still at the release. Never sweep or throw.
+		return "idle0+r"
 	if phase == "warning":
-		if acting == "Miller" and move == "" and since >= FIRST_RING and since < FIRST_RING + BORROWED:
-			return STRIKE[kind] + "+r"
 		var warn := pose(kind, "warning", since, moving, move)
 		return warn + "+r" if warn != "" else ""
 	var own: Dictionary = PLAY[acting]
@@ -183,7 +178,10 @@ static func borrowed(kind: String, acting: String, phase: String, since: float, 
 
 static func rows(kind: String, phase: String, move: String) -> Array:
 	var play: Dictionary = PLAY[kind]
-	return play.get(phase + ":" + move, play.get(phase, []))
+	var key := phase + ":" + move
+	if not play.has(key) and kind in ["Bear", "Manticore"]:
+		key = phase + (":maul" if kind == "Bear" else ":pounce")
+	return play.get(key, play.get(phase, []))
 
 
 ## Until the new blocks are cut, borrow the old tell, blow or recovery.
@@ -195,9 +193,6 @@ const FALLBACK := {
 	"lurch_air": "release", "lurch_land": "sag0", "lurch_up0": "sag0", "lurch_up1": "sag1",
 	"box_shrug": "gather", "box_hold0": "hold0", "box_hold1": "hold1",
 	"box_slam": "raise", "box_lid": "raise1", "box_hoist0": "lean0", "box_hoist1": "lean1",
-	"cup_lift": "gather", "cup_hold0": "hold0", "cup_hold1": "hold1", "cup": "ring", "cup_after": "lower",
-	"bowl_back": "lift", "bowl_hold0": "hold0", "bowl_hold1": "hold1",
-	"bowl": "slam", "bowl_haul0": "over0", "bowl_haul1": "over1",
 	"thrust_couch": "gather", "thrust_hold0": "hold0", "thrust_hold1": "hold1",
 	"thrust": "strike", "thrust_over": "past", "thrust_back": "lift",
 	"throw_pull": "gather", "throw_light": "hold0", "throw_hold0": "hold2", "throw_hold1": "hold3",
@@ -217,7 +212,7 @@ static func pose(kind: String, phase: String, since: float, moving: bool, move :
 		if since < float(part[0]):
 			var poses: Array = part[1]
 			var key: String = poses[int((since - from) * float(part[2])) % poses.size()]
-			return key if KINDS[kind].POSES.has(key) else FALLBACK.get(key, key)
+			return key if KINDS[kind].POSES.has(key) else BORROW.get(key, FALLBACK.get(key, key))
 		from = part[0]
 	return ""
 

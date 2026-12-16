@@ -1,5 +1,5 @@
 ## Opt-in film of Colony rat death bursts (--endless-probe --rat-burst-film):
-## stages an Elite (Miller) surrounded by Colony Adults, lets his slam land,
+## stages an Elite (Manticore) surrounded by Colony Adults, lets his pounce land,
 ## photographs the burst animation and verifies every caught Adult died in one
 ## hit, left zero bodies behind, and had no emblem board floating over the Elite.
 extends Node
@@ -33,15 +33,16 @@ func _run() -> void:
 	lead.god_mode = true
 
 	var center := Vector3(lead.global_position.x, 0.0, lead.global_position.z)
-	var elite_at := _open_near(center + Vector3(2.4, 0.0, 0.0))
+	var elite_at := _open_near(center + Vector3(4.0, 0.0, 0.0))
 	var perk: PerkDef = game.perks.values()[0]
-	var trophy: RefCounted = rites.wear(null, perk, "Miller", elite_at)
+	var trophy: RefCounted = rites.wear(null, perk, "Manticore", elite_at)
+	trophy.fight.forced = "pounce"
 
-	# Place 24 Adults inside Miller's 4.1 m slam circle (even with 2.0 HP they must die at once).
+	# Place 24 Adults inside Manticore's 1.6 m pounce circle (even with 2.0 HP they must die at once).
 	for i in 24:
 		var a := TAU * float(i) / 24.0
-		var r := 1.0 + 1.4 * float(i % 3) / 2.0
-		colony.spawn_adult_at(elite_at + Vector3(cos(a) * r, 0.0, sin(a) * r))
+		var r := 0.4 + 0.9 * float(i % 3) / 2.0
+		colony.spawn_adult_at(center + Vector3(cos(a) * r, 0.0, sin(a) * r))
 	colony.settle()
 	var losses_before: int = colony.losses
 	var bursts_before: int = game.rat_burst.total_bursts
@@ -50,8 +51,8 @@ func _run() -> void:
 	await _save("rat_burst_0_before")
 	var sign_visible: bool = trophy.sign_ != null and trophy.sign_.visible
 
-	# Wait for Miller to begin warning and land his slam; top up a ring just before
-	# impact so fleeing AI never leaves the slam empty during the film.
+	# Wait for Manticore to begin warning and land his pounce; top up a ring just before
+	# impact so fleeing AI never leaves the pounce empty during the film.
 	var warned := false
 	var topped := false
 	var deadline := Time.get_ticks_msec() + 10000
@@ -60,14 +61,14 @@ func _run() -> void:
 			warned = true
 			await _wait_seconds(0.35)
 			await _save("rat_burst_1_warn")
-		if warned and not topped and trophy.fight.left <= 0.14:
+		if warned and trophy.fight.phase == "charge" and not topped and trophy.fight.left <= 0.14:
 			topped = true
-			var slam_at: Vector3 = trophy.fight.origin
+			var pounce_at: Vector3 = trophy.fight.goal
 			for i in 18:
 				var a := TAU * float(i) / 18.0
-				var r := 1.2 + 1.3 * float(i % 2)
-				colony.spawn_adult_at(slam_at + Vector3(cos(a) * r, 0.0, sin(a) * r))
-		if trophy.fight.casts > 0:
+				var r := 0.45 + 0.6 * float(i % 2)
+				colony.spawn_adult_at(pounce_at + Vector3(cos(a) * r, 0.0, sin(a) * r))
+		if trophy.fight.casts > 0 and trophy.fight.phase == "approach":
 			break
 		await get_tree().physics_frame
 

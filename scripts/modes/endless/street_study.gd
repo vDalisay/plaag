@@ -146,7 +146,7 @@ func _times(spec: PackedStringArray) -> void:
 		var at := lead.position + Vector3.RIGHT * 0.85
 		var foe: Person
 		if kind == "Elite":
-			foe = game.rites.wear(null, game.perks.swift, "Miller", at).person
+			foe = game.rites.wear(null, game.perks.swift, "Manticore", at).person
 		else:
 			var band := "market" if kind == "baker" else "guards" if kind == "Watchman" else "mob"
 			foe = _person(band, at)
@@ -350,7 +350,7 @@ func _street() -> void:
 	crowd.set_physics_process(false)
 	var arms: Node = game.effects.arms
 	var well: RefCounted = arms.well
-	var t: RefCounted = game.rites.wear(null, game.perks.swift, "Miller", home + Vector3.RIGHT * 4.0)
+	var t: RefCounted = game.rites.wear(null, game.perks.swift, "Manticore", home + Vector3.RIGHT * 4.0)
 	arms.place([t.person])
 	game._chosen("deep")
 	var found_water := false

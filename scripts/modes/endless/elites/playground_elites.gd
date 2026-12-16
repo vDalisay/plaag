@@ -10,16 +10,16 @@ const Elite := preload("res://scripts/modes/endless/elites.gd")
 const MOVES := ["strike", "bite", "death"]
 ## Where to stand for a forced blow. A borrowed blow waits for its own turn.
 const SPECIAL := {
-	"Butcher": "chop", "Leper": "embrace", "Sexton": "coffin", "Midwife": "cup",
-	"Miller": "bowl", "Knight": "thrust", "Torchbearer": "hurl",
+	"Butcher": ["chop"], "Leper": ["embrace"], "Sexton": ["coffin"],
+	"Bear": ["maul", "rush", "eat"], "Manticore": ["spines", "pounce"],
+	"Knight": ["thrust"], "Torchbearer": ["hurl"], "Houndmaster": ["dogs", "jaws", "fire"],
 }
 const RANGE := {
 	"chop": Vector2(1.6, 2.8), "embrace": Vector2(1.6, 3.0),
-	"coffin": Vector2(2.0, 3.5), "cup": Vector2(1.5, 2.6),
-	"bowl": Vector2(2.8, 3.8), "thrust": Vector2(3.0, 4.1),
+	"coffin": Vector2(2.0, 3.5), "maul": Vector2(1.5, 2.6), "rush": Vector2(4.0, 4.9),
+	"spines": Vector2(6.5, 7.8), "pounce": Vector2(3.2, 4.0), "thrust": Vector2(3.7, 4.5),
 	"hurl": Vector2(5.2, 6.6), "jaws": Vector2(0.0, 3.4), "fire": Vector2(5.6, INF),
 }
-const HOUND := ["dogs", "jaws", "fire"]
 ## A free turn: this close to the end of its rest.
 const TURN := 0.1
 ## Most Infection a second the first one takes while it still has moves to show.
@@ -28,7 +28,7 @@ const HELD := 0.4
 var ground: Node                    # playground.gd
 var game: Node
 var trophies: Array = []
-## Theirs and their helpers' (the Sexton's pilgrims, the Midwife's carpenters).
+## Theirs and their helpers' (the Sexton's pilgrims).
 var bands: Array = []
 var first: RefCounted               # the Trophy whose moves are scripted
 var _asked := ""                    # a blow asked for and not begun
@@ -62,10 +62,7 @@ static func moves(entry: String) -> Array:
 	var out: Array = MOVES.duplicate()
 	for name in entry.split(":"):
 		var kind := kind_of(name)
-		if kind == "Houndmaster":
-			out.append_array(HOUND)
-		else:
-			out.append(SPECIAL[kind])
+		out.append_array(SPECIAL[kind])
 	return out
 
 
@@ -136,7 +133,7 @@ func step() -> void:
 		_walk(0.0)
 		return
 	if _asked != "":
-		if fight.phase == "warning":
+		if fight.phase == "warning" or fight.phase == "eat" and _asked == "eat":
 			_walk(0.0)
 			_took(_asked + (" blow=" + fight.move if fight.move != "" else ""), fight.kind)
 			_asked = ""
@@ -167,6 +164,11 @@ func step() -> void:
 			if move != "strike" and move not in moves(fight.kind.to_lower()):
 				return  # Let the other kind take its turn.
 			_asked = move
+			if move == "eat":
+				var meal: Node3D = game.crowd.drop_corpse(first.person.position)
+				meal.position = first.person.position + first.person.position.direction_to(game._rat.position)
+				fight.left = 0.3
+				return
 			fight.forced = "bite" if move == "jaws" else move
 			_reach = RANGE.get(move, Vector2.ZERO)
 			if _reach != Vector2.ZERO:

@@ -173,7 +173,8 @@ func _beside() -> void:
 				var kind: String = list[i]
 				var pose := "walk0"
 				if set_ == "hold":
-					pose = "hold0"
+					# The beasts have no hold: their warning at its height.
+					pose = "hold0" if Play.KINDS[kind].POSES.has("hold0") else Play.pose(kind, "warning", 0.5, false)
 				elif set_ == "strike":
 					pose = Play.STRIKE[kind]
 				# An Anointed with its glory, flared in the warning.

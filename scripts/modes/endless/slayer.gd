@@ -3,7 +3,8 @@ extends RefCounted
 const Titles := preload("res://scripts/modes/endless/bosses/boss_titles.gd")
 const SOURCES := {
 	"butcher_chop": "Butcher", "leper_embrace": "Leper", "sexton_coffin": "Sexton",
-	"midwife_cup": "Midwife", "miller_bowl": "Miller", "knight_thrust": "Knight",
+	"bear_maul": "Bear", "bear_rush": "Bear",
+	"manticore_spines": "Manticore", "manticore_pounce": "Manticore", "knight_thrust": "Knight",
 	"torchbearer_hurl": "Torchbearer",
 	"executioner_arc": "executioner", "axe": "executioner", "butcher_charge": "Butcher",
 	"knight_arc": "Knight", "arrow": "archer", "Siege Cow": "caffa", "Siege of Caffa": "caffa",
@@ -13,6 +14,7 @@ const SOURCES := {
 	"boulder": "trebuchet", "barrel": "trebuchet", "hive": "trebuchet",
 }
 const NAMES := {
+	"Bear": "the Starving Bear", "Manticore": "the Manticore",
 	"harbour_watch": "a guard of the Harbour Watch", "sailors": "a sailor", "press_gang": "the Press Gang",
 	"harbour_pikemen": "a Harbour pikeman", "harbour_wardens": "a Harbour warden",
 	"gravediggers": "a gravedigger", "pit_watch": "a guard of the Pit Watch", "mattock_men": "a mattock man",

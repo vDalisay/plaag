@@ -61,7 +61,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 
 | Flag | Effect |
 |---|---|
-| `--playground=<kind>[,<kind>...]` | Spawn the named hunters about 12 m away. Use the keys in `bosses/roster.gd`. Each is a Master unless marked `:journeyman`, as in `executioner:journeyman,doctor`. An Elite is named in lower case (`butcher`, `leper`, `sexton`, `midwife`, `miller`, `knight`, `houndmaster`, `torchbearer`); `<elite>:<elite>` is an Anointed that carries the second one's blow, as in `miller:knight`. The batch file takes this list as its first argument. |
+| `--playground=<kind>[,<kind>...]` | Spawn the named hunters about 12 m away. Use the keys in `bosses/roster.gd`. Each is a Master unless marked `:journeyman`, as in `executioner:journeyman,doctor`. An Elite is named in lower case (`butcher`, `leper`, `sexton`, `bear`, `manticore`, `knight`, `houndmaster`, `torchbearer`); `<elite>:<elite>` is an Anointed that carries the second one's blow, as in `manticore:knight`. The batch file takes this list as its first argument. |
 | `--rats=N` | Start with N followers and replace losses throughout the fight. Defaults to 80. |
 | `--god` | Protect the Lead Rat from damage. |
 | `--playground-respawn` | Bring each defeated hunter back three seconds after the fall. |
@@ -91,10 +91,10 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Butcher | `chop` | |
 | Leper | `embrace` | |
 | Sexton | `coffin` | |
-| Midwife | `cup` | |
-| Miller | `bowl` | |
-| Knight | `thrust` | |
-| Torchbearer | `hurl` | |
+| Starving Bear (`bear`) | `rush` (5 m charge to a bite), `eat` (drops a Crowd Corpse for the Bear to stop at for 1.5 s), `maul` (both paws, radius 2.2 m) | |
+| Manticore (`manticore`) | `spines` (five lanes in a 60° fan, then ten seconds of caltrops), `pounce` (4 m leap) | |
+| Knight | `thrust` (both lunges, the second aimed 0.4 s into the first warning). Use `strike` for the arc and wall. | |
+| Torchbearer | `hurl` (the brand rolls 3 m to lay a 5 m fire line for 8 s, falling back to the sweep if no line is safe) | |
 | Houndmaster | `dogs`, `jaws`, `fire` (the Lead Rat walks within 3.4 m for the jaws and beyond 5.6 m for the fire first). After 1.1 s the three fireballs travel along their lines to the circles. Use `jaws` for the triple bite and `bite` for the flinch. | |
 
 The Church, the Gatewarden and Wrath use the open Town square by default. Omit `--area`. The Cherub, Archangel and Forsworn bring their own seals. The Forsworn uses the centre of his ring in place of the tree. Use the street encounters for the Inquisitor, Bell and Reliquary. These bosses bypass the roster. Give each kind at most once and choose one Wrath form per launch.
@@ -140,15 +140,17 @@ Wrath flinches on a Bite and falls for 1.3 s on defeat. A forced move skips the 
 
 For a clean film use `--endless-probe --god --rats=0 --playground-no-intro --playground-frame --seed=43`. Add e.g. `--playground=cherub --playground-moves=plough,roar,rise,stoop,sweep,name,walk=2,bite,death`. The `PLAYGROUND seen` lines give the projected centre and phase, including during the fall. For a headless rehearsal allow time for warnings and recoveries with `--limit`. The rendered recorder stops at `--frames` even if moves remain.
 
-An Elite is worn through the real `elite_roster.gd` `wear()` and fights with its own `elites.gd`; the Crowd runs for it, but sends nobody else. Its moves are taken at its free turns, when its rest after a blow is over. `strike` asks for the original attack of the kind whose turn it is (Cerberus chooses normally). The Lead Rat walks into range for a named move. An Anointed accepts moves from both kinds and waits for the right turn, letting the other kind attack in between. Try `--playground=knight:butcher --playground-moves=strike,chop,thrust,strike,bite,death`. The `PLAYGROUND move=` line gives the acting kind and adds `blow=` for named attacks. While the first Elite still has moves to show it takes at most 0.4 Infection a second from the rats, so that it lives to show them; `death` and the end of its moves give it back its own. `--playground-respawn` does not bring Elites back. In a film each drawn frame also prints `PLAYGROUND seen frame=<index> x= y= phase=`, where the first Elite stands in the picture and what its fight is doing, so that contact sheets can be cut round it; a first Master or Journeyman prints the same line, its `phase` his action.
+An Elite is worn through the real `elite_roster.gd` `wear()` and fights with its own `elites.gd`; the Crowd runs for it, but sends nobody else. Its moves are taken at its free turns, when its rest after a blow is over. `strike` asks for the original attack of the kind whose turn it is (the Bear, Manticore and Cerberus choose by their normal rules). The Lead Rat walks into range for a named move. An Anointed accepts moves from both kinds and waits for the right turn, letting the other kind attack in between. Try `--playground=knight:butcher --playground-moves=strike,chop,thrust,strike,bite,death`. The `PLAYGROUND move=` line gives the acting kind and adds `blow=` for named attacks. While the first Elite still has moves to show it takes at most 0.4 Infection a second from the rats, so that it lives to show them; `death` and the end of its moves give it back its own. `--playground-respawn` does not bring Elites back. In a film each drawn frame also prints `PLAYGROUND seen frame=<index> x= y= phase=`, where the first Elite stands in the picture and what its fight is doing, so that contact sheets can be cut round it; a first Master or Journeyman prints the same line, its `phase` his action.
 
 A forced Ward spends no Infection threshold, even for a Journeyman. Put `ward` last to watch a rule that requires player input. Put `exhausted` immediately after it to break it at once, or use `exhausted` alone for the same exhaustion and Shrug. The empty square has no patient, so a scripted `bleed` plays through the interrupted drain without healing. Use `death` last unless respawning. Allow time for the fall and any long walks with `--limit`.
+
+To compare fire in both directions use `--playground=houndmaster:torchbearer --playground-moves=fire,hurl` and `--playground=torchbearer:houndmaster --playground-moves=hurl,fire`. Compare the three straight shots with `--playground=houndmaster --playground-moves=fire`. A hound borrowing the hurl spits a single ball. For the new beasts try `--playground=bear --playground-moves=rush,eat,maul` and `--playground=manticore --playground-moves=spines,pounce`. Use `--god --rats=0 --playground-frame=16 --seed=43 --endless-probe` for each.
 
 Headless example
 
 ```powershell
 ./tests/run_tests.ps1 -Check endless -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--god','--playground=executioner','--playground-moves=arc,arc,arc,block,dash,ward')
-./tests/run_tests.ps1 -Check endless -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--god','--playground=houndmaster:miller','--playground-moves=jaws,strike,fire,bite,death','--limit=40')
+./tests/run_tests.ps1 -Check endless -TimeoutSeconds 300 -LockWaitSeconds 600 -Arguments @('--endless-probe','--god','--playground=houndmaster:manticore','--playground-moves=jaws,strike,fire,bite,death','--limit=40')
 ```
 
 Film the leap and the Axe sweep on the runner's hidden desktop

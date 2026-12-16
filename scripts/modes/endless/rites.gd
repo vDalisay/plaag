@@ -794,6 +794,8 @@ func _board(t: Trophy, wide: float) -> void:
 
 
 func _elites(delta: float) -> void:
+	if not Hourglass.held():
+		roster.step_ground(delta)
 	for i in range(trophies.size() - 1, -1, -1):
 		_wear(trophies[i], delta)
 
@@ -836,7 +838,7 @@ func _wear(t: Trophy, delta: float) -> void:
 			t.at = t.person.position
 			if not t.named and crowd.in_sight(t.at) and t.at.distance_to(lead.position) < 18.0:
 				t.named = true
-				scene.get_node("HUD").toast(("The Anointed " if t.anointed else "The ") + t.kind)
+				scene.get_node("HUD").toast(("The Anointed " if t.anointed else "The ") + ("Starving Bear" if t.kind == "Bear" else t.kind))
 			if not t.person.held and not Hourglass.held():
 				t.fight.tick(delta)
 			# A blow over, the host has them again.

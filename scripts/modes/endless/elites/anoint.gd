@@ -17,7 +17,7 @@ const RAYS := [[-1.92, 0.50, 0.11], [-1.55, 1.05, 0.13], [-1.10, 0.48, 0.11], [-
 ## How much longer the long rays are when it flares.
 const FLARE := 1.5
 ## The glory's size on each, so that it clears the broad heads and hats.
-const SIZE := {"Butcher": 1.15, "Leper": 1.15, "Sexton": 1.0, "Midwife": 1.5, "Miller": 1.5, "Knight": 1.1, "Houndmaster": 1.1, "Torchbearer": 1.1}
+const SIZE := {"Butcher": 1.15, "Leper": 1.15, "Sexton": 1.0, "Bear": 1.5, "Manticore": 1.5, "Knight": 1.1, "Houndmaster": 1.1, "Torchbearer": 1.1}
 
 
 ## Cut the glory into `k`, drawn as `kind`. `flare`: the tell of its borrowed blow.
