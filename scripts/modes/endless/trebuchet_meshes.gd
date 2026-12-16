@@ -13,6 +13,8 @@ const TRIM := preload("res://scripts/style/enemy_ink.gd").KEY
 const PIVOT := 4.7
 const LONG := 6.4
 const SHORT := 1.75
+## The radius of the pit a stone lies in.
+const PIT := 3.1
 
 
 ## A squared timber with its upper face cut paler and nicks along it.
@@ -174,50 +176,54 @@ static func boulder(figures: Node) -> ArrayMesh:
 	return _bind(figures, dark, pale, trim, 0.12)
 
 
-## Where a stone came down and lies (siege_engine.gd draw; the owner's point 23 of
-## 16 December): the setts broken into a hole about four metres across, ink, with
-## the light caught along its lip; setts heaved up round it and tipped out, their
-## tops bone; cracks run out from it to four metres, a kink in each; a few setts
-## thrown. Laid flat on the street, its middle at the stone's.
+## Where a stone came down and lies (siege_engine.gd draw). The owner's point 23 of
+## 16 December, and again (beta 3): the stone filled its crater, so that only its rim
+## and cracks showed. Now the setts are broken into a pit six metres across, twice the
+## stone's width, so that a broad black ring of it lies round the stone at the widest
+## view. Its wall is told by three bone ledges on the far side, up the page, where the
+## light falls in, and the near lip lit; setts heaved up round it and tipped out, their
+## tops bone, with two gaps where the street went down whole; cracks run out from it
+## four metres, a kink in each; a few setts thrown. Laid flat on the street, its middle
+## at the stone's; +X is across the page, -Z up it.
 static func crater(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
 	var below := Vector3.DOWN * 5.0
-	var n := 22
+	var n := 28
 	var hole: Array[Vector3] = []
 	for k in n:
 		var a := TAU * k / n
-		var r: float = 1.95 + 0.14 * sin(a * 3.0 + 0.7) + [0.12, -0.05, 0.05][k % 3]
+		var r: float = PIT + 0.20 * sin(a * 3.0 + 0.7) + 0.12 * sin(a * 7.0 + 2.2) + [0.14, -0.06, 0.05, -0.10][k % 4]
 		hole.append(Vector3(cos(a) * r, 0.05, sin(a) * r))
 	for k in n:
 		dark.tri(Vector3(0, 0.05, 0), hole[k], hole[(k + 1) % n], INK, below)
-	# The lip on the near side, lit, and a shorter stroke under it; one on the far lip.
-	for s: Array in [[1.80, 0.35, 2.55, 0.10], [1.62, 0.85, 2.05, 0.06], [1.86, 3.75, 5.55, 0.08]]:
-		_arc(pale, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.06, BONE)
-	# Heaved, unevenly, two gaps where the street went down whole: [round it, how far
-	# out, size, how far tipped].
-	for h: Array in [[0.10, 2.15, 0.44, 0.55], [0.48, 2.30, 0.30, 0.80], [0.80, 2.12, 0.40, 0.45], [1.30, 2.20, 0.46, 0.65],
-			[1.62, 2.42, 0.28, 0.95], [1.95, 2.14, 0.38, 0.50], [2.85, 2.18, 0.42, 0.60], [3.20, 2.36, 0.32, 0.85],
-			[3.55, 2.10, 0.40, 0.50], [3.95, 2.25, 0.36, 0.70], [4.95, 2.16, 0.44, 0.55], [5.30, 2.40, 0.30, 0.90],
-			[5.65, 2.12, 0.38, 0.45], [6.00, 2.26, 0.34, 0.70]]:
-		var a: float = h[0]
+	# The far wall's ledges, going down into it, and the light along the near lip and
+	# under it: [radius, from, to (about +Y from +X; up the page is 3/2 pi), width].
+	for s: Array in [[2.78, 3.55, 5.85, 0.13], [2.30, 3.80, 5.55, 0.10], [1.86, 4.10, 5.20, 0.07],
+			[3.02, 0.45, 2.55, 0.10], [2.72, 0.95, 2.05, 0.05], [3.05, 5.95, 6.55, 0.06]]:
+		_arc(pale, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.07, BONE)
+	# Heaved, unevenly: every few degrees round a sett, but for two gaps.
+	for k in 24:
+		var a := TAU * (k + 0.3 * sin(k * 2.7)) / 24.0
+		if k in [5, 6, 16]:
+			continue
 		var out := Vector3(cos(a), 0.0, sin(a))
-		_sett(dark, pale, out * float(h[1]), out, float(h[2]), float(h[3]), 0.25 * sin(a * 5.0))
+		var far := PIT + 0.28 + 0.22 * absf(sin(k * 1.7)) + 0.10 * (k % 2)
+		_sett(dark, pale, out * far, out, 0.30 + 0.14 * absf(sin(k * 2.3)), 0.45 + 0.45 * absf(sin(k * 1.3 + 0.4)), 0.25 * sin(a * 5.0))
 	# Cracks: [round it, length, which way the kink].
-	for c: Array in [[0.4, 1.4, 0.22], [1.2, 1.0, -0.18], [1.9, 1.6, 0.16], [2.8, 1.1, -0.22], [3.6, 1.5, 0.20], [4.4, 0.9, -0.16], [5.1, 1.3, 0.18], [5.8, 1.0, -0.20]]:
+	for c: Array in [[0.4, 1.8, 0.26], [1.2, 1.3, -0.22], [1.9, 2.0, 0.20], [2.8, 1.4, -0.26], [3.6, 1.9, 0.24], [4.4, 1.2, -0.20], [5.1, 1.7, 0.22], [5.8, 1.3, -0.24]]:
 		var out := Vector3(cos(c[0]), 0.0, sin(c[0]))
 		var side := out.cross(Vector3.UP)
-		var from: Vector3 = out * 2.25 + Vector3.UP * 0.05
+		var from: Vector3 = out * (PIT + 0.45) + Vector3.UP * 0.05
 		var kink: Vector3 = from + out * float(c[1]) * 0.55 + side * float(c[2])
 		var to: Vector3 = kink + (out * 0.9 - side * float(c[2]) * 1.4).normalized() * float(c[1]) * 0.5
-		dark.quad(from + side * 0.07, from - side * 0.07, kink - side * 0.035, kink + side * 0.035, INK, from + below)
-		dark.tri(kink + side * 0.035, kink - side * 0.035, to, INK, kink + below)
+		dark.quad(from + side * 0.09, from - side * 0.09, kink - side * 0.045, kink + side * 0.045, INK, from + below)
+		dark.tri(kink + side * 0.045, kink - side * 0.045, to, INK, kink + below)
 	# Thrown: [round it, how far out, size, turned].
-	for t: Array in [[0.9, 2.9, 0.26, 0.5], [2.3, 3.3, 0.22, 1.7], [3.2, 2.8, 0.30, 2.6], [4.7, 3.1, 0.24, 0.9], [5.6, 3.5, 0.20, 2.1]]:
+	for t: Array in [[0.9, 4.3, 0.28, 0.5], [2.3, 4.9, 0.24, 1.7], [3.2, 4.2, 0.32, 2.6], [4.7, 4.6, 0.26, 0.9], [5.6, 5.2, 0.22, 2.1], [1.5, 5.4, 0.20, 1.1]]:
 		var out := Vector3(cos(t[0]), 0.0, sin(t[0]))
 		_sett(dark, pale, out * float(t[1]), out.rotated(Vector3.UP, float(t[3])), float(t[2]), 0.08, 0.0)
 	return _bind(figures, dark, pale, null, 0.06)
-
 
 ## A stroke along a circle of radius `r` from angle `a0` to `a1` (about +Y from +X),
 ## `w` wide at its middle and running out at both ends, laid at height `y`.

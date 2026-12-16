@@ -761,14 +761,15 @@ func at_work(p: Person, beat: int) -> int:
 # ------------------------------------------------------------------ what is seen
 func draw() -> void:
 	for stone in stones:
-		# Bedded in its crater; at the last it settles into it in three drawings and is gone,
-		# and the crater with it.
-		figures.place("crater", Transform3D(Basis(Vector3.UP, float(stone.yaw)), stone.at))
+		# Bedded low in the middle of its pit; at the last it settles into it in three drawings
+		# and is gone, and the pit with it. The pit turns only a little, so that its far wall,
+		# where its light is, stays up the page.
+		figures.place("crater", Transform3D(Basis(Vector3.UP, 0.3 * sin(float(stone.yaw) * 3.0)), stone.at))
 		var keep := 1.0
 		if stone.left < CRUMBLE:
 			keep = 1.0 - (floorf((1.0 - stone.left / CRUMBLE) * 3.0) + 1.0) / 4.0
 		var turn: Basis = stone.turn
-		figures.place("boulder", Transform3D(turn * Basis.from_scale(Vector3(1.0 + 0.25 * (1.0 - keep), keep, 1.0 + 0.25 * (1.0 - keep))), stone.at + Vector3.UP * 0.4 * keep))
+		figures.place("boulder", Transform3D(turn * Basis.from_scale(Vector3(1.0 + 0.25 * (1.0 - keep), keep, 1.0 + 0.25 * (1.0 - keep))), stone.at + Vector3.UP * 0.1 * keep))
 	for e in engines:
 		if crowd.in_sight(e.at, 9.0):
 			_draw_engine(e)
