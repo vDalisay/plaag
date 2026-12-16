@@ -41,6 +41,8 @@ const PAGE_BLACK := Color(0.071, 0.055, 0.051)
 const PAGE_BONE := Color(0.929, 0.875, 0.753)
 const EnemyInkStyle := preload("res://scripts/style/enemy_ink.gd")
 const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
+## What is left of him on the feast (feast.gd), lying as he fell.
+const HALF := "half_eaten"
 
 var kind: String
 ## Whose drawings he wears: his own kind's, or his Journeyman's ("catcher_journeyman").
@@ -154,7 +156,7 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		block.mesh = Foundry.now(drawn, key)
 	# Only the final pose loses threat depth. Stuns, kneels and the
 	# falling animation stay above the Colony, even on a shared mesh.
-	var down := action == "death" and (key in ["fall3", "fallen", "dead"] or t >= 0.84)
+	var down := (action == "death" and (key in ["fall3", "fallen", "dead"] or t >= 0.84)) or action == HALF
 	if down != _grounded and block.mesh != null:
 		_grounded = down
 		block.set_instance_shader_parameter(&"lift_scale", 0.0 if down else 1.0)
@@ -190,6 +192,20 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 	if hurt != _flash:
 		_flash = hurt
 		Foundry.rim(drawn, Foundry.Knife.RED if hurt else Foundry.Figures.BONE)
+
+
+## Beaten and lying on his feast, nobody poses him any more: show `action`'s drawing
+## (HALF, what is left of him) in the place of the last, the same way round and the
+## same size. A kind that has none keeps the drawing he fell in.
+func lie(action := HALF) -> void:
+	if not Foundry.KINDS[drawn].POSES.has(action):
+		return
+	var key: String = Foundry.KINDS[drawn].drawing(action, 1.0, 9.0, 0.0, 0.0)[0]
+	var mesh := Foundry.now(drawn, key)
+	if mesh:
+		block.mesh = mesh
+		pose_key = key
+		glint.visible = false
 
 
 ## In the drawings his kind names (GLINT), a star struck off the eye where the

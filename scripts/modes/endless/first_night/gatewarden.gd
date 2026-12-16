@@ -753,6 +753,9 @@ func take_meal() -> bool:
 	if meals_left <= 0:
 		return false
 	meals_left -= 1
+	if meals_left > 0 and meals_left * 2 <= max_meals and action == "death":
+		# Half of him gone: what is left lies where he fell (feast.gd).
+		action = "half_eaten"
 	if meals_left <= 0:
 		remove_from_group("corpses")
 		_visual.hide()

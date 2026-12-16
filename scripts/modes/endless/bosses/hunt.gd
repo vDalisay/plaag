@@ -450,7 +450,7 @@ func _finish_fall() -> void:
 		return
 	if figure and is_instance_valid(feast):
 		figure.infection = null
-		figure.reparent(feast)
+		feast.lay(figure)
 		figure = null
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()

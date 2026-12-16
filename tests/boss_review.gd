@@ -814,13 +814,18 @@ func street() -> void:
 	lead._feed_left = 0.28
 	await shot("street_7_feast")
 	var eating := false
+	var half := false
+	f.check(not feast.halved, "Boss lies whole before the first meal")
 	for i in 650:
 		if not is_instance_valid(feast) or feast.meals_left <= 0:
 			break
 		if feast.meals_left == 4 and not eating:
+			# Half of him gone: what is left lies where he fell (feast.gd), drawn so.
+			half = feast.halved and (not is_instance_valid(feast.body) or feast.body.pose_key == "half_eaten")
 			await shot("street_8_eating")
 			eating = true
 		await frames(1)
+	f.check(half, "Feast shows what is left at four meals")
 	f.check(not is_instance_valid(feast) and near.meals_left == 1, "Last meal clears only the boss")
 	await shot("street_9_gone")
 
