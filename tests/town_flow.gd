@@ -113,10 +113,15 @@ func exercise(host: Node) -> void:
 		for i in 360:
 			if food.dead > 0:
 				break
+			# Chase the nearest member of this Band. The first recruit in
+			# storage order may already be clear across the street.
+			var nearest := INF
 			for p in crowd.people:
 				if p.band == food:
-					lead.aim_override = p.position
-					break
+					var d := lead.position.distance_squared_to(p.position)
+					if d < nearest:
+						nearest = d
+						lead.aim_override = p.position
 			await flow.get_tree().physics_frame
 	Input.action_release("surge")
 	await flow.wait_seconds(3.0)

@@ -1,7 +1,7 @@
 ## Opt-in film of the Countryside's streets (--endless-probe --field-film
 ## --area=countryside): the wide views round the start, a swarm of 48 crossing
 ## a field and passing through a gate, a hedgerow up close at 13 m, the village
-## green, the Field-Burner's fire line across stubble, the Countryside's
+## green, the Burning Rider's fire line across stubble, the Countryside's
 ## townsfolk at work, and an Exterminators' Square. Where the streets have no
 ## field hooks yet (the town's stand-in) the swarm runs along the street, the
 ## fire line burns and the folk work there. --field-tour adds each street kind
@@ -219,7 +219,7 @@ func _street_run(start: Vector3) -> void:
 	await _shot("swarm_street34", game._rat.global_position - Vector3(6.0, 0.0, 0.0), 34.0)
 
 
-## The Field-Burner lays a fire line across the nearest stubble (or the street).
+## The Burning Rider lays a fire line across the nearest stubble (or the street).
 func _burner(from: Vector3) -> void:
 	_path = PackedVector3Array()
 	var at := from
@@ -247,16 +247,15 @@ func _burner(from: Vector3) -> void:
 	boss.set("remaining", 99.0)
 	boss.set("duration", 99.0)
 	boss.set("has_arrived", true)
-	boss.set("wind_dir", Vector3(1.0, 0.0, 0.0))
 	await _wait(0.25)
-	boss.call("begin_fire_lines", at, true, false)
+	boss.playground_move("gallop")
 	await _wait(0.6)
 	await _shot("burner_mark23", at, 23.5)
 	var t0 := Time.get_ticks_msec()
-	while int(boss.get("lines_lit")) < 1 and Time.get_ticks_msec() - t0 < 3000:
+	while boss.fires.size() < 1 and Time.get_ticks_msec() - t0 < 3000:
 		await get_tree().process_frame
 	await _wait(1.2)
-	_notes.append("burner=%s lit=%d" % [_v(at), int(boss.get("lines_lit"))])
+	_notes.append("burner=%s lit=%d" % [_v(at), boss.fires.size()])
 	await _shot("burner_fire13", at, 13.0)
 	await _shot("burner_fire23", at, 23.5)
 	await _shot("burner_fire34", at, 34.0)

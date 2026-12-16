@@ -19,10 +19,12 @@ const POUNCE_RANGE := 3.5
 const POUNCE_COIL_TIME := 0.48
 const POUNCE_SPRING_TIME := 0.22
 const POUNCE_RADIUS := 1.20
-const CATCH_RADIUS := 1.45
+const CATCH_RADIUS := POUNCE_RADIUS
 const DELIVER_REACH := 2.10
 const PAUSE_TIME := 0.70
-const CAT_BASE_GAIN := 4.2
+# Two unmodified opening Swipes (20 Infection each), even in the Countryside.
+const CAT_BASE_GAIN := 2.5
+var flank := Vector3.ZERO
 const CAT_SCALE := 0.96
 const DEAD_LINGER := 2.4
 
@@ -50,7 +52,6 @@ var _order := 0
 var _tick := -1
 var _white := false
 var _pounce_zone: DangerZone
-var _pounce_patch: Light.Patch
 var _ward_ring: Light.Patch
 var _visual: Node3D
 var _block: MeshInstance3D
@@ -61,13 +62,7 @@ func _ready() -> void:
 	_order = get_instance_id() & 255
 	infection = InfectionComponent.new()
 	infection.name = "Infection"
-	var area_scale := 1.0
-	var scene_node := get_tree().current_scene
-	if scene_node != null:
-		var hm: Variant = scene_node.get("area_health_mult")
-		if (hm is float or hm is int) and float(hm) > 1.0:
-			area_scale = sqrt(float(hm))
-	infection.gain_multiplier = CAT_BASE_GAIN / area_scale
+	infection.gain_multiplier = CAT_BASE_GAIN
 	infection.gain_cap = 0.0
 	add_child(infection)
 	infection.died.connect(_on_died)
@@ -114,6 +109,7 @@ func _build_visual() -> void:
 ## Start facing out of the skirts. The ordinary hunt owns the next step.
 func leave_hem(yaw: float) -> void:
 	_yaw = yaw
+	flank = Vector3(sin(yaw), 0.0, cos(yaw))
 	rotation.y = yaw
 	if _block:
 		var meshes: Dictionary = PreyFigures._cache["meshes"]
@@ -187,6 +183,11 @@ func _step_hunt(delta: float) -> void:
 		begin_pounce(target_pos)
 		return
 	var spd: float = WARD2_SPRINT_SPEED if (is_ward and ward_phase >= 2) else SPRINT_SPEED
+	# Approach on different bearings before closing for the pounce.
+	var lead := _lead_rat()
+	if lead and dist > POUNCE_RANGE + 1.0:
+		var edge := target_pos.distance_to(lead.global_position)
+		target_pos += flank * minf(2.4, dist - POUNCE_RANGE) * clampf(1.0 - edge / HUNT_RANGE, 0.0, 1.0)
 	_move_toward(target_pos, spd, delta)
 
 
@@ -214,11 +215,7 @@ func begin_pounce(spot: Vector3) -> void:
 	_pounce_zone.global_position = _pounce_spot
 	_pounce_zone.set_circle(_pounce_spot, POUNCE_RADIUS, POUNCE_COIL_TIME + POUNCE_SPRING_TIME)
 	_pounce_zone.activate()
-	var lm := _light_mgr()
-	if lm != null:
-		_pounce_patch = lm.open(Light.ROUND, _pounce_spot, Vector3.RIGHT, Vector2(POUNCE_RADIUS, 0.0), 3)
-		_pounce_patch.gaps(0, [])
-		_pounce_patch.warn(0.0)
+	_pounce_zone.set_meta(&"enemy_rim", true)
 	if master != null and is_instance_valid(master):
 		master.set("pounces_marked", int(master.get("pounces_marked")) + 1)
 
@@ -229,8 +226,6 @@ func _step_coil(delta: float) -> void:
 	var total_t: float = POUNCE_COIL_TIME + POUNCE_SPRING_TIME
 	if _pounce_zone != null and is_instance_valid(_pounce_zone):
 		_pounce_zone.danger_time_left = maxf(0.01, total_t - _state_t)
-	if _pounce_patch != null:
-		_pounce_patch.warn(clampf(_state_t / total_t, 0.0, 1.0))
 	if _state_t >= POUNCE_COIL_TIME:
 		_spring_from = Vector3(global_position.x, 0.0, global_position.z)
 		_state_t = 0.0
@@ -245,14 +240,13 @@ func _step_spring(delta: float) -> void:
 	global_position = p
 	if _pounce_zone != null and is_instance_valid(_pounce_zone):
 		_pounce_zone.danger_time_left = maxf(0.01, POUNCE_SPRING_TIME - _state_t)
-	if _pounce_patch != null:
-		_pounce_patch.warn(clampf((POUNCE_COIL_TIME + _state_t) / (POUNCE_COIL_TIME + POUNCE_SPRING_TIME), 0.0, 1.0))
 	if _state_t >= POUNCE_SPRING_TIME:
 		global_position = Vector3(_pounce_spot.x, 0.0, _pounce_spot.z)
 		_land_pounce()
 
 
 func _land_pounce() -> void:
+	master.smash(_pounce_zone)
 	_clear_pounce_mark()
 	var sim: ColonySim = colony.sim if colony != null else null
 	var lead := _lead_rat()
@@ -354,7 +348,7 @@ func _pick_edge_follower() -> int:
 			continue
 		var d_lead: float = Vector2(rp.x - lead_pos.x, rp.z - lead_pos.z).length()
 		var d_cat: float = sqrt(cd2)
-		var score: float = d_lead - 0.45 * d_cat
+		var score: float = (rp - lead_pos).dot(flank) + 0.35 * d_lead - 0.3 * d_cat
 		if score > best_score:
 			best_score = score
 			best_id = rid
@@ -448,9 +442,6 @@ func _clear_pounce_mark() -> void:
 	if _pounce_zone != null and is_instance_valid(_pounce_zone):
 		_pounce_zone.retire()
 	_pounce_zone = null
-	if _pounce_patch != null:
-		_pounce_patch.close()
-	_pounce_patch = null
 
 
 func _animate() -> void:

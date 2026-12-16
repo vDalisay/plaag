@@ -20,10 +20,10 @@ const NAMES := {
 	"piper": "Piper",
 	"fumigator": "Fumigator",
 	"gravedigger_captain": "Gravedigger Captain",
-	"bone_burner": "Bone-Burner",
-	"field_burner": "Field-Burner",
+	"bone_burner": "Charnel Abbot",
+	"field_burner": "Burning Rider",
 	"mother_of_cats": "Mother of Cats",
-	"rat_knotter": "Rat-Knotter",
+	"rat_knotter": "Gaoler",
 	"quarantine_master": "Quarantine Master",
 	"net_caster": "Net-Caster",
 }
@@ -60,13 +60,15 @@ func pool() -> Array[String]:
 
 
 static func key(title: String) -> String:
-	return title.to_lower().strip_edges().replace("_", "-").replace(" ", "-").replace("rat-catcher", "catcher").replace(
+	return title.to_lower().strip_edges().trim_prefix("the ").replace("_", "-").replace(" ", "-").replace("rat-catcher", "catcher").replace(
 		"plague-doctor", "doctor"
 	).replace("gravedigger-captain", "gravedigger_captain").replace("bone-burner", "bone_burner").replace(
 		"field-burner", "field_burner"
 	).replace("mother-of-cats", "mother_of_cats").replace("rat-knotter", "rat_knotter").replace(
 		"quarantine-master", "quarantine_master"
-	).replace("net-caster", "net_caster")
+	).replace("net-caster", "net_caster").replace("charnel-abbot", "bone_burner").replace(
+		"burning-rider", "field_burner"
+	).replace("gaoler", "rat_knotter")
 
 
 func next(last := "") -> PackedScene:

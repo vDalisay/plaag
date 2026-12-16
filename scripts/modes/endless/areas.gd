@@ -7,9 +7,9 @@ extends RefCounted
 ##   The Town        (reliquary_end; all four of today's Exterminators; step 0)
 ##   The Harbour     (bell_end; the Quarantine Master and the Net-Caster; step 1)
 ##   The Plague Pits (inquisitor_end; the Fumigator, the Gravedigger Captain and the
-##                    Bone-Burner; step 2)
-##   The Countryside (cherub_end, the Cherub; the Field-Burner, the
-##                    Mother of Cats and the Rat-Knotter; step 3)
+##                    Charnel Abbot; step 2)
+##   The Countryside (cherub_end, the Cherub; the Burning Rider, the
+##                    Mother of Cats and the Gaoler; step 3)
 ##   The Abbey       (archangel; no Exterminators, the Church hunts; step 4)
 ##
 ## The Harbour, the Plague Pits and the Countryside have their own streets and

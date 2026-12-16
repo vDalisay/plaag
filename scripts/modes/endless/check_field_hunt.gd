@@ -1,22 +1,10 @@
 extends RefCounted
 ## Countryside Exterminators check (run standalone via
 ## --endless-check --area=countryside --field-hunt-check --seed=43):
-##   1. Only the Field-Burner, Mother of Cats and Rat-Knotter come in the
+##   1. Only the Burning Rider, Mother of Cats and Gaoler come in the
 ##      Countryside, while Town, Harbour and Plague Pits keep their exact SCENES
 ##      key order and no Countryside Journeymen spawn.
-##   2. The Field-Burner: fire line marked in enemy ink before lighting; pocket
-##      check prevents closing without a gap; lit WeaponComponent.FirePatch line
-##      creeps downwind, burns rats it reaches, and spares rats in the gap;
-##      Wards turn wind and set stubble stacks; 100% Infection drops Trophy.
-##   3. The Mother of Cats: skirt-pour marked before cats pour out; feral cats
-##      mark pounces before landing, catch edge Followers and carry them back to
-##      her; rats delivered are lost and make her larger and harder to infect;
-##      the swarm can kill her cats; harder Wards pour out more cats at once;
-##      100% Infection drops Trophy.
-##   4. The Rat-Knotter: snatch and swing marked in enemy ink before landing;
-##      caught rats leave the Colony while knotted; knot grows with each catch
-##      increasing swing reach and width; beating him frees surviving knotted
-##      rats and drops Trophy.
+##   2. Rides and stacks, packs and pounces, the ball and chain, Wards and Trophies.
 
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
@@ -89,13 +77,13 @@ static func exercise(flow: Node, field_scene: Node) -> void:
 	# Stage an open Square so all three fights have unobstructed space.
 	var sq: Vector3 = await _stage_square(flow, field_scene)
 
-	# 2. The Field-Burner
+	# 2. The Burning Rider
 	await _check_field_burner(flow, field_scene, sq)
 
 	# 3. The Mother of Cats
 	await _check_mother_of_cats(flow, field_scene, sq)
 
-	# 4. The Rat-Knotter
+	# 4. The Gaoler
 	await _check_rat_knotter(flow, field_scene, sq)
 
 	lead.god_mode = was_god
@@ -113,7 +101,7 @@ static func _check_field_burner(flow: Node, field_scene: Node, sq: Vector3) -> v
 	field_scene.crowd.rout(24.0)
 
 	var boss: Node3D = field_scene.call_hunter("field_burner")
-	flow.check(boss != null and str(boss.get("kind")) == "field_burner", "Field-Burner: spawned via Roster")
+	flow.check(boss != null and str(boss.get("kind")) == "field_burner", "Burning Rider: spawned via Roster")
 	if boss == null:
 		return
 	var trophy: RefCounted = field_scene.rites.trophies.back()
@@ -126,132 +114,58 @@ static func _check_field_burner(flow: Node, field_scene: Node, sq: Vector3) -> v
 	inf.ward_left = 0.0
 	await flow.get_tree().physics_frame
 
-	# Synthetic pocket check: 3 walls + solid closing fire line must be rejected; ensure_fire_gap opens a runnable gap.
-	var test_nav := NavField.new()
-	var walls: Array[Dictionary] = []
-	walls.append({"xf": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.0)), "half": Vector2(5.0, 0.6)})
-	walls.append({"xf": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 4.0)), "half": Vector2(5.0, 0.6)})
-	walls.append({"xf": Transform3D(Basis.IDENTITY, Vector3(-4.0, 0.0, 0.0)), "half": Vector2(0.6, 5.0)})
-	test_nav.bake(Rect2(-24.0, -24.0, 48.0, 48.0), walls)
-	var closed_specs: Array[Dictionary] = []
-	closed_specs.append({
-		"origin": Vector3(4.0, 0.0, 0.0),
-		"axis": Vector3(0.0, 0.0, 1.0),
-		"length": 10.0,
-		"half_width": 0.85,
-		"creep_dir": Vector3(-1.0, 0.0, 0.0),
-		"creep_speed": 2.8,
-		"max_travel": 10.0,
-		"gap_offset": NAN,
-		"gap_half": 0.0,
-	})
-	var sealed_rejected: bool = not bool(boss.call("can_place_fire_lines", closed_specs, Vector3.ZERO, test_nav))
-	var gapped_specs: Array = boss.call("ensure_fire_gap", closed_specs, Vector3.ZERO, test_nav) as Array
-	var gapped_safe: bool = not gapped_specs.is_empty() and bool(boss.call("can_place_fire_lines", gapped_specs, Vector3.ZERO, test_nav))
-	var carved_gap: bool = not gapped_specs.is_empty() and not is_nan(float((gapped_specs[0] as Dictionary).get("gap_offset", NAN)))
-	flow.check(sealed_rejected and gapped_safe and carved_gap,
-		"Field-Burner: pocket check rejects closing fire without a gap and carves a runnable gap (rejected=%s, safe=%s, carved=%s)" % [
-			str(sealed_rejected), str(gapped_safe), str(carved_gap)])
-
-	# Lock wind along +X and mark a fire line with a gap at offset 0.0.
-	boss.set("wind_dir", Vector3(1.0, 0.0, 0.0))
-	var line_start := Vector3(sq.x - 1.5, 0.0, sq.z)
-	var forced_specs: Array[Dictionary] = []
-	forced_specs.append({
-		"origin": line_start,
-		"axis": Vector3(0.0, 0.0, 1.0),
-		"length": 11.0,
-		"half_width": 0.85,
-		"creep_dir": Vector3(1.0, 0.0, 0.0),
-		"creep_speed": 3.0,
-		"max_travel": 12.0,
-		"gap_offset": 0.0,
-		"gap_half": 1.7,
-		"ward": false,
-	})
-	var zones_before: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	var started: bool = bool(boss.call("begin_fire_lines", lead.global_position, false, false, forced_specs))
-	var pending: Array = boss.get("pending_lines") as Array
-	var zones_marked: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	flow.check(started and pending.size() == 1 and zones_marked > zones_before and int(boss.get("lines_lit")) == 0,
-		"Field-Burner: fire line marked in enemy ink before lighting (pending=%d, zones=%d->%d)" % [
-			pending.size(), zones_before, zones_marked])
-
-	# Place one rat downwind in the burning path and one rat downwind in the gap.
-	var burn_pos := Vector3(line_start.x + 2.6, 0.0, line_start.z + 3.4)
-	var gap_pos := Vector3(line_start.x + 2.6, 0.0, line_start.z)
-	var rat_burn: int = sim.add_rat(false, burn_pos, 0)
-	var rat_gap: int = sim.add_rat(false, gap_pos, 0)
-	sim.set_rat_hp(rat_burn, 4.0)
-	sim.set_rat_hp(rat_gap, 4.0)
-
-	# Wait for the line to ignite with WeaponComponent.FirePatch nodes.
-	var t0: int = Run.now_ms()
-	while int(boss.get("lines_lit")) < 1 and Run.now_ms() - t0 < 3500:
-		if sim.has_rat(rat_burn):
-			sim.set_rat_position(rat_burn, burn_pos)
-		if sim.has_rat(rat_gap):
-			sim.set_rat_position(rat_gap, gap_pos)
-		_clear_interrupts(field_scene)
-		await flow.get_tree().physics_frame
-	var patches_live: int = flow.get_tree().get_node_count_in_group("fire_patches")
-	var lines: Array = boss.get("fire_lines") as Array
-	flow.check(int(boss.get("lines_lit")) >= 1 and lines.size() == 1 and patches_live >= 4,
-		"Field-Burner: lit fire line uses WeaponComponent.FirePatch (lit=%d, patches=%d)" % [
-			int(boss.get("lines_lit")), patches_live])
-
-	# Let the fire line creep downwind past burn_pos and gap_pos (~1.4 s at 3.0 m/s = 4.2 m).
-	for _f in 85:
-		boss.set("remaining", 99.0)
-		if sim.has_rat(rat_burn):
-			sim.set_rat_position(rat_burn, burn_pos)
-		if sim.has_rat(rat_gap):
-			sim.set_rat_position(rat_gap, gap_pos)
-		_clear_interrupts(field_scene)
-		await flow.get_tree().physics_frame
-	var line0: Dictionary = lines[0] as Dictionary if not lines.is_empty() else {}
-	var crept_origin: Vector3 = line0.get("origin", line_start) as Vector3
-	var traveled: float = float(line0.get("traveled", 0.0))
-	var moved_downwind: bool = (crept_origin.x - line_start.x) > 2.5 and traveled > 2.5
-	flow.check(moved_downwind,
-		"Field-Burner: fire line creeps downwind (dx=%.2f, traveled=%.2f)" % [crept_origin.x - line_start.x, traveled])
-
-	var burned_dict: Dictionary = boss.get("line_burned_ids") as Dictionary
-	var burn_hit: bool = burned_dict.has(rat_burn) or not sim.has_rat(rat_burn)
-	var gap_spared: bool = not burned_dict.has(rat_gap)
-	flow.check(burn_hit and gap_spared,
-		"Field-Burner: creeping fire burns reached rat and spares rat in gap (burn_hit=%s, gap_spared=%s)" % [
-			str(burn_hit), str(gap_spared)])
-
-	# Pincer (two lines from either side) leaves a safe gap.
-	boss.call("_clear_all_fire_lines")
-	var pincer_ok: bool = bool(boss.call("begin_fire_lines", sq, true, false))
-	var pincer_pending: Array = boss.get("pending_lines") as Array
-	flow.check(pincer_ok and pincer_pending.size() == 2,
-		"Field-Burner: two-line pincer stages cleanly with gap check (ok=%s, lines=%d)" % [
-			str(pincer_ok), pincer_pending.size()])
-	boss.call("_clear_pending_lines")
-
-	# Ward I turns wind and lights 2 destructible stubble stacks; Ward II lights 3.
-	var wind_before: Vector3 = boss.get("wind_dir") as Vector3
+	boss.global_position = lead.position - Vector3.RIGHT * 6.0
+	for escape in [true, false]:
+		var started: bool = boss.playground_move("ring")
+		flow.check(started and boss.duration >= 1.5, "Ring gives time to run")
+		if not started:
+			break
+		var ring: DangerZone = boss.zone
+		var gate: Vector3 = ring.danger_center + Vector3(cos(ring.opening), 0.0, sin(ring.opening)) * 7.0
+		var opposite: Vector3 = ring.danger_center * 2.0 - gate
+		boss._physics_process(boss.duration)
+		boss._physics_process(boss.duration)
+		flow.check(not ring.danger_contains(gate) and ring.danger_contains(opposite), "One open gate after the lap")
+		var elapsed := 0.0
+		if escape:
+			var exit_point := ring.danger_center.lerp(gate, 1.25)
+			var clear := true
+			while elapsed < 2.7 and lead.position.distance_to(exit_point) > 0.05:
+				var to := lead.position.move_toward(exit_point, lead.max_speed / 60.0)
+				lead.move_and_collide(to - lead.position)
+				boss._step_fire(1.0 / 60.0, lead)
+				elapsed += 1.0 / 60.0
+				clear = clear and not ring.danger_contains(lead.position)
+			flow.check(clear and lead.position.distance_to(exit_point) <= 0.05, "Lead runs out through the closing gap without touching fire")
+		var victim := sim.add_rat(false, opposite)
+		var spared := sim.add_rat(false, gate)
+		var hp := sim.rat_hp(victim)
+		var before := sim.rat_hp(spared)
+		boss._step_fire(2.99 - elapsed, lead)
+		flow.check(ring.gap > 0.0 and sim.rat_hp(victim) < hp and sim.rat_hp(spared) == before, "Fire misses the gap")
+		boss._step_fire(0.02, lead)
+		flow.check(ring.danger_contains(gate) != escape, "Gap closes only if Lead stays inside")
+		boss._step_fire(4.99, lead)
+		flow.check(boss.fires.is_empty(), "Ring clears at eight seconds")
+		lead.position = ring.danger_center
+		_clear_all_rats(colony)
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 1)
 	await flow.get_tree().physics_frame
-	var wind_w1: Vector3 = boss.get("wind_dir") as Vector3
 	var w1_stacks: Array = boss.get("ward_stacks") as Array
-	flow.check(wind_w1.dot(wind_before) < 0.98 and w1_stacks.size() == 2,
-		"Field-Burner: Ward I turns wind and sets 2 stubble stacks (stacks=%d)" % w1_stacks.size())
+	flow.check(w1_stacks.size() == 2,
+		"Burning Rider: Ward I sets 2 stubble stacks (stacks=%d)" % w1_stacks.size())
 	_break_field_burner_stacks(boss)
 	await flow.wait_seconds(0.15)
 	raid.set("exhausted", 0.0)
 	raid.call("start_at", 2)
 	await flow.get_tree().physics_frame
 	var w2_stacks: Array = boss.get("ward_stacks") as Array
-	flow.check(w2_stacks.size() == 3, "Field-Burner: Ward II sets 3 stubble stacks (stacks=%d)" % w2_stacks.size())
+	flow.check(w2_stacks.size() == 3, "Burning Rider: Ward II sets 3 stubble stacks (stacks=%d)" % w2_stacks.size())
 	_break_field_burner_stacks(boss)
 	await flow.wait_seconds(0.15)
 
-	await _beat_and_verify_trophy(flow, field_scene, boss, trophy, "Field-Burner")
+	await _beat_and_verify_trophy(flow, field_scene, boss, trophy, "Burning Rider")
 
 
 static func _break_field_burner_stacks(boss: Node3D) -> void:
@@ -291,7 +205,7 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 
 	# Skirt-pour is marked in enemy ink before feral cats pour out.
 	var zones_before: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	boss.call("begin_skirt_pour", 2, false)
+	boss.playground_move("pour")
 	var pending: Dictionary = boss.get("pending_pour") as Dictionary
 	var zones_after: int = flow.get_tree().get_node_count_in_group("danger_zones")
 	flow.check(not pending.is_empty() and zones_after > zones_before and int(boss.get("cats_spawned")) == 0,
@@ -305,9 +219,32 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 	boss.set("action", "walk")
 	boss.set("remaining", 99.0)
 	var living_n: int = int(boss.call("living_cats", false))
-	flow.check(int(boss.get("cats_spawned")) >= 2 and living_n >= 2,
+	flow.check(int(boss.get("cats_spawned")) == 10 and living_n == 10,
 		"Mother of Cats: feral cats pour out of her skirts (spawned=%d, living=%d)" % [
 			int(boss.get("cats_spawned")), living_n])
+
+	flow.check(not boss.pack_due(), "Full litter waits")
+	var cat: Node3D = boss.cats[0]
+	cat.global_position = lead.global_position + Vector3.RIGHT
+	var swipe: BiteComponent = lead._bite
+	swipe._cooldown_left = 0.0
+	swipe.step_swipe(0.01, Vector3.RIGHT)
+	var first: bool = cat.infection.value > 0.0
+	swipe.step_swipe(swipe.cooldown, Vector3.RIGHT)
+	flow.check(first and cat.is_dead(), "Two opening Swipes kill a cat")
+	for i in range(1, 7):
+		boss.cats[i].force_die(true)
+	flow.check(boss.pack_due(), "Seven losses call the next pack")
+	boss.playground_move("tom")
+	var spot: Vector3 = boss.zone.danger_center
+	boss.advance(lead)
+	flow.check(boss.living_cats() == 13 and boss.cats.back().global_position.distance_to(spot) < 2.5, "Tom starts ten cats at the landing")
+	boss.age += 6.0
+	flow.check(boss.pack_due(), "Six seconds call another pack even without losses")
+	boss.playground_move("pour")
+	boss.advance(lead)
+	flow.check(boss.total_living_cats() == 20, "Twenty live cats at most")
+	boss.enter("walk", 99.0)
 
 	# Stage a single cat and an edge Follower: cat marks pounce, catches Follower, carries it back, Mother grows fatter & harder to infect.
 	boss.call("_clear_cats", false)
@@ -431,7 +368,7 @@ static func _check_rat_knotter(flow: Node, field_scene: Node, sq: Vector3) -> vo
 	field_scene.crowd.rout(24.0)
 
 	var boss: Node3D = field_scene.call_hunter("rat_knotter")
-	flow.check(boss != null and str(boss.get("kind")) == "rat_knotter", "Rat-Knotter: spawned via Roster")
+	flow.check(boss != null and str(boss.get("kind")) == "rat_knotter", "Gaoler: spawned via Roster")
 	if boss == null:
 		return
 	var trophy: RefCounted = field_scene.rites.trophies.back()
@@ -444,91 +381,16 @@ static func _check_rat_knotter(flow: Node, field_scene: Node, sq: Vector3) -> vo
 	inf.ward_left = 0.0
 	await flow.get_tree().physics_frame
 
-	var reach0: float = float(boss.call("swing_reach"))
-	var half0: float = float(boss.call("swing_half_angle"))
-
-	# Snatch attack marked in enemy ink before catching rats into the knot.
-	var snatch_spot := sq + Vector3(2.8, 0.0, 0.0)
-	var r1: int = sim.add_rat(false, snatch_spot + Vector3(0.2, 0.0, 0.0), 0)
-	var r2: int = sim.add_rat(false, snatch_spot + Vector3(-0.2, 0.0, 0.2), 0)
-	var zones_before: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	boss.call("begin_snatch_mark", snatch_spot, 0.65)
-	var pending_snatch: Dictionary = boss.get("pending_snatch") as Dictionary
-	var zones_snatch: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	flow.check(not pending_snatch.is_empty() and zones_snatch > zones_before and int(boss.call("knot_size")) == 0,
-		"Rat-Knotter: snatch marked in enemy ink before catching rats (zones=%d->%d)" % [zones_before, zones_snatch])
-
-	# Wait for snatch to land and knot the two rats.
-	var t0: int = Run.now_ms()
-	while int(boss.call("knot_size")) < 2 and Run.now_ms() - t0 < 2500:
-		if sim.has_rat(r1):
-			sim.set_rat_position(r1, snatch_spot + Vector3(0.2, 0.0, 0.0))
-		if sim.has_rat(r2):
-			sim.set_rat_position(r2, snatch_spot + Vector3(-0.2, 0.0, 0.2))
-		_clear_interrupts(field_scene)
-		await flow.get_tree().physics_frame
-	boss.set("action", "walk")
-	boss.set("remaining", 99.0)
-	var knot_after_snatch: int = int(boss.call("knot_size"))
-	var lost_from_colony: bool = not sim.has_rat(r1) and not sim.has_rat(r2)
-	flow.check(knot_after_snatch == 2 and lost_from_colony,
-		"Rat-Knotter: caught rats leave Colony and join the living knot (knot=%d, lost=%s)" % [
-			knot_after_snatch, str(lost_from_colony)])
-
-	# Catch 4 more rats and verify knot grows further: longer reach and wider swing.
-	for k in 4:
-		var extra_id: int = sim.add_rat(false, sq + Vector3(1.5, 0.0, float(k) * 0.2), 0)
-		boss.call("catch_rat_by_id", extra_id)
-	colony.settle()
-	var knot_grown: int = int(boss.call("knot_size"))
-	var reach_grown: float = float(boss.call("swing_reach"))
-	var half_grown: float = float(boss.call("swing_half_angle"))
-	flow.check(knot_grown == 6 and reach_grown > reach0 + 1.5 and half_grown > half0 + 0.25,
-		"Rat-Knotter: knot growth lengthens reach and widens swing (knot=%d, reach=%.2f->%.2f, half=%.2f->%.2f)" % [
-			knot_grown, reach0, reach_grown, half0, half_grown])
-
-	# Mark a swing with the grown knot: verify enemy-ink arc mark before landing AND extended reach kills rat beyond base reach.
-	var target_dir := Vector3(1.0, 0.0, 0.0)
-	var far_spot := sq + target_dir * (reach0 + 1.1)  # beyond base reach (3.6 + 1.1 = 4.7), inside grown reach (5.52)!
-	var safe_back := sq - target_dir * 4.5
-	var rat_far: int = sim.add_rat(false, far_spot, 0)
-	var rat_back: int = sim.add_rat(false, safe_back, 0)
-	zones_before = flow.get_tree().get_node_count_in_group("danger_zones")
-	boss.call("begin_swing_mark", far_spot, false, 0.65)
-	var pending_sw: Dictionary = boss.get("pending_swing") as Dictionary
-	var zones_sw: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	flow.check(not pending_sw.is_empty() and zones_sw > zones_before and int(boss.get("swings_landed")) == 0,
-		"Rat-Knotter: flail swing arc marked in enemy ink before landing (zones=%d->%d)" % [zones_before, zones_sw])
-
-	t0 = Run.now_ms()
-	while int(boss.get("swings_landed")) < 1 and Run.now_ms() - t0 < 2500:
-		if sim.has_rat(rat_far):
-			sim.set_rat_position(rat_far, far_spot)
-		if sim.has_rat(rat_back):
-			sim.set_rat_position(rat_back, safe_back)
-		_clear_interrupts(field_scene)
-		await flow.get_tree().physics_frame
-	var far_hit: bool = not sim.has_rat(rat_far)
-	var back_safe: bool = sim.has_rat(rat_back)
-	var recorded_reach: float = float(boss.get("last_swing_reach"))
-	flow.check(far_hit and back_safe and recorded_reach > reach0 + 1.5,
-		"Rat-Knotter: grown knot swing reaches past base reach and spares safe dodge (far_hit=%s, back_safe=%s, reach=%.2f)" % [
-			str(far_hit), str(back_safe), recorded_reach])
-
-	# Beating Rat-Knotter frees surviving knotted rats back into the Colony and drops Trophy.
-	var knotted_before_death: int = int(boss.call("knot_size"))
-	var colony_before_death: int = sim.rat_count()
-	await _beat_and_verify_trophy(flow, field_scene, boss, trophy, "Rat-Knotter", false)
-	var freed_telemetry: int = int(boss.get("rats_freed")) if is_instance_valid(boss) else 0
-	var colony_after_death: int = sim.rat_count()
-	flow.check(freed_telemetry == knotted_before_death and colony_after_death >= colony_before_death + knotted_before_death,
-		"Rat-Knotter: beating him frees surviving knotted rats back into the Colony (knotted=%d, freed=%d, colony=%d->%d)" % [
-			knotted_before_death, freed_telemetry, colony_before_death, colony_after_death])
-	if is_instance_valid(boss):
-		if boss.is_in_group("exterminator"):
-			boss.remove_from_group("exterminator")
-		boss.queue_free()
-	await flow.wait_seconds(0.25)
+	var raid: Node = boss.raid
+	for phase in [1, 2]:
+		raid.start_at(phase)
+		for step in phase + 1:
+			boss.ward_tick(1.0)
+			flow.check(boss.zone.danger_time_left >= 1.3, "Ward swing warns")
+			boss.ward_tick(1.5)
+			flow.check(raid.steps == step + 1, "Ward advances once per swing")
+		raid.finish_ward()
+	await _beat_and_verify_trophy(flow, field_scene, boss, trophy, "Gaoler")
 
 
 static func _beat_and_verify_trophy(

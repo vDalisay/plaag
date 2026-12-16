@@ -3,7 +3,7 @@
 ## Captures every attack's enemy-ink mark and its landing for:
 ##   1. The Fumigator (pot mark, drifting downwind smoke, Ward multi-pot cloud)
 ##   2. The Gravedigger Captain (trench mark, open blocking trench, cave-in mark, cave-in collapse)
-##   3. The Bone-Burner (pyre + burning bone arc & landing mark, ringed fire, Ward pyres)
+##   3. The Charnel Abbot (pyre + burning bone arc & landing mark, joined fire, Ward pyres)
 extends Node
 
 var game: Node
@@ -50,7 +50,7 @@ func _ready() -> void:
 	# 2. The Gravedigger Captain
 	await _film_gravedigger(sq)
 
-	# 3. The Bone-Burner
+	# 3. The Charnel Abbot
 	await _film_bone_burner(sq)
 
 	print("PITS_HUNT_FILM ok=", _ok)
@@ -132,13 +132,15 @@ func _film_gravedigger(sq: Vector3) -> void:
 	while int(boss.get("trenches_dug")) < 1 and Time.get_ticks_msec() - t0 < 2500:
 		_clear_interrupts()
 		await get_tree().physics_frame
-	await _wait(0.35)
+	_ensure_followers(colony.sim, colony.nav, sq + Vector3.RIGHT * 1.5, 36, 1.0)
+	await _wait(0.45)
 	_say("Gravedigger Captain open trench blocking", (boss.get("trenches") as Array).size() == 1)
 	await _expose("04_gravedigger_trench_open")
 
 	# Wait for cave-in warning mark.
 	var trenches: Array = boss.get("trenches") as Array
 	var trench0: Dictionary = trenches[0] as Dictionary
+	boss._step_trenches(9.8, lead)
 	t0 = Time.get_ticks_msec()
 	while str(trench0["state"]) == "open" and Time.get_ticks_msec() - t0 < 6500:
 		boss.set("remaining", 99.0)
@@ -157,6 +159,14 @@ func _film_gravedigger(sq: Vector3) -> void:
 	await _wait(0.12)
 	_say("Gravedigger Captain cave-in landed", int(boss.get("cave_ins")) >= 1)
 	await _expose("06_gravedigger_cave_in")
+	await _wait(0.5)
+	await _expose("06b_filled")
+	boss.global_position = lead.global_position + Vector3.RIGHT * 7.0
+	boss.playground_move("spadeful")
+	await _wait(0.92)
+	await _expose("06c_quicklime_mark")
+	await _wait(0.8)
+	await _expose("06d_quicklime")
 
 	_retire_boss(boss)
 	await _wait(0.35)
@@ -170,39 +180,47 @@ func _film_bone_burner(sq: Vector3) -> void:
 	_ensure_followers(colony.sim, colony.nav, lead.position, 36, 2.4)
 	var boss: Node3D = game.call_hunter("bone_burner")
 	if boss == null:
-		_say("Bone-Burner spawned", false)
+		_say("Charnel Abbot spawned", false)
 		return
-	boss.global_position = sq + Vector3(5.0, 0.0, -1.5)
-	boss.call("establish_pyre", sq + Vector3(5.5, 0.0, -1.5))
-	boss.set("action", "hurl_bone")
-	boss.set("remaining", 99.0)
-	boss.set("duration", 99.0)
-	boss.set("has_arrived", true)
-	(boss.get_node("Infection") as InfectionComponent).ward_left = 0.0
-	await _wait(0.25)
-
-	# Burning bone arc & enemy-ink ring mark before landing.
-	boss.call("launch_burning_bone", sq + Vector3(-1.5, 0.0, 0.5), 1.25)
-	boss.call("launch_burning_bone", sq + Vector3(1.5, 0.0, 2.5), 1.25)
-	await _wait(0.60)
-	_say("Bone-Burner bone arc and landing mark shown", (boss.get("bone_flights") as Array).size() >= 1)
-	await _expose("07_bone_burner_bone_mark")
-
-	# Ringed fire landed.
-	var t0: int = Time.get_ticks_msec()
-	while int(boss.get("fire_rings_spawned")) < 2 and Time.get_ticks_msec() - t0 < 2500:
-		boss.set("remaining", 99.0)
-		_clear_interrupts()
-		await get_tree().physics_frame
-	await _wait(0.35)
-	_say("Bone-Burner ringed fire burning", int(boss.get("fire_rings_spawned")) >= 2)
-	await _expose("08_bone_burner_fire_ring")
+	boss.global_position = lead.global_position + Vector3.RIGHT * 6.0
+	boss.establish_pyre(boss.global_position)
+	boss.enter("walk", 99.0)
+	boss.has_arrived = true
+	# Followers approach the Lead from the other side of the raised wall.
+	_say("Wall warns", boss.playground_move("wall"))
+	await _wait(0.9)
+	await _expose("07_wall_mark")
+	await _wait(0.7)
+	_ensure_followers(colony.sim, colony.nav, lead.position - Vector3.RIGHT * 5.5, 36, 1.0)
+	await _wait(0.36)
+	_say("Wall blocks", boss.walls.size() == 1)
+	await _expose("07b_wall")
+	_say("Abbot throws", boss.playground_move("bones"))
+	await _wait(1.03)
+	await _expose("08_bones_mark")
+	await _wait(0.8)
+	await _expose("08b_bones_fire")
+	boss._clear_fires()
+	boss.global_position = lead.global_position + Vector3.RIGHT * 3.8
+	_say("Abbot swings", boss.playground_move("lantern"))
+	await _wait(0.85)
+	await _expose("08c_lantern_mark")
+	await _wait(0.9)
+	await _expose("08d_lantern_fire")
+	boss._clear_fires()
+	_say("Pyre bursts", boss.playground_move("barrage"))
+	await _wait(0.96)
+	await _expose("08e_spokes")
+	await _wait(0.94)
+	await _expose("08f_skulls")
+	await _wait(0.34)
+	await _expose("08g_skulls")
 
 	# Ward II blazing pyres.
 	var raid: Node = boss.get("raid") as Node
 	raid.call("start_at", 2)
 	await _wait(0.85)
-	_say("Bone-Burner Ward II blazing pyres active", (boss.get("ward_pyres") as Array).size() == 2)
+	_say("Charnel Abbot Ward II blazing pyres active", (boss.get("ward_pyres") as Array).size() == 2)
 	await _expose("09_bone_burner_ward_pyres")
 
 	_retire_boss(boss)

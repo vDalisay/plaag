@@ -79,11 +79,11 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | Net-Caster | `net` (a cast where his turn would put it; it hauls only if it catches rats, so give `--rats=`) | `bolas` (the ring from 3.4 to 5 m, safe inside), `trawl` (an 8 × 2.2 m lane that pulls followers to his feet and releases them immediately) |
 | Executioner | `arc` (one swing), `block` (leap), `dash` (his barrage) | |
 | Fumigator | `pot`, `pots` (one or two pots, their smoke downwind), `fumigate` (the cloud round him). He has no `barrage`. | `jet` (9 × 1.6 m lane starting 1 m ahead), `censer` (2.2–4.6 m ring, safe at his feet) |
-| Gravedigger Captain | `dig` (a trench that caves in 4.55 s after opening). Use `dig,walk=3` to see him give the order while walking. | `tamp` (2.8 m radius centred 2.6 m ahead), `spadeful` (three clods in a fan 7 m ahead) |
-| Bone-Burner | `hurl` (a bone drawn from his pyre and thrown where his turn would aim it, two every third throw) | `club` (Thighbone, 2.6 m radius centred 3 m ahead), `skull` (three bounces at 3.5, 6.5 and 9.5 m, 0.25 s apart) |
-| Field-Burner | `line` (one line of fire marked upwind of the Lead Rat where his turn would put it, with its gap), `pincer` (the two that close on him from either side); a layout that would seal him in waits for the next turn | `sheaf` (four circles of radius 1.5 m downwind, 2.4 m apart, bursting 0.2 s apart), `round` (1.8–4.4 m ring, safe at his boots) |
-| Mother of Cats | `pour` (her skirts ringed, then two cats poured out, three every third; it waits while six of hers live) | `claw` (4.5 m arc, safe inside 0.6 m), `tom` (a throw to the Lead Rat's marked spot, radius 1.9 m, then a one-second run back) |
-| Rat-Knotter | `snatch` (the grab marked in the swarm's nearest edge; it catches only with `--rats=`), `swing` (the knot swung at the Lead Rat, its reach and width by the rats in it) | `flail` (radius 2.4 m at 85% of his reach), `whirl` (ring from 1.4 m to his reach). Use `snatch` with followers first to put rats in the knot. |
+| Gravedigger Captain | `dig` (grave blocks for 12 s, including its cave-in warning, or 8 s in a Ward) | `tamp` (2.8 m radius centred 2.6 m ahead), `spadeful` (three quicklime patches 7 m ahead, burning for 6 s) |
+| Charnel Abbot (`bone_burner`) | `lantern`, `wall`, `bones` | `barrage` rolls skulls out of his pyre |
+| Burning Rider (`field_burner`) | `gallop`, `ring`, `bale` | `barrage` charges a long lane |
+| Mother of Cats | `pour` (up to ten cats, waits at twenty live cats) | `claw` (4.5 m arc, safe inside 0.6 m), `tom` (a throw to the Lead Rat's marked spot, radius 1.9 m, starting the next pack) |
+| Gaoler (`rat_knotter`) | `swing`, `slam`, `throw` (includes the return drag) | `barrage` spins the ball from 3 to 7 m |
 | Rat-catcher | `whistle`, `bait`, `sweep` (taunt then rage), `rage` (swing alone) | `drop`, `snare` |
 | Plague Doctor | `flask`, `vapour`, `bleed` | `gape`, `lance` |
 | Piper | `note` (one S, square ends, first capture after 0.99 s), `curtsy` | `reel` (square frame, half-sides 2.2 and 4.2 m), `leap` (4.4 m square) |
@@ -130,8 +130,8 @@ To rehearse the release and contact drawings, start with `--endless-probe --god 
 | `--playground=reliquary --playground-moves=hand` | The relic leaves the open palm and lands on the original spot. |
 | `--playground=bell --playground-moves=toll` | The ringer drops at the rail and returns to his post after 0.3 s. |
 | `--area=pits --playground=fumigator --playground-moves=censer` | The spent ring follows both edges of the warning. |
-| `--area=pits --playground=bone_burner --playground-moves=skull` | The sockets stay visible through all three flights. |
-| `--area=pits --playground=gravedigger_captain --playground-moves=spadeful` | The broad faces of the three clods stay in view. |
+| `--area=pits --playground=bone_burner --playground-moves=bones` | Five bones land together across the street. |
+| `--area=pits --playground=gravedigger_captain --playground-moves=spadeful` | The broad faces of the three spadefuls stay in view. |
 | `--playground=gatewarden --playground-moves=hook,knock` | The haul ends before the three knocks travel outwards. |
 
 Add `--steady` to the three Pits runs to exercise the figure sockets and token rotations headless. `--endless-check --boss-review --seed=43` also exercises Burrow through the Hook, a haul across the lantern's oil, a haul against the shut gate and a return through a spent Knock beside it.

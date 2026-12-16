@@ -1,7 +1,7 @@
 extends RefCounted
 ## Plague Pits Exterminators check (run standalone via
 ## --endless-check --area=pits --pits-hunt-check --seed=43):
-##   1. Only the Fumigator, Gravedigger Captain and Bone-Burner come in the Pits,
+##   1. Only the Fumigator, Gravedigger Captain and Charnel Abbot come in the Pits,
 ##      while Town and Harbour keep their exact 4-Exterminator SCENES key order.
 ##   2. The Fumigator: pot marked before landing; smoke drifts downwind and hurts
 ##      only rats inside it; rats leaving smoke recover; harder Wards turn the wind,
@@ -10,10 +10,7 @@ extends RefCounted
 ##      NavField across the street; pocket check prevents sealing Lead Rat in a
 ##      pocket; cave-in is marked before falling and kills only rats inside;
 ##      trench closes and reopens the street; Infection to 100% drops Trophy.
-##   4. The Bone-Burner: keeps a pyre and returns to it between throws; burning
-##      bone landing spot is marked first and lands as a ring of FirePatch fire
-##      that burns rats in it; breaking his pyre breaks his Ward; Infection to
-##      100% drops Trophy.
+##   4. The Charnel Abbot raises a timed wall, burns the street and wards his pyre.
 
 const Areas := preload("res://scripts/modes/endless/areas.gd")
 const Roster := preload("res://scripts/modes/endless/bosses/roster.gd")
@@ -87,7 +84,7 @@ static func exercise(flow: Node, pits_scene: Node) -> void:
 	# 3. The Gravedigger Captain
 	await _check_gravedigger_captain(flow, pits_scene, sq)
 
-	# 4. The Bone-Burner
+	# 4. The Charnel Abbot
 	await _check_bone_burner(flow, pits_scene, sq)
 
 	lead.god_mode = was_god
@@ -302,7 +299,9 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 	var rat_in: int = sim.add_rat(false, inside_pos, 0)
 	var rat_out: int = sim.add_rat(false, outside_pos, 0)
 
-	# Wait for cave-in warning mark before earth falls.
+	flow.check(trench0.open_dur == 12.0, "Grave opens for twelve seconds")
+	boss._step_trenches(10.6, lead)
+	flow.check(trench0.state == "open" and trench0.blocking, "Grave still open before final warning")
 	t0 = Run.now_ms()
 	while str(trench0["state"]) == "open" and Run.now_ms() - t0 < 6500:
 		boss.set("remaining", 99.0)
@@ -330,7 +329,8 @@ static func _check_gravedigger_captain(flow: Node, pits_scene: Node, sq: Vector3
 		"Gravedigger Captain: cave-in kills only rats inside marked trench (in_alive=%s, out_alive=%s)" % [
 			str(sim.has_rat(rat_in)), str(sim.has_rat(rat_out))])
 
-	# Wait for trench to close and reopen the street.
+	flow.check(not trench0.blocking and not colony.nav.is_blocked_xy(t_origin.x, t_origin.z), "Filled grave walkable at collapse")
+	boss._step_trenches(2.8, lead)
 	t0 = Run.now_ms()
 	while int(boss.get("trenches_closed")) < 1 and Run.now_ms() - t0 < 3500:
 		boss.set("remaining", 99.0)
@@ -353,7 +353,7 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 	_clear_all_rats(colony)
 
 	var boss: Node3D = pits_scene.call_hunter("bone_burner")
-	flow.check(boss != null and str(boss.get("kind")) == "bone_burner", "Bone-Burner: spawned via Roster")
+	flow.check(boss != null and str(boss.get("kind")) == "bone_burner", "Charnel Abbot: spawned via Roster")
 	if boss == null:
 		return
 	var trophy: RefCounted = pits_scene.rites.trophies.back()
@@ -363,80 +363,42 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 	var inf: InfectionComponent = boss.get_node("Infection") as InfectionComponent
 	inf.ward_left = 0.0
 
-	# Move Bone-Burner away from his pyre and verify he returns to it between throws.
-	boss.global_position = sq + Vector3(1.0, 0.0, 3.0)
-	boss.call("enter", "return_pyre", 4.5)
-	var returns_before: int = int(boss.get("pyre_returns"))
-	var t0: int = Run.now_ms()
-	while int(boss.get("pyre_returns")) <= returns_before and Run.now_ms() - t0 < 4000:
-		_clear_interrupts(pits_scene)
-		await flow.get_tree().physics_frame
-	var dist_to_pyre: float = Vector2(boss.global_position.x - (boss.get("pyre_pos") as Vector3).x,
-		boss.global_position.z - (boss.get("pyre_pos") as Vector3).z).length()
-	flow.check(int(boss.get("pyre_returns")) > returns_before and dist_to_pyre <= 3.0,
-		"Bone-Burner: returns to his pyre between throws (returns=%d, dist=%.2f)" % [
-			int(boss.get("pyre_returns")), dist_to_pyre])
-
-	# Freeze state machine so only our launched bone is tested.
-	boss.set("action", "recover")
-	boss.set("remaining", 99.0)
-	boss.set("duration", 99.0)
-	boss.call("_clear_all_flights")
-	boss.call("_clear_all_fire_rings")
-	await flow.get_tree().physics_frame
-
-	# Launch burning bone at open Square center; verify mark before landing.
-	var ring_center := Vector3(sq.x, 0.0, sq.z)
-	var zones_before: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	boss.call("launch_burning_bone", ring_center, 0.80)
-	var flights: Array = boss.get("bone_flights") as Array
-	var zones_marked: int = flow.get_tree().get_node_count_in_group("danger_zones")
-	flow.check(flights.size() == 1 and zones_marked > zones_before and int(boss.get("fire_rings_spawned")) == 0,
-		"Bone-Burner: burning bone landing spot marked in enemy ink before impact (flights=%d, zones=%d->%d)" % [
-			flights.size(), zones_before, zones_marked])
-
-	# Place one rat on the fire ring circumference and one rat safely outside.
-	var ring_r: float = 2.45
-	var on_ring_pos := ring_center + Vector3(ring_r, 0.0, 0.0)
-	var off_ring_pos := ring_center + Vector3(ring_r + 4.5, 0.0, 0.0)
-	var rat_in: int = sim.add_rat(false, on_ring_pos, 0)
-	var rat_out: int = sim.add_rat(false, off_ring_pos, 0)
-	sim.set_rat_hp(rat_in, 5.0)
-	sim.set_rat_hp(rat_out, 5.0)
-	var hp_in_0: float = sim.rat_hp(rat_in)
-	var hp_out_0: float = sim.rat_hp(rat_out)
-
-	t0 = Run.now_ms()
-	while int(boss.get("fire_rings_spawned")) < 1 and Run.now_ms() - t0 < 3000:
-		boss.set("remaining", 99.0)
-		if sim.has_rat(rat_in):
-			sim.set_rat_position(rat_in, on_ring_pos)
-		if sim.has_rat(rat_out):
-			sim.set_rat_position(rat_out, off_ring_pos)
-		_clear_interrupts(pits_scene)
-		await flow.get_tree().physics_frame
-	var fire_patch_count: int = flow.get_tree().get_node_count_in_group("fire_patches")
-	var center_open: bool = not bool(boss.call("is_in_fire_ring", ring_center))
-	flow.check(int(boss.get("fire_rings_spawned")) >= 1 and fire_patch_count >= 6 and center_open,
-		"Bone-Burner: burning bone lands as a ring of WeaponComponent.FirePatch fire (patches=%d, center_open=%s)" % [
-			fire_patch_count, str(center_open)])
-
-	# Step ~0.9 s so fire burns the rat on the ring while sparing the rat outside.
-	for _f in 55:
-		boss.set("remaining", 99.0)
-		if sim.has_rat(rat_in):
-			sim.set_rat_position(rat_in, on_ring_pos)
-		if sim.has_rat(rat_out):
-			sim.set_rat_position(rat_out, off_ring_pos)
-		_clear_interrupts(pits_scene)
-		await flow.get_tree().physics_frame
-	var in_burned: bool = not sim.has_rat(rat_in) or sim.rat_hp(rat_in) < hp_in_0 - 0.3
-	# Only the ring's own burns count: other things in a live street (townsfolk) may wound a rat.
-	var ring_burned: Dictionary = boss.get("ring_burned_ids") as Dictionary
-	var out_safe: bool = sim.has_rat(rat_out) and not ring_burned.has(rat_out) and not bool(boss.call("is_in_fire_ring", off_ring_pos))
-	flow.check(in_burned and out_safe,
-		"Bone-Burner: ringed fire burns rats in it and spares rats outside (in_burned=%s, out_safe=%s, out_alive=%s, out_hp=%.2f->%.2f, smoke_left=%d)" % [
-			str(in_burned), str(out_safe), str(sim.has_rat(rat_out)), hp_out_0, sim.rat_hp(rat_out) if sim.has_rat(rat_out) else -1.0, flow.get_tree().get_node_count_in_group("danger_zones")])
+	boss.enter("walk", 1.0)
+	var raised: bool = boss.playground_move("wall")
+	flow.check(raised and boss.duration >= 1.4, "Wall warns across the Lead's way")
+	if raised:
+		var mid: Vector3 = boss.zone.danger_center
+		var victim := sim.add_rat(false, mid)
+		var spared := sim.add_rat(false, mid + Vector3.RIGHT)
+		boss._physics_process(boss.duration)
+		flow.check(not sim.has_rat(victim) and sim.has_rat(spared), "Only the rising wall strikes")
+		boss.enter("walk", 20.0)
+		boss._physics_process(9.99)
+		flow.check(boss.walls.size() == 1 and colony.nav.is_blocked_xy(mid.x, mid.z)
+			and boss.walls[0].body.collision_layer == 1, "Wall blocks both Colony and Lead for ten seconds")
+		boss._physics_process(0.01)
+		flow.check(boss.walls.is_empty() and not colony.nav.is_blocked_xy(mid.x, mid.z), "Wall crumbles on time")
+	boss.global_position = lead.global_position + Vector3.RIGHT * 3.0
+	for move in ["bones", "lantern"]:
+		boss.playground_move(move)
+		var mark: DangerZone = boss._row if move == "bones" else boss.zone
+		var inside := lead.global_position
+		var outside := boss.global_position + Vector3.RIGHT * 2.0
+		var victim := sim.add_rat(false, inside)
+		var spared := sim.add_rat(false, outside)
+		flow.check(mark.danger_time_left >= 1.4 and mark.danger_contains(inside) and not mark.danger_contains(outside), move + " tell")
+		boss._physics_process(boss.duration)
+		flow.check(not sim.has_rat(victim) and sim.has_rat(spared), move + " lands inside")
+		victim = sim.add_rat(false, inside)
+		var hp := sim.rat_hp(victim)
+		boss._step_fire(7.99, lead)
+		flow.check(boss._burns(inside) and not boss._burns(outside) and sim.rat_hp(victim) < hp, move + " still burning")
+		boss._step_fire(0.01, lead)
+		flow.check(boss.fires.is_empty(), move + " clears at eight seconds")
+	boss.ward_begin(2)
+	boss.ward_tick(1.1)
+	flow.check(boss._row.danger_time_left >= 1.25, "Ward volley tell")
+	boss.ward_end(false)
 
 	# Ward I: breaking his blazing pyre breaks his Ward.
 	var raid: Node = boss.get("raid") as Node
@@ -444,7 +406,7 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 	await flow.get_tree().physics_frame
 	var wpyres: Array = boss.get("ward_pyres") as Array
 	flow.check(bool(raid.get("active")) and wpyres.size() == 1,
-		"Bone-Burner: Ward I lights a destructible pyre (pyres=%d)" % wpyres.size())
+		"Charnel Abbot: Ward I lights a destructible pyre (pyres=%d)" % wpyres.size())
 	if not wpyres.is_empty():
 		var wp: Dictionary = wpyres[0] as Dictionary
 		var target: Node3D = wp.get("target") as Node3D
@@ -455,9 +417,9 @@ static func _check_bone_burner(flow: Node, pits_scene: Node, sq: Vector3) -> voi
 				hp.bite(100000.0, 1000.0)
 	await flow.wait_seconds(0.15)
 	flow.check(not bool(raid.get("active")) and int(boss.get("ward_pyres_broken")) >= 1,
-		"Bone-Burner: breaking his pyre ends his Ward")
+		"Charnel Abbot: breaking his pyre ends his Ward")
 
-	await _beat_and_verify_trophy(flow, pits_scene, boss, trophy, "Bone-Burner")
+	await _beat_and_verify_trophy(flow, pits_scene, boss, trophy, "Charnel Abbot")
 
 
 static func _beat_and_verify_trophy(flow: Node, pits_scene: Node, boss: Node3D, trophy: RefCounted, label: String) -> void:

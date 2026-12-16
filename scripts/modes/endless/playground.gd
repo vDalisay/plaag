@@ -42,11 +42,11 @@ const MOVES := {
 	# move list below never offers him one.
 	"fumigator": ["pot", "pots", "fumigate"],
 	"gravedigger_captain": ["dig"],
-	"bone_burner": ["hurl"],
+	"bone_burner": ["lantern", "wall", "bones"],
 	# The Countryside's three.
-	"field_burner": ["line", "pincer"],
+	"field_burner": ["gallop", "ring", "bale"],
 	"mother_of_cats": ["pour"],
-	"rat_knotter": ["snatch", "swing"],
+	"rat_knotter": ["swing", "slam", "throw"],
 }
 ## The grounds it can stand on besides the Town's square (--area=<id>), and the
 ## streets they are built of: the Harbour's quays, with their boats and water; the
@@ -63,10 +63,7 @@ const MASTER_MOVES := {
 	"net_caster": ["bolas", "trawl"],
 	"fumigator": ["jet", "censer"],
 	"gravedigger_captain": ["tamp", "spadeful"],
-	"bone_burner": ["club", "skull"],
-	"field_burner": ["sheaf", "round"],
 	"mother_of_cats": ["claw", "tom"],
-	"rat_knotter": ["flail", "whirl"],
 }
 
 

@@ -215,10 +215,7 @@ func attack_reach() -> float:
 func _try_barrage(lead: Node3D) -> bool:
 	if not Barrage.TURNS.has(kind) or has_meta("journeyman"):
 		return false
-	if kind == "bone_burner":
-		if action != "draw_bone":
-			return false
-	elif action != "walk" and not (action == "entrance" and kind in ["piper", "catcher"]):
+	if action != "walk" and not (action == "entrance" and kind in ["piper", "catcher"]):
 		return false
 	if flat_dist(global_position, defence.target(lead.global_position)) > float(Barrage.TURNS[kind][0]):
 		return false

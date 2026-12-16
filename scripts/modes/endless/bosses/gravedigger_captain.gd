@@ -1,4 +1,4 @@
-extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
+extends "res://scripts/modes/endless/bosses/street_hunt.gd"
 ## The Gravedigger Captain (Plague Pits Exterminator).
 ## Digs trenches that cut across the street, blocking the Colony via NavField
 ## (plus a matching physics barrier for the Lead Rat), never sealing the Lead Rat
@@ -7,17 +7,16 @@ extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 
 const Drawings := preload("res://scripts/modes/endless/bosses/gravedigger_captain_meshes.gd")
 const HEAVE_AT := 0.45
-const Light := preload("res://scripts/modes/endless/church/light.gd")
 
 const DIG_MARK_TIME := 1.05
 const TRENCH_LENGTH := 9.2
 const TRENCH_BLOCK_HALF := 0.55
 const TRENCH_CAVE_HALF := 2.05
-const TRENCH_OPEN_TIME := 3.2
-const TRENCH_WARD_OPEN_TIME := 1.8
+const TRENCH_OPEN_TIME := 12.0
+const TRENCH_WARD_OPEN_TIME := 8.0
 const CAVE_WARN_TIME := 1.35
-const TRENCH_CLOSE_DELAY := 1.4
-const MAX_OPEN_TRENCHES := 3
+const TRENCH_CLOSE_DELAY := 3.0
+const MAX_OPEN_TRENCHES := 4
 const POCKET_MIN_CELLS := 80
 const POCKET_MIN_REACH := 12.0
 const LEAD_CLEARANCE := 1.85
@@ -110,10 +109,12 @@ func advance(lead: Node3D) -> void:
 			var nearest := landings[0].danger_center
 			for mark in landings:
 				strike_mark(lead, mark)
+				ignite(mark, 6.0)
 				var at := mark.danger_center
 				Vfx.play(get_tree(), &"topple", at, heading)
 				if at.distance_squared_to(lead.global_position) < nearest.distance_squared_to(lead.global_position):
 					nearest = at
+			landings.clear()
 			land(lead, nearest, 0.33, heading)
 			enter("spadeful_rest", 1.3, true)
 
@@ -179,52 +180,11 @@ func playground_move(move_name: String) -> bool:
 	return true
 
 
-func _lead_heading(lead: Node3D) -> Vector3:
-	if lead != null and is_instance_valid(lead):
-		var v: Variant = lead.get("velocity")
-		if v is Vector3:
-			var flat_v := Vector3((v as Vector3).x, 0.0, (v as Vector3).z)
-			if flat_v.length_squared() > 0.25:
-				return flat_v.normalized()
-	var to_lead := flat(lead.global_position - global_position) if lead != null else heading
-	return to_lead.normalized() if to_lead.length_squared() > 0.01 else Vector3.RIGHT
-
-
-func _light_mgr() -> Light:
-	var parent_node := get_parent()
-	if parent_node != null:
-		var church: Variant = parent_node.get("church")
-		if church != null and is_instance_valid(church):
-			var lm: Variant = church.get("light")
-			if lm is Light:
-				return lm as Light
-	return null
-
-
-func _base_nav() -> NavField:
-	if colony == null:
-		return null
-	if colony._base_nav != null:
-		return colony._base_nav
-	return colony.nav
-
-
-func _make_blocker(origin: Vector3, axis: Vector3, length: float) -> Dictionary:
-	var x_axis := Vector3(axis.x, 0.0, axis.z).normalized()
-	if x_axis.length_squared() < 0.01:
-		x_axis = Vector3.RIGHT
-	var z_axis := x_axis.cross(Vector3.UP).normalized()
-	var xf := Transform3D(Basis(x_axis, Vector3.UP, z_axis), Vector3(origin.x, 0.0, origin.z))
-	return {"xf": xf, "half": Vector2(length * 0.5, TRENCH_BLOCK_HALF)}
-
-
-func _collect_blockers(extra_blocker: Dictionary = {}) -> Array[Dictionary]:
+func _collect_blockers() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for t: Dictionary in trenches:
 		if bool(t.get("blocking", false)):
 			out.append(t["blocker"] as Dictionary)
-	if not extra_blocker.is_empty():
-		out.append(extra_blocker)
 	return out
 
 
@@ -240,14 +200,16 @@ func can_place_trench(origin: Vector3, axis: Vector3, length: float, lead_pos: V
 	var lz: float = rel_lead.dot(z_axis)
 	if absf(lx) <= length * 0.5 + 0.6 and absf(lz) <= TRENCH_BLOCK_HALF + LEAD_CLEARANCE:
 		return false
-	var nav := _base_nav()
+	var nav := colony.nav if colony else null
 	if nav == null:
 		return true
 	if not nav.bounds.grow(-1.5).has_point(Vector2(origin.x, origin.z)):
 		return false
-	var candidate := _make_blocker(origin, x_axis, length)
-	var all_blockers: Array[Dictionary] = _collect_blockers(candidate)
-	if nav.would_seal_pocket(Vector2(lead_pos.x, lead_pos.z), all_blockers, POCKET_MIN_CELLS, POCKET_MIN_REACH):
+	var candidate := _make_blocker(origin, x_axis, length, TRENCH_BLOCK_HALF)
+	for grave in trenches:
+		if grave.blocking and origin.distance_squared_to(grave.origin) < 1.5 and absf(x_axis.dot(grave.axis)) > 0.9:
+			return false
+	if nav.would_seal_pocket(Vector2(lead_pos.x, lead_pos.z), [candidate], POCKET_MIN_CELLS, POCKET_MIN_REACH):
 		pocket_rejections += 1
 		return false
 	return true
@@ -291,6 +253,8 @@ func choose_safe_trench(lead_pos: Vector3, travel_dir: Vector3, desired_length :
 ## Begins the enemy-ink dig telegraph before cutting a trench across the street.
 func begin_dig_trench(lead_pos: Vector3, travel_dir: Vector3, is_ward := false, forced_spec: Dictionary = {}) -> bool:
 	_clear_pending_dig()
+	if _collect_blockers().size() >= MAX_OPEN_TRENCHES:
+		return false
 	var spec: Dictionary = forced_spec if not forced_spec.is_empty() else choose_safe_trench(lead_pos, travel_dir, TRENCH_LENGTH)
 	if spec.is_empty():
 		return false
@@ -299,21 +263,12 @@ func begin_dig_trench(lead_pos: Vector3, travel_dir: Vector3, is_ward := false, 
 	var length: float = float(spec["length"])
 	var start_pt: Vector3 = origin - axis * (length * 0.5)
 	var mark_time: float = DIG_MARK_TIME * (0.85 if is_ward else 1.0)
-	var lane: Light.Patch = null
-	var lm := _light_mgr()
-	if lm != null:
-		lane = lm.open(Light.LANE, start_pt, axis, Vector2(length, TRENCH_BLOCK_HALF + 0.35), 3)
-		lane.gaps(0, [])
-		lane.warn(0.0)
-	var dz := world_zone("TrenchDigMark", origin)
-	dz.set_meta(&"priority_telegraph", true)
-	dz.set_circle(origin, minf(length * 0.45, 3.2), mark_time)
+	var dz := strip(start_pt, start_pt + axis * length, TRENCH_BLOCK_HALF, mark_time)
 	pending_dig = {
 		"origin": origin,
 		"axis": axis,
 		"length": length,
 		"ward": is_ward,
-		"lane": lane,
 		"zone": dz,
 		"t": 0.0,
 		"dur": mark_time,
@@ -327,9 +282,6 @@ func begin_dig_trench(lead_pos: Vector3, travel_dir: Vector3, is_ward := false, 
 func _clear_pending_dig() -> void:
 	if pending_dig.is_empty():
 		return
-	var lane: Light.Patch = pending_dig.get("lane") as Light.Patch
-	if lane != null:
-		lane.close()
 	var dz: DangerZone = pending_dig.get("zone") as DangerZone
 	if dz != null and is_instance_valid(dz):
 		dz.retire()
@@ -348,38 +300,21 @@ func _finish_pending_dig() -> void:
 	var length: float = float(spec["length"])
 	# Re-verify pocket safety right as the ground opens (Lead Rat may have moved).
 	if not can_place_trench(origin, axis, length, lead_pos):
-		var fallback := choose_safe_trench(lead_pos, axis.cross(Vector3.UP).normalized(), length)
-		if fallback.is_empty():
-			return
-		origin = fallback["origin"] as Vector3
-		axis = fallback["axis"] as Vector3
-		length = float(fallback["length"])
+		# Never move a warned grave under an unmarked rat.
+		return
 	open_trench(origin, axis, length, bool(spec["ward"]))
 
 
 ## Opens a blocking trench line on NavField and spawns its physics collider and visuals.
 func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false) -> Dictionary:
-	if trenches.size() >= MAX_OPEN_TRENCHES:
-		_close_trench(0)
+	if _collect_blockers().size() >= MAX_OPEN_TRENCHES:
+		return {}
 	var x_axis := Vector3(axis.x, 0.0, axis.z).normalized()
 	var z_axis := x_axis.cross(Vector3.UP).normalized()
-	var blocker := _make_blocker(origin, x_axis, length)
+	var blocker := _make_blocker(origin, x_axis, length, TRENCH_BLOCK_HALF)
 	var start_pt: Vector3 = origin - x_axis * (length * 0.5)
 	var end_pt: Vector3 = origin + x_axis * (length * 0.5)
-	# Physics barrier on layer 1 so the Lead Rat cannot cross the open trench either.
-	Squares.lane(get_parent(), start_pt, end_pt, TRENCH_BLOCK_HALF)
-	var body := StaticBody3D.new()
-	body.name = "TrenchWall_%d" % trenches_dug
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(length, 2.2, TRENCH_BLOCK_HALF * 2.0)
-	shape.shape = box
-	body.add_child(shape)
-	body.top_level = true
-	add_child(body)
-	body.global_transform = Transform3D(Basis(x_axis, Vector3.UP, z_axis), Vector3(origin.x, 1.0, origin.z))
+	var body := _barrier(blocker)
 	var trench_patch: Light.Patch = null
 	var lm := _light_mgr()
 	if lm != null:
@@ -416,7 +351,6 @@ func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false
 		"cave_warn_dur": CAVE_WARN_TIME * (0.85 if is_ward and _ward_phase_active >= 2 else 1.0),
 		"body": body,
 		"trench_patch": trench_patch,
-		"cave_patch": null,
 		"cave_zone": null,
 		"band": band,
 		"markers": markers,
@@ -462,14 +396,9 @@ func during(delta: float, lead: Node3D) -> void:
 	if not pending_dig.is_empty():
 		pending_dig["t"] = float(pending_dig["t"]) + delta
 		var dur: float = maxf(0.05, float(pending_dig["dur"]))
-		var frac: float = clampf(float(pending_dig["t"]) / dur, 0.0, 1.0)
-		var lane: Light.Patch = pending_dig.get("lane") as Light.Patch
-		if lane != null:
-			lane.warn(frac)
 		var dz: DangerZone = pending_dig.get("zone") as DangerZone
 		if dz != null and is_instance_valid(dz):
 			dz.danger_time_left = maxf(0.01, dur - float(pending_dig["t"]))
-	_step_trenches(delta, lead)
 	# Follow the trench's clock, including its first tick (zero elapsed).
 	# Hunt subtracts this delta after during(), before choosing the pose.
 	if action == "cave":
@@ -480,24 +409,25 @@ func during(delta: float, lead: Node3D) -> void:
 			_ordered_trench = {}
 
 
+func _physics_process(delta: float) -> void:
+	if not held() and not trenches.is_empty():
+		_step_trenches(delta, lead_rat())
+	super(delta)
+
+
 func _step_trenches(delta: float, lead: Node3D) -> void:
 	for i in range(trenches.size() - 1, -1, -1):
 		var t: Dictionary = trenches[i]
 		t["state_t"] = float(t["state_t"]) + delta
 		var st: String = str(t["state"])
-		if st == "open":
-			if float(t["state_t"]) >= float(t["open_dur"]):
-				_begin_cave_in_warn(t)
-		elif st == "cave_warn":
+		if st == "open" and t.state_t >= t.open_dur - t.cave_warn_dur:
+			_begin_cave_in_warn(t)
+		if t.state == "cave_warn":
 			var warn_dur: float = maxf(0.05, float(t["cave_warn_dur"]))
-			var frac: float = clampf(float(t["state_t"]) / warn_dur, 0.0, 1.0)
-			var cp: Light.Patch = t.get("cave_patch") as Light.Patch
-			if cp != null:
-				cp.warn(frac)
 			var cz: DangerZone = t.get("cave_zone") as DangerZone
 			if cz != null and is_instance_valid(cz):
 				cz.danger_time_left = maxf(0.01, warn_dur - float(t["state_t"]))
-			if float(t["state_t"]) >= warn_dur:
+			if float(t["state_t"]) >= warn_dur - 0.00001:
 				_execute_cave_in(t, lead)
 		elif st == "closing":
 			if float(t["state_t"]) >= TRENCH_CLOSE_DELAY:
@@ -506,21 +436,13 @@ func _step_trenches(delta: float, lead: Node3D) -> void:
 
 func _begin_cave_in_warn(t: Dictionary) -> void:
 	t["state"] = "cave_warn"
-	t["state_t"] = 0.0
+	t.state_t -= t.open_dur - t.cave_warn_dur
 	var origin: Vector3 = t["origin"] as Vector3
 	var x_axis: Vector3 = t["axis"] as Vector3
 	var length: float = float(t["length"])
 	var cave_half: float = float(t["cave_half"])
-	var start_pt: Vector3 = origin - x_axis * (length * 0.5)
-	var lm := _light_mgr()
-	if lm != null:
-		var cp := lm.open(Light.LANE, start_pt, x_axis, Vector2(length, cave_half), 3)
-		cp.gaps(0, [])
-		cp.warn(0.0)
-		t["cave_patch"] = cp
-	var cz := world_zone("TrenchCaveIn", origin)
-	cz.set_meta(&"priority_telegraph", true)
-	cz.set_circle(origin, maxf(cave_half, length * 0.42), float(t["cave_warn_dur"]))
+	var span := x_axis * (length * 0.5 + 0.35)
+	var cz := strip(origin - span, origin + span, cave_half, t.cave_warn_dur)
 	t["cave_zone"] = cz
 	if action == "walk":
 		_ordered_trench = t
@@ -533,12 +455,18 @@ func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
 	Squares.lane(get_parent(), t.origin - span, t.origin + span, t.cave_half)
 	t["state"] = "closing"
 	t["state_t"] = 0.0
+	t.blocking = false
+	t.body.collision_layer = 0
+	t.body.queue_free()
+	t.body = null
+	_sync_nav_blockers()
+	if t.trench_patch:
+		t.trench_patch.close()
+		t.trench_patch = null
+	for marker in t.markers:
+		marker.queue_free()
+	t.markers.clear()
 	cave_ins += 1
-	var cp: Light.Patch = t.get("cave_patch") as Light.Patch
-	if cp != null:
-		cp.burn()
-		cp.close()
-		t["cave_patch"] = null
 	var cz: DangerZone = t.get("cave_zone") as DangerZone
 	if cz != null and is_instance_valid(cz):
 		cz.retire()
@@ -582,9 +510,6 @@ func _close_trench(idx: int) -> void:
 	var tp: Light.Patch = t.get("trench_patch") as Light.Patch
 	if tp != null:
 		tp.close()
-	var cp: Light.Patch = t.get("cave_patch") as Light.Patch
-	if cp != null:
-		cp.close()
 	var cz: DangerZone = t.get("cave_zone") as DangerZone
 	if cz != null and is_instance_valid(cz):
 		cz.retire()
@@ -596,7 +521,8 @@ func _close_trench(idx: int) -> void:
 		for m: Variant in m_list as Array:
 			if m is Node3D and is_instance_valid(m):
 				(m as Node3D).queue_free()
-	_sync_nav_blockers()
+	if t.blocking:
+		_sync_nav_blockers()
 
 
 func _close_all_trenches() -> void:
@@ -620,8 +546,9 @@ func ward_tick(delta: float) -> bool:
 		return true
 	if not pending_dig.is_empty():
 		if float(pending_dig["t"]) >= float(pending_dig["dur"]):
+			var before := trenches_dug
 			_finish_pending_dig()
-			_ward_dug += 1
+			_ward_dug += trenches_dug - before
 			_ward_next_dig_in = 1.6 if _ward_phase_active >= 2 else 2.1
 		return false
 	if _ward_dug < goal:
@@ -657,6 +584,7 @@ func ward_bait() -> Vector3:
 func ward_pursue(_next: Vector3, _shift: Vector3) -> void:
 	_clear_pending_dig()
 	_close_all_trenches()
+	_ward_dug = raid.steps
 	_ward_next_dig_in = 0.4
 
 

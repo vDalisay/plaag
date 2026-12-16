@@ -1,115 +1,29 @@
-extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
-## The Bone-Burner (Plague Pits Exterminator).
-## Keeps a pyre of the dead and returns to it between throws. Hurls burning bones
-## in parabolic arcs; every landing spot is marked in enemy ink before impact and
-## erupts into a ring of fire built on WeaponComponent.FirePatch.
-## Wards: breaking/scattering his blazing pyre (1 in Ward I, 2 in Ward II) breaks
-## the Ward and leaves him exhausted.
+## The Charnel Abbot (id bone_burner, his old name)
+extends "res://scripts/modes/endless/bosses/street_hunt.gd"
 
-const Drawings := preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd")
-const BOWL_AT := 0.55
-const BOUNCE := 0.25
-const Light := preload("res://scripts/modes/endless/church/light.gd")
+const BORROW := {
+	"lantern": "club", "lantern_rest": "club_rest", "wall": "draw_bone",
+	"wall_rest": "recover", "bones": "skull", "bones_rest": "skull_rest",
+	"barrage": "hurl_bone", "rolling_skull": "skull", "burning_bone": "bone",
+}
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
-
-const PYRE_REACH := 2.2
-const PYRE_REKINDLE_DIST := 22.0
-const BONE_FLIGHT_TIME := 1.25
-const BONE_ARC_HEIGHT := 4.4
-const FIRE_RING_RADIUS := 2.45
-const FIRE_RING_HALF := 0.85
-const FIRE_PATCH_RADIUS := 0.82
-const FIRE_RING_PATCHES := 6
-const FIRE_RING_DURATION := 4.8
-const FIRE_BURN_DELAY := 0.25
-const FIRE_BURN_TICK := 0.30
-const FIRE_RING_DAMAGE := 0.90
-const MAX_FIRE_RINGS := 4
 const WARD_VOLLEY_PERIOD := 2.6
-
-# A ring owns six ordinary FirePatches. Keep their instances and lights
-# in the street between throws. Only reuse after the ring lets them go.
-class RingPatch extends WeaponComponent.FirePatch:
-	var retired := false
-	var ring: MeshInstance3D
-	var energy: float
-	var calm: bool
-
-	func _ready() -> void:
-		super()
-		flame_effect = &"enemy_flame"
-		_light.light_color = Dress.TRIM
-		energy = _light.base_energy
-		calm = Settings.reduce_motion
-		# FirePatch adds its random rim immediately before the light.
-		if WeaponComponent.Contact.applies(self):
-			ring = get_child(_light.get_index() - 1) as MeshInstance3D
-
-	func retire() -> void:
-		if retired:
-			return
-		retired = true
-		if is_active():
-			remove_from_group(GROUP)
-		# As with queue_free, finish this frame before leaving the street.
-		_park.call_deferred()
-
-	func _park() -> void:
-		if is_queued_for_deletion():
-			return
-		process_mode = Node.PROCESS_MODE_DISABLED
-		hide()
-		remove_from_group(&"fire_patches")
-
-	func relight() -> void:
-		# Restore scene order, overlap history, danger and the same random
-		# rim choice, flicker phase and ignition tween as FirePatch._ready.
-		get_parent().move_child(self, -1)
-		_age = 0.0
-		_inside.clear()
-		_burned.clear()
-		_flame_left = 0.0
-		_smoke_left = 0.1
-		retired = false
-		process_mode = Node.PROCESS_MODE_INHERIT
-		add_to_group(&"fire_patches")
-		set_circle(global_position, radius, -1.0)
-		activate()
-		ring.mesh = WeaponComponent._ring_mesh(radius, randi() % 4)
-		_light.light_energy = energy
-		_light.base_energy = energy
-		_light._step = -1
-		var wobble := _light.flicker
-		_light._ready()
-		_light.light_color = Dress.TRIM
-		_light.flicker = wobble
-		scale = Vector3(0.3, 1.0, 0.3)
-		create_tween().tween_property(self, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		show()
-
-
-var _spares: Array[RingPatch] = []
-var _draw_turn := 0
-var _scripted_hurl := false
+const THROW := 1.5
+const ROLL := 1.9
+var walls: Array[Dictionary] = []
+var _row: Lane
+var _row_left := 0.0
+var _row_start := Vector3.ZERO
+var _bones: Array[Node3D] = []
 var pyre_pos := Vector3.ZERO
 var pyre_ready := false
-var bone_flights: Array[Dictionary] = []
-var fire_rings: Array[Dictionary] = []
 var ward_pyres: Array[Dictionary] = []
-
-var pyre_returns := 0
-## Rat ids the ring of fire has burned (telemetry for the checks).
-var ring_burned_ids: Dictionary = {}
-var bones_thrown := 0
-var fire_rings_spawned := 0
-var ring_burns := 0
 var ward_pyres_broken := 0
 
 var _pyre_block: Node3D
 var _pyre_brand: Node3D
 var _pyre_ring: Light.Patch
 var _pyre_fx_left := 0.0
-var _burn_tick_left := 0.0
 var _ward_phase_active := 0
 var _ward_volley_left := 0.0
 
@@ -128,7 +42,8 @@ const WARD_HURL := 1.4
 func pose_action() -> String:
 	if action == "ward" and _ward_hurl_at() >= 0.0:
 		return "ward_hurl"
-	return super()
+	var pose := "barrage" if action == "roll" else action
+	return BORROW.get(pose, pose)
 
 
 func pose_phase() -> float:
@@ -150,23 +65,8 @@ func _ward_hurl_at() -> float:
 	return -1.0
 
 
-func walks_in_action() -> bool:
-	return action == "return_pyre"
-
-
 func ward_goal(phase_num: int) -> int:
 	return 2 if phase_num >= 2 else 1
-
-
-func _light_mgr() -> Light:
-	var parent_node := get_parent()
-	if parent_node != null:
-		var church: Variant = parent_node.get("church")
-		if church != null and is_instance_valid(church):
-			var lm: Variant = church.get("light")
-			if lm is Light:
-				return lm as Light
-	return null
 
 
 func _resolve_open(p: Vector3) -> Vector3:
@@ -177,7 +77,7 @@ func _resolve_open(p: Vector3) -> Vector3:
 	return flat_p
 
 
-## Places or moves the Bone-Burner's home pyre to `spot`.
+## Places or moves the Charnel Abbot's home pyre to `spot`.
 func establish_pyre(spot: Vector3) -> void:
 	pyre_pos = _resolve_open(spot)
 	pyre_ready = true
@@ -213,356 +113,6 @@ func _clear_home_pyre() -> void:
 	_pyre_brand = null
 
 
-func travel(delta: float, lead: Node3D) -> void:
-	if action == "return_pyre" and pyre_ready:
-		var dist_pyre: float = flat_dist(global_position, pyre_pos)
-		if dist_pyre <= PYRE_REACH:
-			velocity = Vector3.ZERO
-			remaining = 0.0
-			return
-		approach(pyre_pos, walk_speed * 1.15, delta)
-		return
-	var dist_lead: float = flat_dist(global_position, lead.global_position)
-	if dist_lead > 10.5:
-		approach(lead.global_position, 4.8, delta)
-	else:
-		approach(pyre_pos if pyre_ready else lead.global_position, walk_speed, delta)
-
-
-func advance(lead: Node3D) -> void:
-	if not pyre_ready:
-		establish_pyre(global_position)
-	var target_at := defence.target(lead.global_position)
-	match action:
-		"entrance":
-			establish_pyre(global_position)
-			enter("draw_bone", 0.85, true)
-		"walk":
-			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
-				establish_pyre(global_position)
-			enter("return_pyre", 3.5)
-		"return_pyre":
-			if flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
-				establish_pyre(global_position)
-			pyre_returns += 1
-			aim(target_at)
-			enter("draw_bone", 0.78, true)
-		"draw_bone":
-			# Keep every third actual hurl a pair. Barrages have already
-			# taken their turn, and a forced hurl stays a hurl.
-			if not has_meta("journeyman") and not _scripted_hurl:
-				_draw_turn += 1
-				var distance := flat_dist(global_position, lead.global_position)
-				if _draw_turn % 3 == 0 and distance <= 6.0:
-					_club(lead)
-					return
-				if _draw_turn % 3 == 2 and distance >= 1.9 and distance <= 11.1:
-					_skull(lead)
-					return
-			beat_count += 1
-			aim(target_at)
-			enter("hurl_bone", 0.65)
-			var count: int = 2 if beat_count % 3 == 0 else 1
-			hurl_bones(target_at, count)
-		"hurl_bone":
-			enter("recover", 1.25, true)
-		"club":
-			var at := zone.danger_center
-			strike_mark(lead, zone)
-			land(lead, at, 0.4, heading)
-			Vfx.play(get_tree(), &"stomp", at, heading, 2.0)
-			Vfx.play(get_tree(), &"enemy_flame", at, heading, 1.5)
-			enter("club_rest", 1.3, true)
-		"skull":
-			# On one knee watching it go. Its last two marks remain live.
-			_bounce(lead)
-			enter("skull_rest", 1.2, true, true)
-		"recover", "club_rest", "skull_rest":
-			if playground_turn.is_valid():
-				# Scripted (playground.gd): back to a walk, where the next move is taken.
-				enter("walk", 0.5)
-			elif flat_dist(pyre_pos, target_at) > PYRE_REKINDLE_DIST:
-				enter("walk", 1.4)
-			else:
-				enter("return_pyre", 3.8)
-
-
-func clear_zone() -> void:
-	_scripted_hurl = false
-	super()
-
-
-func _club(lead: Node3D) -> void:
-	aim(lead.global_position)
-	enter("club", 1.4)
-	circle(global_position + heading * 3.0, 2.6)
-
-
-func _skull(lead: Node3D) -> void:
-	aim(lead.global_position)
-	enter("skull", 1.4)
-	for i in 3:
-		mark_landing(global_position + heading * (3.5 + 3.0 * i), 1.6, BOUNCE * i)
-
-
-func _bounce(lead: Node3D) -> void:
-	var mark: DangerZone = landings.pop_front()
-	var at := mark.danger_center
-	strike_mark(lead, mark)
-	land(lead, at, 0.3, heading)
-	Vfx.play(get_tree(), &"enemy_flame", at, heading, 1.25)
-	mark.retire()
-	released_at = at
-	if landings.is_empty():
-		clear_zone()
-
-
-func fly() -> void:
-	# Ward volleys are launched before Hunt poses the throw. Take the
-	# hand on that drawing once, then leave the arc locked in the world.
-	for bone in bone_flights:
-		if bone.erase("leaving"):
-			var hand := figure.block.to_global(Drawings.POSES[figure.pose_key].right)
-			bone.from = hand
-			bone.pos = hand
-			bone.token.global_position = hand
-			Vfx.play(get_tree(), &"enemy_flame", hand, heading, 0.9)
-	if landings.is_empty():
-		return
-	var first := action == "skull"
-	var span := duration * (1.0 - BOWL_AT) if first else BOUNCE
-	if first and remaining > span:
-		return
-	if flights.is_empty():
-		var pose: Dictionary = Drawings.POSES[figure.pose_key]
-		released_at = figure.block.to_global(pose.right)
-		flights.append(Marks.thrown(self, "skull", 2.0, "torch_brand"))
-	var t := clampf(1.0 - landings[0].danger_time_left / span, 0.0, 1.0)
-	var peak := released_at.y + 0.6 if first else 1.25
-	flights[0].global_position = Marks.toss(released_at, landings[0].danger_center, t, peak)
-	# Roll about the tilted face so the sockets stay in view between bounces.
-	var skull := flights[0] as Marks.Token
-	skull.quaternion = Quaternion(skull.block.basis.z.normalized(), 0.4 * sin(PI * t))
-
-
-## Dev (playground.gd): `hurl` draws a bone from his pyre and throws it where his
-## turn would; every third is two. A scripted hurl is never turned into his Barrage.
-func playground_move(move_name: String) -> bool:
-	if move_name == "club":
-		if has_meta("journeyman") or not playground_in_range(6.0):
-			return false
-		_club(lead_rat())
-		return true
-	if move_name == "skull":
-		if has_meta("journeyman") or not playground_in_range(11.1, 1.9):
-			return false
-		_skull(lead_rat())
-		return true
-	if move_name != "hurl":
-		return super(move_name)
-	if not playground_in_range(19.0):
-		return false
-	if not pyre_ready:
-		establish_pyre(global_position)
-	aim(defence.target(lead_rat().global_position))
-	turns_to_barrage = maxi(turns_to_barrage, 1)
-	enter("draw_bone", 0.78, true)
-	_scripted_hurl = true
-	return true
-
-
-## Hurls `count` burning bones in arcs toward `lead_pos`, marking every landing
-## spot in enemy ink before impact.
-func hurl_bones(lead_pos: Vector3, count := 1) -> void:
-	var targets: Array[Vector3] = _pick_landing_spots(lead_pos, count)
-	for spot: Vector3 in targets:
-		launch_burning_bone(spot)
-
-
-func _pick_landing_spots(lead_pos: Vector3, count: int) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	var lead := lead_rat()
-	var vel := Vector3.ZERO
-	if lead != null and is_instance_valid(lead):
-		var v: Variant = lead.get("velocity")
-		if v is Vector3:
-			vel = Vector3((v as Vector3).x, 0.0, (v as Vector3).z)
-	var base := defence.target(flat(lead_pos) + vel * 0.30)
-	var side := heading.cross(Vector3.UP).normalized()
-	if side.length_squared() < 0.01:
-		side = Vector3.FORWARD
-	for i in count:
-		var spread := Vector3.ZERO
-		if count > 1:
-			var frac: float = float(i) / float(count - 1) - 0.5
-			spread = side * (frac * 5.2)
-		var spot := _resolve_open(base + spread)
-		out.append(spot)
-	return out
-
-
-## Launches a single burning bone arc toward `spot`, marking the landing ring first.
-func launch_burning_bone(spot: Vector3, flight_time := BONE_FLIGHT_TIME) -> Dictionary:
-	var target := _resolve_open(spot)
-	var launch_from := Vector3(global_position.x, 1.8, global_position.z)
-	var ring_patch: Light.Patch = null
-	var lm := _light_mgr()
-	if lm != null:
-		ring_patch = lm.open(Light.RING, target, Vector3.RIGHT, Vector2(FIRE_RING_RADIUS, FIRE_RING_HALF), 3)
-		ring_patch.gaps(0, [])
-		ring_patch.warn(0.0)
-	var dz := world_zone("BoneRingMark", target)
-	dz.set_meta(&"priority_telegraph", true)
-	dz.set_circle(target, FIRE_RING_RADIUS + FIRE_RING_HALF, flight_time)
-	var bone_tok: Node3D = null
-	if figure != null:
-		bone_tok = Marks.thrown(self, "bone", 1.8 * figure.scale_by)
-		bone_tok.global_position = launch_from
-	var flight := {
-		"from": launch_from,
-		"to": target,
-		"pos": launch_from,
-		"t": 0.0,
-		"dur": flight_time,
-		"ring_patch": ring_patch,
-		"zone": dz,
-		"token": bone_tok,
-		"fx_left": 0.12 if bone_tok and action in ["hurl_bone", "ward"] else 0.0,
-	}
-	bone_flights.append(flight)
-	bones_thrown += 1
-	if bone_tok and action in ["hurl_bone", "ward"]:
-		flight["leaving"] = true
-	return flight
-
-
-func _take_patch() -> RingPatch:
-	for i in range(_spares.size() - 1, -1, -1):
-		var patch := _spares[i]
-		# A retired patch might still be in this frame's danger snapshot.
-		if not is_instance_valid(patch) or patch.is_queued_for_deletion():
-			_spares.remove_at(i)
-			continue
-		if patch.is_in_group(&"fire_patches") or (is_instance_valid(colony) and patch in colony._zones):
-			continue
-		if patch.calm != Settings.reduce_motion:
-			continue
-		_spares.remove_at(i)
-		return patch
-	return RingPatch.new()
-
-
-func _spawn_ringed_fire(center: Vector3) -> Dictionary:
-	Squares.crush(get_parent(), center, FIRE_RING_RADIUS + FIRE_RING_HALF, FIRE_RING_RADIUS - FIRE_RING_HALF)
-	if fire_rings.size() >= MAX_FIRE_RINGS:
-		_retire_fire_ring(0)
-	WeaponComponent.warm_fire_patch(FIRE_PATCH_RADIUS)
-	var patches: Array[WeaponComponent.FirePatch] = []
-	var host := get_parent() if get_parent() != null else self
-	for k in FIRE_RING_PATCHES:
-		var ang: float = TAU * float(k) / float(FIRE_RING_PATCHES)
-		var at := center + Vector3(cos(ang), 0.0, sin(ang)) * FIRE_RING_RADIUS
-		var patch := _take_patch()
-		patch.name = "BoneFireRing_%d_%d" % [fire_rings_spawned, k]
-		patch.setup(_props, FIRE_PATCH_RADIUS, FIRE_RING_DURATION, FIRE_BURN_DELAY, 2.5)
-		patch.position = at
-		if patch.retired:
-			patch.relight()
-		else:
-			host.add_child(patch)
-		patches.append(patch)
-	var ground_ring: Light.Patch = null
-	var lm := _light_mgr()
-	if lm != null:
-		ground_ring = lm.open(Light.RING, center, Vector3.RIGHT, Vector2(FIRE_RING_RADIUS, FIRE_RING_HALF), 3)
-		ground_ring.gaps(0, [])
-		ground_ring.burn()
-	if DisplayServer.get_name() != "headless":
-		land(lead_rat(), center, 0.33, heading)
-		Vfx.play(get_tree(), &"enemy_flame", center, Vector3.ZERO, 1.5)
-		for k in FIRE_RING_PATCHES:
-			var ang: float = TAU * float(k) / float(FIRE_RING_PATCHES)
-			var at := center + Vector3(cos(ang), 0.0, sin(ang)) * FIRE_RING_RADIUS
-			Vfx.play(get_tree(), &"enemy_flame", at, Vector3.ZERO, 1.0)
-	var ring_data := {
-		"center": center,
-		"radius": FIRE_RING_RADIUS,
-		"half": FIRE_RING_HALF,
-		"left": FIRE_RING_DURATION,
-		"patches": patches,
-		"light": ground_ring,
-		"fx_left": 0.0,
-	}
-	fire_rings.append(ring_data)
-	fire_rings_spawned += 1
-	return ring_data
-
-
-func _retire_fire_ring(idx: int) -> void:
-	if idx < 0 or idx >= fire_rings.size():
-		return
-	var r: Dictionary = fire_rings[idx]
-	fire_rings.remove_at(idx)
-	var patch_list: Variant = r.get("patches")
-	if patch_list is Array:
-		for p: Variant in patch_list as Array:
-			var fp := p as RingPatch
-			if is_instance_valid(fp):
-				fp.retire()
-				if _spares.size() < MAX_FIRE_RINGS * FIRE_RING_PATCHES and fp._age >= 0.2 and fp.ring:
-					_spares.append(fp)
-				else:
-					fp.queue_free()
-	var lp: Light.Patch = r.get("light") as Light.Patch
-	if lp != null:
-		lp.close()
-
-
-func _clear_all_fire_rings() -> void:
-	while not fire_rings.is_empty():
-		_retire_fire_ring(fire_rings.size() - 1)
-
-
-func _clear_all_flights() -> void:
-	for f: Dictionary in bone_flights:
-		var rp: Light.Patch = f.get("ring_patch") as Light.Patch
-		if rp != null:
-			rp.close()
-		var dz: DangerZone = f.get("zone") as DangerZone
-		if dz != null and is_instance_valid(dz):
-			dz.retire()
-		var tok: Node3D = f.get("token") as Node3D
-		if tok != null and is_instance_valid(tok):
-			tok.queue_free()
-	bone_flights.clear()
-
-
-## True if world XZ `pt` lies on the burning circumference of any active ringed fire.
-func is_in_fire_ring(pt: Vector3) -> bool:
-	for r: Dictionary in fire_rings:
-		var center: Vector3 = r["center"] as Vector3
-		var radius: float = float(r["radius"])
-		var half: float = float(r["half"])
-		var d: float = Vector2(pt.x - center.x, pt.z - center.z).length()
-		if absf(d - radius) <= half:
-			return true
-	return false
-
-
-func during(delta: float, lead: Node3D) -> void:
-	if not landings.is_empty():
-		# Count from the first impact, so the two hops never accumulate
-		# independent rounding delays.
-		var left := maxf(0.0, remaining - delta) if action == "skull" else remaining - delta - duration
-		for i in landings.size():
-			landings[i].danger_time_left = left + (3 - landings.size() + i) * BOUNCE
-		while action == "skull_rest" and not landings.is_empty() and landings[0].danger_time_left <= 0.00001:
-			_bounce(lead)
-	_step_flights(delta)
-	_step_fire_rings(delta)
-	_step_pyre_vfx(delta)
-
-
 func _step_pyre_vfx(delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -577,87 +127,200 @@ func _step_pyre_vfx(delta: float) -> void:
 		Vfx.play(get_tree(), &"enemy_flame", pos + Vector3.UP * 0.55, Vector3.UP, 1.25)
 
 
-func _step_flights(delta: float) -> void:
-	for i in range(bone_flights.size() - 1, -1, -1):
-		var f: Dictionary = bone_flights[i]
-		var t: float = float(f["t"]) + delta
-		f["t"] = t
-		var dur: float = maxf(0.05, float(f["dur"]))
-		var u: float = clampf(t / dur, 0.0, 1.0)
-		var from_p: Vector3 = f["from"] as Vector3
-		var to_p: Vector3 = f["to"] as Vector3
-		var pos: Vector3 = from_p.lerp(to_p, u)
-		pos.y = lerpf(from_p.y, 0.15, u) + 4.0 * BONE_ARC_HEIGHT * u * (1.0 - u)
-		f["pos"] = pos
-		var rp: Light.Patch = f.get("ring_patch") as Light.Patch
-		if rp != null:
-			rp.warn(u)
-		var dz: DangerZone = f.get("zone") as DangerZone
-		if dz != null and is_instance_valid(dz):
-			dz.danger_time_left = maxf(0.01, dur - t)
-		var tok: Node3D = f.get("token") as Node3D
-		if tok != null and is_instance_valid(tok):
-			tok.global_position = pos
-			tok.rotation.z = u * TAU * 1.5
-		var fx_left: float = float(f["fx_left"]) - delta
-		if fx_left <= 0.0:
-			fx_left = 0.12
-			if DisplayServer.get_name() != "headless":
-				Vfx.play(get_tree(), &"enemy_flame", pos, Vector3.UP, 0.65)
-		f["fx_left"] = fx_left
-		if t >= dur:
-			bone_flights.remove_at(i)
-			if rp != null:
-				rp.close()
-			if dz != null and is_instance_valid(dz):
-				dz.retire()
-			if tok != null and is_instance_valid(tok):
-				tok.queue_free()
-			_spawn_ringed_fire(to_p)
+func playground_move(move: String) -> bool:
+	if move not in ["lantern", "wall", "bones"]:
+		return super(move)
+	return _begin(move, lead_rat())
 
 
-func _step_fire_rings(delta: float) -> void:
-	for i in range(fire_rings.size() - 1, -1, -1):
-		var r: Dictionary = fire_rings[i]
-		r["left"] = float(r["left"]) - delta
-		if float(r["left"]) <= 0.0:
-			_retire_fire_ring(i)
-			continue
-		var fx_left: float = float(r["fx_left"]) - delta
-		if fx_left <= 0.0:
-			fx_left = 0.22 if Settings.effects_level > 0 else 0.45
-			if DisplayServer.get_name() != "headless":
-				var center: Vector3 = r["center"] as Vector3
-				var radius: float = float(r["radius"])
-				var ang: float = _rng.randf_range(0.0, TAU)
-				var pt := center + Vector3(cos(ang), 0.0, sin(ang)) * radius
-				Vfx.play(get_tree(), &"enemy_flame", pt, Vector3.UP, 0.85)
-		r["fx_left"] = fx_left
-	# Burn Follower rats along any active ring circumference (mirrors pits_folk.gd Pit Watch fire ring).
-	if fire_rings.is_empty():
+func _begin(move: String, lead: Node3D) -> bool:
+	if flat_dist(global_position, defence.target(lead.global_position)) > (4.5 if move == "lantern" else 19.0):
+		return false
+	if not pyre_ready:
+		establish_pyre(global_position)
+	aim(lead.global_position)
+	match move:
+		"lantern":
+			enter(move, 1.4)
+			arc(4.5, deg_to_rad(70.0))
+		"bones":
+			enter(move, THROW)
+			_throw_row(lead)
+		"wall":
+			if flat_dist(global_position, lead.global_position) > 19.0:
+				return false
+			var dir := _lead_heading(lead)
+			var mid := flat(lead.global_position) + dir * 4.0
+			var axis := dir.cross(Vector3.UP)
+			if not _safe(mid, axis, lead):
+				return false
+			enter(move, 1.4)
+			zone = strip(mid - axis * 4.0, mid + axis * 4.0, 0.4, duration)
+	return true
+
+
+func advance(lead: Node3D) -> void:
+	match action:
+		"entrance":
+			establish_pyre(global_position)
+			enter("walk", 0.85)
+		"walk":
+			var move: String = ["bones", "wall", "lantern"][beat_count % 3]
+			if _begin(move, lead) or (move == "wall" and _begin("bones", lead)):
+				beat_count += 1
+			else:
+				enter("walk", 0.45)
+		"lantern":
+			sweep(lead, zone)
+			ignite(zone)
+			zone = null
+			enter("lantern_rest", 1.3, true)
+		"wall":
+			_raise_wall(lead)
+			enter("wall_rest", 1.3, true)
+		"bones":
+			enter("bones_rest", 1.3, true)
+		"barrage":
+			passed = false
+			land(lead, pyre_pos, 0.62, heading)
+			Squares.crush(get_parent(), pyre_pos, 1.4)
+			Vfx.play(get_tree(), &"enemy_flame", pyre_pos, Vector3.UP, 2.0)
+			enter("roll", ROLL, false, true)
+			if figure:
+				for lane in landings:
+					flights.append(Marks.thrown(self, BORROW.rolling_skull, 1.5))
+		"roll":
+			enter("bones_rest", 1.65, true)
+		_:
+			enter("walk", 1.25)
+
+
+func _throw_row(lead: Node3D) -> void:
+	_clear_row()
+	var at := flat(defence.target(lead.global_position))
+	var side := _lead_heading(lead).cross(Vector3.UP) * 3.5
+	_row = strip(at - side, at + side, 0.85, THROW)
+	_row_left = THROW
+	_row_start = flat(global_position) + Vector3.UP * 3.2
+
+
+func _clear_row() -> void:
+	if _row:
+		_row.retire()
+		_row = null
+	for bone in _bones:
+		bone.queue_free()
+	_bones.clear()
+
+
+func clear_zone() -> void:
+	_clear_row()
+	super()
+
+
+func _safe(at: Vector3, dir: Vector3, lead: Node3D) -> bool:
+	if walls.size() >= 2 or not colony or not colony.nav:
+		return false
+	for wall in walls:
+		if wall.area.danger_center.distance_squared_to(at) < 1.0 and absf(dir.dot(wall.area.arc_dir)) > 0.9:
+			return false
+	var extra: Array[Dictionary] = [_make_blocker(at, dir, 8.0, 0.4)]
+	var p := lead.global_position
+	var offset := flat(p - at)
+	if absf(offset.dot(dir)) < 4.6 and absf(offset.cross(dir).y) < 1.0:
+		return false
+	return colony.nav.bounds.grow(-1.5).has_point(Vector2(at.x, at.z)) and not colony.nav.would_seal_pocket(Vector2(p.x, p.z), extra)
+
+
+func _raise_wall(lead: Node3D) -> void:
+	strike_lane(lead, zone)
+	var mid := zone.danger_center
+	land(lead, mid, 0.5, heading)
+	# If the Lead ran onto the line, the blow lands but leaves no trap.
+	if not _safe(mid, zone.arc_dir, lead):
 		return
-	_burn_tick_left -= delta
-	if _burn_tick_left > 0.0:
-		return
-	_burn_tick_left = FIRE_BURN_TICK
-	if colony != null and colony.sim != null and colony.sim.rat_count() > 0:
-		var sim: ColonySim = colony.sim
-		var burned := false
-		for rid: int in sim.rat_ids():
-			if sim.rat_state(rid) >= ColonySim.STATE_FUNNEL_IN:
-				continue
-			var rp: Vector3 = sim.rat_position(rid)
-			if is_in_fire_ring(rp):
-				sim.damage_rat(rid, FIRE_RING_DAMAGE)
-				ring_burned_ids[rid] = true
-				burned = true
-				ring_burns += 1
-		if burned:
-			colony.settle()
+	var spec := _make_blocker(mid, zone.arc_dir, 8.0, 0.4)
+	zone.danger_time_left = -1.0
+	walls.append({"blocker": spec, "body": _barrier(spec), "area": zone, "left": 10.0})
+	zone = null
+	_sync_walls()
 
 
-# ------------------------------------------------------------------ Ward hooks
-## Decision: breaking/scattering his blazing pyre(s) breaks the Ward (1 in Ward I, 2 in Ward II).
+func _sync_walls() -> void:
+	var active: Array[Dictionary] = []
+	for wall in walls:
+		active.append(wall.blocker)
+	if is_instance_valid(colony):
+		colony.set_dynamic_blockers(get_instance_id(), active)
+
+
+func _crumble(i: int) -> void:
+	var wall := walls[i]
+	wall.area.retire()
+	wall.body.collision_layer = 0
+	wall.body.queue_free()
+	walls.remove_at(i)
+	_sync_walls()
+
+
+func _physics_process(delta: float) -> void:
+	if not held():
+		for i in range(walls.size() - 1, -1, -1):
+			walls[i].left -= delta
+			if walls[i].left <= 0.00001:
+				_crumble(i)
+	super(delta)
+
+
+func _start_barrage(lead: Node3D) -> bool:
+	if not pyre_ready or flat_dist(pyre_pos, lead.global_position) > 15.0:
+		establish_pyre(global_position)
+	enter("barrage", 1.55)
+	turns_to_barrage = 3
+	var dir := flat(lead.global_position - pyre_pos).normalized()
+	if dir.is_zero_approx():
+		dir = heading
+	for i in 8:
+		landings.append(strip(pyre_pos, pyre_pos + dir.rotated(Vector3.UP, i * TAU / 8.0) * 19.0, 0.65, duration))
+	return true
+
+
+func during(delta: float, lead: Node3D) -> void:
+	_step_pyre_vfx(delta)
+	if _row:
+		_row_left -= delta
+		_row.danger_time_left = maxf(0.01, _row_left)
+		if _row_left <= 0.00001:
+			strike_lane(lead, _row)
+			land(lead, _row.danger_center, 0.4, heading)
+			ignite(_row)
+			_row = null
+			_clear_row()
+	if action == "barrage":
+		for lane in landings:
+			lane.danger_time_left = maxf(0.01, remaining - delta)
+	elif action == "roll":
+		var a := 1.0 - remaining / duration
+		var b := minf(1.0, a + delta / duration)
+		for lane in landings:
+			cross_lane(lead, lane, a, b)
+
+
+func fly() -> void:
+	if _row and _row_left <= 0.85:
+		if _bones.is_empty():
+			for i in 5:
+				_bones.append(Marks.thrown(self, BORROW.burning_bone, 1.6))
+		for i in 5:
+			var end := _row.start.lerp(_row.finish, i * 0.25)
+			_bones[i].global_position = Marks.toss(_row_start, end, 1.0 - _row_left / 0.85, 5.2)
+	elif action == "roll":
+		for i in flights.size():
+			var lane := landings[i] as Lane
+			flights[i].global_position = lane.start.lerp(lane.finish, 1.0 - remaining / duration) + Vector3.UP * 0.4
+			flights[i].rotation.z = remaining * 9.0
+
+
 func ward_begin(phase_num: int) -> void:
 	_clear_ward_pyres()
 	_ward_phase_active = phase_num
@@ -763,7 +426,7 @@ func ward_tick(delta: float) -> bool:
 		_ward_volley_left = WARD_VOLLEY_PERIOD * (0.85 if _ward_phase_active >= 2 else 1.0)
 		var lead := lead_rat()
 		if lead != null:
-			hurl_bones(lead.global_position, 2 if _ward_phase_active >= 2 else 1)
+			_throw_row(lead)
 	return false
 
 
@@ -781,6 +444,7 @@ func ward_bait() -> Vector3:
 
 
 func ward_pursue(next: Vector3, _shift: Vector3) -> void:
+	_clear_row()
 	establish_pyre(next)
 	if raid == null or raid.game == null or not raid.active:
 		return
@@ -804,25 +468,23 @@ func ward_pursue(next: Vector3, _shift: Vector3) -> void:
 
 
 func ward_end(_exiting: bool) -> void:
+	_clear_row()
 	_ward_phase_active = 0
 	_clear_ward_pyres()
 
 
-func _on_beaten() -> void:
-	_clear_all_flights()
-	_clear_all_fire_rings()
+func _clear_ground() -> void:
+	while not walls.is_empty():
+		_crumble(walls.size() - 1)
 	_clear_ward_pyres()
 	_clear_home_pyre()
+
+
+func _on_beaten() -> void:
+	_clear_ground()
 	super()
 
 
 func _exit_tree() -> void:
-	_clear_all_flights()
-	_clear_all_fire_rings()
-	for patch in _spares:
-		if is_instance_valid(patch):
-			patch.queue_free()
-	_spares.clear()
-	_clear_ward_pyres()
-	_clear_home_pyre()
+	_clear_ground()
 	super()
