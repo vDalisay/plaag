@@ -4,11 +4,15 @@ extends "res://scripts/modes/endless/church/light.gd".Patch
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 
 var zones: Array[DangerZone] = []
+## A cross printed as a Latin one: [head, half the beam, foot] as parts of `size.x`,
+## the beam along `dir`, the head towards UP x dir. Zero prints the even cross.
+var latin := Vector3.ZERO
 
 
-func _init(owner: Node, shape: int, centre: Vector3, direction: Vector3, extent: Vector2) -> void:
+func _init(owner: Node, shape: int, centre: Vector3, direction: Vector3, extent: Vector2, arms := Vector3.ZERO) -> void:
 	holy = true
 	kind = shape
+	latin = arms
 	for i in (2 if kind == Light.CROSS else 1):
 		var zone := DangerZone.new()
 		zone.set_meta(&"priority_telegraph", true)
@@ -22,6 +26,16 @@ func _init(owner: Node, shape: int, centre: Vector3, direction: Vector3, extent:
 
 func put(where: Vector3, dir := Vector3.RIGHT, how := Vector2.ZERO) -> void:
 	super(where, dir, how)
+	if kind == Light.CROSS and latin != Vector3.ZERO:
+		# The beam about the crossing; the upright from the head's end to the foot's.
+		var up := Vector3.UP.cross(dir).normalized()
+		var lines := [[at, dir, size.x * latin.y], [at + up * size.x * (latin.x - latin.z) * 0.5, up, size.x * (latin.x + latin.z) * 0.5]]
+		for i in zones.size():
+			var line: Array = lines[i]
+			zones[i].lane_half_width = size.y
+			zones[i].global_rotation.y = atan2((line[1] as Vector3).x, (line[1] as Vector3).z)
+			zones[i].set_circle(line[0], maxf(float(line[2]), 0.01), 1.0 - fill)
+		return
 	for z in zones:
 		var middle := at
 		var radius := size.x

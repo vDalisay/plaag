@@ -29,6 +29,14 @@ const LINKS := 3
 const LEAD_DAMAGE := 1.0        # usual cross strike hit on the Lead Rat
 const GREAT_HALF := 1.45 * MARK        # half-width of each arm of the great cross
 const GREAT_BURN := 2.6         # seconds the great cross burns across the street
+## His crosses are the Church's: upright, the head up the page, the foot run long down
+## it, the beam crossing a third of the way down (beta 3, the owner: at a turn of 45
+## degrees the even arms read as an X). Each is [head, half the beam, foot] as parts
+## of the cross's `size.x`; a tilt of a few degrees, no more, keeps it crooked.
+const LATIN := Vector3(0.6, 0.7, 1.25)
+const SENTENCE_LATIN := Vector3(0.40, 0.50, 0.56)   # three in a row, each centre clear of the last
+const GREAT_LATIN := Vector3(0.5, 0.6, 1.0)
+const TILT := 0.12
 
 enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT, BRAND, SENTENCE }
 
@@ -40,6 +48,7 @@ class Cross extends RefCounted:
 	var at := Vector3.ZERO
 	var dir := Vector3.RIGHT
 	var size := Vector2(ARM, HALF)
+	var shape := LATIN
 	var duration := BURN
 	var t := 0.0
 	var wait := 0.0
@@ -47,11 +56,20 @@ class Cross extends RefCounted:
 	var quota := 0.0
 
 	func inside(p: Vector3) -> bool:
+		return latin(p, at, dir, size, shape)
+
+	## The longest arm, from the crossing.
+	func reach() -> float:
+		return size.x * maxf(shape.x, maxf(shape.y, shape.z))
+
+	## Whether `p` is on a cross crossing at `at`, its beam along `dir`, its head towards
+	## UP x dir (up the page when `dir` is +X), each arm `size.y` to either side of its line.
+	static func latin(p: Vector3, at: Vector3, dir: Vector3, size: Vector2, shape: Vector3) -> bool:
 		var x := p.x - at.x
 		var z := p.z - at.z
-		var u := absf(x * dir.x + z * dir.z)
-		var v := absf(z * dir.x - x * dir.z)
-		return u < size.x and v < size.y or v < size.x and u < size.y
+		var u := x * dir.x + z * dir.z
+		var v := z * dir.x - x * dir.z
+		return (absf(u) < size.x * shape.y and absf(v) < size.y) or (absf(u) < size.y and v > -size.x * shape.x and v < size.x * shape.z)
 
 
 var state := STALK
@@ -213,10 +231,9 @@ func _sentence() -> void:
 	var dir := to_lead().normalized()
 	if dir.is_zero_approx():
 		dir = heading
-	# Leave each later centre clear of the arms that light before it.
-	var angle := atan2(dir.z, dir.x) + PI * 0.25
+	# Upright and short, so that each later centre is clear of the arms that light before it.
 	for i in 3:
-		cross_at(position + dir * (6.0 + 4.0 * i), angle, left + 0.3 * i, Vector3.INF, SENTENCE_SIZE, 2.0)
+		cross_at(position + dir * (6.0 + 4.0 * i), 0.0, left + 0.3 * i, Vector3.INF, SENTENCE_SIZE, 2.0, SENTENCE_LATIN)
 
 
 func _raise() -> void:
@@ -227,23 +244,24 @@ func _raise() -> void:
 	var many := 1 + int(him.infection.value >= 50.0 or pilgrimage > 0)
 	for k in many:
 		var at := ahead if k == 0 else position + (ahead - position).normalized() * 2.0 + (ahead - position).normalized().rotated(Vector3.UP, PI * 0.5) * 6.0 * (1.0 if dice.randf() < 0.5 else -1.0)
-		cross_at(at, dice.randf_range(0.0, PI * 0.5), left + 0.35 * k, refuge)
+		cross_at(at, dice.randf_range(-TILT, TILT), left + 0.35 * k, refuge)
 
 
-func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3, size := Vector2(ARM, HALF), duration := BURN) -> void:
+func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3, size := Vector2(ARM, HALF), duration := BURN, shape := LATIN) -> void:
 	if crosses.size() >= 5:
 		return
 	var c := Cross.new()
 	c.at = Vector3(at.x, 0, at.z)
 	c.dir = Vector3(cos(turn), 0, sin(turn))
 	c.size = size
+	c.shape = shape
 	c.duration = duration
 	if refuge.is_finite() and c.inside(refuge):
 		var side := c.dir.cross(Vector3.UP)
 		c.at = refuge + (c.dir + side) * (size.y + 0.8)
 	c.wait = when
 	c.t = when
-	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, size)
+	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, size, shape)
 	crosses.append(c)
 
 
@@ -265,7 +283,7 @@ func _step_crosses(delta: float) -> void:
 				c.patch.burn()
 				_struck = clock
 				colony.knockback_rats_in_circle(c.at, 3.4, 8.0, false, 0.0)
-				game.squares.fell(game, c.inside, c.at, c.size.x + c.size.y)
+				game.squares.fell(game, c.inside, c.at, c.reach() + c.size.y)
 				c.quota -= sear_rats(c.inside, LEAD_DAMAGE, 0.9)
 				for k in 4:
 					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
@@ -281,13 +299,14 @@ func _step_crosses(delta: float) -> void:
 
 
 func _cross_zones(c: Cross, when: float) -> void:
-	var side := Vector3(-c.dir.z, 0, c.dir.x)
+	var down := c.dir.cross(Vector3.UP)
 	var radius := c.size.y * 1.2
 	danger(c.at, radius, when)
-	for d: Vector3 in [c.dir, -c.dir, side, -side]:
+	for arm: Array in [[c.dir, c.shape.y], [-c.dir, c.shape.y], [down, c.shape.z], [-down, c.shape.x]]:
+		var long: float = c.size.x * float(arm[1])
 		for r: float in [2.6, 5.0, 7.6]:
-			danger(c.at + d * minf(r, c.size.x - radius), radius, when)
-			if r >= c.size.x - radius:
+			danger(c.at + (arm[0] as Vector3) * minf(r, long - radius), radius, when)
+			if r >= long - radius:
 				break
 
 
@@ -298,9 +317,9 @@ func _begin_great() -> void:
 		return
 	state = GREAT
 	_great_at = great.origin
-	var turn := 0.0 if (great.casts % 2 == 1) else PI * 0.25
+	var turn := TILT * (0.5 if (great.casts % 2 == 1) else -0.5)
 	_great_dir = Vector3(cos(turn), 0.0, sin(turn))
-	_great_patch = PrintedMark.new(self, Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF))
+	_great_patch = PrintedMark.new(self, Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), GREAT_LATIN)
 	_great_patch.warn(0.0)
 
 
@@ -349,19 +368,18 @@ func _end_great() -> void:
 func _great_cross_zones(when: float) -> void:
 	var side := Vector3(-_great_dir.z, 0.0, _great_dir.x)
 	danger(_great_at, GREAT_HALF * 1.2, when)
-	for d: Vector3 in [_great_dir, -_great_dir, side, -side]:
+	# The side the foot runs to (down the page), the head the other way.
+	for arm: Array in [[_great_dir, GREAT_LATIN.y], [-_great_dir, GREAT_LATIN.y], [side, GREAT_LATIN.z], [-side, GREAT_LATIN.x]]:
 		for r: float in [3.0, 6.5, 11.0, 16.5, 23.0]:
-			danger(_great_at + d * r, GREAT_HALF * 1.2, when)
+			if r > great.reach * float(arm[1]):
+				break
+			danger(_great_at + (arm[0] as Vector3) * r, GREAT_HALF * 1.2, when)
 
 
 func great_contains(p: Vector3) -> bool:
 	if great == null or not great.active():
 		return false
-	var x := p.x - _great_at.x
-	var z := p.z - _great_at.z
-	var u := absf(x * _great_dir.x + z * _great_dir.z)
-	var v := absf(z * _great_dir.x - x * _great_dir.z)
-	return (u <= great.reach and v <= GREAT_HALF) or (v <= great.reach and u <= GREAT_HALF)
+	return Cross.latin(p, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), GREAT_LATIN)
 
 
 func burns(p: Vector3) -> bool:

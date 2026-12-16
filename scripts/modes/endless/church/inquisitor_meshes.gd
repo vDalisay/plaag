@@ -36,13 +36,15 @@ const STAND_IN := {}
 const ROOF := 4.6
 ## The page's up on the street (the camera's 62 degrees) and the cross's top above its foot.
 const PAGE_UP := Vector3(0.0, 0.4695, -0.8829)
-const TOP := 3.41
+const TOP := 3.09
+## How far the upright stands over the beam, in heads: short, a Latin cross.
+const HEAD_OVER := 0.30
 ## A cross held aloft (a pose's `aslant`: the side of him, in his own frame, it leans out to)
 ## is not drawn smaller under ROOF but leaned out across the page from his fists, flat to it,
 ## as far as it must (and `tilt` at least), never further than MOST; only past that is it
 ## drawn smaller. Upright on the page it would stand over his head as tall as it is, and at
 ## its full size there is no room for that under ROOF unless its foot is on the street.
-const MOST := 1.05
+const MOST := 0.5
 ## Where his side passes across the line of sight the lean goes over to the page's other
 ## side: it eases to upright, and back out, inside this share of a turn of him.
 const FADE := 0.15
@@ -501,7 +503,9 @@ static func cross(s: Set, size := HEAD) -> void:
 	for f: float in [-1.0, 1.0]:
 		Knife.nick(s.trim, Vector3(0.0, 0.5, 0.07 * f), Vector3(0.01, SHAFT * 0.62, 0.08 * f), Vector3(0, 0, f), 0.06 * size, BONE)
 	var hub := high - up * 0.18 * size
-	for limb: Array in [[Vector3(0, -0.66, 0), Vector3(0.02, 0.56, 0), 0.17, 0.19], [Vector3(-0.06, 0.03, 0.03), Vector3(0.80, 0.12, 0.05), 0.16, 0.20], [Vector3(0.06, 0.04, 0.03), Vector3(-0.66, -0.10, 0.05), 0.16, 0.18]]:
+	# A Latin cross (beta 3, the owner: it read as an X): the head over the beam short, so that
+	# leaned or lying it is still a cross and its long foot shows which way is down.
+	for limb: Array in [[Vector3(0, -0.66, 0), Vector3(0.02, HEAD_OVER, 0), 0.17, 0.19], [Vector3(-0.06, 0.03, 0.03), Vector3(0.80, 0.12, 0.05), 0.16, 0.20], [Vector3(0.06, 0.04, 0.03), Vector3(-0.66, -0.10, 0.05), 0.16, 0.18]]:
 		var a: Vector3 = hub + (limb[0] as Vector3) * size
 		var b: Vector3 = hub + (limb[1] as Vector3) * size
 		var along := (b - a).normalized()
@@ -530,7 +534,7 @@ static func cross(s: Set, size := HEAD) -> void:
 			Knife.nick(s.trim, a.lerp(b, 0.16) + lift - across * edge * w0 * 0.22, a.lerp(b, 0.84) + lift - across * edge * w1 * 0.36, Vector3.BACK * f, 0.075 * size, BONE)
 			Knife.nick(s.trim, a.lerp(b, 0.58) + lift - across * edge * w1 * 0.66, a.lerp(b, 0.90) + lift - across * edge * w1 * 0.58, Vector3.BACK * f, 0.05 * size, BONE)
 	# The upright's end, which meets the street first: a cap of the Church's ink.
-	var top := hub + Vector3(0.02, 0.56, 0) * size
+	var top := hub + Vector3(0.02, HEAD_OVER, 0) * size
 	for f: float in [-1.0, 1.0]:
 		s.trim.tri(top + Vector3(-0.19, -0.10, 0.08 * f) * size, top + Vector3(0.19, -0.10, 0.08 * f) * size, top + Vector3(0.02, 0.16, 0.08 * f) * size, FOE, top - Vector3(0, 0, f))
 	# Rope round the middle.
