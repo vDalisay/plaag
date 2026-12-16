@@ -7,7 +7,9 @@ class_name FireLight
 extends OmniLight3D
 
 const RunClock := preload("res://scripts/game/run_clock.gd")
-const COLOR := Color("ffb466")
+## Torchlight's orange (the owner's ask of 2026-12-16): inside a torch's pool the page
+## lets a faint share of the street's own colour through, and this is what warms it.
+const COLOR := Color("ff9a42")
 const STEP_RATE := 12.0
 
 var base_energy := 1.0

@@ -71,10 +71,11 @@ Sizes on the screen:
 | `LINEN` | `d9c69c` | pale cloth: a tone under the page's paper, needs an ink rim |
 | `BONE` | `f4e6c3` | cuts, teeth, rims, eyes' whites |
 | `RED` | `Color(0.80, 0.11, 0.07)` | blood, mouths, our eyes, plague. Ours only |
+| `TORCH` | flame `f2871f`, burnt rim `99380d`, heart `ffdb94`; light `ff9a42` | torchlight alone: the flame (`ink_flame.gdshader`) and the pool a standing torch or brazier casts (`page.gdshader` `torches_at`) |
 | `EnemyInk.KEY` | never written by hand | enemy weapons' edges, trim, feathers, flags; `mark()` for flat marks, `bright()` on black |
 
 - **Red is the player's and the plague's. The enemy's ink marks the enemy's danger: the thing that strikes and one badge.** It is a trim, never the colour of a coat. A foe in a full teal suit reads as a toy.
-- Yellow belongs to the Lead Rat's crown alone. Fire is red with a bone heart and a black rim.
+- Yellow belongs to the Lead Rat's crown alone. **Orange belongs to torchlight alone** (the owner, 2026-12-16): a flame is orange with a pale heart, a burnt rim and a black pen line, printed after the page so it keeps its colour. A standing torch or brazier casts a pool about 4 m across in which the street's own colours show faintly, warmed orange, its edge hatched in the page's seams; a torch by a door flickers and casts none. Never paint a thing orange to make it warm: a level prints cool, and warmth comes only from a fire's light. Fire that harms (plague fire, a Cordon's ring, an enemy's fire) keeps red or enemy ink, never orange. Under the old print (not lantern) fire was red with a bone heart and a black rim.
 - Anything in the world passes the page's tone gate (display brightness under 0.24 black, 0.24-0.70 grey, above cream, hatched seams of 0.2). A grey line on a grey fill is gone: **a line must be near black (below 0.14) or near cream, never in between.** That is what flattened the large roofs.
 - Tone comes from hatching and cuts. No gradients, glow, blur, alpha, drop shadow, soft fade.
 

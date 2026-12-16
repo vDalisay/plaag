@@ -300,6 +300,22 @@ func _ready() -> void:
 		var drain_film: Node = preload("res://scripts/modes/endless/drain_film.gd").new()
 		drain_film.game = game
 		game.add_child.call_deferred(drain_film)
+	if args.has("--torch-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"torch_film"):
+			get_tree().root.set_meta(&"torch_film", true)
+			var torch_film: Node = preload("res://scripts/modes/endless/torch_film.gd").new()
+			torch_film.game = game
+			game.add_child.call_deferred(torch_film)
+		return
+	if args.has("--carrier-film"):
+		set_process(false)
+		if not get_tree().root.has_meta(&"carrier_film"):
+			get_tree().root.set_meta(&"carrier_film", true)
+			var carrier_film: Node = preload("res://scripts/modes/endless/carrier_film.gd").new()
+			carrier_film.game = game
+			game.add_child.call_deferred(carrier_film)
+		return
 	if args.has("--picker-film"):
 		set_process(false)
 		if not get_tree().root.has_meta(&"picker_film"):

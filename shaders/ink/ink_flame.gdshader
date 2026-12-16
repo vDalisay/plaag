@@ -1,10 +1,13 @@
 // A woodcut flame: a camera-facing teardrop that licks upward in steps of
 // 1/12 s, drawn in bands (red ink rim, amber body, cream core) inside a
-// black pen outline. Opaque (cut out), so it sorts like the rest of the drawing.
+// black pen outline. Cut out, and printed after the page (vfx_layers.gd TORCH,
+// render priority 1) so its colour is its own: in lantern it burns orange, the
+// one orange in the street (the owner's ask of 2026-12-16). Depth-tested against
+// the street, so a wall in front still hides it.
 // The quad stands on its base (QuadMesh centre_offset y = 0.5); the node's
 // X/Y scale set the flame's width and height.
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
 #include "res://shaders/ink/ink_lib.gdshaderinc"
 
 uniform vec4 ink_color : source_color = vec4(0.06, 0.05, 0.04, 1.0);
@@ -64,10 +67,11 @@ void fragment() {
 	vec3 body = body_color.rgb;
 	vec3 core = core_color.rgb;
 	if (ink_look > 0.5) {
-		// Lantern: a lit shape in grey and bone, not a red mark (docs/adr/0008).
-		rim = ink_srgb_to_linear(vec3(0.46, 0.43, 0.39));
-		body = ink_srgb_to_linear(vec3(0.80, 0.76, 0.67));
-		core = ink_srgb_to_linear(vec3(0.96, 0.92, 0.80));
+		// Lantern: torchlight's orange (the woodcut-art skill's TORCH ink), a deep burnt
+		// rim, never our red, and a pale heart (docs/adr/0008 kept red for us alone).
+		rim = ink_srgb_to_linear(vec3(0.60, 0.22, 0.05));
+		body = ink_srgb_to_linear(vec3(0.95, 0.53, 0.12));
+		core = ink_srgb_to_linear(vec3(1.0, 0.86, 0.58));
 	}
 	vec3 col = rim;
 	col = mix(col, body, step(0.24, heat));
@@ -76,4 +80,5 @@ void fragment() {
 	float edge = fwidth(f) * 1.7;
 	col = mix(col, ink_color.rgb, 1.0 - step(edge, f));
 	ALBEDO = col;
+	ALPHA = 1.0;
 }

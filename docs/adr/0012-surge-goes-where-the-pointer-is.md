@@ -14,6 +14,7 @@ Until 2026-12-11 Surge sent the Adults to hunt whoever was within a few metres o
 - Everything that acts on Surge aims at the pointed spot instead of the Lead Rat's facing, the Abominations included.
 - Controller revision, 2026-12-12. Tilting the right stick alone sends the Adults and steers the spot. RT also activates Surge. RB keeps the Movement ability. At full tilt the target reaches the same fraction of the visible field as the camera zooms out, so the player can still direct a large Colony across the screen.
 - In play the system cursor becomes a small woodcut reticle, and while Surge is held a thin ink ring lies on the ground under it.
+- Pointer revision, 2026-12-16. The owner could not see the reticle, and the system arrow came back in the menus. One bone arrow with a heavy ink rim, about twice the reticle's size, is the pointer everywhere (play, the Shire, the picker, every menu); while Surge is held in play its head prints in our red. The ink ring on the ground stays.
 
 ## Considered options
 

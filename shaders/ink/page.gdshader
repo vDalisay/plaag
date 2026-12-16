@@ -93,6 +93,15 @@ uniform vec4 fires_at[12];
 uniform int fires_n = 0;
 uniform vec4 warm_cream : source_color = vec4(0.957, 0.890, 0.741, 1.0);
 uniform vec4 warm_fourth : source_color = vec4(0.471, 0.373, 0.275, 1.0);
+// The street's standing torches and braziers (fire_props.gd POOL_GROUP), the nearest
+// first (parchment_overlay.gd, the first torches_n): their foot (x, z), reach (metres)
+// and strength. Within a pool the print lets torch_share of the street's own colour
+// through, at the print's tone, warmed by torch_warm; its edge is hatched in the
+// page's own seams. The night does not fall there. Torchlight is the one orange.
+uniform vec4 torches_at[8];
+uniform int torches_n = 0;
+uniform float torch_share : hint_range(0.0, 1.0) = 0.6;
+uniform vec4 torch_warm : source_color = vec4(1.0, 0.9, 0.76, 1.0);
 
 group_uniforms Frenzy;
 // Camera travel along its right/up axes in view heights, summed frame by frame by
@@ -292,6 +301,20 @@ void fragment() {
 		if (scroll_edges.x > 0.0 && !is_sky && any(greaterThan(abs(world.xz), scroll_edges))) {
 			warm_on = 1.0;
 		}
+		// The torches' pools: whole inside, hatched out at the edge, fading up the walls.
+		float torch_on = 0.0;
+		if (torches_n > 0 && !is_sky) {
+			float tk = 0.0;
+			// A cut edge, not a drawn circle; up a wall the pool thins out.
+			float wob = (ink_noise(world.xz * 0.9) - 0.5) * 1.1 + max(world.y - 2.2, 0.0) * 0.55;
+			for (int i = 0; i < min(torches_n, 8); i++) {
+				vec4 f = torches_at[i];
+				float d = length(world.xz - f.xy) + wob;
+				tk = max(tk, f.w * clamp((f.z - d) / (f.z * 0.3), 0.0, 1.0));
+			}
+			// Whole, then two rings of the page's hatching, a third and two thirds cut.
+			torch_on = floor(tk * 3.0) / 3.0 > hatch ? 1.0 : 0.0;
+		}
 		float to_fourth = step(hatch, (tone - (pal_dark - pal_seam * 0.5)) / pal_seam);
 		float to_cream = step(hatch, (tone - (pal_light - pal_seam * 0.5)) / pal_seam);
 		vec3 inked = mix(pal_black.rgb, mix(pal_fourth.rgb, warm_fourth.rgb, warm_on), to_fourth);
@@ -340,7 +363,14 @@ void fragment() {
 			vec3 dark = look_tiers(tone * 0.55, hatch, pal_black.rgb,
 					pal_shade.rgb, pal_fourth.rgb, 0.10, 0.42, 0.10);
 			dark = mix(dark, pal_fourth.rgb, step(0.4, ink));
-			inked = mix(dark, inked, is_sky ? 1.0 : max(lit, warm_lit));
+			inked = mix(dark, inked, is_sky ? 1.0 : max(max(lit, warm_lit), torch_on));
+		}
+		if (torch_on > 0.0) {
+			// The street's own hue at the print's tone (so the black stays black and the
+			// tiers stay where they are), a share of it over the print, warmed orange.
+			vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+			vec3 own = min(scene / max(dot(scene, lw), 0.025) * dot(inked, lw), vec3(1.0));
+			inked = mix(inked, mix(inked, own, torch_share) * torch_warm.rgb, torch_on);
 		}
 		float redness = color.r - max(color.g, color.b);
 		float is_red = step(pal_red_cut, redness) * step(0.22, color.r) * step(max(color.g, color.b), color.r * 0.42);

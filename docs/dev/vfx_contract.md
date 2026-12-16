@@ -74,7 +74,8 @@ Where an effect is drawn is decided in one file, `scripts/vfx/vfx_layers.gd`. An
 | `OVER_BODIES` 1.6 | run dust, crumbs, blood drops, what a feeding rat throws up | solid, depth lifted towards the camera |
 | `OVER_CROWD` 4.2 | what a blow or a death throws up | solid, depth lifted |
 | `OVER_ROOFS` 15 | what an area throws up | solid, depth lifted |
-| the page | `parchment_ink` / ink page | full-screen quad, priority 0 |
+| the page | `parchment_ink` / ink page | full-screen quad, priority 0; a standing torch's or brazier's pool is printed in it (`torches_at`) |
+| `TORCH` 1 | torchlight's flame, in its own orange | `fire_props.gd` `flame()`, depth tested so a wall still hides it |
 | `MARK` 2 | printed areas of the Colony: waves, clouds, ruptures, craters, tolls | `vfx_areas.gd`, depth test off |
 | `CUT` 4 | the Lead Rat's swipe, bite marks | `vfx_areas.gd` |
 | `TELEGRAPH` 6 | DangerZones | `vfx_areas.gd`, read from group `danger_zones` |
