@@ -2274,6 +2274,7 @@ func draw() -> void:
 	if cam == null or plane == null:
 		return
 	_draw_feathers()
+	_draw_seal_pillars()
 	_draw_shades()
 	if state != LAST:
 		_warm_shades()
@@ -2298,6 +2299,32 @@ func draw() -> void:
 	_pose_wings(cam, size)
 	_pose_body(flat)
 	plane.finish()
+
+
+## The Seven Seals (beta 4): over each seal a pillar of its light falls, point first, in the
+## last of its warning, and lands as it strikes, squashed and driven into the stones; it
+## stands while it burns and sinks as it goes. The seals still to come keep their warnings.
+const PILLAR := 0.8
+const PILLAR_FALL := 0.45
+
+
+func _draw_seal_pillars() -> void:
+	for b in blows:
+		if b.kind != "seal" or b.done:
+			continue
+		var into := b.t - b.warn
+		if into < -PILLAR_FALL:
+			continue
+		var drop := 0.0
+		var squash := Vector3.ONE
+		if into < 0.0:
+			var u := -into / PILLAR_FALL
+			drop = u * u * 18.0
+		else:
+			drop = -0.6 - 3.0 * maxf(0.0, into - 0.1)
+			if into < 0.1 and not UiKit.reduce_motion():
+				squash = Vector3(1.25, 0.8, 1.25)
+		cast.place("seal_pillar", Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis.from_scale(squash * PILLAR * MARK), b.at + Vector3(0.0, drop, 0.0)))
 
 
 ## Its feathers in the street: the ring's, those driven in, those in flight.
@@ -2607,6 +2634,9 @@ func _page_angle(a: float) -> float:
 ## What is left in the street: the sword, upright, and the wheel.
 func _draw_relics(_flat: Transform3D) -> void:
 	plane.set_blank(false)
+	# Who died (beta 4): itself, on its face behind the sword (seraph.gd `fallen`; the feast draws
+	# `angel_half_eaten` in its place).
+	plane.place("angel_fallen", Transform3D(Basis.IDENTITY, Vector3(0.0, 1.4 - hover, -0.8)))
 	plane.place("sword0", Transform3D(Basis(Vector3.BACK, PI + 0.08) * Basis.from_scale(Vector3(0.9, 0.5, 1)), Vector3(0, 3.6 - hover, 1.0)))
 	var t := clampf(DYING - left - 4.1, 0.0, 1.6)
 	plane.place("halo_l", Transform3D(Basis(Vector3.BACK, 1.1 + t * 1.5) * Basis.from_scale(Vector3(2.0, 1.2, 1)), Vector3(-2.0 - t * 2.2, 0.6 - hover, 0.5)))

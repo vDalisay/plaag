@@ -581,9 +581,63 @@ static func quill() -> Cut:
 	return s
 
 
+## The Seven Seals' pillar (beta 4): a spike of the Archangel's light as tall as three men,
+## point down, driven into each seal as it strikes. Black, lit from within down its near
+## half, two black bands round it, and a black seal on its head with a bone cross. Flat to
+## the page (X right, Y up, Z out); its point is the origin.
+static func pillar() -> Cut:
+	var s := Cut.new()
+	s.throws = false
+	var left := []
+	var right := []
+	var n := 10
+	for i in n + 1:
+		var t := i / float(n)
+		var y := 7.2 * t
+		var w := 0.85 * sin(PI * minf(1.0, 0.05 + t * 3.2) * 0.5) * (1.0 - 0.22 * t)
+		left.append(Vector2(-w, y))
+		right.append(Vector2(w, y))
+	for i in n:
+		var mid := Vector3(0.0, 7.2 * (i + 0.5) / float(n), 0.0)
+		for f: float in [-1.0, 1.0]:
+			s.dark.quad(Vector3(left[i].x, left[i].y, 0.12 * f), Vector3(left[i + 1].x, left[i + 1].y, 0.12 * f), Vector3(right[i + 1].x, right[i + 1].y, 0.12 * f), Vector3(right[i].x, right[i].y, 0.12 * f), INK, mid - Vector3(0, 0, 9.0 * f))
+		s.dark.quad(Vector3(left[i].x, left[i].y, 0.12), Vector3(left[i + 1].x, left[i + 1].y, 0.12), Vector3(left[i + 1].x, left[i + 1].y, -0.12), Vector3(left[i].x, left[i].y, -0.12), INK, mid)
+		s.dark.quad(Vector3(right[i].x, right[i].y, 0.12), Vector3(right[i + 1].x, right[i + 1].y, 0.12), Vector3(right[i + 1].x, right[i + 1].y, -0.12), Vector3(right[i].x, right[i].y, -0.12), INK, mid)
+		# Its light: one plane down all but its far edge, inside the black, torn at the top
+		# into two rays that die in the black under the seal.
+		if i >= n - 1:
+			continue
+		var a: Vector2 = left[i].lerp(right[i], 0.14)
+		var b: Vector2 = left[i + 1].lerp(right[i + 1], 0.14 if i < n - 2 else 0.30)
+		var c: Vector2 = left[i + 1].lerp(right[i + 1], (0.70 + (0.06 if i % 2 else -0.04)) if i < n - 2 else 0.40)
+		var d: Vector2 = left[i].lerp(right[i], 0.70 + (0.06 if (i + 1) % 2 else -0.04))
+		s.trim.quad(Vector3(a.x, a.y, 0.14), Vector3(b.x, b.y, 0.14), Vector3(c.x, c.y, 0.14), Vector3(d.x, d.y, 0.14), BONE, mid - Vector3(0, 0, 9))
+	# Two black bands bound round it, and the shadow down its far side.
+	for y: float in [2.3, 4.8]:
+		Knife.nick(s.trim, Vector3(-0.9, y - 0.08, 0.16), Vector3(0.9, y + 0.10, 0.16), Vector3.BACK, 0.16, INK)
+	Knife.nick(s.trim, Vector3(0.10, 0.8, 0.16), Vector3(0.22, 6.0, 0.16), Vector3.BACK, 0.10, INK)
+	# The seal on its head: a black disc, lit across its near half, and a cross cut in it.
+	var head := Vector3(0.0, 7.75, 0.0)
+	var ring := []
+	for k in 14:
+		var a := TAU * k / 14.0
+		ring.append(Vector2(head.x, head.y) + Vector2(cos(a), sin(a)) * (1.10 + 0.08 * float(k % 2)))
+	for k in 14:
+		var p: Vector2 = ring[k]
+		var q: Vector2 = ring[(k + 1) % 14]
+		for f: float in [-1.0, 1.0]:
+			s.dark.tri(head + Vector3(0, 0, 0.12 * f), Vector3(p.x, p.y, 0.10 * f), Vector3(q.x, q.y, 0.10 * f), INK, head - Vector3(0, 0, 9.0 * f))
+	for k in 7:
+		var p: Vector2 = Vector2(head.x, head.y) + (ring[k + 4] - Vector2(head.x, head.y)) * 0.78
+		var q: Vector2 = Vector2(head.x, head.y) + (ring[k + 5] - Vector2(head.x, head.y)) * 0.78
+		s.trim.tri(head + Vector3(-0.06, -0.04, 0.14), Vector3(p.x, p.y, 0.14), Vector3(q.x, q.y, 0.14), BONE, head - Vector3(0, 0, 9.0))
+	Knife.nick(s.trim, head + Vector3(0.0, -0.80, 0.17), head + Vector3(0.0, 0.80, 0.17), Vector3.BACK, 0.20, INK)
+	Knife.nick(s.trim, head + Vector3(-0.66, 0.14, 0.17), head + Vector3(0.66, 0.14, 0.17), Vector3.BACK, 0.20, INK)
+	return s
+
 static func list() -> Dictionary:
 	var sets := {"shrine0": shrine(0.0), "shrine1": shrine(0.5), "shrine2": shrine(1.0), "shrine_ward": shrine(0.0, true), "shrine_exhausted": shrine(0.8, false, true), "bell": bell(), "bell_spent": bell(false, true), "bell_split": bell(true), "cart": cart(), "wheel": wheel(),
-		"relic": relic(false), "relic_lit": relic(true), "link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(8), "quill": quill()}
+		"relic": relic(false), "relic_lit": relic(true), "link": link(), "rope": bar(LINEN), "pole": bar(DARK), "shard": shard(), "spear": spear(), "feather": preload("res://scripts/modes/endless/church/seraph.gd").feather(8), "quill": quill(), "seal_pillar": pillar()}
 	for k in 4:
 		sets["puff%d" % k] = puff(k)
 	var staff := Cut.new()
@@ -592,4 +646,4 @@ static func list() -> Dictionary:
 	return sets
 
 
-const SLOTS := {"relic": 5, "relic_lit": 5, "link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 48, "staff": 80, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_spent": 2, "bell_split": 2, "cart": 2}
+const SLOTS := {"relic": 5, "relic_lit": 5, "link": 90, "rope": 24, "shard": 60, "spear": 60, "feather": 110, "quill": 330, "wheel": 8, "puff0": 60, "puff1": 60, "puff2": 60, "puff3": 60, "pole": 48, "staff": 80, "shrine0": 2, "shrine1": 2, "shrine2": 2, "shrine_ward": 2, "shrine_exhausted": 2, "bell": 2, "bell_spent": 2, "bell_split": 2, "cart": 2, "seal_pillar": 7}
