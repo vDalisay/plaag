@@ -47,6 +47,13 @@ const JOLT := Vector3(1.1, 0.9, 1.1)
 const TONGUES := [[0.0, 1.45, 0.24, 0.3], [-0.34, 1.0, 0.17, -0.6], [0.32, 1.15, 0.19, 0.9], [-0.12, 0.6, 0.14, 2.0], [0.42, 0.7, 0.12, 1.4]]
 ## A held drawing's shake, every other drawing.
 const SHAKE := Vector3(1.025, 0.975, 1.025)
+## The chop's and the thrust's iron where it bit and after, laid back by his lean as the
+## Hook's is (`_ground`), so that from ahead it meets its mark; with the lean each drawing
+## is shown at besides LEAN (drawing() gives figure.gd these), for the lean it undoes.
+const LAID := {"smite": -0.22, "bury": -0.16, "chop": -0.08, "tug2": 0.0, "tug": 0.0, "lunge": -0.18, "lunge2": -0.12}
+## From ahead the thrust's iron is driven down nearer the stones (its head this high), so
+## that its spike ends on the end of its mark there and not above it, short on the page.
+const LOW := {"lunge": 0.6, "lunge2": 0.6}
 
 ## bend: loin, chest, shoulders, neck, in degrees ahead. grip: his right hand on
 ## the haft; axis: up the haft; edge: where the blade looks; off: how far up the
@@ -233,11 +240,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			# The blow on one drawing, in the stones at the end of its mark; over it;
 			# back; then the heave out, the iron where it bit.
 			if f < 1:
-				return ["smite", 0.0, 1.0, -0.22, 0.0, JOLT]
+				return ["smite", 0.0, 1.0, LAID.smite, 0.0, JOLT]
 			if f < 2:
-				return ["bury", 0.0, 1.0, -0.16]
+				return ["bury", 0.0, 1.0, LAID.bury]
 			if f < 3:
-				return ["chop", 0.0, 1.0, -0.08]
+				return ["chop", 0.0, 1.0, LAID.chop]
 			if f < 4:
 				return ["tug2", 0.0, 1.0]
 			if f < 5:
@@ -271,11 +278,12 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["coil3", 0.0, 1.0, 0.0, 0.0, shake]
 		"lunged":
 			if f < 1:
-				return ["lunge", 0.0, 1.0, -0.18, 0.0, JOLT]
+				return ["lunge", 0.0, 1.0, LAID.lunge, 0.0, JOLT]
 			if f < 3:
-				return ["lunge2", 0.0, 1.0, -0.12]
+				return ["lunge2", 0.0, 1.0, LAID.lunge2]
 			if f < 4:
-				return ["lunge", 0.0, 1.0]
+				# Shown at the lean it was laid for, or its iron lifts off the mark.
+				return ["lunge", 0.0, 1.0, LAID.lunge]
 			if f < 5:
 				return ["recoil", 0.0, 1.0]
 			return ["recoil2", 0.0, 1.0]
@@ -411,11 +419,11 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 ## put it in this quarter: figure.gd leans him back LEAN to the page, which lifts what
 ## lies ahead of him and prints it at two thirds of its reach when his mark runs up
 ## or down the page. Laid back down by the lean, it reaches its mark from every side.
-static func _ground(v: Vector3, quarter: int) -> Vector3:
+static func _ground(v: Vector3, quarter: int, lean := LEAN) -> Vector3:
 	var s: float = [1.0, 0.0, -1.0, 0.0][posmod(quarter, 4)]
 	if s == 0.0:
 		return v
-	return Vector3(v.x, cos(LEAN) * v.y - s * sin(LEAN) * v.z, s * sin(LEAN) * v.y + cos(LEAN) * v.z)
+	return Vector3(v.x, cos(lean) * v.y - s * sin(lean) * v.z, s * sin(lean) * v.y + cos(lean) * v.z)
 
 
 static func cut(name: String, quarter := 0) -> Knife:
@@ -426,6 +434,18 @@ static func cut(name: String, quarter := 0) -> Knife:
 		var head := _ground(p.far, quarter)
 		p.axis = head - (p.grip as Vector3)
 		p.long = (p.axis as Vector3).length() / HEAD
+	elif name in LAID and posmod(quarter, 2) == 0:
+		# The chop's and the thrust's iron laid back by the lean this drawing is shown at:
+		# where it bit, at the end of its mark, from ahead as from the side. His hands stay.
+		p = p.duplicate()
+		var lean: float = LEAN + float(LAID[name])
+		var head := (p.grip as Vector3) + (p.axis as Vector3).normalized() * HEAD * float(p.get("long", 1.0))
+		head.y = float(LOW.get(name, head.y))
+		head = _ground(head, quarter, lean)
+		p.axis = head - (p.grip as Vector3)
+		p.long = (p.axis as Vector3).length() / HEAD
+		p.edge = _ground(p.edge, quarter, lean)
+		p.ground = _ground(Vector3.UP, quarter, lean)
 	var eye := Vector3(0, 0.59, 0.81).rotated(Vector3.UP, -PI * 0.5 * quarter)
 	var k := Knife.new()
 	var kneel: bool = p.get("kneel", false)
@@ -643,7 +663,7 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 			if s == 1 and lamp:
 				lantern(k, to + Vector3.DOWN * 0.14, eye, float(p.get("fire", 1.0)))
 	if has_pole:
-		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false), float(p.get("blow", 1.0)), float(p.get("long", 1.0)), eye, float(p.get("fluke", 0.0)), float(p.get("shoe", 0.0)))
+		halberd(k, right, axis, edge, float(p.get("butt", 0.9)), p.get("lodged", false), float(p.get("blow", 1.0)), float(p.get("long", 1.0)), eye, float(p.get("fluke", 0.0)), float(p.get("shoe", 0.0)), p.get("ground", Vector3.UP))
 	elif stood:
 		# Where he let go of it: on its butt in the mud, until it too goes over.
 		var tip: float = p.get("tip", 0.0)
@@ -656,7 +676,8 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 ## length of the blow's mark; his grip stays put. `fluke` above 0 turns the hook on
 ## its back in toward him, that much larger, its inside the enemy's (the Hook);
 ## `shoe` above 0 is the iron shod on its butt, that much larger (the Knock).
-static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, blow := 1.0, long := 1.0, eye := Vector3(0, 0.59, 0.81), fluke := 0.0, shoe := 0.0) -> void:
+## `up` is the stones' up in his drawing: laid back by his lean (cut, LAID) it is tilted.
+static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt: float, lodged: bool, blow := 1.0, long := 1.0, eye := Vector3(0, 0.59, 0.81), fluke := 0.0, shoe := 0.0, up := Vector3.UP) -> void:
 	axis = axis.normalized()
 	var head := grip + axis * HEAD * long
 	var at := Knife.set_to(head, axis, edge)
@@ -700,11 +721,12 @@ static func halberd(k: Knife, grip: Vector3, axis: Vector3, edge: Vector3, butt:
 	if lodged:
 		# The stones it went into, thrown up round it.
 		var foot := at * Vector3(0.9, 0.0, 0.0)
-		foot.y = 0.0
+		foot -= up * foot.dot(up)
+		var ahead := Vector3.RIGHT.cross(up)
 		for c: Array in [[0.4, 0.95, 0.15], [1.7, 0.60, 0.12], [2.9, 1.15, 0.17], [4.1, 0.55, 0.11], [5.3, 0.85, 0.14]]:
-			var dir := Vector3(cos(c[0]), 0, sin(c[0]))
-			var across := Vector3(-dir.z, 0, dir.x) * float(c[2]) * g
-			k.marks.tri(foot + dir * 0.25 - across + Vector3.UP * 0.05, foot + dir * 0.25 + across + Vector3.UP * 0.05, foot + dir * (0.5 + float(c[1])) * g + Vector3.UP * 0.05, INK, foot + Vector3.DOWN)
+			var dir := Vector3.RIGHT * cos(c[0]) + ahead * sin(c[0])
+			var across := dir.cross(up) * float(c[2]) * g
+			k.marks.tri(foot + dir * 0.25 - across + up * 0.05, foot + dir * 0.25 + across + up * 0.05, foot + dir * (0.5 + float(c[1])) * g + up * 0.05, INK, foot - up)
 
 
 ## The hook on the halberd's back turned in toward him, to catch and haul: thick at
