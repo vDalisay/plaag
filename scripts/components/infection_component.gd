@@ -67,6 +67,11 @@ const FLASH_MS := 167
 const FLASH_GAP_MS := 333
 const CALM_FLASH_MS := 250
 const CALM_GAP_MS := 1000
+## A boss's or an Elite's flash is one drawing, the drawing printed the other way round
+## (ink_titan's `flash` 2): with twenty rats on him it comes at most three times a
+## second and is gone before the next drawing, so his own drawing is what is read.
+const STRUCK_MS := 83
+var flash_ms := FLASH_MS
 
 ## The overlay that prints Damage numbers, found once rather than on every
 ## physics tick of every person whose plague is climbing.
@@ -98,11 +103,11 @@ func _mark_hit(amount: float, bearer: InfectionComponent) -> void:
 
 
 func flashing(now: int) -> bool:
-	return lit(flash_from, now)
+	return lit(flash_from, now, flash_ms)
 
 
-static func lit(from: int, now: int) -> bool:
-	return now - from < (CALM_FLASH_MS if calm else FLASH_MS)
+static func lit(from: int, now: int, ms := FLASH_MS) -> bool:
+	return now - from < (CALM_FLASH_MS if calm else ms)
 
 var ward_left := 0.0
 var _phase := 0

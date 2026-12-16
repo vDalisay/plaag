@@ -54,12 +54,14 @@ const FLEEING_SPEED := 3.75
 const FLEE_MIN := 2.0
 const FLEEING_MIN := 3.5
 const FLEEING_FEAR_RADIUS := 10.5
-## Villager roles whose hands are full: they never fight and instead flee sooner, farther and faster.
+## Villager roles whose hands are full: they never fight and instead flee sooner, farther
+## and faster. They keep their hands on their load as they run, as their own run clip has
+## them, without the flee pose's flung-up arms, which threw it about: the water carrier's
+## yoke and buckets went over her head (the owner saw it, 2026-12-16), the baker's peel
+## went up over hers, and the washerwoman's and the market seller's baskets, held across
+## the front in both hands, were wrenched out to arm's length, 1.4 m off them, hanging
+## from one hand (carrier_film.gd measures it). The Crowd's baked run keeps its load too.
 const FLEEING_ROLES := ["baker", "water_carrier", "washerwoman", "market_seller"]
-## Roles who carry on their shoulders: they keep their hands on the yoke when they run,
-## for the flee pose's flung-up arms would throw the yoke and buckets over their heads
-## (the owner saw the water carrier do it, 2026-12-16). The Crowd's baked run keeps it too.
-const SHOULDERED := ["water_carrier"]
 ## Distance an UNEASY person tries to keep from the nearest rat.
 const UNEASY_KEEP := 5.0
 const INFECTED_SPEED := 0.55
@@ -239,7 +241,7 @@ func _ready() -> void:
 	_flee_pose.active = false
 	_flee_pose.influence = 0.0
 	_model.skeleton.add_child(_flee_pose)
-	if role not in SHOULDERED:
+	if role not in FLEEING_ROLES:
 		_flee_pose.arms = [_model.skeleton.find_bone("Arm-1"), _model.skeleton.find_bone("Arm1")]
 	if _model.player.has_animation(&"attack"):
 		_attack_clip = &"attack"

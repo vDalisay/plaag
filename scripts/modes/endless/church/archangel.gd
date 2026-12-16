@@ -37,6 +37,7 @@ const DYING := 7.0
 const TICK := 1.0 / 12.0
 const HALO := 3.4
 const LULL_TIME := 10.0         # out of reach between two phases
+const LULL_CALL := 1.2          # of it, its call to the pilgrims as it rises
 const PILGRIMS_FROM := 12.0     # how far from the Lead Rat a lull's pilgrims come in
 const PILGRIMS_PASS := 1.5      # how close beside the Colony's middle they run through it
 const PILGRIMS_RUN := 5.5       # how fast they come: in among the Colony with most of the lull left
@@ -1667,7 +1668,9 @@ func _lull(delta: float) -> void:
 	position = position.lerp(over_ring, 1.0 - exp(-0.8 * delta))
 	base_at = position
 	want_hover = 15.0 + 0.6 * sin(clock * 0.9)
-	body = "call" if frame(clock, 1.0, 2) else "hover1"
+	# It calls them in as it rises, then hangs closed in its Ward, still: a call every
+	# other beat, the arms thrown up and down again, read as wings flapping.
+	body = "call" if lull_time - left < LULL_CALL else "ward"
 	if left < 1.7 and landing == Vector3.INF:
 		# Where it will come down is told: out of it.
 		var at := _lead_soon(1.7) + _dir(dice.randf() * TAU) * 6.0
@@ -1678,6 +1681,8 @@ func _lull(delta: float) -> void:
 		landing = Vector3(free.x, 0, free.y)
 		land_patch = light.open(Light.ROUND, landing, Vector3.RIGHT, Vector2(4.6, 0), 4)
 	if landing != Vector3.INF:
+		# Bowed down onto where it lands, as it first came down (DESCEND).
+		body = "down"
 		position = position.lerp(landing, 1.0 - exp(-4.0 * delta))
 		base_at = position
 		if land_patch:

@@ -20,6 +20,10 @@ instance uniform float lift_scale : instance_index(1) = 1.0;
 // printed in paper and its rim in ink, the same block knocked out. Index 2 wherever it
 // is declared. A MultiMesh whose instances flash one by one (`custom_flash`) carries it
 // in INSTANCE_CUSTOM.w instead.
+// 2 for a boss or an Elite struck (figure.gd, stage.gd, cast.gd): the same drawing
+// printed the other way round, its black in bone and its bone cuts in ink, so that the
+// pose still reads through the flash; grey, red and the enemy's ink keep their place.
+// Nothing in it is whiter than bone.
 instance uniform float flash : instance_index(2) = 0.0;
 uniform bool custom_flash = false;
 varying flat float v_flash;
@@ -40,6 +44,18 @@ uniform vec4 pigment : source_color = vec4(0.04, 0.47, 0.43, 1.0);
 
 varying vec3 v_local;
 varying float v_hatch;
+
+// The struck print (flash 2): ink and its seconds (fur, dark, wood) to bone, bone and
+// linen to ink; grey, red and the enemy's ink (strong colour) as they were. Linear.
+vec3 struck_ink(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b));
+	float lo = min(c.r, min(c.g, c.b));
+	if (hi > 0.03 && hi - lo > hi * 0.7) {
+		return c;
+	}
+	float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	return lum < 0.09 ? vec3(0.85, 0.74, 0.52) : lum > 0.3 ? vec3(0.0069, 0.0052, 0.0044) : c;
+}
 
 void vertex() {
 	if (!OUTPUT_IS_SRGB) {
@@ -116,12 +132,16 @@ void fragment() {
 #ifdef RIM
 		ALBEDO = vec3(0.0069, 0.0052, 0.0044);
 #else
+		if (v_flash > 1.5) {
+			ALBEDO = struck_ink(ALBEDO);
+		} else {
 #ifdef PRINTED
-		// Over the finished page the palest ink is bone.
-		ALBEDO = vec3(0.85, 0.74, 0.52);
+			// Over the finished page the palest ink is bone.
+			ALBEDO = vec3(0.85, 0.74, 0.52);
 #else
-		ALBEDO = vec3(1.0);
+			ALBEDO = vec3(1.0);
 #endif
+		}
 #endif
 	}
 	ROUGHNESS = 1.0;

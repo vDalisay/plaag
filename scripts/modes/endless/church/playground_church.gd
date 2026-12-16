@@ -8,7 +8,7 @@ const MOVES := {
 	"cherub": ["plough", "roar", "rise", "stoop", "dart", "sweep", "ways", "name"],
 	"forsworn": ["drag", "cut", "round", "plant", "split", "gaze", "hooks", "reach"],
 	"archangel": ["sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
-		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave"],
+		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave", "lull"],
 }
 ## In enum order, for the contact sheet.
 const STREET := {
@@ -22,6 +22,7 @@ var kind: String
 var boss: Node3D
 var wait := 0.0
 var previous := ""
+var called: Array = []
 
 
 func spawn(playground: Node, entry: String, at: Vector3, first: bool) -> void:
@@ -43,6 +44,16 @@ func spawn(playground: Node, entry: String, at: Vector3, first: bool) -> void:
 				task.infection.ward_left = INF
 
 
+## The people the guest called in itself, who belong to the square: the pilgrims of the
+## Archangel's lull (its bands, kept here past its fall).
+func own_people() -> int:
+	var n := 0
+	for p: Node in ground.game.crowd.people:
+		if p.band in called:
+			n += 1
+	return n
+
+
 func _phase() -> String:
 	if boss.over:
 		return "death"
@@ -61,6 +72,10 @@ func _phase() -> String:
 func step(delta: float) -> void:
 	if not is_instance_valid(boss):
 		return
+	if kind == "archangel":
+		for band: RefCounted in boss.lull_bands:
+			if band not in called:
+				called.append(band)
 	if not ground._moves.is_empty() and not boss.over:
 		wait -= delta
 		_turn()
@@ -121,6 +136,10 @@ func _turn() -> void:
 		boss._begin_great()
 		if not boss.great.active():
 			return
+	elif kind == "archangel" and move == "lull":
+		# Its Ward: it rises out of reach while the pilgrims run, comes down, and the
+		# next phase begins (archangel.gd `_lull`, ward.gd `lift`).
+		boss.raid.playground_ward()
 	elif kind == "archangel":
 		for i in boss.PLANS.size():
 			if move in boss.PLANS[i]:

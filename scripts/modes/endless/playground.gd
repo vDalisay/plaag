@@ -349,8 +349,11 @@ func _finish(reason: String) -> void:
 	if not _moves.is_empty():
 		_fail("Playground ended before moves: " + ", ".join(_moves))
 		return
-	# The Elites it brought and their helpers belong to the square; nobody else may come.
+	# The Elites it brought and their helpers belong to the square, and so do the people a
+	# guest calls in itself (playground_church.gd: the Archangel's lull); nobody else may come.
 	var strangers: int = _elites.strangers() if _elites else game.crowd.count()
+	if _guest and _guest.has_method("own_people"):
+		strangers -= int(_guest.call("own_people"))
 	var report := "reason=%s age=%.2f clock=%.2f rats=%d crowd=%d finds=%d" % [
 		reason, age, game.director.elapsed, game._colony.sim.rat_count(), strangers, game.finds.count()]
 	if _circle:
