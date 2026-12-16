@@ -179,6 +179,8 @@ func _start() -> void:
 	const Cuts := preload("res://scripts/modes/endless/playground_cuts.gd")
 	if Cuts.asked() and first not in guests:
 		Cuts.measure(_roster[0])
+	elif Cuts.asked():
+		Cuts.church(first)
 	_centre = game._rat.position - Vector3.RIGHT * 5.0
 	_stock()
 	game._camera.snap()

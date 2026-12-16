@@ -48,6 +48,54 @@ static func measure(entry: String) -> void:
 	figures.free()
 
 
+## The Church's drawings (beta 4): every set of a Church guest's own list made into its mesh
+## on this thread, as its cast does one a frame (church/schedule.gd _print): its prepare
+## once, its mesh the best of three. The sets are cut together on a worker (schedule.gd
+## _cut), so the whole list's cut is timed once and shared out among them.
+const CHURCH := {
+	"cherub": "res://scripts/modes/endless/church/cherub_cast.gd",
+	"forsworn": "res://scripts/modes/endless/church/forsworn_cast.gd",
+	"archangel": "res://scripts/modes/endless/church/seraph.gd",
+	"inquisitor": "res://scripts/modes/endless/church/inquisitor_meshes.gd",
+	"bell": "res://scripts/modes/endless/church/bell_meshes.gd",
+	"reliquary": "res://scripts/modes/endless/church/reliquary_meshes.gd",
+	"works": "res://scripts/modes/endless/church/works.gd",
+}
+
+
+static func church(kind: String) -> void:
+	for what: String in [kind, "works"] if CHURCH.has(kind) else []:
+		var from := Time.get_ticks_usec()
+		var sets: Dictionary = (load(CHURCH[what]) as GDScript).call("list")
+		var cut_ms := (Time.get_ticks_usec() - from) / 1000.0 / maxf(1.0, sets.size())
+		var cast: Node3D = preload("res://scripts/modes/endless/church/cast.gd").new()
+		var worst := [0.0, ""]
+		var most := [0, ""]
+		for key: String in sets:
+			var s: RefCounted = sets[key]
+			from = Time.get_ticks_usec()
+			s.call("prepare")
+			var ready_ms := (Time.get_ticks_usec() - from) / 1000.0
+			var best := INF
+			var tris := 0
+			for go in 3:
+				from = Time.get_ticks_usec()
+				var mesh: ArrayMesh = s.call("mesh", cast)
+				best = minf(best, (Time.get_ticks_usec() - from) / 1000.0)
+				tris = 0
+				for k in mesh.get_surface_count():
+					tris += mesh.surface_get_array_len(k) / 3
+			var ms := cut_ms + ready_ms + best
+			print("PLAYGROUND cut church:%s key=%s ms=%.2f tris=%d" % [what, key, ms, tris])
+			if ms > worst[0]:
+				worst = [ms, key]
+			if tris > most[0]:
+				most = [tris, key]
+		cast.free()
+		print("PLAYGROUND cuts church:%s drawings=%d worst_ms=%.2f (%s) most_tris=%d (%s) %s" % [what, sets.size(), worst[0], worst[1], most[0], most[1],
+			"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
+
+
 static func _report(what: String, jobs: Array) -> void:
 	if jobs.is_empty():
 		return
