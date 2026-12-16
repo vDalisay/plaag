@@ -123,7 +123,14 @@ const POSES := {
 	"fall1": {"heap": 2.7, "spread": 1.35, "beak": 16, "jaw": 30},
 	"fall2": {"heap": 1.35, "spread": 1.75, "beak": 64, "jaw": 10},
 	"fall3": {"heap": 0.52, "spread": 2.15, "beak": 90, "jaw": 0, "shed": true},
+	# Half eaten on his feast (feast.gd): the heap of his coat opened, him in it.
+	"half_eaten": {"remains": "fall3"},
 }
+
+
+## Where the Colony bit into the heap of him: [u, a, half along, half round, depth]
+## (knife.gd gnaw), up the mound and round it. The first opens his chest.
+const BITES := [[1.95, 0.1, 0.62, 1.0, 0.42], [1.05, -1.0, 0.42, 0.45, 0.6], [1.0, 1.7, 0.38, 0.42, 0.55]]
 
 
 static func drawing(action: String, t: float, since: float, clock: float, stride: float) -> Array:
@@ -211,6 +218,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return ["spent%d" % posmod(beat / 6, 2), 0.0, 0.35]
 		"death":
 			return ["fall0" if t < 0.22 else "fall1" if t < 0.40 else "fall2" if t < 0.62 else "fall3", 0.0, 0.4]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
@@ -227,6 +236,9 @@ static func _bowed(t: float, beat: int) -> String:
 
 static func cut(name: String, _quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	# What is left of him: the drawing he fell in, eaten.
+	if p.has("remains"):
+		p = (POSES[p.remains] as Dictionary).merged({"gnawed": true}, true)
 	var k := Knife.new()
 	if p.has("heap"):
 		_heap(k, p)
@@ -595,13 +607,24 @@ static func _heap(k: Knife, p: Dictionary) -> void:
 	var top := Vector3(0.12, tall, 0.10)
 	var h := Knife.Hide.new([Vector3(0, 0.04, 0), Vector3(0.03, tall * 0.30, 0), Vector3(0.10, tall * 0.68, 0.04), top], [Vector2(r, r * 0.92), Vector2(r * 0.86, r * 0.78), Vector2(r * 0.52, r * 0.46), Vector2(0.36, 0.34)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + (0.13 * cos(a * 6.0 + u * 2.0) + 0.09 * cos(a * 3.0 + 1.0)) * clampf(1.0 - u / 3.0, 0.15, 1.0))
+	var eaten: bool = p.get("gnawed", false)
+	if eaten:
+		k.gnaw(h, BITES)
 	k.skin(k.dark, h, 24, INK)
 	k.rags(k.dark, h, 0.1, [[0.3, 0.2, 0.5], [1.1, 0.2, 0.3], [1.9, 0.22, 0.7], [2.9, 0.2, 0.4], [3.8, 0.2, 0.75], [4.6, 0.2, 0.35], [5.5, 0.2, 0.6]], INK, 1.0, Vector3.ZERO)
 	for c: Array in [[2.5, 0.3, 0.4, 0.6, 0.12], [2.2, 1.3, 0.5, 1.0, 0.09], [2.3, 5.6, 0.6, 5.2, 0.10], [2.0, 4.2, 0.4, 4.0, 0.10]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.2, 0.05)
+		if not eaten or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.2, 0.05)
+	if eaten:
+		k.wounds(h, BITES, 3, 0.06)
 	var hands := [Vector3(-r * 0.75, 0.12, r * 0.75), Vector3(r * 0.9, 0.12, r * 0.35)]
 	if tall < 2.0:
 		for i in 2:
+			if eaten and i == 0:
+				# His right hand out of the coat, picked to the bone.
+				var out: Vector3 = (hands[0] as Vector3) * Vector3(1, 0, 1)
+				k.picked(out * 0.5 + Vector3.UP * 0.32, out * 0.78 + Vector3.UP * 0.2, hands[0], 0.3, 0.08, Vector3.UP)
+				continue
 			k.hand(k.dark, hands[i], (hands[i] as Vector3) * Vector3(1, 0, 1), Vector3.UP, 0.80, 0.15, INK, 0.5, -1.0 if i == 0 else 1.0)
 	# The staff goes down with him and lies across the heap.
 	_staff(k, Vector3(r * 0.95, 0.12, r * 0.2), {"staff": Vector3(-0.35, 0.03, 1.0)})
@@ -610,7 +633,8 @@ static func _heap(k: Knife, p: Dictionary) -> void:
 		# The beak falls last, and lies; the hood is empty.
 		_beak(k, Vector3(0.55, 0.22, 2.0), Vector3(0.75, -0.02, 0.65).normalized(), Vector3.UP, Vector3(0.65, 0, -0.75).normalized(), 0.0, 1.0)
 		k.dark.tube([top + Vector3(0, -0.1, 0), top + Vector3(-0.1, 0.12, -0.25), top + Vector3(-0.3, 0.04, -0.7), top + Vector3(-0.5, -0.12, -0.95)], [0.40, 0.30, 0.14, 0.02], INK, 9)
-		k.marks.gem(Vector3(-0.1, tall * 0.62, r * 0.55), Vector3(0, 0.8, 0.6).normalized(), 0.15, TRIM)
+		if not eaten:
+			k.marks.gem(Vector3(-0.1, tall * 0.62, r * 0.55), Vector3(0, 0.8, 0.6).normalized(), 0.15, TRIM)
 		return
 	var face := Vector3(0, -sin(tip), cos(tip))
 	var up := Vector3.RIGHT.cross(face) * -1.0

@@ -256,6 +256,82 @@ class Knife:
         for q in (-1.0,1.0):
             s.marks.gem(at+out*z*.42+si*q*z*.27+V.UP*z*.3,(V.UP*.8+out*.4+si*q*.4).normalized(),z*.17,C["RED"])
             b.gem(at-out*z*.12+si*q*z*.42+V.UP*z*.3,(out+V.UP*.6).normalized(),z*.28,C["INK"])
+    # Half eaten (knife.gd gnaw, wounds, patch, picked).
+    def gnaw(s,h,bites):
+        whole=h.wave;h.whole=whole
+        def w(u,a):
+            v=whole(u,a) if whole else 1.0
+            for b in bites:
+                d=Knife.bitten(b,u,a)
+                if d<1: v*=1-b[4]*sqrt(1-d*d)
+            return v
+        h.wave=w
+    @staticmethod
+    def bitten(b,u,a):
+        du=(u-b[0])/b[2];da=wrapf(a-b[1],-PI,PI)/b[3]
+        return sqrt(du*du+da*da)*(1+.16*sin(math.atan2(da,du)*5+b[0]*7))
+    @staticmethod
+    def clear_of(bites,c):
+        return all(Knife.bitten(b,(c[0]+c[2])*.5,(c[1]+c[3])*.5)>=1.25 for b in bites)
+    def patch(s,h,u,a,hu,ha,ink,grow,jag=0,rise=0.0):
+        J=[1.0,.62,.94,.78,1.08,.56,.9,1.02,.7,.98,.64,.86];n=len(J);he=h.middle(u);mid=Knife.risen(h,u,a,grow,rise);rim=[];half=[]
+        for k in range(n):
+            t=TAU*k/n+.3*jag;r=J[(k+jag*5)%n]
+            rim.append(Knife.risen(h,u+hu*r*cos(t),a+ha*r*sin(t),grow,rise));half.append(Knife.risen(h,u+hu*r*.55*cos(t),a+ha*r*.55*sin(t),grow,rise))
+        for k in range(n):
+            m=(k+1)%n;s.marks.tri(mid,half[k],half[m],ink,he);s.marks.quad(half[k],rim[k],rim[m],half[m],ink,he)
+    @staticmethod
+    def risen(h,u,a,grow,rise):
+        low=h.at(u,a,grow)
+        if rise<=0 or not hasattr(h,"whole"): return low
+        bit=h.wave;h.wave=h.whole;top=h.at(u,a,grow);h.wave=bit
+        return low.lerp(top,rise)
+    def wounds(s,h,bites,ribs=0,rib_width=.07):
+        whole=getattr(h,"whole",h.wave);T=[.3,.16,.36,.22,.12]
+        for n,b in enumerate(bites):
+            u0,a0,hu,ha=b[0],b[1],b[2],b[3]
+            s.patch(h,u0,a0,hu*1.02,ha*1.02,C["RED"],.03,n,.5)
+            s.patch(h,u0+hu*.3,a0+ha*.5,hu*.42,ha*.3,C["INK"],.05,n+3,.5)
+            s.gouge(h,Vector2(u0+hu*.55,a0-ha*.55),Vector2(u0-hu*.25,a0-ha*.42),.07,C["BONE"],0.0,.06)
+            for k in range(len(T)):
+                t=TAU*(k+.4*(n%2))/len(T)+.9
+                l=h.at(u0+hu*1.04*cos(t-.16),a0+ha*1.04*sin(t-.16),0);m=h.at(u0+hu*1.04*cos(t+.16),a0+ha*1.04*sin(t+.16),0)
+                deep=1-T[k];tip=h.at(u0+hu*deep*cos(t),a0+ha*deep*sin(t),.06);inner=h.at(u0+hu*1.04*cos(t),a0+ha*1.04*sin(t),-.12);he=(l+m+inner+tip)*.25
+                s.dark.tri(l,m,tip,C["INK"],he);s.dark.tri(m,inner,tip,C["INK"],he);s.dark.tri(inner,l,tip,C["INK"],he)
+            if n>0 or ribs<=0: continue
+            sp=[];kn=[]
+            for i in range(9):
+                u=u0+hu*lerpf(-.82,.82,i/8);sp.append(h.at(u,a0,.05));kn.append(rib_width*(1.25 if i%2==0 else .8))
+            s.pale.tube(sp,kn,C["BONE"],5)
+            RE=[.95,.7,1.05,.5,.88,.78]
+            for i in range(ribs):
+                u=u0+hu*lerpf(-.55,.62,i/max(1.0,ribs-1.0))
+                for side in (-1.0,1.0):
+                    r=ha*RE[(i*2+(1 if side>0 else 0))%len(RE)];path=[]
+                    for j in range(6):
+                        f=j/5
+                        if i==1 and side>0 and f>.5: break
+                        a=a0+side*r*f;uu=u+hu*.12*f*f*(1 if i%2 else -1);low=h.at(uu,a,.05)
+                        bit=h.wave;h.wave=whole;top=h.at(uu,a,.04);h.wave=bit
+                        path.append(low.lerp(top,smoothstep(0,.9,f)))
+                    s.pale.tube(path,Knife.taper(rib_width*1.1,rib_width*.6,len(path)),C["BONE"],5)
+    def picked(s,fr,joint,to,stump,width,ahead,digits=4):
+        cut=fr.lerp(joint,.5);s.dark.tube([fr,fr.lerp(cut,.6),cut],[stump,stump*.92,stump*.8],C["INK"],8)
+        al=(joint-fr).normalized();side=al.cross(ahead).normalized()
+        if side.length_squared()<.5: side=al.cross(V.UP).normalized()
+        for k in range(3):
+            t=TAU*k/3+.5;at=cut+(side*cos(t)+side.cross(al)*sin(t))*(stump*.8);tip=at+al*(stump*[.7,1.1,.5][k])+(at-cut).normalized()*(stump*.3)
+            s.dark.tri(at-side*(stump*.3),at+side*(stump*.3),tip,C["INK"],cut-al*stump)
+        s.pale.tube([fr.lerp(joint,.3),fr.lerp(joint,.55),joint.lerp(fr,.08),joint],[width*.85,width*.62,width*.78,width*1.25],C["BONE"],6)
+        below=(to-joint).normalized();ac=below.cross(ahead).normalized()
+        if ac.length_squared()<.5: ac=side
+        for q in (-1.0,1.0):
+            off=ac*(q*width*.55)
+            s.pale.tube([joint+off*.6+below*(width*.6),joint.lerp(to,.5)+off,to+off*.8],[width*.62,width*(.42 if q>0 else .5),width*.6],C["BONE"],5)
+        for k in range(digits):
+            fan=(k-(digits-1)*.5)/max(1.0,(digits-1)*.5);way=(below+ac*(fan*.45)).normalized();root=to+ac*(fan*width*.9)+below*(width*.4)
+            lo=width*[3.2,4.0,3.6,2.6,3.0][k%5];kn=root+way*(lo*.5)
+            s.pale.tube([root,kn],[width*.36,width*.3],C["BONE"],4);s.pale.tube([kn+way*(width*.12),root+way*lo],[width*.28,width*.16],C["BONE"],4)
     @staticmethod
     def spine(hip,lens,bend,sway=[]):
         o=[hip];p=hip
@@ -307,6 +383,8 @@ def conv(src):
     s=re.sub(r'(?m)^(\s*)for (\w+)(?:: [\w\[\]]+)? in (.*):$',r'\1for \2 in R(\3):',s)
     s=re.sub(r'(?m)^(\s*)for (\w+): [\w\[\]]+ in ',r'\1for \2 in ',s)
     s=s.replace(".new(","(").replace(" as Vector3","").replace("[i / 2]","[i // 2]")
+    s=re.sub(r' as (Dictionary|Array|float|int|String|Color|Basis|Transform3D|Vector2)\b','',s)
+    s=re.sub(r'(\w+)\.is_empty\(\)',r'(len(\1)==0)',s)
     s=re.sub(r'\btrue\b','True',s);s=re.sub(r'\bfalse\b','False',s);s=re.sub(r'\bnull\b','None',s)
     s=re.sub(r'(\w+)\.map\(',r'gmap(\1, ',s);s=re.sub(r'(\w+)\.size\(\)',r'len(\1)',s);s=re.sub(r'(\w+)\.call\(',r'\1(',s)
     s=re.sub(r'Callable\(\)','None',s)

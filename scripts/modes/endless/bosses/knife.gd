@@ -352,6 +352,162 @@ func slits(at: Vector3, out: Vector3, side: Vector3, gap: float, size: float, in
 		sliver(inner, outer, size * (0.24 if s > 0.0 else 0.20), out, ink)
 
 
+## Half eaten (feast.gd). Take `bites` out of a hide before it is skinned, each
+## [u, a, half along, half round, depth]: the floor of each sinks to 1 - depth of
+## the radius, its rim scalloped by the teeth. wounds() fills them afterwards.
+func gnaw(h: Hide, bites: Array) -> void:
+	var whole := h.wave
+	h.set_meta(&"whole", whole)
+	h.wave = func(u: float, a: float) -> float:
+		var w: float = whole.call(u, a) if whole.is_valid() else 1.0
+		for b: Array in bites:
+			var d := bitten(b, u, a)
+			if d < 1.0:
+				w *= 1.0 - float(b[4]) * sqrt(1.0 - d * d)
+		return w
+
+
+## How far (u, a) lies inside a bite: 0 at its middle, 1 at its torn rim.
+static func bitten(b: Array, u: float, a: float) -> float:
+	var du := (u - float(b[0])) / float(b[2])
+	var da := wrapf(a - float(b[1]), -PI, PI) / float(b[3])
+	return sqrt(du * du + da * da) * (1.0 + 0.16 * sin(atan2(da, du) * 5.0 + float(b[0]) * 7.0))
+
+
+## Whether a cut [u, a, u, a, ...] on a hide keeps clear of every bite (its middle
+## outside them), so that the light of a whole skin is not laid over a hole.
+static func clear_of(bites: Array, c: Array) -> bool:
+	for b: Array in bites:
+		if bitten(b, (float(c[0]) + float(c[2])) * 0.5, (float(c[1]) + float(c[3])) * 0.5) < 1.25:
+			return false
+	return true
+
+
+## A torn patch lying on a hide round (u, a), `hu` along and `ha` round, its rim
+## pulled in at uneven places (`jag` turns them). On a gnawed hide `rise` lifts it
+## from the floor of the bites toward the skin that was there.
+func patch(h: Hide, u: float, a: float, hu: float, ha: float, ink: Color, grow: float, jag := 0, rise := 0.0) -> void:
+	const JAG := [1.0, 0.62, 0.94, 0.78, 1.08, 0.56, 0.9, 1.02, 0.7, 0.98, 0.64, 0.86]
+	var n := JAG.size()
+	var heart := h.middle(u)
+	var mid := _risen(h, u, a, grow, rise)
+	var rim: Array[Vector3] = []
+	var half: Array[Vector3] = []
+	for k in n:
+		var t := TAU * k / n + 0.3 * jag
+		var r := float(JAG[(k + jag * 5) % n])
+		rim.append(_risen(h, u + hu * r * cos(t), a + ha * r * sin(t), grow, rise))
+		half.append(_risen(h, u + hu * r * 0.55 * cos(t), a + ha * r * 0.55 * sin(t), grow, rise))
+	for k in n:
+		var m := (k + 1) % n
+		marks.tri(mid, half[k], half[m], ink, heart)
+		marks.quad(half[k], rim[k], rim[m], half[m], ink, heart)
+
+
+## A place on a gnawed hide, `rise` of the way from the floor of a bite to the skin.
+static func _risen(h: Hide, u: float, a: float, grow: float, rise: float) -> Vector3:
+	var low := h.at(u, a, grow)
+	if rise <= 0.0 or not h.has_meta(&"whole"):
+		return low
+	var bit := h.wave
+	h.wave = h.get_meta(&"whole")
+	var top := h.at(u, a, grow)
+	h.wave = bit
+	return low.lerp(top, rise)
+
+## What the bites opened: the red meat in each bay out to its torn rim, its far side
+## sawn black and one light on the wet, the cloth round it torn in black tongues;
+## and in the first a spine along its floor and `ribs` pairs of ribs springing out of
+## it up over the meat, under an ink line, uneven, one broken short.
+func wounds(h: Hide, bites: Array, ribs := 0, rib_width := 0.07) -> void:
+	var whole: Callable = h.get_meta(&"whole", h.wave)
+	const TONGUE := [0.3, 0.16, 0.36, 0.22, 0.12]
+	for n in bites.size():
+		var b: Array = bites[n]
+		var u0 := float(b[0])
+		var a0 := float(b[1])
+		var hu := float(b[2])
+		var ha := float(b[3])
+		patch(h, u0, a0, hu * 1.02, ha * 1.02, RED, 0.03, n, 0.5)
+		patch(h, u0 + hu * 0.3, a0 + ha * 0.5, hu * 0.42, ha * 0.3, INK, 0.05, n + 3, 0.5)
+		gouge(h, Vector2(u0 + hu * 0.55, a0 - ha * 0.55), Vector2(u0 - hu * 0.25, a0 - ha * 0.42), 0.07, BONE, 0.0, 0.06)
+		# The cloth round the hole, torn: a few tongues of black lying in over the meat.
+		for k in TONGUE.size():
+			var t := TAU * (k + 0.4 * (n % 2)) / TONGUE.size() + 0.9
+			var l := h.at(u0 + hu * 1.04 * cos(t - 0.16), a0 + ha * 1.04 * sin(t - 0.16), 0.0)
+			var m := h.at(u0 + hu * 1.04 * cos(t + 0.16), a0 + ha * 1.04 * sin(t + 0.16), 0.0)
+			var deep := 1.0 - float(TONGUE[k])
+			var tip := h.at(u0 + hu * deep * cos(t), a0 + ha * deep * sin(t), 0.06)
+			var inner := h.at(u0 + hu * 1.04 * cos(t), a0 + ha * 1.04 * sin(t), -0.12)
+			var heart := (l + m + inner + tip) * 0.25
+			dark.tri(l, m, tip, INK, heart)
+			dark.tri(m, inner, tip, INK, heart)
+			dark.tri(inner, l, tip, INK, heart)
+		if n > 0 or ribs <= 0:
+			continue
+		# The spine on the floor of the bay, knuckled.
+		var spine := []
+		var knobs := []
+		for i in 9:
+			var u := u0 + hu * lerpf(-0.82, 0.82, i / 8.0)
+			spine.append(h.at(u, a0, 0.05))
+			knobs.append(rib_width * (1.25 if i % 2 == 0 else 0.8))
+		pale.tube(spine, knobs, BONE, 5)
+		# The ribs out of it, rising from the floor to the rim where the cloth was.
+		const REACH := [0.95, 0.7, 1.05, 0.5, 0.88, 0.78]
+		for i in ribs:
+			var u := u0 + hu * lerpf(-0.55, 0.62, i / maxf(1.0, ribs - 1.0))
+			for side: float in [-1.0, 1.0]:
+				var r := ha * float(REACH[(i * 2 + (1 if side > 0.0 else 0)) % REACH.size()])
+				var path := []
+				for j in 6:
+					var f := j / 5.0
+					if i == 1 and side > 0.0 and f > 0.5:
+						break
+					var a := a0 + side * r * f
+					var uu := u + hu * 0.12 * f * f * (1.0 if i % 2 else -1.0)
+					var low := h.at(uu, a, 0.05)
+					var bit := h.wave
+					h.wave = whole
+					var top := h.at(uu, a, 0.04)
+					h.wave = bit
+					path.append(low.lerp(top, smoothstep(0.0, 0.9, f)))
+				pale.tube(path, taper(rib_width * 1.1, rib_width * 0.6, path.size()), BONE, 5)
+
+
+## A limb eaten to the bone: from `from` a torn black stump, then bare bone over the
+## joint to `to`, two bones side by side below it, knobbed, and `digits` of bare
+## finger or toe bones fanned on `ahead`. `width` is the bone's at the joint.
+func picked(from: Vector3, joint: Vector3, to: Vector3, stump: float, width: float, ahead: Vector3, digits := 4) -> void:
+	var cut := from.lerp(joint, 0.5)
+	dark.tube([from, from.lerp(cut, 0.6), cut], [stump, stump * 0.92, stump * 0.8], INK, 8)
+	var along := (joint - from).normalized()
+	var side := along.cross(ahead).normalized()
+	if side.length_squared() < 0.5:
+		side = along.cross(Vector3.UP).normalized()
+	for k: int in 3:
+		var t := TAU * k / 3.0 + 0.5
+		var at := cut + (side * cos(t) + side.cross(along) * sin(t)) * stump * 0.8
+		var tip := at + along * stump * float([0.7, 1.1, 0.5][k]) + (at - cut).normalized() * stump * 0.3
+		dark.tri(at - side * stump * 0.3, at + side * stump * 0.3, tip, INK, cut - along * stump)
+	pale.tube([from.lerp(joint, 0.3), from.lerp(joint, 0.55), joint.lerp(from, 0.08), joint], [width * 0.85, width * 0.62, width * 0.78, width * 1.25], BONE, 6)
+	var below := (to - joint).normalized()
+	var across := below.cross(ahead).normalized()
+	if across.length_squared() < 0.5:
+		across = side
+	for s: float in [-1.0, 1.0]:
+		var off := across * s * width * 0.55
+		pale.tube([joint + off * 0.6 + below * width * 0.6, joint.lerp(to, 0.5) + off, to + off * 0.8], [width * 0.62, width * (0.42 if s > 0.0 else 0.5), width * 0.6], BONE, 5)
+	for k in digits:
+		var fan := (k - (digits - 1) * 0.5) / maxf(1.0, (digits - 1) * 0.5)
+		var way := (below + across * fan * 0.45).normalized()
+		var root := to + across * fan * width * 0.9 + below * width * 0.4
+		var long := width * float([3.2, 4.0, 3.6, 2.6, 3.0][k % 5])
+		var knuckle := root + way * long * 0.5
+		pale.tube([root, knuckle], [width * 0.36, width * 0.3], BONE, 4)
+		pale.tube([knuckle + way * width * 0.12, root + way * long], [width * 0.28, width * 0.16], BONE, 4)
+
+
 ## A rat's head with its neck, for those that hang, peep and climb.
 func rat(b: Block, at: Vector3, out: Vector3, size: float) -> void:
 	b.tube([at - out * size * 0.9, at - out * size * 0.3, at + out * size * 0.15, at + out * size * 0.70, at + out * size * 1.15], [size * 0.30, size * 0.46, size * 0.46, size * 0.25, size * 0.05], INK, 7)

@@ -135,6 +135,8 @@ const POSES := {
 	"fall1": {"down": 0.0, "jaw": 0.8},
 	"fall2": {"down": 0.6, "jaw": 0.3},
 	"fall3": {"down": 1.0, "jaw": 0.0, "drape": true},
+	# Half eaten on his feast (feast.gd): under his flag still, eaten through it.
+	"half_eaten": {"down": 1.0, "jaw": 0.0, "drape": true, "gnawed": true},
 }
 
 
@@ -223,6 +225,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 				# Flat on his back with a thud.
 				return ["fall1", 0.0, 0.4, 0.0, 0.0, Vector3(1.06, 0.82, 1.06) if t < 0.36 else Vector3.ONE]
 			return ["fall2" if t < 0.62 else "fall3", 0.0, 0.4]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
@@ -848,18 +852,30 @@ static func _flame(k: Knife, at: Vector3, up: Vector3, size: float) -> void:
 
 ## On his back in the street: the belly up, the hat gone, the staff down and its flag
 ## where it fell; at the last the flag lies over him.
+## Where the Colony bit him, on the hide of his body as it lies (`a` 0 is up):
+## [u, a, half along, half round, depth] (knife.gd gnaw). The first opens his
+## chest through the flag.
+const BITES := [[2.3, 0.15, 0.6, 0.7, 0.45], [3.55, 1.0, 0.4, 0.55, 0.55], [0.8, -0.95, 0.4, 0.5, 0.55]]
+
+
 static func _fallen(k: Knife, p: Dictionary) -> void:
 	var down: float = p.down
+	var gnawed: bool = p.get("gnawed", false)
 	var flat := 1.0 - 0.22 * down
 	var body := Knife.Hide.new([Vector3(-1.50, 0.36, 0.10), Vector3(-1.15, 0.52 * flat, 0.05), Vector3(-0.45, 0.68 * flat, 0.0), Vector3(0.25, 0.84 * flat, -0.02), Vector3(0.95, 0.58 * flat, 0.0)],
 		[Vector2(0.30, 0.26), Vector2(0.95, 0.46 * flat), Vector2(0.86, 0.60 * flat), Vector2(0.84, 0.76 * flat), Vector2(0.90, 0.52 * flat)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + 0.04 * cos(a * 5.0 + u), Vector3.UP)
-	k.skin(k.dark, body, 20, INK)
+	if gnawed:
+		k.gnaw(body, BITES)
+	k.skin(k.dark, body, 20 if not gnawed else 24, INK)
 	# The skirts spread on the stone under his legs.
 	k.plate(k.dark, [Vector2(0.55, -1.05), Vector2(1.30, -1.30), Vector2(1.80, -1.10), Vector2(2.10, -1.35), Vector2(2.25, -0.55), Vector2(1.95, 0.10), Vector2(2.30, 0.70), Vector2(2.05, 1.30), Vector2(1.40, 1.15), Vector2(0.95, 1.40), Vector2(0.55, 1.05)],
 		Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0, 0.07, 0)), 0.10, INK)
 	for c: Array in [[1.75, 0.02, 0.58], [1.35, 0.9, 0.48], [0.62, 0.62, -0.42]]:
-		k.gouge(body, Vector2(c[0], c[1]), Vector2(c[0] + c[2], c[1] * 1.1), 0.10, BONE, 0.0, 0.05)
+		if not gnawed or Knife.clear_of(BITES, [c[0], c[1], c[0] + c[2], c[1] * 1.1]):
+			k.gouge(body, Vector2(c[0], c[1]), Vector2(c[0] + c[2], c[1] * 1.1), 0.10, BONE, 0.0, 0.05)
+	if gnawed:
+		k.wounds(body, BITES, 3, 0.065)
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
 		var ankle := Vector3(2.65 - 0.12 * s, 0.24, side * 0.55)
@@ -876,6 +892,10 @@ static func _fallen(k: Knife, p: Dictionary) -> void:
 		var side := -1.0 if s == 0 else 1.0
 		var from := Vector3(-1.05, 0.55 * flat, side * 0.80)
 		var to := Vector3(-0.95 + 0.6 * s, 0.18, side * 1.95)
+		if gnawed and s == 1:
+			# His left arm, flung wide, picked to the bone.
+			k.picked(from, Knife.joint(from, to, 0.85, 0.80, Vector3(0, 1, 0)), to, 0.3, 0.085, Vector3.UP)
+			continue
 		var elbow := k.limb(k.dark, from, to, Vector2(0.85, 0.80), Vector3(0, 1, 0), [0.29, 0.25, 0.23, 0.28, 0.32], INK, 8)
 		var way := (to - elbow).normalized()
 		k.dark.tube([to - way * 0.42, to - way * 0.36, to - way * 0.04], [0.28, 0.37, 0.34], INK, 9)
@@ -913,11 +933,11 @@ static func _fallen(k: Knife, p: Dictionary) -> void:
 		# The flag is off the staff and over his belly: one yellow, not two; the face and
 		# the wig still show above it.
 		_staff(k, {"foot": Vector3(2.6, 0.08, -0.95), "lie": Vector3(-1.0, 0.0, -0.10), "bare": true})
-		_shroud(k, body)
+		_shroud(k, body, gnawed)
 
 
 ## His flag, laid over his chest and belly.
-static func _shroud(k: Knife, body: Knife.Hide) -> void:
+static func _shroud(k: Knife, body: Knife.Hide, gnawed := false) -> void:
 	var rows := 4
 	var cols := 5
 	var sheet := []
@@ -932,6 +952,13 @@ static func _shroud(k: Knife, body: Knife.Hide) -> void:
 		sheet.append(line)
 	for r in rows:
 		for c in cols:
+			var uc := lerpf(1.0, 3.2, (r + 0.5) / rows)
+			var ac := lerpf(-1.55, 1.55, (c + 0.5) / cols)
+			if gnawed and not Knife.clear_of(BITES, [uc, ac, uc, ac]):
+				# Eaten through where they ate him.
+				continue
 			k.flag.quad(sheet[r][c], sheet[r][c + 1], sheet[r + 1][c + 1], sheet[r + 1][c], FLAG, body.middle(lerpf(1.0, 3.2, (r + 0.5) / rows)))
 	for c: Array in [[1.4, -0.9, 2.9, -0.75, 0.06], [1.2, 0.55, 2.7, 0.8, 0.05]]:
+		if gnawed and not Knife.clear_of(BITES, c):
+			continue
 		k.sliver(body.at(c[0], c[1], 0.21), body.at(c[2], c[3], 0.21), c[4], Vector3.UP, INK, Vector3.ZERO, k.flag)

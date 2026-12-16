@@ -133,6 +133,8 @@ const POSES := {
 	"fall1": {"heap": 2.3, "spread": 1.05, "tip": 10},
 	"fall2": {"heap": 1.25, "spread": 1.4, "tip": 50},
 	"fall3": {"heap": 0.55, "spread": 1.75, "tip": 80, "shed": true},
+	# Half eaten on his feast (feast.gd): the heap of his coat opened, him in it.
+	"half_eaten": {"heap": 0.55, "spread": 1.75, "tip": 80, "shed": true, "gnawed": true},
 }
 
 
@@ -217,6 +219,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.62:
 				return ["fall2", 0.0, 0.4]
 			return ["fall3", 0.0, 0.4, 0.0, 0.0, Vector3(1.05, 0.9, 1.05) if t < 0.67 else Vector3.ONE]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
@@ -991,22 +995,38 @@ static func _smoke(k: Knife, turn: float, banks := 7) -> void:
 
 ## The coat without him: it comes down round the tank, the boots out from under
 ## it, the pot set by and smoking; last the mask comes off and lies looking up.
+## Where the Colony bit into the heap of him: [u, a, half along, half round, depth]
+## (knife.gd gnaw), up the mound and round it. The first opens his chest.
+const BITES := [[1.85, 0.15, 0.7, 1.25, 0.42], [1.0, -1.05, 0.5, 0.55, 0.6], [1.0, 1.65, 0.45, 0.5, 0.55]]
+
+
 static func _heap(k: Knife, p: Dictionary) -> void:
+	var gnawed: bool = p.get("gnawed", false)
 	var tall: float = p.heap
 	var r: float = p.spread
 	var top := Vector3(0.1, tall, 0.1)
 	var h := Knife.Hide.new([Vector3(0, 0.04, 0), Vector3(0.03, tall * 0.32, 0), Vector3(0.08, tall * 0.7, 0.04), top],
 		[Vector2(r, r * 0.9), Vector2(r * 0.8, r * 0.72), Vector2(r * 0.52, r * 0.46), Vector2(0.36, 0.32)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + (0.12 * cos(a * 5.0 + u * 2.0) + 0.08 * cos(a * 3.0 + 1.0)) * clampf(1.0 - u / 3.0, 0.15, 1.0))
-	k.skin(k.dark, h, 22, INK)
+	if gnawed:
+		k.gnaw(h, BITES)
+	k.skin(k.dark, h, 22 if not gnawed else 26, INK)
 	k.rags(k.dark, h, 0.1, [[0.4, 0.22, 0.45], [1.3, 0.22, 0.3], [2.2, 0.24, 0.6], [3.2, 0.22, 0.4], [4.1, 0.22, 0.65], [5.1, 0.22, 0.35]], INK, 1.0, Vector3.ZERO)
 	for c: Array in [[2.4, 0.3, 0.3, 0.55, 0.11], [2.1, 1.2, 0.4, 1.0, 0.085], [2.2, 5.5, 0.5, 5.2, 0.09]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.2, 0.05)
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.2, 0.05)
+	if gnawed:
+		k.wounds(h, BITES, 3, 0.06)
 	var valve := _tank(k, Vector3(-0.75, 0.33, -r * 0.8), Vector3(1.0, 0.06, 0.2).normalized(), Vector3.UP)
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
 		var knee := Vector3(side * 0.42, 0.22, r * 0.55)
 		var ankle := knee + Vector3(side * 0.12, 0.0, 0.62)
+		if gnawed and s == 1:
+			# His left leg, out of the heap, picked to the bone above the boot.
+			k.picked(knee + Vector3(-side * 0.1, 0.12, -0.55), knee, ankle, 0.27, 0.085, Vector3.UP, 0)
+			k.dark.tube([ankle - Vector3(0, 0.05, 0), ankle + Vector3(side * 0.06, 0.28, 0.12), ankle + Vector3(side * 0.1, 0.46, 0.16)], [0.18, 0.17, 0.12], INK, 7)
+			continue
 		k.dark.tube([knee, knee.lerp(ankle, 0.3), ankle], [0.27, 0.26, 0.21], INK, 8)
 		k.dark.tube([ankle - Vector3(0, 0.05, 0), ankle + Vector3(side * 0.06, 0.28, 0.12), ankle + Vector3(side * 0.1, 0.46, 0.16)], [0.18, 0.17, 0.12], INK, 7)
 		k.sliver(knee + Vector3(0, 0.22, 0.05), ankle + Vector3(0, 0.18, -0.05), 0.06, Vector3.UP, BONE)
