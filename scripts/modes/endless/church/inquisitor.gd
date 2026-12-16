@@ -662,6 +662,8 @@ func draw() -> void:
 		xf.basis = xf.basis * Basis.from_scale(shown[2])
 	_drawn = key
 	_drawn_xf = xf
+	for h in holy:
+		h.draw_stakes(cast, clock)
 	if over:
 		cast.place(key, xf)
 		if _fell < 1.25 and not UiKit.reduce_motion() and beat % 2 == 0:

@@ -13,6 +13,7 @@ const People := preload("res://scripts/modes/endless/church/people.gd")
 const Knife := People.Knife
 const Set := People.Set
 const Robe := People.Robe
+const Eaten := preload("res://scripts/modes/endless/church/eaten.gd")
 const INK := People.INK
 const BONE := People.BONE
 const FOE := People.FOE
@@ -103,6 +104,8 @@ const POSES := {
 	"inq_reel": {"right": Vector3(-0.56, 0.56, -0.10), "left": Vector3(0.56, 0.62, 0.04), "lean": -0.66, "step": -0.9, "side": -0.20, "bob": 0.08, "bend": Vector3(0.30, -0.10, -0.50), "droop": 0.3},
 	"inq_collapse": {"right": Vector3(-0.26, -0.62, 0.62), "left": Vector3(0.26, -0.62, 0.66), "kneel": 1.0, "lean": 1.05, "bob": -0.10, "bend": Vector3(0.0, -0.35, 0.30), "droop": 1.8},
 	"inq_fallen": {"right": Vector3(-0.30, -0.74, 0.92), "left": Vector3(0.32, -0.78, 0.96), "kneel": 1.0, "lean": 1.36, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20), "droop": 2.0},
+	# Half eaten (beta 4): as he fell, his back opened on the red and his left arm gnawed to the bone.
+	"inq_half_eaten": {"right": Vector3(-0.30, -0.74, 0.92), "left": Vector3(0.32, -0.78, 0.96), "kneel": 1.0, "lean": 1.36, "bob": -0.26, "bend": Vector3(0.20, -0.40, 0.20), "droop": 2.0, "eaten": true},
 	# The Brand: the cross stood upright before him, both fists low on the shaft, crouched to
 	# lift it; hoisted to his chin; heaved up over the steeple foot first, both fists together on
 	# its foot, leaned out over his shoulder (`aslant`), on his toes, held shaking.
@@ -166,12 +169,18 @@ static func list() -> Dictionary:
 		var b := Set.new()
 		book(b, how)
 		sets[TOMES[how]] = b
+	for f in STAKE_FIRE.size() + 1:
+		var s := Set.new()
+		stake(s, f)
+		sets["inq_stake%d" % f] = s
 	return sets
 
 
 static func slots(key: String, otherwise: int) -> int:
 	if key == "inq_cross":
 		return 3
+	if key.begins_with("inq_stake"):
+		return 10
 	return 2 if key in POSES or key.begins_with("inq_go") or key.begins_with("inq_tome_") else otherwise
 
 
@@ -238,6 +247,7 @@ static func figure(pose: Dictionary) -> Set:
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
 	for c: Array in People.CAPE:
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE, 0.11)
+	lit(s, robe, pose.get("cape", 1.06))
 	for f: float in [-1.0, 1.0]:
 		var ahead := 0.20 + robe.step * f * 0.30
 		if robe.kneel > 0.5:
@@ -253,11 +263,69 @@ static func figure(pose: Dictionary) -> Set:
 	for f: float in [-1.0, 1.0]:
 		var from := robe.middle(1.36) + Vector3(f * 0.33 * robe.wide, 0.02, 0.02)
 		hands[f] = hand(pose, f)
+		if f > 0.0 and pose.get("eaten", false):
+			# Gnawed to the bone: the arm bones and the hand's, the sleeve's rag at the shoulder.
+			var elbow := from.lerp(hands[f], 0.5) + Vector3(f * 0.06, -0.05, 0.0)
+			Eaten.bone(s, from.lerp(elbow, 0.2), elbow, 0.035)
+			Eaten.bone(s, elbow, hands[f], 0.03)
+			for k in 3:
+				s.pale.tube([hands[f], hands[f] + Vector3(f * 0.03 * (k - 1), -0.02, 0.10 + 0.02 * k)], [0.016, 0.01], BONE, 4)
+			s.dark.tube([from, from.lerp(elbow, 0.22) + Vector3(0, -0.06, 0)], [0.13, 0.02], INK, 6)
+			continue
 		# His sleeves are black to the hand: the bone edge of the cuff, no ink.
 		People._sleeve(s, from, hands[f], Vector3(f * 0.14, -0.12, -0.04), INK, false)
 	if pose.get("book", false):
 		People._prop(s, {"prop": "book"}, hands)
+	if pose.get("eaten", false):
+		# His back, which is uppermost as he lies, opened from the shoulders to the girdle;
+		# a bone of him dragged out beside him.
+		var along := robe.middle(1.42) - robe.middle(0.86)
+		Eaten.wound(s, robe.skin(1.14, -PI * 0.5, 0.03), robe.out(1.14, -PI * 0.5), along, 0.92, 0.78, 5)
+		Eaten.wound(s, robe.skin(0.72, -PI * 0.62, 0.03), robe.out(0.72, -PI * 0.62), along, 0.46, 0.40, 2)
+		Eaten.bone(s, Vector3(-0.62, 0.05, 0.38), Vector3(-0.98, 0.05, 0.02), 0.045)
 	return s
+
+
+## His own light (beta 4: the Church's five lit from within, as the Cherub and the Archangel are):
+## one great plane of bone down the front of his robe on his left, broad under the mantle and
+## narrowing to the hem, where it ends torn into five tongues of unequal length; three black folds
+## cut back into it; and the front of the mantle lit over his breast. Its edges stay inside the
+## black, so that he is still one black shape. In `s.trim` (no line), just off the cloth.
+## [round the robe (PI/2 his front), its half width, how low the tongue runs] for each tongue.
+const LIGHT := [[1.02, 0.14, 0.34], [1.24, 0.12, 0.14], [1.44, 0.12, 0.46], [1.64, 0.11, 0.22], [1.84, 0.10, 0.60]]
+const LIGHT_FOLDS := [[1.00, 1.10, 0.36, 1.22, 0.075], [0.86, 1.58, 0.30, 1.50, 0.06], [0.98, 1.92, 0.62, 1.86, 0.055]]
+
+
+static func lit(s: Set, robe: Robe, cape: float) -> void:
+	var top := cape - 0.02
+	for tongue: Array in LIGHT:
+		var mid: float = tongue[0]
+		var half: float = tongue[1]
+		var low: float = tongue[2]
+		var last := []
+		for i in 7:
+			var t := i / 6.0
+			var h := lerpf(top, low, t)
+			# Broad under the mantle, narrowing; each tongue's own point at its foot.
+			var w := half * (1.0 - 0.45 * t) * (1.0 if i < 6 else 0.15)
+			var row := [robe.skin(h, mid - w, 0.03), robe.skin(h, mid + w, 0.03)]
+			if i:
+				s.trim.quad(last[0], row[0], row[1], last[1], BONE, robe.middle(h))
+			last = row
+	for c: Array in LIGHT_FOLDS:
+		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], INK, 0.045)
+	# The mantle's front over his breast, lit to its dags.
+	var rows := []
+	for i in 4:
+		var h := lerpf(1.50, cape + 0.04, i / 3.0)
+		var row := []
+		for k in 6:
+			row.append(robe.skin(h, lerpf(0.86, 1.92, k / 5.0), 0.135))
+		rows.append(row)
+	for i in 3:
+		for k in 5:
+			s.trim.quad(rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1], BONE, robe.middle(1.3))
+	Knife.fold(s.trim, robe, 1.46, 1.30, cape + 0.06, 1.22, 0.06, INK, 0.15)
 
 
 ## The Sentence's book, cut apart like the cross and held up on his left hand turned to the page
@@ -381,6 +449,51 @@ static func steeple(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) -> v
 ## ends, a bone line round it and bone in the grain; the Church's ink only down the edge each
 ## limb strikes with (its upper edge; the upright's left), broad at the root and gone at the
 ## splinters, and on the upright's end, which meets the street first.
+## The Auto-da-fé's stakes (beta 4): a black post as tall as a man and a half, the faggots
+## stacked round its foot, and holy fire up it, bone flame rimmed black. Three drawings of the
+## fire that flicker (`inq_stake0..2`) and one cold, planted while it is warned (`inq_stake3`).
+## Each tongue: across from the post, how high, how far it leans, how broad at its root.
+const STAKE_FIRE := [
+	[[-0.34, 1.55, -0.30, 0.30], [0.0, 2.55, 0.12, 0.40], [0.34, 1.95, 0.34, 0.30], [-0.16, 1.05, -0.46, 0.22], [0.22, 1.20, 0.50, 0.20]],
+	[[-0.30, 2.05, -0.20, 0.32], [0.04, 2.25, -0.10, 0.38], [0.36, 1.45, 0.42, 0.28], [-0.20, 1.30, -0.52, 0.22], [0.18, 1.00, 0.36, 0.20]],
+	[[-0.36, 1.35, -0.42, 0.28], [-0.02, 2.75, 0.22, 0.40], [0.32, 2.15, 0.18, 0.30], [-0.12, 0.95, -0.30, 0.22], [0.24, 1.40, 0.56, 0.20]],
+]
+const STAKE_POST := 3.3
+
+
+static func stake(s: Set, frame: int) -> void:
+	# The post, a little crooked, and the iron band a body is chained by.
+	s.dark.tube([Vector3(0.0, -0.1, 0.0), Vector3(0.03, STAKE_POST * 0.5, 0.0), Vector3(-0.02, STAKE_POST, 0.0)], [0.15, 0.13, 0.11], INK, 6)
+	s.dark.tube([Vector3(0.0, STAKE_POST * 0.88, 0.0), Vector3(0.10, STAKE_POST * 0.97, 0.0)], [0.05, 0.12], INK, 5)
+	Knife.nick(s.trim, Vector3(-0.16, 2.15, 0.15), Vector3(0.17, 2.24, 0.15), Vector3.BACK, 0.07, BONE)
+	Knife.nick(s.trim, Vector3(0.05, 0.9, 0.14), Vector3(0.06, 1.8, 0.14), Vector3.BACK, 0.05, BONE)
+	# The faggots: sticks stood up round its foot, leaning in on it, none as long as the next.
+	for k in 9:
+		var a := TAU * k / 9.0 + 0.3 * sin(k * 2.3)
+		var foot := Vector3(cos(a) * 0.66, 0.02, sin(a) * 0.40)
+		var head := Vector3(cos(a) * 0.16, 0.62 + 0.22 * float((k * 5) % 3), sin(a) * 0.10)
+		s.dark.tube([foot, head], [0.075, 0.06], INK, 5)
+	if frame >= STAKE_FIRE.size():
+		return
+	# The fire: bone tongues up the post from the faggots, each with a black lick in it.
+	for tongue: Array in STAKE_FIRE[frame]:
+		var x: float = tongue[0]
+		var tall: float = tongue[1]
+		var lean: float = tongue[2]
+		var root: float = tongue[3]
+		var last := []
+		for i in 9:
+			var t := i / 8.0
+			var mid := Vector3(x + lean * t * t + 0.10 * sin(t * PI * 1.6 + x * 9.0) * t, 0.30 + tall * t, 0.22)
+			var w := root * pow(1.0 - t, 0.75) * (1.0 + 0.25 * sin(t * PI))
+			var row := [mid - Vector3(w, 0, 0), mid + Vector3(w, 0, 0)]
+			if i:
+				s.pale.quad(last[0], row[0], row[1], last[1], BONE, mid - Vector3(0, 0, 9))
+			last = row
+		var lick := Vector3(x + lean * 0.12, 0.40 + tall * 0.15, 0.27)
+		Knife.nick(s.trim, lick, lick + Vector3(lean * 0.35 + 0.04, tall * 0.42, 0.0), Vector3.BACK, root * 0.42, INK, Vector3(-0.05 * signf(lean), 0, 0))
+
+
 static func cross(s: Set, size := HEAD) -> void:
 	var up := Vector3.UP
 	var high := up * SHAFT
@@ -558,6 +671,9 @@ static func drawing(action: String, since: float, length: float, clock: float, s
 			return ["inq_warded%d" % posmod(floori(clock * 2.0), 2), 1.0, ONE]
 		"exhausted":
 			return ["inq_spent%d" % posmod(floori(clock * 2.0), 2), 1.0, ONE]
+		"half_eaten":
+			# The feast's swap (beta 4): drawn where and as `inq_fallen` was.
+			return ["inq_half_eaten", 1.0, ONE]
 		"death":
 			if since < 0.3:
 				return ["inq_reel", 1.0, JOLT if n == 0 else ONE]

@@ -72,6 +72,20 @@ class Holy extends RefCounted:
 	func radius(time: float) -> float:
 		return lerpf(7.0, 2.0, clampf(time / burn, 0.0, 1.0))
 
+	## The Auto-da-fé's stakes where its circles stand (beta 4): cold while it is warned,
+	## then burning, their fire flickering through three drawings (inquisitor_meshes.gd
+	## `stake`). Nothing for the other kinds.
+	func draw_stakes(cast: Node, clock: float) -> void:
+		if kind != "stakes":
+			return
+		var lit := t >= warn
+		for i in patches.size():
+			var p := patches[i]
+			if p.gone or p.dying >= 0.0:
+				continue
+			var f := posmod(floori(clock * 8.0) + i, 3) if lit else 3
+			cast.place("inq_stake%d" % f, Transform3D(Basis(Vector3.RIGHT, -0.42), p.at))
+
 	func advance(time: float) -> void:
 		t = time
 		for i in patches.size():

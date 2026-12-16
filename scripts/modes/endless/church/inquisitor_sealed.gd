@@ -1660,6 +1660,9 @@ func _draw_ring_kit() -> void:
 func _draw_boss() -> void:
 	_draw_pyre()
 	_draw_blow_kit()
+	for b in blows:
+		if b.holy and not b.done:
+			b.holy.draw_stakes(cast, clock)
 	if over or state == DIE:
 		_draw_burning()
 		return
