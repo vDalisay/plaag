@@ -179,6 +179,9 @@ func _start() -> void:
 		if move_name not in known:
 			_refuse("Unknown playground move '%s' for %s. Known moves: walk=<seconds>, %s" % [move_name, _roster[0], ", ".join(known)])
 			return
+	const Cuts := preload("res://scripts/modes/endless/playground_cuts.gd")
+	if Cuts.asked() and first not in guests:
+		Cuts.measure(_roster[0])
 	_centre = game._rat.position - Vector3.RIGHT * 5.0
 	_stock()
 	game._camera.snap()

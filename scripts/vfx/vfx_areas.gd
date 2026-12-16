@@ -20,7 +20,7 @@ const Layers := preload("res://scripts/vfx/vfx_layers.gd")
 const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const SHADER := preload("res://shaders/vfx_area.gdshader")
 
-enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM, SPILL, GNASH, YARD, MAUL, CLEAVE, FANGS, EMBERS, FURROW, PIT, GOUGE, TEETH }
+enum Kind { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, FISSURE, ENEMY_RIM, SPILL, GNASH, YARD, MAUL, CLEAVE, FANGS, EMBERS, FURROW, PIT, GOUGE, TEETH, HELLFIRE }
 
 const CAP_MARKS := 72
 const CAP_CUTS := 48

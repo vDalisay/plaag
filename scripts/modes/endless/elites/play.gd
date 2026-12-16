@@ -73,7 +73,10 @@ const PLAY := {
 		"wall": [[0.12, ["strike"], 1.0], [0.25, ["past"], 1.0], [0.38, ["plant"], 1.0], [1.5, ["wall0", "wall1"], 4.0], [END, ["lift"], 1.0]],
 		"after": [[0.5, ["lift"], 1.0]]},
 	"Houndmaster": {
-		"warning:bite": [[0.17, ["gather"], 1.0], [END, ["snarl0", "snarl1"], 6.0]],
+		# The heads swell a step a drawing, rear, and are thrown into the marks as
+		# they fill; the bite shuts them there and they shrink home (the rest is unchanged).
+		"warning:bite": [[0.17, ["gather"], 1.0], [0.30, ["snarl0", "snarl1"], 12.0], [0.40, ["swell0"], 1.0], [0.48, ["swell1"], 1.0], [0.58, ["swell2"], 1.0], [END, ["lunge"], 1.0]],
+		"after:bite": [[0.17, ["snap"], 1.0], [0.34, ["shrink0"], 1.0], [0.5, ["shrink1"], 1.0], [1.6, ["coil0", "coil1"], 4.0]],
 		"warning:fire": [[0.20, ["gather"], 1.0], [1.0, ["breathe0", "breathe1"], 6.0], [END, ["spit"], 1.0]],
 		"hazard:fire": [[0.2, ["spit"], 1.0], [END, ["point"], 1.0]],
 		"after:fire": [[0.8, ["point"], 1.0], [1.6, ["coil0", "coil1"], 4.0]],

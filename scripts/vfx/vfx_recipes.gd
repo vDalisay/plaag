@@ -56,7 +56,7 @@ const LAYER := {&"blot": 0.0, &"scorch": 0.002, &"feed_stain": 0.006, &"crack": 
 ## How far each kind is brought towards the camera (vfx_layers.gd); everything
 ## else lies over the dead and the rats.
 const LIFT := {
-	&"enemy_rupture": Layers.OVER_ROOFS,
+	&"enemy_rupture": Layers.OVER_ROOFS, &"hellfire": Layers.OVER_ROOFS,
 	&"endless_rupture": Layers.OVER_ROOFS, &"swollen_land": Layers.OVER_ROOFS, &"endless_litter": Layers.OVER_ROOFS, &"endless_crater": Layers.OVER_ROOFS, &"endless_cow": Layers.OVER_ROOFS, &"foe_blow": Layers.OVER_ROOFS, &"foe_ward": Layers.OVER_ROOFS,
 	&"endless_toll": Layers.OVER_ROOFS, &"endless_collapse": Layers.OVER_ROOFS, &"endless_wave": Layers.OVER_ROOFS,
 	&"miasma_pulse": Layers.OVER_ROOFS, &"cleanse_pulse": Layers.OVER_ROOFS, &"bubo_burst": Layers.OVER_ROOFS,
@@ -85,14 +85,14 @@ const TEST_KINDS: Array[StringName] = [
 	&"surge", &"pickup", &"feed_stain", &"torch_impact", &"flame", &"smoke",
 	&"endless_wave", &"endless_cloud", &"endless_seep", &"endless_rupture", &"endless_litter",
 	&"endless_crater", &"endless_cow", &"foe_blow", &"foe_ward", &"endless_toll", &"endless_collapse", &"swipe", &"bitten", &"gore", &"gnawed", &"fell", &"giant_land", &"maul", &"swollen_land", &"cleave", &"fireball", &"jaws", &"egg_burst", &"embers", &"furrow",
-	&"ward_swing", &"sparks", &"groove",
+	&"ward_swing", &"sparks", &"groove", &"hellfire",
 ]
 ## The true size each kind is played at by --vfx-test and the proof sheet.
 const TEST_SCALE := {
 	&"endless_wave": 5.0, &"endless_cloud": 4.0, &"endless_seep": 2.0, &"endless_rupture": 4.0, &"endless_litter": 4.0,
 	&"endless_crater": 3.0, &"endless_cow": 4.6, &"foe_blow": 3.3, &"foe_ward": 4.0, &"endless_toll": 5.0, &"endless_collapse": 3.4, &"miasma_pulse": 5.0, &"cleanse_pulse": 5.0,
 	&"bubo_burst": 4.0, &"incense": 3.0, &"torch_impact": 2.0, &"stomp": 1.4, &"club": 1.7, &"broom": 2.6,
-	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 17.0, &"groove": 2.0, &"sparks": 1.0, &"embers": 8.0, &"furrow": 2.4,
+	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 17.0, &"groove": 2.0, &"sparks": 1.0, &"embers": 8.0, &"furrow": 2.4, &"hellfire": 1.48,
 }
 
 var v: Node3D
@@ -133,6 +133,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 			# Keep Wrath's print separate even over a fresh plague rupture.
 			areas.add(A.RUPTURE, pos, scale, 0.42, EnemyInk.mark(), Vector3.ZERO, 0.0, true)
 			_flame(pos, scale, true)
+		&"hellfire": _hellfire(pos, scale)
 		&"endless_rupture":
 			if areas.add(A.RUPTURE, pos, scale if scale > 1.2 else 2.6, 0.42):
 				for i in _n(4):
@@ -617,6 +618,29 @@ func _foe_blow(pos: Vector3, ahead: Vector3, core: float, dead: int) -> void:
 		var out := _rand_flat()
 		_drop(middle + Vector3.UP * 0.3 + out * core * 0.3, out * randf_range(1.5, 3.0 + core) + Vector3.UP * randf_range(1.5, 3.5),
 			randf_range(0.08, 0.16), randf_range(0.4, 0.6), BLOOD if i % 3 else INK)
+
+
+## Cerberus's fire comes down on its circle (elites.gd; the user's call of 2026-12-16),
+## `radius` the circle's: printed the circle's width across, black tongues torn out of
+## a bone flash with the enemy's ink at the rim (vfx_area.gdshader hellfire()); black
+## fire thrown up out of it, and stones thrown out over the rim that come down round it.
+## Never orange, never our red.
+func _hellfire(pos: Vector3, radius: float) -> void:
+	areas.add(A.HELLFIRE, pos, radius, 0.75, EnemyInk.mark(), Vector3.ZERO, 0.0, true)
+	var floor_y := _ground(pos) + 0.03
+	for i in _n(7):
+		var out := _rand_flat()
+		var s := randf_range(0.8, 1.3) * radius
+		var at := Vector3(pos.x, 0.25, pos.z) + out * radius * randf_range(0.0, 0.6)
+		enemy_flames.emit(at, out * randf_range(0.8, 2.2) + Vector3.UP * randf_range(1.6, 3.2), Vector3.ONE * 0.55 * s,
+			randf_range(0.32, 0.5), C.FLAME, _lifted(Color.WHITE), 0.0, 2.0)
+	for i in _n(8):
+		var out := _rand_flat()
+		var big: float = [0.24, 0.15, 0.10][i % 3]
+		_se(pos + out * radius * 0.35 + Vector3.UP * 0.4, out * randf_range(3.0, 5.5) + Vector3.UP * randf_range(3.5, 6.0),
+			Vector3(big, big * 0.8, big * randf_range(1.2, 1.8)), randf_range(0.7, 1.0), C.DROP, INK if i % 4 else PALE2, 16.0, 0.3, out, floor_y)
+	_dust_ring(pos, _n(8), radius * 0.6, radius * 2.4, Vector2(0.16, 0.24), 0.45)
+	_ink_ring(pos, radius * 0.5, radius * 2.6, _n(12), 0.3, 0.2)
 
 
 ## A great blow from above (the Executioner's leap; the user's ask of

@@ -35,6 +35,8 @@ var shots: Array[Node3D] = []
 var _torch_from := Vector3.ZERO
 const FIRE_SPEED := 14.0
 const FIRE_RADIUS := 0.5
+## Each fire is drawn (token_meshes.gd "hellfire") as every thrown thing is, larger than life.
+const FIRE_DRAWN := 1.7
 
 class Fireball:
 	var line: Charge
@@ -42,9 +44,11 @@ class Fireball:
 	var from: Vector3
 	var travel: float
 	var hit := false
+	var art: Node3D
 
-	func flame(tree: SceneTree, at: Vector3, remaining: float) -> void:
-		Vfx.play(tree, &"enemy_flame", at, from.direction_to(line.finish) * FIRE_SPEED, 2.0, minf(0.20, remaining))
+	## A flame torn off its tail and left hanging behind it on the line.
+	func flame(tree: SceneTree, at: Vector3, _remaining: float) -> void:
+		Vfx.play(tree, &"enemy_flame", at - from.direction_to(line.finish) * 0.9 * FIRE_DRAWN, Vector3.ZERO, 1.1)
 
 var _fire: Array[Fireball] = []
 var _flight := 0.0
@@ -286,9 +290,10 @@ func _fly_fire(delta: float) -> void:
 		if landed:
 			colony.kill_followers_in_circle(end, ball.circle.danger_radius)
 			_land(end, 0.48, ball.line.direction)
-			Vfx.play(rites.get_tree(), &"enemy_rupture", end, Vector3.ZERO, ball.circle.danger_radius)
-			Vfx.play(rites.get_tree(), &"enemy_flame", end, Vector3.ZERO, 3.2)
+			Vfx.play(rites.get_tree(), &"hellfire", end, Vector3.ZERO, ball.circle.danger_radius)
 			Vfx.mark(rites.get_tree(), &"scorch", end, randf() * TAU, ball.circle.danger_radius, 4.0)
+			if is_instance_valid(ball.art):
+				ball.art.queue_free()
 			ball.line.retire()
 			ball.circle.retire()
 			marks.erase(ball.circle)
@@ -296,10 +301,33 @@ func _fly_fire(delta: float) -> void:
 		else:
 			ball.circle.danger_time_left = ball.travel - elapsed
 			ball.line._warn(ground, ball.travel - elapsed)
-			if floori(elapsed * 12.0) != floori((elapsed - delta) * 12.0):
-				ball.flame(rites.get_tree(), at, ball.travel - elapsed)
+			var beat := floori(elapsed * 12.0)
+			if beat != floori((elapsed - delta) * 12.0):
+				if beat % 2 == 1:
+					ball.flame(rites.get_tree(), at, ball.travel - elapsed)
+				_draw_fire(ball, at, beat + i)
+			elif is_instance_valid(ball.art):
+				ball.art.global_position = at
 	if _fire.is_empty():
 		_recover()
+
+
+## A fire's drawing at `at`, the `beat`th of its flight: faced square to the page and
+## turned in it the way the fire flies, so that its tail trails along its line.
+func _draw_fire(ball: Fireball, at: Vector3, beat: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	const Tokens := preload("res://scripts/modes/endless/bosses/token_meshes.gd")
+	if not is_instance_valid(ball.art):
+		ball.art = Marks.token(person, "hellfire0", FIRE_DRAWN)
+	else:
+		Marks.redraw(ball.art, "hellfire%d" % (beat % 3))
+	var lean := Tokens.HELL_LEAN
+	var way := ball.from.direction_to(ball.line.finish)
+	var across := way.x
+	var up := way.y * cos(lean) - way.z * sin(lean)
+	ball.art.global_basis = Basis(Vector3(0.0, sin(lean), cos(lean)), atan2(up, across))
+	ball.art.global_position = at
 
 
 func _brand(at: Vector3) -> void:
@@ -415,10 +443,11 @@ func _strike() -> void:
 	if move == "fire":
 		phase = "hazard"
 		left = _flight
-		for ball in _fire:
+		for i in _fire.size():
+			var ball := _fire[i]
 			ball.circle.danger_time_left = ball.travel
 			ball.line.danger_time_left = ball.travel
-			ball.flame(rites.get_tree(), ball.from, ball.travel)
+			_draw_fire(ball, ball.from, i)
 		return
 	if move != "" and kind != "Houndmaster":
 		_hurt()
@@ -634,6 +663,8 @@ func clear(_retire := false) -> void:
 	shots.clear()
 	for ball in _fire:
 		ball.line.retire()
+		if is_instance_valid(ball.art):
+			ball.art.queue_free()
 	_fire.clear()
 	for mark in marks:
 		mark.retire()
