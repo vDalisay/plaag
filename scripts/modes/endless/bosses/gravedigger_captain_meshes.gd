@@ -675,3 +675,178 @@ static func clod(k: Knife, at: Vector3, size: float) -> void:
 	k.dark.tube([at + Vector3(-0.28, -0.18, 0.1) * s, at + Vector3(-0.46, -0.30, 0.12) * s, at + Vector3(-0.52, -0.46, 0.12) * s, at + Vector3(-0.42, -0.58, 0.12) * s], [0.045 * s, 0.03 * s, 0.02 * s, 0.005 * s], INK, 4)
 	for c: Array in [[0.06, -0.48, 0.07], [-0.16, -0.44, 0.05], [0.27, -0.42, 0.045]]:
 		k.dark.gem(at + Vector3(c[0], c[1], 0.05) * s, Vector3.BACK, float(c[2]) * s, INK)
+
+## Laid flat on the street: a drawing's x across, its y along +z, its thickness up.
+static func _flat(y: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), Vector3(0.0, y, 0.0))
+
+
+## A way out of the street toward the page, for a lump lying on it (a gem must not face
+## straight up).
+const UP_TO_PAGE := Vector3(0.0, 0.95, 0.31)
+const GRAVE_LONG := 9.2
+const GRAVE_HALF := 0.55
+
+
+## His grave, open (token `grave_open`, lean 0, at life, laid along +z; open_trench in
+## gravedigger_captain.gd): a pit 9.2 m long and 1.1 across cut square into the street,
+## black, its lip lit where the spade cut it; the spoil beside it in one long lumpy bank of
+## grave-earth, higher here and lower there, lit along its crest in long thin cuts, a
+## thighbone out of it, clods and stones thrown on the street round it. A black thing
+## nobody walks into, the earth that came out of it beside it.
+static func grave(k: Knife) -> void:
+	var half_long := GRAVE_LONG * 0.5
+	var right := []
+	var left := []
+	var n := 14
+	for i in n + 1:
+		var z := lerpf(-half_long, half_long, i / float(n))
+		# Cut square with a spade: straight, a bite out of it here and there.
+		right.append(Vector2(GRAVE_HALF + 0.04 * sin(i * 2.7 + 0.4) + (0.08 if i % 5 == 2 else 0.0), z))
+		left.append(Vector2(-GRAVE_HALF - 0.04 * sin(i * 1.9 + 1.3) - (0.07 if i % 4 == 1 else 0.0), z))
+	left.reverse()
+	k.plate(k.dark, right + left, _flat(0.03), 0.06, INK)
+	# The spoil: one bank down its side, lumpy, its inner foot at the lip.
+	var outer := []
+	var inner := []
+	var m := 18
+	for i in m + 1:
+		var u := i / float(m)
+		var z := lerpf(-half_long + 0.2, half_long - 0.1, u)
+		var high := 0.55 + 0.30 * sin(u * PI * 2.6 + 0.6) * sin(u * PI)
+		outer.append(Vector2(0.72 + high + (0.10 if i % 3 == 1 else -0.04) + 0.05 * sin(i * 4.1), z))
+		inner.append(Vector2(0.66 + 0.03 * sin(i * 2.2), z))
+	inner.reverse()
+	k.plate(k.dark, outer + inner, _flat(0.14), 0.24, INK)
+	# Its lumps, standing out of its back so that its edge is broken.
+	for c: Array in [[1.32, -3.9, 0.17], [1.48, -2.6, 0.21], [1.22, -1.1, 0.15], [1.56, 0.2, 0.22], [1.38, 1.6, 0.18], [1.18, 2.9, 0.14], [1.30, 3.9, 0.16]]:
+		k.dark.gem(Vector3(c[0], 0.26, c[1]), Vector3(0.55, 0.8, 0.2).normalized(), c[2], INK)
+	# Its form cut as a heap is cut: the light along its crest in three long cuts that
+	# swell and die where it rises and falls, and a few broad cuts of it down the slope
+	# away from the pit, unequal, none the length of its neighbour.
+	for c: Array in [[-4.3, -1.7, 0.94, 0.16, 0.08], [-1.2, 1.6, 1.02, 0.18, -0.07], [2.0, 4.3, 0.96, 0.14, 0.06]]:
+		k.sliver(Vector3(c[2], 0.30, c[0]), Vector3(float(c[2]) + 0.04, 0.30, c[1]), c[3], UP_TO_PAGE, BONE, Vector3(c[4], 0.0, 0.0))
+	for c: Array in [[-3.0, 0.52, 0.16, 0.14], [-0.6, 0.66, -0.12, 0.16], [0.9, 0.40, 0.10, 0.12], [2.9, 0.58, -0.14, 0.15]]:
+		var z0 := float(c[0])
+		k.sliver(Vector3(1.10, 0.28, z0), Vector3(1.10 + float(c[1]), 0.22, z0 + float(c[2])), c[3], UP_TO_PAGE, BONE, Vector3(0.0, 0.0, float(c[2]) * 0.5))
+	# A thighbone turned up with it, lying down the bank to the street.
+	var bone_at := Vector3(1.40, 0.34, -0.6)
+	var lie := Vector3(0.66, -0.36, 0.66).normalized()
+	k.pale.tube([bone_at - lie * 0.12, bone_at + lie * 0.30, bone_at + lie * 0.62], [0.085, 0.05, 0.09], BONE, 5)
+	# Clods and stones thrown out on the street round it, most beyond the bank.
+	for c: Array in [[1.95, -3.3, 0.12], [2.10, -0.9, 0.09], [1.98, 1.0, 0.14], [2.05, 2.9, 0.10], [1.55, 4.6, 0.09], [0.6, 4.9, 0.11], [-0.82, 4.4, 0.09],
+			[-0.84, -2.7, 0.08], [-0.96, 1.4, 0.10], [-0.76, -4.5, 0.07], [0.3, -4.95, 0.09]]:
+		k.dark.gem(Vector3(c[0], 0.06, c[1]), UP_TO_PAGE, c[2], INK)
+	for c: Array in [[2.2, -2.0, 0.06], [2.3, 1.9, 0.05], [-0.92, -0.4, 0.05]]:
+		k.marks.gem(Vector3(c[0], 0.07, c[1]), UP_TO_PAGE, c[2], BONE)
+
+
+const FILLED_LONG := 9.9
+const FILLED_HALF := 2.05
+
+
+## The grave fallen in (token `grave_filled`, lean 0, at life, laid along +z; the 9.9 by
+## 4.1 m corridor of its cave-in, for the three seconds it lies before the street is the
+## street again): where the black was, a bank of loose pale earth, its edge dagged, clods in
+## it and cracks across it where it settles, its shadow down one side; the clods the fall
+## threw out lying either side; the corridor's edges cracked along their length. Pale and
+## broken: ground to walk on.
+static func filled(k: Knife) -> void:
+	var half_long := FILLED_LONG * 0.5
+	var right := []
+	var left := []
+	var n := 20
+	for i in n + 1:
+		var u := i / float(n)
+		var z := lerpf(-half_long + 0.25, half_long - 0.25, u)
+		var swell := 0.22 * sin(PI * u)
+		right.append(Vector2(0.66 + swell + [0.10, -0.06, 0.04, -0.09, 0.07][i % 5] + 0.04 * sin(i * 2.3), z))
+		left.append(Vector2(-0.62 - swell - [0.05, 0.11, -0.07, 0.03, -0.04][i % 5] - 0.04 * sin(i * 1.7 + 0.5), z))
+	left.reverse()
+	# Its ends slumped out unevenly, not cut square.
+	var far := half_long - 0.25
+	var near := -far
+	var ends := [Vector2(0.30, far + 0.20), Vector2(-0.08, far - 0.10), Vector2(-0.36, far + 0.14)]
+	var starts := [Vector2(-0.28, near - 0.16), Vector2(0.06, near + 0.10), Vector2(0.36, near - 0.12)]
+	k.plate(k.pale, right + ends + left + starts, _flat(0.06), 0.10, BONE)
+	# Its shadow, down the one side.
+	for c: Array in [[-4.5, -1.9, 0.13], [-1.4, 1.2, 0.11], [1.7, 4.4, 0.12]]:
+		k.sliver(Vector3(-0.80, 0.12, c[0]), Vector3(-0.84, 0.12, c[1]), c[2], Vector3.UP, INK, Vector3(-0.06, 0.0, 0.0))
+	# Clods in it, and cracks across it where it settles.
+	for c: Array in [[0.25, -4.1, 0.11], [-0.30, -3.0, 0.09], [0.10, -1.6, 0.13], [-0.42, -0.4, 0.08], [0.38, 0.7, 0.10], [-0.15, 1.9, 0.12], [0.30, 3.2, 0.09], [-0.35, 4.2, 0.10]]:
+		k.dark.gem(Vector3(c[0], 0.13, c[1]), UP_TO_PAGE, c[2], INK)
+	# The cracks: across it unequal and aslant, and two down it, none like the next.
+	for c: Array in [[-3.8, -0.50, 0.35, 0.40, 0.10, 0.12], [-2.1, -0.20, 0.62, -0.30, 0.08, -0.08], [-0.6, -0.58, 0.10, 0.25, 0.11, 0.10], [1.6, -0.35, 0.55, -0.45, 0.09, -0.12], [3.3, -0.10, 0.60, 0.30, 0.10, 0.06]]:
+		var z0 := float(c[0])
+		k.sliver(Vector3(c[1], 0.13, z0), Vector3(c[2], 0.13, z0 + float(c[3])), c[4], Vector3.UP, INK, Vector3(0.0, 0.0, c[5]))
+	for c: Array in [[0.15, -4.2, -2.6, 0.09], [-0.12, 0.2, 2.6, 0.10]]:
+		k.sliver(Vector3(c[0], 0.13, c[1]), Vector3(float(c[0]) + 0.10, 0.13, c[2]), c[3], Vector3.UP, INK, Vector3(0.10, 0.0, 0.0))
+	# The clods the fall threw out, either side.
+	for c: Array in [[1.20, -4.2, 0.12], [1.55, -2.9, 0.09], [1.10, -1.5, 0.14], [1.45, 0.2, 0.10], [1.25, 1.8, 0.13], [1.60, 3.3, 0.08], [1.15, 4.5, 0.11],
+			[-1.25, -3.7, 0.13], [-1.50, -2.0, 0.09], [-1.15, -0.6, 0.11], [-1.40, 1.1, 0.14], [-1.20, 2.6, 0.09], [-1.55, 4.0, 0.12]]:
+		k.dark.gem(Vector3(c[0], 0.06, c[1]), UP_TO_PAGE, c[2], INK)
+	# Its edges cracked along their length, broken; and a crack or two out from them.
+	for s: float in [-1.0, 1.0]:
+		for c: Array in [[-4.7, -2.9, 0.12], [-2.4, -0.3, 0.10], [0.3, 2.2, 0.13], [2.8, 4.6, 0.11]]:
+			var x0 := s * (FILLED_HALF - 0.12 + 0.06 * sin(float(c[0])))
+			k.sliver(Vector3(x0, 0.05, c[0]), Vector3(x0 - s * 0.10, 0.05, c[1]), c[2], Vector3.UP, INK, Vector3(s * 0.08, 0.0, 0.0))
+		for z0: float in [-3.4, 0.9, 3.6]:
+			k.sliver(Vector3(s * 1.95, 0.05, z0 + s * 0.3), Vector3(s * 1.55, 0.05, z0 + s * 0.6), 0.08, Vector3.UP, INK)
+
+## His quicklime, a load of it in the air (token `lime`, flown at life by the Spadeful,
+## gravedigger_captain.gd fly): a metre across, a heap of it lumped like the earth it is
+## thrown with, bone, its underside in black with lumps of earth in it, two cracks, lime
+## falling off it. It faces +z (the page).
+static func lime(k: Knife) -> void:
+	var blob := []
+	for i in 12:
+		var a := TAU * i / 12.0
+		var r := 0.40 + 0.06 * sin(i * 2.9 + 0.3) + (0.06 if i % 3 == 0 else 0.0)
+		blob.append(Vector2(cos(a) * r * 1.15, sin(a) * r * 0.88))
+	k.plate(k.pale, blob, Transform3D.IDENTITY, 0.32, BONE)
+	k.sliver(Vector3(-0.44, -0.12, 0.18), Vector3(0.42, -0.16, 0.18), 0.11, Vector3.BACK, INK, Vector3(0.0, -0.13, 0.0))
+	for c: Array in [[-0.24, -0.28, 0.10], [0.12, -0.31, 0.12], [0.36, -0.17, 0.08]]:
+		k.dark.gem(Vector3(c[0], c[1], 0.15), Vector3.BACK, c[2], INK)
+	k.sliver(Vector3(-0.12, 0.24, 0.18), Vector3(0.04, 0.02, 0.18), 0.08, Vector3.BACK, INK)
+	k.sliver(Vector3(0.18, 0.20, 0.18), Vector3(0.30, 0.04, 0.18), 0.06, Vector3.BACK, INK)
+	for c: Array in [[-0.30, -0.62, 0.07], [0.04, -0.76, 0.06], [0.32, -0.60, 0.08], [-0.54, -0.42, 0.05], [0.58, -0.40, 0.05]]:
+		k.pale.gem(Vector3(c[0], c[1], 0.05), Vector3.BACK, c[2], BONE)
+
+
+## Where a load of it came down (token `lime_burn`, lean 0, at life; the six seconds it
+## burns, 1.8 m out): the lime splashed out the way it flew (+z), a pale crust slumped and
+## cracked black where it boils, three lumps of it not yet slaked standing out of it each
+## with its shadow; the street burnt black under its edge and out in four tongues where it
+## splashed, short of the mark's ring.
+static func lime_burn(k: Knife) -> void:
+	var crust := []
+	var n := 13
+	var jag := [0.08, -0.10, 0.14, -0.04, 0.06, -0.12, 0.10, -0.06, 0.02, 0.12, -0.09, 0.05, -0.03]
+	for i in n:
+		var a := TAU * i / n + 0.2
+		var r := 0.88 + 0.34 * maxf(0.0, sin(a)) + float(jag[i])
+		crust.append(Vector2(cos(a) * r, sin(a) * r - 0.12))
+	# The burnt street under its edge: the crust's own shape a little larger, black.
+	var under := []
+	for p: Vector2 in crust:
+		under.append(p * 1.14 + Vector2(0.0, 0.02))
+	k.plate(k.dark, under, _flat(0.02), 0.03, INK)
+	# Its tongues, out where it splashed, unequal.
+	for c: Array in [[0.55, 1.10, 1.62, 0.20], [1.20, 1.20, 1.72, 0.26], [1.85, 1.12, 1.50, 0.16], [2.55, 0.95, 1.38, 0.14]]:
+		var a := float(c[0])
+		var d := Vector2(cos(a), sin(a))
+		var side := d.orthogonal() * float(c[3])
+		var root := d * float(c[1]) - Vector2(0.0, 0.10)
+		var tip := d * float(c[2]) + d.orthogonal() * 0.12 - Vector2(0.0, 0.10)
+		k.plate(k.dark, [root - side, root + side, root.lerp(tip, 0.55) + side * 0.45, tip], _flat(0.025), 0.03, INK)
+	k.plate(k.pale, crust, _flat(0.05), 0.05, BONE)
+	for c: Array in [[0.5, 0.20, 0.95, 0.11, 0.10], [2.4, 0.25, 0.86, 0.09, -0.12], [4.3, 0.15, 0.80, 0.12, 0.08]]:
+		var d := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var side := Vector3(-d.z, 0.0, d.x)
+		k.sliver(d * float(c[1]) + Vector3.UP * 0.09, d * float(c[2]) + side * float(c[4]) + Vector3.UP * 0.09, c[3], Vector3.UP, INK, side * float(c[4]))
+	# The lumps, each with its shadow thrown away from the page along the crust.
+	for c: Array in [[1.2, 0.46, 0.15], [3.3, 0.52, 0.12], [5.4, 0.40, 0.17]]:
+		var at := Vector3(cos(c[0]) * float(c[1]), 0.12, sin(c[0]) * float(c[1]))
+		var s := float(c[2])
+		k.pale.gem(at, UP_TO_PAGE, s, BONE)
+		k.sliver(at + Vector3(-s * 1.1, -0.02, -s * 0.6), at + Vector3(s * 1.1, -0.02, -s * 0.9), s * 0.55, Vector3.UP, INK, Vector3(0.0, 0.0, -s * 0.5))

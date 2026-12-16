@@ -108,14 +108,17 @@ const POSES := {
 		"fore": [Vector3(0.80, 0.32, -0.28), Vector3(-0.82, 0.58, 0.44)], "hind": [Vector3(0.78, 0.0, -1.60), Vector3(-0.76, 0.40, -2.46)],
 		"paws": [Vector3(0, -0.70, -0.70), Vector3(0, -0.50, 0.85)], "soles": [Vector3(0, 0, 1), Vector3(0, -0.5, -1)],
 		"elbow": Vector3(0.3, 0.6, -1.0), "stream": Vector3(0, -0.45, -0.90)},
-	# The bite at the end of it: the head thrown half again as far as a bear's.
-	"bite": {"back": [Vector3(0, 1.72, -2.02), Vector3(0, 1.62, -0.92), Vector3(0, 1.64, 0.34)],
-		"head": [Vector3(0.0, 1.20, 4.06), Vector3(0.0, 0.04, 1.0)], "jaw": 1.0, "ears": 1.0, "neck": 1.0,
-		"fore": [Vector3(0.96, 0.32, 2.00), Vector3(-0.94, 0.32, 1.66)], "hind": [Vector3(0.76, 0.0, -2.62), Vector3(-0.78, 0.10, -2.30)],
+	# The bite at the end of it: braced on its forepaws, its weight thrown back on the
+	# haunches in the skid, the jaws snapping where the gallop carried them and no further
+	# (the rush's lane ends under its chest; a head thrown on past the gallop's reach bit
+	# the street a body-length beyond it).
+	"bite": {"back": [Vector3(0, 1.52, -2.40), Vector3(0, 1.50, -1.28), Vector3(0, 1.62, -0.04)],
+		"head": [Vector3(0.0, 1.30, 2.40), Vector3(0.0, -0.12, 1.0)], "jaw": 1.0, "ears": 1.0, "neck": 0.4,
+		"fore": [Vector3(0.96, 0.32, 2.00), Vector3(-0.94, 0.32, 1.66)], "hind": [Vector3(0.76, 0.0, -2.98), Vector3(-0.78, 0.10, -2.66)],
 		"paws": [Vector3(0.1, -0.40, 0.90), Vector3(-0.1, -0.40, 0.90)], "soles": [Vector3(0, -0.2, -1), Vector3(0, 0, -1)],
 		"elbow": Vector3(0.3, 0.5, -1.0), "stream": Vector3(0, -0.40, -0.92),
 		"skid": [[Vector3(0.96, 0, 0.40), Vector3(0.98, 0, 1.00), Vector3(0.98, 0, 1.60), Vector3(0.98, 0, 2.30)], [Vector3(-0.94, 0, 0.10), Vector3(-0.96, 0, 0.66), Vector3(-0.95, 0, 1.24), Vector3(-0.94, 0, 1.96)]],
-		"lunge": [Vector3(0.0, 2.10, 1.40), Vector3(0.0, 1.82, 2.70), Vector3(0.0, 1.52, 3.80)]},
+		"lunge": [Vector3(0.0, 2.14, 0.10), Vector3(0.0, 2.00, 0.90), Vector3(0.0, 1.80, 1.60)]},
 	"bite_after": {"back": [Vector3(0, 1.96, -1.84), Vector3(0, 1.90, -0.82), Vector3(0, 1.98, 0.40)],
 		"head": [Vector3(0.0, 1.56, 2.78), Vector3(0.0, -0.30, 1.0)], "jaw": 0.06, "ears": 0.6, "neck": 0.5,
 		"fore": [Vector3(0.96, 0.32, 2.00), Vector3(-0.94, 0.32, 1.66)], "hind": [Vector3(0.78, 0.0, -2.30), Vector3(-0.78, 0.0, -2.12)],

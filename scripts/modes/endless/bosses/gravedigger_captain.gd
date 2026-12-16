@@ -107,9 +107,14 @@ func advance(lead: Node3D) -> void:
 			enter("tamp_rest", 1.3, true)
 		"spadeful":
 			var nearest := landings[0].danger_center
-			for mark in landings:
+			for i in landings.size():
+				var mark := landings[i]
 				strike_mark(lead, mark)
-				ignite(mark, 6.0)
+				var fire := ignite(mark, 6.0)
+				if figure != null:
+					# The quicklime burning where it came down, splashed on the way it flew.
+					var flew := flat(mark.danger_center - global_position)
+					fire.tokens.append(ground_token("lime_burn", mark.danger_center, flew if flew.length_squared() > 0.01 else heading))
 				var at := mark.danger_center
 				Vfx.play(get_tree(), &"topple", at, heading)
 				if at.distance_squared_to(lead.global_position) < nearest.distance_squared_to(lead.global_position):
@@ -142,7 +147,8 @@ func fly() -> void:
 		var axis: Vector3 = pose.axis.normalized()
 		released_at = figure.block.to_global(pose.grip + axis * (Drawings.SHAFT + 0.5 * pose.get("blade", 1.0)))
 		for mark in landings:
-			flights.append(Marks.thrown(self, "clod", 2.0))
+			# A load of quicklime, a metre across, flown at life.
+			flights.append(Marks.thrown(self, "lime", 1.0))
 	var t := 1.0 - remaining / (duration * (1.0 - HEAVE_AT))
 	for i in flights.size():
 		flights[i].global_position = Marks.toss(released_at, landings[i].danger_center, t, released_at.y + 2.5)
@@ -324,17 +330,8 @@ func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false
 	var band: MeshInstance3D = null
 	var markers: Array[Node3D] = []
 	if figure != null:
-		band = Marks.band(self)
-		var pts := PackedVector3Array([
-			start_pt + Vector3.UP * 0.12,
-			origin + Vector3.UP * 0.12,
-			end_pt + Vector3.UP * 0.12,
-		])
-		Marks.stroke(band, pts, TRENCH_BLOCK_HALF * 1.4, Color("191512"), Marks.over_crowd(self))
-		for end_pos: Vector3 in [start_pt, end_pt]:
-			var m := Marks.token(self, "block", 0.072)
-			m.global_position = end_pos + Vector3.UP * 0.25
-			markers.append(m)
+		# The grave itself, its spoil heaped beside it (gravedigger_captain_meshes.gd grave).
+		markers.append(ground_token("grave_open", origin, x_axis))
 	var trench := {
 		"origin": origin,
 		"axis": x_axis,
@@ -466,6 +463,9 @@ func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
 	for marker in t.markers:
 		marker.queue_free()
 	t.markers.clear()
+	if figure != null:
+		# Fallen in: the corridor's earth, walkable, until the street is the street again.
+		t["filled"] = ground_token("grave_filled", t.origin, t.axis)
 	cave_ins += 1
 	var cz: DangerZone = t.get("cave_zone") as DangerZone
 	if cz != null and is_instance_valid(cz):
@@ -516,6 +516,9 @@ func _close_trench(idx: int) -> void:
 	var band: MeshInstance3D = t.get("band") as MeshInstance3D
 	if band != null and is_instance_valid(band):
 		band.queue_free()
+	var filled: Node3D = t.get("filled") as Node3D
+	if filled != null and is_instance_valid(filled):
+		filled.queue_free()
 	var m_list: Variant = t.get("markers")
 	if m_list is Array:
 		for m: Variant in m_list as Array:
