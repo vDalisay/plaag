@@ -49,10 +49,16 @@ const SMALL_ROWS := [["feather4", 6, 0.48, 1.25, 4.0, 0.0], ["feather2", 5, 0.30
 const MASS := [[0.40, 0.72], [0.70, 0.98], [0.99, 1.14]]
 const MASS_LEFT := [[0.36, 0.80], [0.66, 0.90], [0.98, 1.02]]
 const SMALL_MASS := [[0.98, 0.94]]
+## How far apart the great blades lie, one over the next: more than the light on a blade
+## stands off it (seraph.gd, 0.066 and its ridge), so that the blade above covers the light
+## of the one below wholly and the page inks one line where they part; at 0.03 the lights
+## below showed through the black edges above as a lace of bars.
+const STEP := 0.11
 ## How broad a blade is cut, on a great wing and a small one.
 const BROAD := 1.35
 const SMALL_BROAD := 1.45
-## Which bone of the arm is cut, on the right wing and the left.
+## Which bone of the arm is cut besides the first (the broad one at the shoulder, lit on
+## both), on the right wing and the left: the third stays black.
 const CUT_BONE := 1
 const CUT_BONE_LEFT := 2
 ## Its eye on a great wing: one, the right's the larger.
@@ -148,7 +154,7 @@ static func mass(cast: Node, shoulder: Vector2, side: float, long: float, pose: 
 			var end := along(pose, long, [0.26, 0.60, 1.0][k])
 			var d := end - start
 			var basis := Basis(Vector3.BACK, atan2(d.y, side * d.x)) * Basis.from_scale(Vector3(d.length() * 1.04, long * [0.072, 0.060, 0.046][k], 1))
-			var bone := "pinion" if k == (CUT_BONE if side > 0.0 else CUT_BONE_LEFT) else "pinion_dark"
+			var bone := "pinion" if k == 0 or k == (CUT_BONE if side > 0.0 else CUT_BONE_LEFT) else "pinion_dark"
 			cast.place(bone + suffix, Transform3D(basis, Vector3(side * (shoulder.x + start.x), shoulder.y + start.y, z + 0.10)))
 	var rows: Array = SMALL_MASS if small else (MASS if side > 0.0 else MASS_LEFT)
 	for i in rows.size():
@@ -158,7 +164,7 @@ static func mass(cast: Node, shoulder: Vector2, side: float, long: float, pose: 
 		var size: float = long * float(rows[i][1]) * (0.66 if not small else 0.80)
 		# The right wing's longest blade carries the third cut.
 		var key := "feather9" if not small and side > 0.0 and i == rows.size() - 1 else "feather6"
-		_feather(cast, key, suffix, shoulder, side, along(pose, long, u * 0.985), _way(pose, u, i, tick, seed_value), size, BROAD if not small else SMALL_BROAD, z - 0.4 + 0.03 * i)
+		_feather(cast, key, suffix, shoulder, side, along(pose, long, u * 0.985), _way(pose, u, i, tick, seed_value), size, BROAD if not small else SMALL_BROAD, z - 0.42 + STEP * i)
 	if not small and not _gone(0.3, 7, shed, seed_value):
 		# The coverts: one mass laid along the arm under its bones, over the blades' roots.
 		var root := along(pose, long, 0.03)

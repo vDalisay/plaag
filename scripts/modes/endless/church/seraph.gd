@@ -80,17 +80,17 @@ static func feather(kind: int, way := 1.0) -> Cut:
 		left.append(Vector2((x - w) * way, t))
 		right.append(Vector2((x + w * (1.0 - float(tear[i]))) * way, t - float(tear[i]) * 0.05))
 		shaft.append(Vector2(x * way, t))
-	# Lit by its own light (beta 4): the coverts over the roots are bone, the great blades
-	# black with the light on their near half.
+	# Lit by its own light (beta 4): the great blades and the coverts over their roots are
+	# lit nearly whole inside a black edge, parted by black folds (BLADE_RIBBON, MASS_RIBBON).
 	var pale := kind < 5
 	_blade(s.pale if pale else s.dark, left, right, 0.05, BONE if pale else INK)
 	var z := 0.066
 	if kind == 6 or kind == 9:
-		_lit_blade(s, left, right, shaft, way, z, BLADE_LIGHT)
+		_lit_ribbon(s, left, right, shaft, way, z, BLADE_RIBBON, BLADE_RAYS, BLADE_FOLDS, true)
 	elif kind == 5:
 		_lit_blade(s, left, right, shaft, way, z - 0.006, SHADE_LIGHT)
 	elif kind == 7:
-		_lit_blade(s, left, right, shaft, way, z - 0.006, MASS_LIGHT)
+		_lit_ribbon(s, left, right, shaft, way, z - 0.006, MASS_RIBBON, MASS_RAYS, MASS_FOLDS, false)
 	match kind:
 		0:
 			# The knife has left the trailing half black but for its very edge.
@@ -116,21 +116,15 @@ static func feather(kind: int, way := 1.0) -> Cut:
 				_cut(s, right[c[0]], shaft[c[1]].lerp(right[c[1]], 0.10), c[2], z, INK)
 		5:
 			_cut(s, shaft[8].lerp(left[8], 0.4), shaft[2].lerp(left[2], 0.6), 0.10, z)
-		7:
-			# The coverts in bone, parted into a few great groups by black cuts up from
-			# their torn edge, and the shadow of the arm along their root.
-			for c: Array in [[8, 5, 0.16, 0.55], [4, 2, 0.13, 0.62], [6, 4, 0.10, 0.30]]:
-				_cut(s, right[c[0]].lerp(shaft[c[0]], 0.05), shaft[c[1]].lerp(left[c[1]], c[3]), c[2], z, INK)
-			_cut(s, left[1].lerp(shaft[1], 0.15), left[7].lerp(shaft[7], 0.25), 0.12, z, INK, Vector2(0.03 * way, 0.0))
 		8:
 			# The light along its shaft, fat near the root, gone before the tip; one
 			# short one on the leading edge's turn.
 			_cut(s, shaft[1].lerp(left[1], 0.25), shaft[8].lerp(left[8], 0.1), 0.15, z, BONE, Vector2(-0.03 * way, 0.0))
 			_cut(s, left[3].lerp(shaft[3], 0.2), left[5].lerp(shaft[5], 0.3), 0.08, z)
 		9:
-			# One long sliver from the root along the leading side of the shaft, gone
-			# before the tip.
-			_cut(s, shaft[1].lerp(left[1], 0.3), shaft[8].lerp(left[8], 0.2), 0.085, z, BONE, Vector2(-0.025 * way, 0.0))
+			# The wings' third cut: one long black stroke down the light along the leading
+			# side of the shaft, fat near the root, gone before the tip.
+			_cut(s, shaft[1].lerp(left[1], 0.3), shaft[8].lerp(left[8], 0.2), 0.05, z + 0.012, INK, Vector2(-0.025 * way, 0.0))
 	return s
 
 
@@ -138,14 +132,56 @@ static func _at(p: Vector2, z: float) -> Vector3:
 	return Vector3(p.x, p.y, z)
 
 
-## The light on a black feather (beta 4: lit by its own light), as [across it, -1 its left
-## edge .. 1 its right; which row]. A great blade's is one plane of bone from the root,
-## torn at its far end into three rays of unequal length that run on up it and die in its
-## black; the tip stays black. The mass over the roots is lit nearly to its torn edge. Both
-## stay inside a black edge, so that the wing is still one black shape on a lit page.
-const BLADE_LIGHT := [[-0.50, 0], [-0.82, 1], [-0.84, 2], [-0.82, 3], [-0.76, 4], [-0.70, 5], [-0.62, 6], [-0.42, 8], [-0.30, 6], [-0.08, 8], [0.16, 6], [0.46, 7], [0.62, 5], [0.78, 4], [0.82, 3], [0.82, 2], [0.76, 1], [0.52, 0]]
+## The light on a shade feather (beta 4: lit by its own light), as [across it, -1 its left
+## edge .. 1 its right; which row]: one plane of bone from the root, torn at its far end
+## into rays that die in its black, inside a black edge.
 const SHADE_LIGHT := [[-0.42, 0], [-0.76, 1], [-0.80, 3], [-0.72, 5], [-0.56, 6], [-0.34, 8], [-0.14, 6], [0.08, 7], [0.32, 6], [0.58, 5], [0.74, 3], [0.74, 1], [0.42, 0]]
-const MASS_LIGHT := [[-0.42, 0], [-0.76, 1], [-0.80, 3], [-0.74, 5], [-0.62, 6], [-0.38, 8], [-0.12, 6], [0.14, 8], [0.36, 6], [0.64, 5], [0.78, 3], [0.74, 1], [0.42, 0]]
+
+
+## The light on a great blade and on the mass over the roots (beta 4, second pass: the
+## light where the blade is seen). One ribbon of bone up the blade, as [how far up it, in
+## its rows; across it at its leading edge, -1 the edge; across at its trailing edge],
+## inside a black edge all round, bitten in at the deep notch of its trailing edge; past
+## the turn it tears into three rays of unequal length and dies into the black tip. Two
+## folds run in black from the notches toward the shaft, so that a blade reads as a few
+## great planes and not as one flat leaf. Rays and folds: [from row, across, to row,
+## across, how broad].
+const BLADE_RIBBON := [[0.7, -0.56, 0.56], [1.3, -0.84, 0.80], [2.2, -0.86, 0.84], [3.2, -0.86, 0.84], [4.0, -0.82, 0.66], [4.8, -0.80, 0.78], [5.8, -0.74, 0.72], [6.6, -0.66, 0.60], [7.0, -0.60, 0.48], [7.5, -0.52, 0.42]]
+const BLADE_RAYS := [[7.3, -0.40, 8.75, -0.24, 0.085], [7.3, -0.08, 8.45, 0.0, 0.065], [7.2, 0.22, 8.05, 0.28, 0.05]]
+const BLADE_FOLDS := [[4.0, 0.92, 2.5, 0.10, 0.05], [7.0, 0.95, 5.6, 0.20, 0.045]]
+## The coverts: lit almost to their dagged lower edge; a narrow shadow of the arm left
+## along their root; three folds up from the notches part them into four great groups.
+const MASS_RIBBON := [[0.6, -0.30, 0.46], [1.2, -0.60, 0.76], [2.0, -0.68, 0.70], [3.0, -0.70, 0.84], [4.0, -0.72, 0.66], [5.0, -0.72, 0.84], [6.0, -0.70, 0.82], [7.0, -0.64, 0.74], [7.6, -0.54, 0.56]]
+const MASS_RAYS := [[7.4, -0.30, 8.6, -0.18, 0.10], [7.4, 0.10, 8.5, 0.12, 0.08], [7.3, 0.42, 8.3, 0.36, 0.07]]
+const MASS_FOLDS := [[8.0, 0.9, 5.6, 0.30, 0.07], [4.0, 0.92, 2.2, 0.36, 0.06], [6.0, 0.96, 4.6, 0.25, 0.045]]
+
+
+## A place on a feather `row` rows up it (between rows), `across` from its shaft toward an
+## edge (-1 the leading, 1 the trailing).
+static func _on(left: Array, right: Array, shaft: Array, row: float, across: float) -> Vector2:
+	var i := mini(floori(row), shaft.size() - 2)
+	var f := row - i
+	var middle: Vector2 = (shaft[i] as Vector2).lerp(shaft[i + 1], f)
+	var side: Array = left if across < 0.0 else right
+	return middle.lerp((side[i] as Vector2).lerp(side[i + 1], f), absf(across))
+
+
+static func _lit_ribbon(s: Cut, left: Array, right: Array, shaft: Array, way: float, z: float, ribbon: Array, rays: Array, folds: Array, shadow: bool) -> void:
+	for j in ribbon.size() - 1:
+		var a: Array = ribbon[j]
+		var b: Array = ribbon[j + 1]
+		var p0 := _on(left, right, shaft, a[0], a[1])
+		var p1 := _on(left, right, shaft, b[0], b[1])
+		var p2 := _on(left, right, shaft, b[0], b[2])
+		var p3 := _on(left, right, shaft, a[0], a[2])
+		s.trim.quad(_at(p0, z), _at(p1, z), _at(p2, z), _at(p3, z), BONE, Vector3(p0.x, p0.y, z - 9.0))
+	for r: Array in rays:
+		_cut(s, _on(left, right, shaft, r[0], r[1]), _on(left, right, shaft, r[2], r[3]), r[4], z)
+	for r: Array in folds:
+		_cut(s, _on(left, right, shaft, r[0], r[1]), _on(left, right, shaft, r[2], r[3]), r[4], z + 0.01, INK)
+	if shadow:
+		# The shaft's shadow, one black stroke up the middle of the light.
+		_cut(s, shaft[1], shaft[4].lerp(left[4], 0.05), 0.04, z + 0.01, INK, Vector2(0.02 * way, 0.0))
 
 
 static func _lit_blade(s: Cut, left: Array, right: Array, shaft: Array, way: float, z: float, light: Array) -> void:
@@ -690,7 +726,7 @@ static func fallen(eaten: bool) -> Cut:
 
 
 ## One of its great blades laid on the stones, from `root` along `d` (a page direction), `long` of it
-## and `half` wide at its widest: the dagged black blade lit as in the fight (BLADE_LIGHT); or,
+## and `half` wide at its widest: the dagged black blade lit as in the fight (BLADE_RIBBON); or,
 ## `gone`, gnawed to its quill: the shaft in bone, a stump of black left at its root.
 static func _laid_blade(s: Cut, root: Vector2, d: Vector2, long: float, half: float, z: float, gone: bool) -> void:
 	var e := Vector2(-d.y, d.x)
@@ -713,7 +749,7 @@ static func _laid_blade(s: Cut, root: Vector2, d: Vector2, long: float, half: fl
 		right.append(c + e * w * (1.0 - float(tear[i])) - d * float(tear[i]) * 0.05 * long)
 		shaft.append(c)
 	_blade(s.dark, left, right, 0.05, INK, z)
-	_lit_blade(s, left, right, shaft, 1.0, z + 0.066, BLADE_LIGHT)
+	_lit_ribbon(s, left, right, shaft, 1.0, z + 0.066, BLADE_RIBBON, BLADE_RAYS, BLADE_FOLDS, true)
 
 # ------------------------------------------------------------------ its poses
 const POSES := {
