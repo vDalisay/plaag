@@ -3,10 +3,10 @@ extends "res://scripts/modes/endless/bosses/pits_hunt.gd"
 const Lead := preload("res://scripts/modes/endless/lead_figure.gd")
 const Crow := preload("res://scripts/modes/endless/great_crow.gd")
 const Sludge := preload("res://scripts/modes/endless/bosses/sludge.gd")
-const BORROW := {"rear": Lead.GAPE, "gather": Lead.CROUCH, "lunge": Lead.GAPE,
-	"slam": Lead.SNAP, "roll": Lead.CROUCH, "flinch": 2, "fall": 2}
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+const CopyCut := preload("res://scripts/modes/endless/bosses/wrath_meshes.gd")
 var swarm := Sludge.new()
-var copy := MeshInstance3D.new()
+var copy: Copy
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Lane := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 const Titan := preload("res://scripts/modes/endless/titan.gd")
@@ -85,6 +85,74 @@ class Slam extends RefCounted:
 		pass
 
 
+## The tar copy as drawn (wrath_meshes.gd): its body in one drawing, and its Patron's sign
+## hung where that drawing marks its place. Laid on its feast when it has fallen (feast.gd),
+## where it is shown half eaten.
+class Copy extends Node3D:
+	var body := MeshInstance3D.new()
+	var signs: Array[MeshInstance3D] = []
+	var places: Array = []
+	var patron := ""
+	var _down := false
+
+	func _init(of: String) -> void:
+		patron = of
+		name = "TarCopy"
+		top_level = true
+		body.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(body)
+		places = CopyCut.SIGNS.get(of, [])
+		for p in places.size():
+			var sign := MeshInstance3D.new()
+			sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(sign)
+			signs.append(sign)
+
+	## Its inks over the swarm, as a hunter's are (figure.gd setup).
+	static func ink() -> void:
+		Foundry.now("wrath", "walk0")
+		Foundry.each("wrath", "lift", Layers.THREAT)
+		Foundry.each("wrath", "window_radius", 0.0)
+		Foundry.each("wrath", "print_from", 0.0)
+		# Printed flat, as the Lead Rat is: a black mass, never shaded grey.
+		Foundry.each("wrath", "flat_tones", true)
+
+	## A drawing of the body, and the sign at rest or as its power leaves it (`out`).
+	func show_drawing(key: String, out: bool) -> void:
+		Foundry.turn()
+		Foundry.pigment("wrath")
+		var mesh := Foundry.drawing("wrath", key)
+		if mesh == null:
+			return
+		body.mesh = mesh
+		for i in signs.size():
+			var place: String = places[i]
+			var art := Foundry.drawing("wrath", "sign_%s_%s%s" % [patron, place, "_out" if out else ""])
+			signs[i].visible = art != null and art.get_surface_count() > 0
+			if signs[i].visible:
+				signs[i].mesh = art
+				signs[i].transform = mesh.get_meta("anchor_" + place, Transform3D.IDENTITY)
+
+	## Lying where it fell: no longer over the swarm, nor edged as one that fights.
+	func ground() -> void:
+		if _down or body.mesh == null:
+			return
+		_down = true
+		for part: MeshInstance3D in [body] + signs:
+			part.set_instance_shader_parameter(&"lift_scale", 0.0)
+			part.set_instance_shader_parameter(&"edged", 0.0)
+
+	## What is left of it on the feast (feast.gd halve()): its power gone out of it.
+	func lie(action: String) -> void:
+		if not CopyCut.POSES.has(action):
+			return
+		var mesh := Foundry.now("wrath", action)
+		if mesh:
+			body.mesh = mesh
+			for sign in signs:
+				sign.visible = false
+
+
 func _build() -> void:
 	arms = get_parent().effects.arms
 	_badge.mesh = BossFigure._star()
@@ -103,8 +171,10 @@ func _build() -> void:
 	colony = arms.effects.colony
 	aim(arms.lead.position)
 	action = "entrance"
-	copy.top_level = true
+	copy = Copy.new(kind)
 	add_child(copy)
+	if DisplayServer.get_name() != "headless":
+		Copy.ink()
 	swarm.spawn(self, get_parent(), arms.lead)
 	match kind:
 		"danse":
@@ -551,7 +621,7 @@ func show_form(_delta: float) -> void:
 	var at := position - heading * (0.45 * _flinch())
 	var tilt := Vector3.ZERO
 	match pose:
-		"rear": tilt.x = 0.52
+		"rear": tilt.x = 0.14     # the drawing rears; a little more for the page
 		"slam": tilt.x = -0.22
 		"lunge": at += heading * 0.34
 		"roll":
@@ -593,11 +663,19 @@ func show_form(_delta: float) -> void:
 				var front := start.lerp(finish, u if action == "rush" else 0.0)
 				for k in 3:
 					herd._draw_herd(k, front + heading.cross(Vector3.UP) * (k - 1) * 1.8, age, 1.1, drawing, action == "warn", true)
-	if not Lead._mesh_cache.is_empty():
-		copy.mesh = Lead._mesh_cache[drawing % 4 if pose == "walk" else BORROW[pose]]
-		var size: Vector3 = arms.lead._model.root.scale * Lead.SCALE * 1.5
-		var basis := Basis(Vector3.UP, atan2(-face.x, -face.z)) * Basis.from_euler(tilt)
-		copy.global_transform = Transform3D(basis.scaled(size), at)
+	if DisplayServer.get_name() == "headless" or copy == null or copy.get_parent() != self:
+		return
+	# Its own drawings (wrath_meshes.gd): the holds boil, every other pair of drawings.
+	var key := "walk%d" % (drawing % 4) if pose == "walk" else pose
+	if pose in ["gather", "rear"] and (drawing / 2) % 2 == 1:
+		key += "_boil"
+	# The sign as its power leaves it: through the Patron's own blows, as the star twinkles.
+	var out: bool = not is_beaten and (action in ["warn", "rush"] or action in NEW_MOVES[kind])
+	copy.show_drawing(key, out)
+	Foundry.rim("wrath", Foundry.Knife.RED if _flinch() > 0.0 and not is_beaten else Foundry.Figures.BONE)
+	var size: Vector3 = arms.lead._model.root.scale * Lead.SCALE * 1.5
+	var basis := Basis(Vector3.UP, atan2(-face.x, -face.z)) * Basis.from_euler(tilt)
+	copy.global_transform = Transform3D(basis.scaled(size), at)
 
 
 func _wheel_height() -> float:
@@ -646,8 +724,9 @@ func _on_beaten() -> void:
 
 
 func _finish_fall() -> void:
-	if falls and is_instance_valid(feast):
-		copy.reparent(feast)
+	if falls and is_instance_valid(feast) and copy:
+		copy.ground()
+		feast.lay(copy)
 	_release()
 	super()
 

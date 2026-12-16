@@ -92,7 +92,8 @@ func setup(owner_node: Node) -> void:
 		kinds.clear()
 		for entry: String in owner_node.playground._roster:
 			kinds.append(entry.get_slice(":", 0))
-	kinds.append_array(["token", "hound"])
+	# Wrath's copy may come in any Run once a Patron is taken (wrath_meshes.gd).
+	kinds.append_array(["token", "hound", "wrath"])
 	Foundry.warm(kinds)
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		if round_node.playground and round_node.playground.no_intro:

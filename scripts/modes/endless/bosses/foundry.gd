@@ -33,6 +33,8 @@ const KINDS := {
 	"rat_knotter": preload("res://scripts/modes/endless/bosses/rat_knotter_meshes.gd"),
 	# The First Night's, at the Town's gate.
 	"gatewarden": preload("res://scripts/modes/endless/bosses/gatewarden_meshes.gd"),
+	# Wrath's tar copy of the Lead Rat and its Patrons' signs (wrath.gd).
+	"wrath": preload("res://scripts/modes/endless/bosses/wrath_meshes.gd"),
 	# Their Journeymen, who come late in a Run (vigilance_director.gd).
 	"catcher_journeyman": preload("res://scripts/modes/endless/bosses/catcher_journeyman_meshes.gd"),
 	"doctor_journeyman": preload("res://scripts/modes/endless/bosses/doctor_journeyman_meshes.gd"),

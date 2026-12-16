@@ -58,6 +58,8 @@ func _run() -> void:
 	var home: Vector3 = game._rat.position
 	for kind in kinds:
 		await _sheet(kind, home + Vector3(-44, 0, 30))
+		if kind == "wrath":
+			await _signs(home + Vector3(-44, 0, 30))
 		await _beside(kind, home)
 	print("GALLERY_DONE")
 	get_tree().quit()
@@ -69,6 +71,8 @@ func _aim(at: Vector3, view: float) -> void:
 
 
 func _stand(kind: String, pose: String, at: Vector3, yaw := 0.0) -> Node3D:
+	if kind == "wrath":
+		return _copy(pose, at, yaw, "", false)
 	var f := Figure.new()
 	add_child(f)
 	f.kind = kind
@@ -86,6 +90,46 @@ func _stand(kind: String, pose: String, at: Vector3, yaw := 0.0) -> Node3D:
 	f._twinkle(pose, 1)
 	_props.append(f)
 	return f
+
+
+## Wrath's tar copy (wrath_meshes.gd) as wrath.gd shows it: on all fours, not leaned, at
+## one and a half times the Lead Rat at its full size, turned three-quarters to the page;
+## with a Patron's sign hung where its drawing marks the place.
+func _copy(pose: String, at: Vector3, yaw: float, patron: String, out: bool) -> Node3D:
+	const CopyCut := preload("res://scripts/modes/endless/bosses/wrath_meshes.gd")
+	var root := Node3D.new()
+	add_child(root)
+	Foundry.pigment("wrath")
+	Foundry.each("wrath", "flat_tones", true)
+	var body := MeshInstance3D.new()
+	body.mesh = Foundry.now("wrath", pose)
+	root.add_child(body)
+	for place: String in CopyCut.SIGNS.get(patron, []):
+		var art := Foundry.now("wrath", "sign_%s_%s%s" % [patron, place, "_out" if out else ""])
+		if art == null or art.get_surface_count() == 0:
+			continue
+		var sign := MeshInstance3D.new()
+		sign.mesh = art
+		sign.transform = body.mesh.get_meta("anchor_" + place, Transform3D.IDENTITY)
+		root.add_child(sign)
+	root.top_level = true
+	root.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.5 + yaw).scaled(Vector3.ONE * 1.26 * 1.5), at)
+	_props.append(root)
+	return root
+
+
+## Every Patron's sign on the copy, at rest on its gathered body and as its power leaves it.
+func _signs(home: Vector3) -> void:
+	const CopyCut := preload("res://scripts/modes/endless/bosses/wrath_meshes.gd")
+	# One page a Patron, each under the lantern: the sign at rest on the walking copy,
+	# and out as it lunges.
+	for patron: String in CopyCut.SIGNS:
+		_copy("walk1", home + Vector3(-gap * 0.5, 0, 0), 0.0, patron, false)
+		_copy("lunge", home + Vector3(gap * 0.5, 0, 0), 0.0, patron, true)
+		_aim(home + Vector3(0, 1.0, 0), gap * 1.9)
+		RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
+		await _shot("wrath_sign_%s" % patron)
+		_clear()
 
 
 func _clear() -> void:
@@ -115,6 +159,9 @@ func _sheet(kind: String, home: Vector3) -> void:
 			var at := home + Vector3((i % across - (across - 1) * 0.5) * gap, 0, (i / across) * gap * 1.28 - gap * 0.45)
 			_stand(kind, names[first + i], at, yaws[first + i] if quarters else 0.0)
 		_aim(home + Vector3(0, 1.4, 0), 19.0 * gap / 6.7)
+		if kind == "wrath":
+			# Under the lantern, as it is seen in a fight (the Lead Rat's, held still here).
+			RenderingServer.global_shader_parameter_set(&"endless_lantern_at", home)
 		await _shot("%s_sheet%d" % [kind, page])
 		_clear()
 		page += 1
