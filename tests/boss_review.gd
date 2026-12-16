@@ -18,6 +18,17 @@ func shot(id: String) -> void:
 		await f.capture_frame(id)
 		print("STILL ", id, " view=", cam._swarm_height(), " size=", cam.size)
 
+## --boss-street --film-check --feast-film: every frame of the boss's fall and his
+## feast, as feast_0000.jpg on, to be run together (ffmpeg -i feast_%04d.jpg).
+var reel := -1
+
+func roll(n: int) -> void:
+	for i in n:
+		await frames(1)
+		if reel >= 0:
+			await f.capture_frame("feast_%04d" % reel)
+			reel += 1
+
 func clear_rats() -> void:
 	for id in g._colony.sim.rat_ids():
 		g._colony.sim.kill_rat(id)
@@ -733,7 +744,8 @@ func rooted_young() -> void:
 
 
 ## The real street and the real feeds, with a staged arrival and a shorter
-## wait between mouthfuls. --boss-street [--film-check]
+## wait between mouthfuls. --boss-street [--film-check [--feast-film]]; the feast film
+## eats at a pace a viewer can follow (builds/anim/pass/feast_fb4.mp4).
 func street() -> void:
 	clear_rats()
 	lead.god_mode = true
@@ -798,8 +810,12 @@ func street() -> void:
 	await frames(95)
 	f.check(other.house.fallen and b.position.distance_to(next) < other.size.y * 0.5, "Boss walks through the second wall")
 	lead.position = b.position + Vector3.RIGHT * 7.0
+	if film and "--feast-film" in OS.get_cmdline_user_args():
+		reel = 0
+		cam.least_view = 14
+		cam.snap()
 	b.infection._set_value(100.0)
-	await frames(180)
+	await roll(180)
 	var feast: Node3D = g.get_tree().get_first_node_in_group("boss_feast")
 	f.check(is_instance_valid(feast) and feast.meals_left == 8 and feast.max_gorge, "Boss leaves eight heavy meals")
 	if not is_instance_valid(feast):
@@ -809,9 +825,9 @@ func street() -> void:
 	cam.snap()
 	var near: Node3D = g.crowd.drop_corpse(lead.position)
 	f.check(g._colony.find_corpse(lead.position, 3.5) == feast, "Boss chosen before nearer body")
-	g._colony.feed_time = 0.28
-	g._colony.breed_cooldown = 0.12
-	lead._feed_left = 0.28
+	g._colony.feed_time = 0.28 if reel < 0 else 0.6
+	g._colony.breed_cooldown = 0.12 if reel < 0 else 0.25
+	lead._feed_left = g._colony.feed_time
 	await shot("street_7_feast")
 	var eating := false
 	var half := false
@@ -824,10 +840,13 @@ func street() -> void:
 			half = feast.halved and (not is_instance_valid(feast.body) or feast.body.pose_key == "half_eaten")
 			await shot("street_8_eating")
 			eating = true
-		await frames(1)
+		await roll(1)
 	f.check(half, "Feast shows what is left at four meals")
 	f.check(not is_instance_valid(feast) and near.meals_left == 1, "Last meal clears only the boss")
 	await shot("street_9_gone")
+	if reel >= 0:
+		await roll(60)
+		print("FEAST_FILM frames=", reel)
 
 
 func elite_tells() -> void:
