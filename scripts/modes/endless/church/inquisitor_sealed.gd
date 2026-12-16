@@ -488,9 +488,7 @@ func _cross_volley(n: int) -> void:
 			var across := _dir(turn + PI * 0.25)
 			at = mid.lerp(ahead, 0.3) + across * (5.0 if dice.randf() < 0.5 else -5.0)
 		at = _inside(at, 3.0)
-		# Each stood up the page as the Church draws its crosses, leaned a little either way, never
-		# turned to an X (beta 3, the owner).
-		_cast_cross(at, (turn - PI * 0.25) * 0.25 * (1.0 if k % 2 == 0 else -1.0), w + (CROSS_BURN + 0.12 if n == 3 else 0.3) * float(k))
+		_cast_cross(at, turn + PI * 0.25 * float(k), w + (CROSS_BURN + 0.12 if n == 3 else 0.3) * float(k))
 
 
 func _inside(at: Vector3, margin: float) -> Vector3:
@@ -661,8 +659,7 @@ func _step_ring(delta: float) -> void:
 
 ## Crosses fall in a lattice across the seal; the gaps are shown first.
 func _lattice() -> Blow:
-	# Its crosses stand up the page, leaned at most 11 degrees: turned further they read as an X.
-	var angle := (dice.randf_range(0.0, PI * 0.5) - PI * 0.25) * 0.25
+	var angle := dice.randf_range(0.0, PI * 0.5)
 	var u := _dir(angle)
 	var v := Vector3(-u.z, 0.0, u.x)
 	var arm := LATTICE_SPACE * 0.5
