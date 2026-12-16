@@ -1,0 +1,23 @@
+JOB archangel RUN 20261216-175703-59584-387ed7ab START 12/16/2026 18:57:03 END 12/16/2026 19:05:54 ARGS --endless-probe --god --seed=43 --playground-no-intro --profile-1080 --profile-from=0 --rats=300 --playground=archangel --playground-moves=sweep,fan,cross,rain,wheel,eyes,judge,field,tempest,cleave
+LOG C:\Users\Home\Documents\plaag\.claude\worktrees\gods-audit4\builds\test-runs\20261216-175703-59584-387ed7ab\endless\godot.log
+STREET_BUILD total_ms=5970 chunks_ms=1532 furnish_ms=0 rest_ms=551
+STREET_BUILD step=glbs ms=909 cached=false
+STREET_BUILD step=arms ms=611 cached=false
+STREET_BUILD step=lead ms=93 cached=false
+STREET_BUILD step=crowd ms=2075 cached=false
+STREET_BUILD step=prey ms=199 cached=false
+PLAYGROUND spawn=archangel age=0.017 rats=300
+PLAYGROUND move=sweep boss=archangel age=4.433
+PLAYGROUND move=fan boss=archangel age=8.350
+PLAYGROUND move=cross boss=archangel age=11.783
+PLAYGROUND move=rain boss=archangel age=20.617
+PLAYGROUND move=wheel boss=archangel age=23.433
+PLAYGROUND move=eyes boss=archangel age=31.750
+PLAYGROUND move=judge boss=archangel age=35.150
+PLAYGROUND move=field boss=archangel age=40.167
+PLAYGROUND move=tempest boss=archangel age=44.783
+PLAYGROUND move=cleave boss=archangel age=49.000
+STREET_PROFILE from=0.0 frames=16408 fps=163.86 p50_ms=6.10 p95_ms=7.56 p99_ms=8.65 render_cpu_p95_ms=0.39 gpu_p95_ms=3.45
+STREET_WORK_P95 stream_us=25 weapons_us=0 crowd_us=0
+STREET_WORST ms=407.73 second=0.27 worst_work={"flights":0,"hits":0,"reinforce_us":0,"stream_us":24,"tests":0,"weapons_us":0}
+PLAYGROUND PASS reason=limit age=100.02 clock=0.00 rats=300 crowd=0 finds=0

@@ -1,0 +1,21 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+PADS 0 
+STREET_BUILD total_ms=5582 chunks_ms=1385 furnish_ms=0 rest_ms=530
+STREET_BUILD step=glbs ms=757 cached=false
+STREET_BUILD step=arms ms=602 cached=false
+STREET_BUILD step=lead ms=89 cached=false
+STREET_BUILD step=crowd ms=2025 cached=false
+STREET_BUILD step=prey ms=194 cached=false
+PLAYGROUND spawn=wrath:rat_king age=0.017 rats=300
+PLAYGROUND move=warn boss=wrath:rat_king age=2.417
+PLAYGROUND move=rush boss=wrath:rat_king age=3.767
+PLAYGROUND move=crush boss=wrath:rat_king age=7.917
+PLAYGROUND move=fall boss=wrath:rat_king age=9.183
+PLAYGROUND move=warn boss=wrath:rat_king age=11.567
+PLAYGROUND move=rush boss=wrath:rat_king age=12.917
+STREET_PROFILE from=0.0 frames=9818 fps=163.35 p50_ms=6.08 p95_ms=7.26 p99_ms=8.18 render_cpu_p95_ms=0.36 gpu_p95_ms=3.58
+STREET_WORK_P95 stream_us=25 weapons_us=134 crowd_us=0
+STREET_WORST ms=366.40 second=0.27 worst_work={"flights":0,"hits":0,"reinforce_us":0,"stream_us":23,"tests":0,"weapons_us":597}
+PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=300 crowd=0 finds=0

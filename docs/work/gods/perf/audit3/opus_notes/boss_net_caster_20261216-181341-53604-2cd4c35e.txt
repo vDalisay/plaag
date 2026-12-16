@@ -1,0 +1,17 @@
+JOB net_caster RUN 20261216-181341-53604-2cd4c35e START 12/16/2026 19:13:41 END 12/16/2026 19:15:18 ARGS --endless-probe --god --seed=43 --playground-no-intro --profile-1080 --profile-from=1.5 --rats=300 --playground=net_caster --playground-moves=net,bolas,trawl,net
+LOG C:\Users\Home\Documents\plaag\.claude\worktrees\gods-audit4\builds\test-runs\20261216-181341-53604-2cd4c35e\endless\godot.log
+STREET_BUILD total_ms=5687 chunks_ms=1378 furnish_ms=0 rest_ms=537
+STREET_BUILD step=glbs ms=804 cached=false
+STREET_BUILD step=arms ms=613 cached=false
+STREET_BUILD step=lead ms=82 cached=false
+STREET_BUILD step=crowd ms=2062 cached=false
+STREET_BUILD step=prey ms=211 cached=false
+PLAYGROUND spawn=net_caster age=0.017 rats=300
+PLAYGROUND move=net boss=net_caster age=2.033
+PLAYGROUND move=bolas boss=net_caster age=8.600
+PLAYGROUND move=trawl boss=net_caster age=12.567
+PLAYGROUND move=net boss=net_caster age=16.733
+STREET_PROFILE from=1.5 frames=7147 fps=164.36 p50_ms=6.10 p95_ms=7.27 p99_ms=8.72 render_cpu_p95_ms=0.40 gpu_p95_ms=3.23
+STREET_WORK_P95 stream_us=32 weapons_us=0 crowd_us=0
+STREET_WORST ms=82.62 second=2.12 worst_work={"flights":0,"hits":0,"reinforce_us":0,"stream_us":27,"tests":0,"weapons_us":0}
+PLAYGROUND PASS reason=limit age=45.02 clock=0.00 rats=300 crowd=0 finds=0

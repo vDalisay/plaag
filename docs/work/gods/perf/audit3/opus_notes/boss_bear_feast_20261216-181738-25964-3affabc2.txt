@@ -1,0 +1,15 @@
+JOB bear_feast RUN 20261216-181738-25964-3affabc2 START 12/16/2026 19:17:38 END 12/16/2026 19:20:53 ARGS --endless-probe --god --seed=43 --playground-no-intro --profile-1080 --profile-from=1.5 --rats=600 --limit=40 --playground=bear --playground-moves=rush,death
+LOG C:\Users\Home\Documents\plaag\.claude\worktrees\gods-audit4\builds\test-runs\20261216-181738-25964-3affabc2\endless\godot.log
+STREET_BUILD total_ms=5597 chunks_ms=1385 furnish_ms=0 rest_ms=527
+STREET_BUILD step=glbs ms=765 cached=false
+STREET_BUILD step=arms ms=596 cached=false
+STREET_BUILD step=lead ms=87 cached=false
+STREET_BUILD step=crowd ms=2045 cached=false
+STREET_BUILD step=prey ms=192 cached=false
+PLAYGROUND spawn=bear age=0.017 rats=600
+PLAYGROUND move=rush blow=rush boss=bear age=1.117
+PLAYGROUND move=death boss=bear age=4.233
+STREET_PROFILE from=1.5 frames=6336 fps=164.62 p50_ms=6.06 p95_ms=7.23 p99_ms=8.14 render_cpu_p95_ms=0.34 gpu_p95_ms=3.22
+STREET_WORK_P95 stream_us=24 weapons_us=0 crowd_us=295
+STREET_WORST ms=18.31 second=5.58 worst_work={"flights":0,"hits":0,"reinforce_us":0,"stream_us":20,"tests":0,"weapons_us":0}
+PLAYGROUND PASS reason=limit age=40.00 clock=0.00 rats=600 crowd=0 finds=0

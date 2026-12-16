@@ -1,0 +1,22 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3070
+
+PADS 0 
+STREET_BUILD total_ms=5597 chunks_ms=1386 furnish_ms=0 rest_ms=528
+STREET_BUILD step=glbs ms=764 cached=false
+STREET_BUILD step=arms ms=597 cached=false
+STREET_BUILD step=lead ms=87 cached=false
+STREET_BUILD step=crowd ms=2041 cached=false
+STREET_BUILD step=prey ms=194 cached=false
+spawner: exterminator FieldBurner arrived at (8.0, 0.0) after 0.0 s, district_infection=0.00
+PLAYGROUND spawn=field_burner age=0.017 rats=600
+PLAYGROUND move=gallop boss=field_burner age=2.033
+PLAYGROUND move=ring boss=field_burner age=13.183
+PLAYGROUND move=bale boss=field_burner age=21.267
+PLAYGROUND move=barrage boss=field_burner age=34.917
+PLAYGROUND move=gallop boss=field_burner age=41.133
+PLAYGROUND move=ring boss=field_burner age=59.717
+STREET_PROFILE from=1.5 frames=9631 fps=164.66 p50_ms=6.09 p95_ms=7.29 p99_ms=8.06 render_cpu_p95_ms=0.38 gpu_p95_ms=3.56
+STREET_WORK_P95 stream_us=27 weapons_us=0 crowd_us=0
+STREET_WORST ms=89.98 second=3.63 worst_work={"flights":0,"hits":0,"reinforce_us":0,"stream_us":20,"tests":0,"weapons_us":0}
+PLAYGROUND PASS reason=limit age=60.02 clock=0.00 rats=600 crowd=0 finds=0
