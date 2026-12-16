@@ -380,14 +380,14 @@ func country_tells() -> void:
 func moving_blows() -> void:
 	var sim: ColonySim = g._colony.sim
 	for turn in [
-		["field_burner", "gallop", 1.5, 0.9],
-		["field_burner", "bale", 1.6, 2.1],
-		["field_burner", "barrage", 1.5, 1.5],
-		["rat_knotter", "throw", 1.5, 0.95],
-		["rat_knotter", "swing", 1.43, 5.6],
-		["rat_knotter", "slam", 1.63, 2.5],
-		["rat_knotter", "barrage", 1.35, 7.1],
-		["bone_burner", "barrage", 1.5, 0.8],
+		["field_burner", "gallop", 1.5, 0.9, "gal0"],
+		["field_burner", "bale", 1.6, 2.1, "bale_back"],
+		["field_burner", "barrage", 1.5, 1.5, "charge0"],
+		["rat_knotter", "throw", 1.5, 0.95, "throw1"],
+		["rat_knotter", "swing", 1.43, 5.6, "swing_hit"],
+		["rat_knotter", "slam", 1.63, 2.5, "slam_hit"],
+		["rat_knotter", "barrage", 1.35, 7.1, "spin0"],
+		["bone_burner", "barrage", 1.5, 0.8, "sky0"],
 	]:
 		reset()
 		var b := hunter(turn[0])
@@ -403,7 +403,13 @@ func moving_blows() -> void:
 		f.check(z.danger_contains(home) and not z.danger_contains(safe), what + " mark")
 		b._physics_process(b.remaining - 0.01)
 		f.check(sim.has_rat(victim) and lead.health == lead.max_health, what + " waits")
+		var tell: String = b.pose_action()
+		var warned: float = b.duration
 		b._physics_process(b.remaining)
+		# A held drawing keeps its clock when the moving front takes over.
+		var since := (warned if tell == b.pose_action() else 0.0) + 1.0 / 24.0
+		var key: String = b.Drawings.drawing(b.pose_action(), b.pose_phase(), since, 0.0, 1.0)[0]
+		f.check(key == turn[4] and b.Drawings.POSES.has(key), what + " starts on " + key)
 		if b.kind == "rat_knotter" and move == "barrage":
 			b._physics_process(1.0)
 			f.check(sim.has_rat(victim) and lead.health == lead.max_health, "First turn falls short of six metres")
@@ -413,7 +419,7 @@ func moving_blows() -> void:
 		if move == "throw":
 			reset()
 			victim = sim.add_rat(false, home)
-			f.check(b.zone.arc_dir.dot(Vector3.RIGHT) < -0.99 and b.duration >= 1.5, "Drag warns in reverse")
+			f.check(b.zone.arc_dir.dot(Vector3.RIGHT) < -0.99 and b.duration >= 1.5 and b.pose_action() == "drag", "Drag warns in reverse")
 			b._physics_process(b.remaining)
 			f.check(sim.has_rat(victim), "Drag waits")
 			b._physics_process(b.remaining)
@@ -832,8 +838,8 @@ func elite_tells() -> void:
 		"Butcher": [[5, "", 0.90, 4, 1.42, 1.5], [3, "chop", 0.90, 1, 1.4, 1.6]],
 		"Leper": [[5, "", 1.20, 1, 3.05, 1.5], [3.5, "embrace", 1.20, 1, 1.6, 1.8]],
 		"Sexton": [[6, "", 1.40, 1, 2.25, 1.9], [3, "coffin", 1.40, 1, 1.9, 1.9]],
-		"Bear": [[4, "rush", 0.72, 1, 2.5, 1.5], [2, "maul", 0.80, 1, 2.2, 1.2]],
-		"Manticore": [[3, "pounce", 1.15, 1, 1.6, 1.6], [7, "spines", 1.20, 5, 0.9, 1.8]],
+		"Bear": [[4, "rush", 0.72, 1, 2.5, 1.4], [2, "maul", 0.80, 1, 2.2, 1.8]],
+		"Manticore": [[3, "pounce", 1.15, 1, 1.6, 1.4], [7, "spines", 1.20, 5, 0.9, 1.2]],
 		"Knight": [[3, "", 0.70, 1, 4.8, 0.5], [4, "thrust", 0.80, 1, 1.5, 1.2]],
 		"Houndmaster": [[3, "bite", 0.72, 3, 1.93, 1.6], [6, "fire", 1.10, 3, 1.48, 1.6], [3, "dogs", 1.10, 1, 2.35, 1.6]],
 		"Torchbearer": [[6, "", 1.00, 4, 1.30, 1.5], [6, "hurl", 1.00, 1, 1.5, 1.0]],
@@ -1060,14 +1066,25 @@ func pits_blows() -> bool:
 		struck_at("gravedigger_captain", "tamp", 1.35, 0.01),
 		struck_at("gravedigger_captain", "spadeful", 1.4, 0.01),
 		struck_at("gravedigger_captain", "cave", 1.35, 0.01),
+		struck_at("bone_burner", "lantern", 1.4, 0.01),
+		struck_at("bone_burner", "lantern", 1.4, 1.4),
+		struck_at("bone_burner", "lantern_rest", 1.3, 0.01),
+		struck_at("bone_burner", "wall", 1.4, 0.01),
+		struck_at("bone_burner", "wall", 1.4, 1.4),
+		struck_at("bone_burner", "wall_rest", 1.3, 0.01),
+		struck_at("bone_burner", "bones", 0.65, 0.01),
+		struck_at("bone_burner", "bones_rest", 2.15, 0.01),
+		struck_at("bone_burner", "ward_hurl", 1.4, 0.9),
+		struck_at("bone_burner", "barrage", 1.55, 1.55),
 	]
 	print("PITS blows ", seen)
 	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "order_hit", "swing", "raise0",
-		"jet0", "censer0", "tamp0", "load0", "order0"]
+		"jet0", "censer0", "tamp0", "load0", "order0",
+		"lant0", "lant_hit", "lant_hit", "wall0", "wall_hit", "wall_hit", "pluck", "sow", "sow", "sky0"]
 
 
-## Keep the Mother's release, Ward and Barrage contacts. The three
-## replacement sets of drawings are reviewed when draw7 replaces BORROW.
+## Sample the contacts on the drawing clock. The rides and the spin loop
+## on the street beat. Check both lengths of the spinning chain.
 func country_blows() -> bool:
 	var seen := [
 		struck_at("mother_of_cats", "recover", 1.45, 0.01),
@@ -1081,10 +1098,34 @@ func country_blows() -> bool:
 		struck_at("mother_of_cats", "tom_rest", 1.3, 0.01),
 		struck_at("mother_of_cats", "claw_rest", 1.2, 0.01),
 		struck_at("mother_of_cats", "claw", 1.35, 0.01),
+		struck_at("field_burner", "rear", 1.5, 0.01),
+		struck_at("field_burner", "gallop", 1.6, 0.01),
+		struck_at("field_burner", "turn", 1.65, 0.01),
+		struck_at("field_burner", "ring_ride", 4.0, 0.01),
+		struck_at("field_burner", "bale", 1.6, 0.8),
+		struck_at("field_burner", "bale_rest", 1.3, 0.01),
+		struck_at("field_burner", "charge", 1.25, 0.01),
+		struck_at("field_burner", "charge_rest", 1.65, 0.01),
+		struck_at("field_burner", "ward", 4.0, 0.01),
+		struck_at("rat_knotter", "swing", 1.45, 0.01),
+		struck_at("rat_knotter", "swing_rest", 1.35, 0.01),
+		struck_at("rat_knotter", "slam", 1.65, 0.01),
+		struck_at("rat_knotter", "slam_rest", 1.3, 0.01),
+		struck_at("rat_knotter", "throw", 1.5, 0.01),
+		struck_at("rat_knotter", "throw", 1.5, 1.5),
+		struck_at("rat_knotter", "drag", 1.1, 0.01),
+		struck_at("rat_knotter", "spin", 3.0, 0.01),
+		struck_at("rat_knotter", "spin", 3.0, 2.01),
+		struck_at("rat_knotter", "spin_rest", 1.65, 0.01),
+		struck_at("rat_knotter", "ward_swing", 1.45, 0.01),
+		struck_at("rat_knotter", "ward_swung", 0.33, 0.01),
 	]
 	print("COUNTRY blows ", seen)
 	return seen == ["spring", "spring", "rake0", "rake1", "hold1", "gather", "gather",
-		"fling_tom", "tom_back", "rake0", "gather"]
+		"fling_tom", "tom_back", "rake0", "gather",
+		"rear0", "gal0", "turn0", "ring0", "fling", "bale_back", "charge0", "skid0", "ring0",
+		"brace", "swing_hit", "slam0", "slam_hit", "throw0", "throw1", "drag0",
+		"spin0", "spin4", "spun", "brace", "swing_hit"]
 
 
 func gate_blows() -> bool:

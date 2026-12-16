@@ -2,11 +2,8 @@
 extends "res://scripts/modes/endless/bosses/street_hunt.gd"
 
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
-const BORROW := {
-	"gallop": "walk", "turn": "recover", "ring_ride": "walk",
-	"bale": "sheaf", "bale_rest": "sheaf_rest", "rear": "brands",
-	"charge": "walk", "charge_rest": "brands_rest", "burning_bale": "sheaf",
-}
+const Drawings := preload("res://scripts/modes/endless/bosses/field_burner_meshes.gd")
+const ROLL_FRAMES := ["bale_roll0", "bale_roll1", "bale_roll2", "bale_roll3"]
 const RADIUS := 7.0
 const GAP := 1.5 / RADIUS
 const HALF := 0.8
@@ -17,6 +14,7 @@ var _ward_center := Vector3.ZERO
 var _start := Vector3.ZERO
 var _mount := Vector3.ZERO
 var _trail: Fire
+var _roll_frame := -1
 
 
 class Ring extends HarbourMark:
@@ -56,12 +54,11 @@ class Ring extends HarbourMark:
 
 
 func pose_action() -> String:
-	var pose := action
 	match action:
-		"line_warn": pose = "rear"
-		"ring_warn": pose = "ring_ride"
-		"roll": pose = "bale_rest"
-	return BORROW.get(pose, pose)
+		"line_warn": return "rear"
+		"ring_warn": return "ring_ride"
+		"roll": return "bale_rest"
+	return action
 
 
 func _walk_stride() -> float:
@@ -202,12 +199,15 @@ func advance(lead: Node3D) -> void:
 		"bale":
 			passed = false
 			land(lead, zone.start, 0.24, heading)
+			_roll_frame = -1
 			enter("roll", 0.95, false, true)
 		"roll":
 			var mark := landings.pop_back() as DangerZone
 			strike_mark(lead, mark)
 			land(lead, mark.danger_center, 0.45, heading)
-			ignite(mark)
+			var fire := ignite(mark)
+			if figure:
+				fire.tokens.append(ground_token("bale_burst", mark.danger_center, heading))
 			enter("bale_rest", 1.3, true)
 		_:
 			enter("walk", 1.1)
@@ -263,20 +263,22 @@ func _step_fire(delta: float, lead: Node3D) -> void:
 
 
 func fly() -> void:
-	if action not in ["bale", "roll", "gallop", "ring_ride"]:
-		return
-	if action == "bale" and remaining > 0.8:
-		return
-	if flights.is_empty():
-		flights.append(Marks.thrown(self, BORROW.burning_bale, 2.0))
-	var bale := flights[0]
-	if action == "bale":
-		bale.global_position = Marks.toss(_start + Vector3.UP * 2.5, zone.start, 1.0 - remaining / 0.8, 3.5)
+	# The horse drawings already carry both chained bales.
+	if action == "bale" and remaining <= 0.8:
+		if flights.is_empty():
+			var pose: Dictionary = Drawings.POSES[figure.pose_key]
+			released_at = figure.block.to_global(pose.left)
+			flights.append(Marks.thrown(self, "sheaf", 2.0))
+		flights[0].global_position = Marks.toss(released_at, zone.start, 1.0 - remaining / 0.8, released_at.y + 1.0)
 	elif action == "roll":
-		bale.global_position = zone.start.lerp(zone.finish, 1.0 - remaining / duration) + Vector3.UP * 0.4
-		bale.rotation.z = remaining * 7.0
-	else:
-		bale.global_position = flat(global_position) - heading * 1.3 + Vector3.UP * 0.4
+		var frame := floori((duration - remaining) * 12.0) % 4
+		if flights.is_empty():
+			flights.append(ground_token(ROLL_FRAMES[frame], zone.start, zone.direction))
+		elif frame != _roll_frame:
+			Marks.redraw(flights[0], ROLL_FRAMES[frame])
+		_roll_frame = frame
+		var pos: Vector3 = zone.start.lerp(zone.finish, 1.0 - remaining / duration)
+		flights[0].global_transform = Transform3D(Basis(Vector3.UP, atan2(heading.x, heading.z)), pos)
 
 
 func ward_goal(phase_num: int) -> int:

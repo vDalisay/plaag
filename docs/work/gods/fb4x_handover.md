@@ -1,6 +1,6 @@
 # Exterminators, beta 4, lane X
 
-16 December 2026 · gods-fb4x · uncommitted for Opus. The current prints are borrowed. This is a behaviour review, with the drawing review still due on draw7.
+16 December 2026 · gods-fb4x · The original behaviour round below used borrowed drawings and was committed as `230bfca1`. See [Wiring round](#wiring-round) for the updated art, checks and review after the merge.
 
 ## Files
 
@@ -45,7 +45,7 @@ A wall rechecks the Lead and current NavField on rising. The marked hit still la
 
 ## BORROW
 
-Delete the lookups at merge, keeping the action translations in `pose_action` and switching the token calls to draw7. Unlisted shared actions pass through.
+Historical mappings used in the original behaviour takes. The wiring round removes all three tables.
 
 | Script | Requested → existing |
 | --- | --- |
@@ -105,3 +105,48 @@ All files below are in `builds/fb4x/`, outside git. Stills are 1280 × 720, with
 * Keep the ids, replace the borrowed action and token lookups together, and review releases, feet, chain and ground edges with the final cuts. The old bodies, portraits and borrowed props cannot convey the mount, iron chain, rising bones or filled soil accurately. The takes verify the existing enemy marks and movement. Final readability and ordinary player-controlled difficulty still need review.
 * The usual Hunt defence rule can redirect an attack to Followers after the Lead stays out of reach. Fire and the crater are walkable. The ring checks the route at commitment and again before closure. It does not reserve the street against later independent hazards.
 * The Countryside and Pits tests use real scenes with selected moves and stepped clocks. The escape case moves the Lead through the gap using the physics body at its running speed in 1/60 s steps, testing fire contact throughout. This does not measure acceleration or a player's reaction time. Check this in the mounted drawing, especially where the horse passes the opening.
+
+
+## Wiring round
+
+16 December 2026 · after the draw7 merge at `f742e9f8` · left uncommitted for Opus. This section supersedes the art request and the three borrowing tables above. No drawing, shader, intro page, hit area, warning or damage value changed in this round.
+
+### Files
+
+The production paths below start at `scripts/modes/endless/`.
+
+* `bosses/bone_burner.gd` sends the Abbot's real actions. The sow drawing starts with the 0.85 s flight. The Ward winds up to the same release. The five flight tokens change to `bone_laid` along the line. Eight skulls cycle through `skull_roll0` to `skull_roll3` on their marked spokes. The wall stands at the physics box centre, along its long axis. It uses two 12 Hz exposures per step for stages 0, 1, 3 and 4, with stage 2 held between them.
+* `bosses/field_burner.gd` uses the mounted poses, including the bales already on the chains. The loose `sheaf` changes to the four rolling drawings at the start of the lane. The burst stays at the marked landing until the fire expires.
+* `bosses/rat_knotter.gd` uses the Gaoler's real actions and Ward follow-through. The drawing owns the iron whenever its mesh carries `ball`. During throw and return, draw7's `throw1`, `drag0` and `drag1` already carry links from `chain_hand` to `run`. The external `gaol_chain` continues from that last link to the moving ball's centre, with the wrist as the anchor if the cut has no links. The ten-second `gaol_crater` replaces the old generic crater at the marked point.
+* `bosses/street_hunt.gd` places the tokens with their existing lean and retires the bone and bale props with their fire. `bosses/hunt.gd` lets the existing pose phase override run on ordinary attacks too. This lets the Abbot release before impact and the Gaoler hold the released drawing through flight.
+* `field_hunt_film.gd` and `pits_hunt_film.gd` add exposures for the release, cast, early bale roll and both ends of the wall's life. `tests/boss_review.gd` samples the new drawings on their own clocks and checks the moving attacks against the actions the hunters actually request. `docs/work/gods/fb4x_handover.md` records this round.
+
+### Outside my files
+
+The first review (132639) passed the new Pits and Countryside drawing lists and reported four failures in 576 checks, all in the Elite recovery checks. `elites.gd` reads recovery from the last time in the corresponding `after` row in `elites/play.gd`. The merged draw6 rows and the pre-merge expected times differed. I updated just the four expected times in `tests/boss_review.gd` to 1.4 s for rush, 1.8 s for maul, 1.4 s for pounce and 1.2 s for spines. The checks still require the full recovery, the motionless interval and the subsequent approach. No Elite code changed.
+
+### Takes and notes for Opus
+
+The new sheets and full-size stills are in `builds/fb4x/wiring/`. The parent directory holds the earlier behaviour review. Both runs used `--endless-probe --god --seed=43` with `-Rendered -FixedFps -Resolution 1280x720` on the hidden desktop. These are staged hunts in the actual Areas. The film controls the attack order and starting positions. It leaves the marks, movement and impacts to the hunters.
+
+* **Abbot** · `--area=pits --pits-hunt-film` passed at 133018 in 52.56 s. In `abbot.jpg` and `wall.jpg` the strip, rising wall and stopped Followers line up. They split round its ends. The last two shots show the break and heap, then the film verifies removal. The bones land along the joined strip, the lantern sweeps the crescent and the rolling skulls spread from the pyre. The face of the wall shows skulls and long bones in the front view. Seen lengthwise it reads as a black slab. See `side_pits_hunt_07b_wall_1280x720.jpg` from 132542. If revisiting it, put more of the pale detail on the top of the 8 × 0.8 m wall.
+* **Rider** · `--area=countryside --field-hunt-film` passed at 132850 in 87.04 s. `rider.jpg` shows the rides and stacks. In `ring.jpg` the opening on the right is visible after the lap, narrows under the horse and closes. The horse overlaps one lip during the turn. The first run at 131932 also had a dark road under the gap, so I moved the film up the street. In `bale.jpg` the loose bale crosses the marked strip and the burst sits at the centre of its landing circle. The rolling face reads very dark from this angle.
+* **Gaoler** · `gaoler.jpg` shows the marked swing and slam, the crater, both passes and the spin. The first run showed two chains leaving the hand. The new `chain.jpg` shows a single continuous chain. The film also checked its end within 1 cm of the ball centre in flight, at rest and during the drag. The fixed section and the moving one differ in edge treatment and meet at a visible angle. Late in the haul the loose section doubles back. Removing the fixed run from the three drawings and their pose data would allow a straight pull from `chain_hand` all the way in. The release drawing also holds the ball several metres forward before the marked lane starts to clear. The spin drawings include their own ball at two radii (2.8 and 4.2 before figure scaling). The danger grows continuously to 7 m and extends beyond the drawn ball on the last turn. A cut with a separate spin ball would allow exact tracking.
+* `graves.jpg` and `packs.jpg` preserve the other two sequences from the same films. No changes to either hunter this round.
+
+The wall has one token per blocker. The five thrown bones change mesh on landing and retire with the fire. The eight rolling skulls and loose bale reuse their flight nodes and swap cached drawings at 12 Hz. The chain takes one transformed token per throw, with no generated mesh per frame. The crater has one token and one expiry timer. No performance benchmark was run.
+
+### Checks
+
+All six passed through `tests/run_tests.ps1`, one job at a time with `-LockWaitSeconds 600`. Run keys are the time part of the 16 December folders in `builds/test-runs/`. Times are runner wall times including any lock wait.
+
+| Check | Run | Passed | Elapsed |
+| --- | --- | ---: | ---: |
+| `run_checks` | 133401 | 138 | 56.77 s |
+| `--endless-check --seed=43` | 133317 | 358 | 42.30 s |
+| `--endless-check --boss-review` | 133459 | 576 | 61.12 s |
+| `--endless-check --area=pits --pits-hunt-check` | 133112 | 42 | 28.82 s |
+| `--endless-check --area=countryside --field-hunt-check` | 133141 | 47 | 34.43 s |
+| `--endless-check --first-night=0 --first-night-check` | 133217 | 61 | 59.65 s |
+
+`git diff --check` passed. A search of the three hunter scripts found no `BORROW` references.

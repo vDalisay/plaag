@@ -70,7 +70,7 @@ func pose_position() -> Vector3:
 func pose_phase() -> float:
 	if raid.shrug.active and kind in ["catcher", "doctor", "piper"]:
 		return 1.0 - raid.shrug.left / raid.shrug.WARN
-	return 0.55
+	return 0.55 if action in ["ward", "exhausted"] else 1.0 - remaining / duration
 
 
 func runs_during_ward() -> bool:
@@ -175,7 +175,7 @@ func _physics_process(delta: float) -> void:
 	if figure:
 		figure.visible = not is_beaten or is_instance_valid(feast)
 		var pose := pose_action()
-		var phase := 1.0 - remaining / duration
+		var phase := pose_phase()
 		if barrage:
 			pose = Barrage.TURNS[kind][1]
 			if kind == "executioner":

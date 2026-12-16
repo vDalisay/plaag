@@ -182,7 +182,7 @@ func _film_bone_burner(sq: Vector3) -> void:
 	if boss == null:
 		_say("Charnel Abbot spawned", false)
 		return
-	boss.global_position = lead.global_position + Vector3.RIGHT * 6.0
+	boss.global_position = lead.global_position + Vector3.BACK * 6.0
 	boss.establish_pyre(boss.global_position)
 	boss.enter("walk", 99.0)
 	boss.has_arrived = true
@@ -190,11 +190,15 @@ func _film_bone_burner(sq: Vector3) -> void:
 	_say("Wall warns", boss.playground_move("wall"))
 	await _wait(0.9)
 	await _expose("07_wall_mark")
-	await _wait(0.7)
-	_ensure_followers(colony.sim, colony.nav, lead.position - Vector3.RIGHT * 5.5, 36, 1.0)
+	await _wait(0.58)
+	await _expose("07a_rising")
+	await _wait(0.12)
+	_ensure_followers(colony.sim, colony.nav, lead.position - Vector3.BACK * 5.5, 36, 1.0)
 	await _wait(0.36)
 	_say("Wall blocks", boss.walls.size() == 1)
 	await _expose("07b_wall")
+	boss.global_position = lead.global_position + Vector3.RIGHT * 6.0
+	boss.establish_pyre(boss.global_position)
 	_say("Abbot throws", boss.playground_move("bones"))
 	await _wait(1.03)
 	await _expose("08_bones_mark")
@@ -222,6 +226,13 @@ func _film_bone_burner(sq: Vector3) -> void:
 	await _wait(0.85)
 	_say("Charnel Abbot Ward II blazing pyres active", (boss.get("ward_pyres") as Array).size() == 2)
 	await _expose("09_bone_burner_ward_pyres")
+	if not boss.walls.is_empty():
+		await _wait(maxf(0.01, boss.walls[0].left - 0.24))
+		await _expose("09b_crumbling")
+		await _wait(0.17)
+		await _expose("09c_heap")
+		await _wait(0.15)
+		_say("Wall cleared", boss.walls.is_empty())
 
 	_retire_boss(boss)
 	await _wait(0.25)
