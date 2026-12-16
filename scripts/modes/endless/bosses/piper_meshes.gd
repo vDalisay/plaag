@@ -476,15 +476,86 @@ static func _pipe(k: Knife, at: Vector3, way: Vector3, fat: float, stretch := 1.
 	up = up.normalized() if up.length_squared() > 0.02 else Vector3.BACK
 	var flare := (way + up * 0.36).normalized()
 	var root := at + way * (long - 0.74 * bell)
-	var lip := root + flare * 0.74 * bell
 	var r := (0.54 + fat * 0.38) * bell
 	k.pale.tube([at, at + way * 0.28, at + way * 1.34 * stretch, root], [0.08, 0.12, 0.14, 0.21], BONE, 9)
-	k.pale.tube([root - way * 0.09, root + flare * 0.29 * bell, lip - flare * 0.12 * bell], [0.19, 0.32 * bell, r], BONE_FAR, 11)
 	for u: float in [0.29, 0.41, 0.49, 0.58]:
 		k.marks.gem(at + way * long * u + up * 0.13, up, 0.065, INK)
-	k.pale.tube([lip - flare * 0.17, lip + flare * 0.05], [r, r * 1.16], TRIM, 13)
-	k.marks.tube([lip + flare * 0.06, lip + flare * 0.07], [r * 0.94, r * 0.94], INK, 13)
+	_bell(k, root - way * 0.09, flare, 0.84 * bell, r)
 
+
+## The bell of a shawm (beta 3, the owner's point 12: it was a plain black disc in a
+## teal ring). A black horn that flares late off the bore, cut along its back in bone;
+## its lip turned out, uneven, lit along the top and broken there; inside, the throat
+## going down out of sight below its middle, three rings of its wall lit on the near
+## side and closing in on the bore. The enemy's ink only where the note comes out, a
+## short stroke on the lower lip. `way` runs from the bore out, `r` is the lip's.
+static func _bell(k: Knife, root: Vector3, way: Vector3, long: float, r: float) -> void:
+	var side := way.cross(Vector3.UP)
+	side = side.normalized() if side.length_squared() > 0.02 else Vector3.RIGHT
+	var b := [root, way, long, r, side, side.cross(way).normalized()]
+	var n := 14
+	var rows := []
+	for i in 7:
+		var ring := []
+		for j in n:
+			ring.append(_horn(b, i / 6.0, TAU * j / n, 1.0))
+		rows.append(ring)
+	for i in 6:
+		var heart := root + way * long * (i + 0.5) / 6.0
+		for j in n:
+			var m := (j + 1) % n
+			k.dark.quad(rows[i][j], rows[i + 1][j], rows[i + 1][m], rows[i][m], Knife.INK_FAR, heart)
+			# The same wall from inside, where it is only black: no line round it.
+			if i:
+				var c: Vector3 = (rows[i][j] + rows[i + 1][m]) * 0.5
+				k.marks.quad(rows[i][j], rows[i + 1][j], rows[i + 1][m], rows[i][m], INK, c * 2.0 - heart)
+		if i == 1:
+			for j in n:
+				k.marks.tri(root + way * long / 6.0, rows[1][j], rows[1][(j + 1) % n], INK, root - way)
+	# The lip, turned out and back.
+	var lip := root + way * long
+	for j in n:
+		var a0 := TAU * j / n
+		var a1 := TAU * (j + 1) / n
+		k.dark.quad(_horn(b, 1.0, a0, 1.0), _horn(b, 1.0, a1, 1.0), _horn(b, 1.0, a1, 1.15), _horn(b, 1.0, a0, 1.15), Knife.INK_FAR, lip - way * long)
+	# Cuts along it: [from, to, at, half width, ink, where]. 0 runs round the lip, from
+	# angle to angle, at a lift; 1 round the wall inside, at a depth; 2 down the horn's
+	# back from the bore, from depth to depth, at an angle.
+	for c: Array in [[0.30, 1.45, 1.075, 0.05, BONE, 0], [1.62, 2.80, 1.08, 0.045, BONE, 0], [4.30, 5.05, 1.07, 0.03, TRIM, 0],
+			[3.35, 5.95, 0.90, 0.055, BONE, 1], [3.75, 6.20, 0.68, 0.06, BONE, 1], [0.75, 2.30, 0.86, 0.045, BONE, 1],
+			[0.14, 0.95, 1.25, 0.05, BONE, 2], [0.22, 0.98, 1.80, 0.06, BONE, 2], [0.32, 0.86, 2.40, 0.045, BONE, 2], [0.40, 0.92, 0.62, 0.035, BONE, 2],
+			[0.18, 0.97, 3.55, 0.05, BONE, 2], [0.30, 0.94, 4.25, 0.06, BONE, 2], [0.12, 0.90, 4.95, 0.045, BONE, 2], [0.36, 0.98, 5.65, 0.055, BONE, 2]]:
+		var last := []
+		for s in 9:
+			var u := s / 8.0
+			var w: float = float(c[3]) * (sin(PI * pow(u, 0.62)) if s < 8 else 0.0)
+			var v := lerpf(c[0], c[1], u)
+			var pair := []
+			var heart := lip - way * long
+			if c[5] == 0:
+				pair = [_horn(b, 1.0, v, c[2] - w) + way * 0.015, _horn(b, 1.0, v, c[2] + w) + way * 0.015]
+			elif c[5] == 1:
+				pair = [_horn(b, c[2] - w, v, 0.97), _horn(b, c[2] + w, v, 0.97)]
+				heart = pair[0] * 2.0 - (root + way * long * float(c[2]))
+			else:
+				var turn: float = w / maxf(0.25, _flare(b, v, c[2]))
+				pair = [_horn(b, v, c[2] - turn, 1.025), _horn(b, v, c[2] + turn, 1.025)]
+				heart = root + way * long * v
+			if s:
+				k.marks.quad(last[0], pair[0], pair[1], last[1], c[4], heart)
+			last = pair
+
+
+## How wide the horn of `_bell` is a part `t` of the way out, round at `a`: late to flare,
+## never round. `b` is [root, way, long, r, side, up].
+static func _flare(b: Array, t: float, a: float) -> float:
+	return lerpf(0.17, b[3], pow(clampf(t, 0.0, 1.0), 2.4)) * (1.0 + 0.07 * sin(a * 3.0 + 0.6) + 0.04 * sin(a * 5.0 + 2.0))
+
+
+## A point on that horn, `lift` times as far out; past 1 on the lip it is turned back.
+static func _horn(b: Array, t: float, a: float, lift: float) -> Vector3:
+	var out: Vector3 = b[4] * cos(a) + b[5] * sin(a) * 0.9
+	return b[0] + b[1] * (b[2] * t - maxf(0.0, lift - 1.0) * 0.6 * b[3]) + out * _flare(b, t, a) * lift
 
 static func _shards(k: Knife, out: float) -> void:
 	for c: Array in [[0.4, 3.6, 0.8, 0.5], [2.1, 3.9, 0.5, 0.42], [3.6, 3.4, 0.9, 0.36], [5.2, 3.8, 0.7, 0.45]]:
@@ -494,6 +565,4 @@ static func _shards(k: Knife, out: float) -> void:
 		k.pale.tube([at - along * float(c[3]), at + along * float(c[3]) * 0.3, at + along * float(c[3])], [0.11, 0.10, 0.02], BONE, 6)
 	# The bell of it, rolling.
 	var bell := Vector3(1.3 * out, maxf(0.40, 3.2 * (1.5 - out)), 0.9 * out)
-	k.pale.tube([bell, bell + Vector3(0.2, 0.0, 0.45)], [0.13, 0.46], BONE, 9)
-	k.pale.tube([bell + Vector3(0.2, 0, 0.45), bell + Vector3(0.22, 0, 0.53)], [0.46, 0.48], TRIM, 11)
-	k.marks.tube([bell + Vector3(0.224, 0, 0.54), bell + Vector3(0.225, 0, 0.545)], [0.40, 0.40], INK, 11)
+	_bell(k, bell, Vector3(0.2, 0.0, 0.45).normalized(), 0.62, 0.48)
