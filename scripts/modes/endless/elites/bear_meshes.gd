@@ -153,7 +153,38 @@ const POSES := {
 		"head": [Vector3(0.10, 0.92, 2.34), Vector3(0.20, -0.40, 1.0)], "jaw": 1.0, "dead": true, "roll": 1.42,
 		"fore": [Vector3(1.00, -0.30, 1.50), Vector3(-0.66, -0.20, 1.60)], "hind": [Vector3(0.96, -0.20, -2.30), Vector3(-0.62, -0.10, -2.62)],
 		"paws": [Vector3(0.2, -0.9, 0.3), Vector3(-0.1, -0.9, 0.3)], "soles": [Vector3(0.2, -1, -0.4), Vector3(0, -1, -0.4)], "elbow": Vector3(0.0, 0.3, -1.0)},
+	# The rush straight up the page (beta 4, the owner's point 1): nobody shows the page his
+	# back (elites/stage.gd), so these are cut already turned about, its rump to the page
+	# (`turned`), and shown facing it (elites.gd `_warn`). Over the hump the head is up and
+	# thrown to its left, so the cheek, the gape and the teeth are seen where it runs.
+	# `of`: the drawing it is, but for what is given.
+	"crouch_up0": {"of": "crouch0", "turned": true, "head": [Vector3(-0.12, 2.40, 2.00), Vector3(0.70, 0.14, 0.70)], "jaw": 0.62},
+	"crouch_up1": {"of": "crouch1", "turned": true, "head": [Vector3(-0.10, 2.32, 2.06), Vector3(0.74, 0.16, 0.66)], "jaw": 0.76},
+	"rush_up0": {"of": "rush0", "turned": true, "head": [Vector3(-0.12, 2.66, 2.24), Vector3(0.70, 0.18, 0.70)], "jaw": 0.86},
+	"rush_up1": {"of": "rush1", "turned": true, "head": [Vector3(-0.14, 2.88, 2.30), Vector3(0.66, 0.14, 0.74)], "jaw": 0.70},
+	"rush_up2": {"of": "rush2", "turned": true, "head": [Vector3(-0.10, 2.60, 2.38), Vector3(0.72, 0.16, 0.68)], "jaw": 0.96},
+	"bite_up": {"of": "bite", "turned": true, "head": [Vector3(-0.12, 2.40, 2.40), Vector3(0.72, 0.06, 0.70)], "jaw": 1.0},
+	"bite_after_up": {"of": "bite_after", "turned": true, "head": [Vector3(-0.12, 2.50, 2.56), Vector3(0.66, -0.06, 0.75)], "jaw": 0.12},
+	# And straight down it, at the page: the head low and thrown up to it, the gape wide,
+	# the forepaws flung out to either side of the head.
+	"crouch_down0": {"of": "crouch0", "head": [Vector3(0.0, 1.06, 2.30), Vector3(0.0, 0.02, 1.0)], "jaw": 0.78,
+		"fore": [Vector3(1.34, 0.32, 1.30), Vector3(-1.30, 0.32, 1.10)]},
+	"crouch_down1": {"of": "crouch1", "head": [Vector3(0.06, 0.98, 2.36), Vector3(0.05, 0.06, 1.0)], "jaw": 0.88,
+		"fore": [Vector3(1.36, 0.32, 1.32), Vector3(-1.32, 0.32, 1.12)]},
+	"rush_down0": {"of": "rush0", "head": [Vector3(0.0, 1.30, 2.60), Vector3(0.0, 0.12, 1.0)], "jaw": 0.96,
+		"fore": [Vector3(1.22, 0.62, 2.28), Vector3(-1.16, 0.34, 1.96)]},
+	"rush_down1": {"of": "rush1", "head": [Vector3(0.0, 1.46, 2.62), Vector3(0.0, 0.06, 1.0)], "jaw": 0.84,
+		"fore": [Vector3(1.14, 0.32, 0.60), Vector3(-1.16, 0.62, 0.24)]},
+	"rush_down2": {"of": "rush2", "head": [Vector3(0.0, 1.20, 2.74), Vector3(0.0, 0.14, 1.0)], "jaw": 1.0,
+		"fore": [Vector3(1.12, 0.32, -0.20), Vector3(-1.16, 0.58, 0.48)]},
+	"bite_down": {"of": "bite", "head": [Vector3(0.0, 1.10, 2.50), Vector3(0.0, 0.10, 1.0)], "jaw": 1.0,
+		"fore": [Vector3(1.30, 0.32, 2.00), Vector3(-1.28, 0.32, 1.66)]},
+	"bite_after_down": {"of": "bite_after", "head": [Vector3(0.0, 1.30, 2.86), Vector3(0.0, -0.04, 1.0)], "jaw": 0.12,
+		"fore": [Vector3(1.30, 0.32, 2.00), Vector3(-1.28, 0.32, 1.66)]},
 }
+## Where the jaws are in the rush's drawings, so its lane starts under them (elites.gd):
+## side on, and the turned drawings up the page and the ones down it.
+const JAWS := {"rush": Vector3(0.0, 1.18, 3.38), "rush_up": Vector3(0.0, 2.20, -3.10), "rush_down": Vector3(0.0, 1.05, 3.50)}
 
 ## The ribs that show: [along the hide, where it starts round from the spine, where
 ## it ends down the flank, width]. Uneven, the last ones short.
@@ -169,6 +200,8 @@ const HANGS := [[1.55, 0.35, 0.20, 0.34], [1.95, -0.25, 0.22, 0.62], [2.35, 0.40
 
 static func cut(name: String) -> Knife:
 	var p: Dictionary = POSES[name]
+	if p.has("of"):
+		p = (POSES[p.of] as Dictionary).merged(p, true)
 	var k := Knife.new()
 	var back: Array = p.back
 	var rump: Vector3 = back[0]
@@ -215,8 +248,19 @@ static func cut(name: String) -> Knife:
 	if p.has("roll"):
 		var moved := _lie(k, float(p.roll), withers.lerp(rump, 0.5))
 		head = [moved * (head[0] as Vector3), moved.basis * (head[1] as Vector3), moved.basis * (head[2] as Vector3), moved.basis * (head[3] as Vector3)]
+	if p.get("turned", false):
+		head = _about(k, head)
 	k.set_meta(&"body", {"head": head})
 	return k
+
+
+## Turned about, so that its rump is to the page. Gives back where the head is now.
+static func _about(k: Knife, head: Array) -> Array:
+	var about := Basis(Vector3.UP, PI)
+	for b: Knife.Block in [k.dark, k.pale, k.marks]:
+		for i in b.points.size():
+			b.points[i] = about * b.points[i]
+	return [about * (head[0] as Vector3), about * (head[1] as Vector3), about * (head[2] as Vector3), about * (head[3] as Vector3)]
 
 
 ## What is left of a bear: deep at the brisket, the belly drawn up under the loin

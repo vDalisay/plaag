@@ -37,6 +37,14 @@ const BEAR_JAWS := Vector3(0.0, 1.18, 3.38)
 const PAGE_UP := Vector3(0.0, 0.469, -0.883)
 ## Where the rush's jaws are on the street; the lane runs under them.
 var _jaws_at := Vector3.ZERO
+## A rush up the page is drawn turned about (bear_meshes.gd `turned`) and stood facing the
+## page, as nobody shows the page his back (elites/stage.gd): `person.yaw` is the way back
+## round until its bite is over.
+var _about := false
+## Up the page is within this much of straight away from it (about the up axis), and down
+## it within this much of straight at it.
+const RUSH_UP := 2.35
+const RUSH_DOWN := 0.7
 var height := 0.0
 var _sniff := 0.0
 var _last_meal: Node3D
@@ -190,6 +198,7 @@ func _warn(to: Vector3) -> void:
 	goal = origin + to
 	var dir := to.normalized() if to.length_squared() > 0.01 else Vector3.FORWARD
 	person.yaw = atan2(dir.x, dir.z)
+	_about = false
 	person.velocity = Vector3.ZERO
 	left = KINDS[kind][5]
 	move = _choose(to.length())
@@ -214,6 +223,11 @@ func _warn(to: Vector3) -> void:
 			goal = origin + dir * 1.5
 			_circle(goal, 2.2)
 		"rush":
+			# Drawn running up the page or down it when it runs so, else side on.
+			move = _rush_way(dir)
+			if move == "rush_up":
+				_about = true
+				person.yaw = wrapf(person.yaw + PI, -PI, PI)
 			# The lane is the jaws' run, 5 m from where they are drawn; the body runs
 			# behind them and bites at its end, so the head, the mark and the hit agree.
 			var ahead := _jaws_ahead(dir)
@@ -284,6 +298,19 @@ func _face_goal() -> void:
 		person.yaw = atan2(ahead.x, ahead.z)
 
 
+## "rush_up", "rush_down" or "rush": which of the Bear's rushes is drawn for a run `dir`.
+## Another drawn wearing the Bear rushes as it can.
+func _rush_way(dir: Vector3) -> String:
+	if drawn != "Bear":
+		return "rush"
+	var away := absf(atan2(dir.x, dir.z))
+	return "rush_up" if away > RUSH_UP else "rush_down" if away < RUSH_DOWN else "rush"
+
+
+func _rushing() -> bool:
+	return move.begins_with("rush")
+
+
 func _turn() -> Basis:
 	var yaw := wrapf(person.yaw, -PI, PI)
 	if absf(yaw) > 0.7:
@@ -298,7 +325,7 @@ func _turn() -> Basis:
 func _jaws_ahead(dir: Vector3) -> float:
 	if drawn != "Bear":
 		return 0.0
-	var jaws := _turn() * BEAR_JAWS * float(Play.SIZE[drawn])
+	var jaws := _turn() * (Play.KINDS.Bear.JAWS.get(move, BEAR_JAWS) as Vector3) * float(Play.SIZE[drawn])
 	var seen := Vector2(jaws.x, jaws.dot(PAGE_UP))
 	var way := Vector2(dir.x, dir.dot(PAGE_UP))
 	return maxf(0.0, seen.dot(way) / way.length_squared())
@@ -496,7 +523,7 @@ func _charge() -> void:
 	var duration := 0.25 if move == "embrace" else 0.34
 	if move in ["thrust", "thrust2"]:
 		duration = STEP
-	elif move in ["pounce", "rush"]:
+	elif move == "pounce" or _rushing():
 		duration = SPRING
 	var time := BETWEEN - left if move == "thrust" else duration - left
 	var u := clampf(time / duration, 0.0, 1.0)
@@ -505,7 +532,7 @@ func _charge() -> void:
 	if move == "pounce":
 		height = 4.0 * 1.9 * u * (1.0 - u)
 		marks[0].danger_time_left = maxf(0.0, left)
-	elif move == "rush":
+	elif _rushing():
 		var lane := marks[0] as Charge
 		var jaws := lane.start.lerp(lane.finish, u)
 		rites.colony.kill_followers_in_lane(_jaws_at, jaws, lane.lane_half_width)
@@ -529,7 +556,7 @@ func _charge() -> void:
 			return
 		"thrust2":
 			move = "thrust"
-		"rush":
+		"rush", "rush_up", "rush_down":
 			_land(goal, 0.5, origin.direction_to(goal))
 			Vfx.play(rites.get_tree(), &"jaws", _jaws_at, goal - origin, 0.95)
 		"pounce":
@@ -545,6 +572,10 @@ func tick(delta: float) -> void:
 	defence.step(delta, rites.colony, person.position, rites.lead.position, KINDS[kind][4])
 	rest = maxf(0.0, rest - delta)
 	_sniff -= delta
+	if _about and phase not in ["warning", "charge"] and rest <= 0.0:
+		# The bite is over: round again, the way it ran.
+		_about = false
+		person.yaw = wrapf(person.yaw + PI, -PI, PI)
 	if phase == "eat":
 		if rest <= 0.0:
 			phase = "approach"
@@ -619,7 +650,7 @@ func _strike() -> void:
 	if move == "thrust":
 		_lunge()
 		return
-	if move in ["rush", "pounce"]:
+	if move == "pounce" or _rushing():
 		phase = "charge"
 		left = SPRING
 		return
@@ -713,7 +744,7 @@ func _cause() -> String:
 	if kind == "Houndmaster":
 		return "hound_" + move
 	if move != "":
-		return kind.to_snake_case() + "_" + move
+		return kind.to_snake_case() + "_" + ("rush" if _rushing() else move)
 	match kind:
 		"Knight": return "knight_arc"
 		"Butcher": return "butcher_charge"

@@ -69,6 +69,7 @@ Run `playground.bat executioner` for a windowed fight with normal controls. Extr
 | `--endless-probe` | Hold position. Without a frame recording the probe runs for at least 45 seconds, allowing 10 seconds per listed move. Override the duration with `--limit=<seconds>`. |
 | `--playground-lead=circle` | In a probe, walk slowly around a circle of radius 5 m. |
 | `--playground-moves=<move>,...` | Give the first hunter an opening sequence, then let it fight normally. A move out of reach stays queued while the hunter walks. |
+| `--playground-from=<degrees>` | Stand the first one this far round the Lead Rat from its right, turning up the page: 90 above it, -90 below it, 180 to its left. The Bear then rushes down, up or right on screen. |
 | `--area=harbour` | Stand on a row of the Harbour's quays instead of the Town's square: their water, its walls and the moored boats, with no buildings. `--area=pits` stands on the Plague Pits' square: its trenches, great pyre, gibbet and bell, with no buildings. `--area=countryside` stands on the Countryside's stubble: its rows and the road's ruts, with no hedges, stooks or buildings. Any other Area keeps the Town's square. |
 | `--playground-frame[=<metres>]` | Hold the view halfway between the Lead Rat and the first boss, including Elites, the Church, the Gatewarden and Wrath. A number sets the minimum view height in metres. The larger figures also ask for room of their own. |
 

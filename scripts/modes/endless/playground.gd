@@ -26,6 +26,9 @@ var _guest: RefCounted
 ## together, at least so many metres high.
 var _frame := false
 var _frame_view := 0.0
+## Where round the Lead Rat the first one stands at the start, in degrees from its right,
+## turning up the page (--playground-from=; 90 above it, -90 below it).
+var _from := 0.0
 var _framed := false
 ## A forced `ward=<seconds>` is broken after so long, as `exhausted` breaks one at once.
 var _ward_left := INF
@@ -79,6 +82,8 @@ func _init(roster: String, args: PackedStringArray) -> void:
 			_frame_view = maxf(0.0, float(arg.get_slice("=", 1))) if "=" in arg else 0.0
 		elif arg.begins_with("--playground-moves="):
 			_moves = arg.trim_prefix("--playground-moves=").split(",")
+		elif arg.begins_with("--playground-from="):
+			_from = float(arg.trim_prefix("--playground-from="))
 		elif arg.begins_with("--rats="):
 			_rats = clampi(int(arg.trim_prefix("--rats=")), 0, ColonySim.MAX_RATS)
 		elif _probe and arg.begins_with("--limit="):
@@ -192,7 +197,7 @@ func _start() -> void:
 func _spawn(slot: int) -> void:
 	var entry := _roster[slot]
 	var kind := entry.get_slice(":", 0)
-	var at: Vector3 = game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * slot / _roster.size()) * 12.0
+	var at: Vector3 = game._rat.position + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(_from) + TAU * slot / _roster.size()) * 12.0
 	if Church.MOVES.has(entry) or Duel.knows(entry):
 		var guest: RefCounted = Church.new() if Church.MOVES.has(entry) else Duel.new()
 		guest.spawn(self, entry, at, slot == 0)

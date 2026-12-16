@@ -98,6 +98,13 @@ const PLAY := {
 		"warning:rush": [[END, ["crouch0", "crouch1"], 6.0]],
 		"charge:rush": [[END, ["rush0", "rush1", "rush2"], 9.0]],
 		"after:rush": [[0.17, ["bite"], 1.0], [1.5, ["bite_after"], 1.0]],
+		# Straight up the page, drawn from behind, and straight down it (elites.gd `_rush_way`).
+		"warning:rush_up": [[END, ["crouch_up0", "crouch_up1"], 6.0]],
+		"charge:rush_up": [[END, ["rush_up0", "rush_up1", "rush_up2"], 9.0]],
+		"after:rush_up": [[0.17, ["bite_up"], 1.0], [1.5, ["bite_after_up"], 1.0]],
+		"warning:rush_down": [[END, ["crouch_down0", "crouch_down1"], 6.0]],
+		"charge:rush_down": [[END, ["rush_down0", "rush_down1", "rush_down2"], 9.0]],
+		"after:rush_down": [[0.17, ["bite_down"], 1.0], [1.5, ["bite_after_down"], 1.0]],
 		"eat": [[END, ["eat0", "eat1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
 		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]]},
