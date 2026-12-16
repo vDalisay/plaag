@@ -501,7 +501,7 @@ func _on_seal_burst() -> void:
 
 
 func _build_ring_kit() -> void:
-	_rim = light.open_holy(Light.RING, ring_at, Vector3.RIGHT, Vector2(ring_r, RING_BAND))
+	_rim = light.open_holy(Light.RING, ring_at, Vector3.RIGHT, Vector2(ring_r, RING_BAND)).fire()
 	_rim.gaps(0, [])
 
 
@@ -773,7 +773,7 @@ func _mark_furrow(b: Blow) -> void:
 			b.patches.append(light.open_holy(Light.LANE, from + u * s, u, Vector2(to - s, FURROW_HALF), 3))
 		s = maxf(s, g.y)
 	for extent in b.offsets:
-		var fire := light.open_holy(Light.LANE, from + u * extent.x, u, Vector2(extent.y - extent.x, b.half))
+		var fire := light.open_holy(Light.LANE, from + u * extent.x, u, Vector2(extent.y - extent.x, b.half)).fire()
 		if fire.node:
 			fire.node.hide()
 		b.patches.append(fire)
@@ -1470,7 +1470,7 @@ func _on_blow_strike(b: Blow) -> void:
 			var fire := _new_blow("stoop_fire", "stoop_fire", 0.05, STOOP_FIRE)
 			fire.at = _flat(b.at)
 			fire.radius = STOOP_R * 0.75
-			var mark := light.open_holy(Light.ROUND, fire.at, Vector3.RIGHT, Vector2(fire.radius, 0.0), 3)
+			var mark := light.open_holy(Light.ROUND, fire.at, Vector3.RIGHT, Vector2(fire.radius, 0.0), 3).fire()
 			mark.warn(1.0)
 			fire.patches.append(mark)
 			InkEffects.mark(get_tree(), &"crack", b.at, dice.randf() * TAU, 3.0, 12.0)
@@ -1493,7 +1493,8 @@ func _on_blow_strike(b: Blow) -> void:
 func _on_blow_live(b: Blow, delta: float, into: float) -> void:
 	match b.kind:
 		"wheel":
-			b.patches[1].put(_wheel_at(b, into))
+			# It rolls: its rays turn as far as it has gone (beta 4).
+			b.patches[1].put(_wheel_at(b, into), _dir(-WHEEL_RUN * clampf(into / b.burn, 0.0, 1.0) / WHEEL_BAND.x))
 		"sweep":
 			var first := maxf(0.0, into - 0.12)
 			var last := minf(b.burn, into)
@@ -2006,6 +2007,15 @@ func _drawn_action() -> Array:
 					return ["roar_warn", gap / maxf(0.01, gap + next.until()), gap]
 				return ["roar_warn", next.t / maxf(0.01, next.warn), next.t]
 			return ["roar_gap", 0.0, 0.0]
+		"wheel":
+			# Gathered over the Wheel, then flung down its lane after it (beta 4).
+			for b in blows:
+				if b.kind == "wheel" and not b.done:
+					var way: Vector3 = b.lanes[0][1]
+					if b.live():
+						return ["wheel", 0.0, b.t - b.warn, _yaw_of(way)]
+					return ["wheel_warn", b.t / maxf(0.01, b.warn), b.t, _yaw_of(way)]
+			return ["stand", 0.0, 0.0]
 		"rise":
 			return ["rise", 0.0, 0.0]
 		"hunt", "stoop":

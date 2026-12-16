@@ -35,7 +35,7 @@ const LENS := [0.85, 0.95, 0.75, 0.75]
 const WING := [Vector3(1.75, 1.35, -0.75), Vector3(1.25, 3.35, -0.35), Vector3(0.85, -0.45, -0.25)]
 ## The lower wings, in the frame of the body: they cross over its front.
 const CLOAK := [Vector3(1.25, -1.10, 0.55), Vector3(-0.20, -3.45, 0.85), Vector3(-0.25, -1.0, 0.30)]
-const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "dart0", "dart1", "dash", "skid", "ways0", "ways1", "ways_hit", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "land0", "land1", "yoke0", "yoke1", "plough0", "plough1", "bow", "inhale0", "inhale1", "roar", "roar1", "rise0", "rise1", "tuck0", "tuck1", "stoop", "dart0", "dart1", "dash", "skid", "ways0", "ways1", "ways_hit", "wind0", "wind1", "swing0", "swing1", "aim0", "aim1", "throw0", "throw1", "name", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3", "wheel0", "wheel1", "wheel_go", "half_eaten"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
 const FALLBACK := {}
@@ -113,6 +113,12 @@ const POSES := {
 	"throw1": {"hip": 1.86, "bend": [24, 36, 44, 40], "step": 0.9, "wing": [Vector3(2.20, 1.0, -1.30), Vector3(2.40, 2.60, -2.0), Vector3(0.80, -0.40, -0.65)], "right": Vector3(0.60, 2.40, 2.80), "left": Vector3(1.80, 3.20, -0.90), "open": 1.0},
 	# The Man names the Lead Rat.
 	"name": {"hip": 2.05, "bend": [0, 4, 8, 10], "step": 0.3, "right": Vector3(-0.55, 4.55, 2.95), "left": Vector3(1.25, 3.60, 0.90), "open": 0.15},
+	# The Wheel (beta 4): reared back over it, the sword drawn back low behind, the left hand
+	# pointing down the lane it will roll (+Z), the wings raised to throw; held, further back.
+	# Then flung down the lane after it, both hands and the sword's point thrust along it.
+	"wheel0": {"hip": 1.82, "bend": [-6, -10, -14, -8], "step": -0.55, "wing": [Vector3(2.05, 1.75, -0.55), Vector3(2.30, 4.05, -0.20), Vector3(0.80, -0.35, -0.35)], "cloak": [Vector3(1.60, -0.80, 0.45), Vector3(1.55, -2.80, 0.55), Vector3(0.0, -1.0, 0.30)], "right": Vector3(-2.10, 2.30, -2.10), "left": Vector3(0.55, 3.45, 3.15), "open": 0.9, "blade": Vector3(-0.35, -0.55, -0.76)},
+	"wheel1": {"hip": 1.68, "bend": [-10, -16, -20, -12], "step": -0.72, "wing": [Vector3(2.0, 1.95, -0.70), Vector3(2.10, 4.45, -0.50), Vector3(0.80, -0.30, -0.40)], "cloak": [Vector3(1.60, -0.85, 0.40), Vector3(1.50, -2.85, 0.50), Vector3(0.0, -1.0, 0.30)], "right": Vector3(-2.30, 2.05, -2.45), "left": Vector3(0.50, 3.30, 3.35), "open": 1.0, "blade": Vector3(-0.40, -0.50, -0.77)},
+	"wheel_go": {"hip": 1.85, "bend": [20, 30, 38, 30], "step": 1.05, "wing": [Vector3(2.40, 1.0, -1.10), Vector3(3.70, 2.20, -1.60), Vector3(0.90, -0.30, -0.60)], "cloak": [Vector3(1.90, -0.50, 0.10), Vector3(2.50, -2.20, -0.30), Vector3(0.60, -1.0, -0.20)], "right": Vector3(-0.45, 2.20, 3.60), "left": Vector3(0.50, 2.35, 3.45), "open": 1.0, "blade": Vector3(0.0, -0.35, 0.94)},
 	# Spent, every face on the ground.
 	"spent0": {"hip": 0.95, "kneel": true, "bend": [30, 52, 74, 104], "wing": [Vector3(1.65, -0.45, -0.30), Vector3(2.05, -1.95, 0.60), Vector3(0.50, -1.0, 0.20)], "cloak": [Vector3(1.35, -0.80, 0.60), Vector3(1.85, -1.95, 1.0), Vector3(0.30, -1.0, 0.30)], "right": Vector3(-1.20, 0.16, 1.65), "left": Vector3(1.10, 0.16, 1.75), "open": 0.6},
 	"spent1": {"hip": 0.90, "kneel": true, "bend": [34, 58, 82, 112], "wing": [Vector3(1.70, -0.60, -0.25), Vector3(2.15, -2.05, 0.70), Vector3(0.45, -1.0, 0.25)], "cloak": [Vector3(1.40, -0.85, 0.65), Vector3(1.90, -2.0, 1.05), Vector3(0.30, -1.0, 0.30)], "right": Vector3(-1.25, 0.16, 1.70), "left": Vector3(1.15, 0.16, 1.80), "open": 0.6},
@@ -121,6 +127,8 @@ const POSES := {
 	"fall1": {"hip": 1.0, "kneel": true, "bend": [10, 20, 32, 52], "wing": [Vector3(2.05, 0.0, -0.30), Vector3(2.85, -1.05, 0.20), Vector3(0.60, -1.0, -0.10)], "cloak": [Vector3(1.55, -0.70, 0.50), Vector3(2.0, -2.20, 0.80), Vector3(0.40, -1.0, 0.20)], "right": Vector3(-1.60, 1.40, 0.90), "left": Vector3(1.60, 1.30, 0.95), "open": 0.9},
 	"fall2": {"hip": 0.70, "kneel": true, "bend": [70, 95, 120, 150], "wing": [Vector3(2.30, -0.80, -0.20), Vector3(3.60, -1.45, 0.50), Vector3(0.70, -0.50, -0.30)], "cloak": [Vector3(1.60, -0.40, 0.40), Vector3(2.30, -1.60, 0.90), Vector3(0.50, -1.0, 0.20)], "right": Vector3(-1.50, 0.15, 2.10), "left": Vector3(1.55, 0.15, 2.0), "open": 1.0},
 	"fall3": {"hip": 0.45, "kneel": true, "bend": [90, 95, 100, 104], "wing": [Vector3(2.45, -0.25, 0.0), Vector3(3.95, -0.22, 0.85), Vector3(0.70, -0.10, -0.70)], "cloak": [Vector3(1.70, -0.20, 0.30), Vector3(2.60, -1.40, 0.30), Vector3(0.60, -1.0, 0.0)], "right": Vector3(-1.70, 0.12, 2.60), "left": Vector3(1.75, 0.12, 2.50), "open": 1.0},
+	# Half eaten (beta 4): as it fell (fall3), its back opened on the red, one great wing gnawed to its bones.
+	"half_eaten": {"hip": 0.45, "kneel": true, "bend": [90, 95, 100, 104], "wing": [Vector3(2.45, -0.25, 0.0), Vector3(3.95, -0.22, 0.85), Vector3(0.70, -0.10, -0.70)], "cloak": [Vector3(1.70, -0.20, 0.30), Vector3(2.60, -1.40, 0.30), Vector3(0.60, -1.0, 0.0)], "right": Vector3(-1.70, 0.12, 2.60), "left": Vector3(1.75, 0.12, 2.50), "open": 1.0, "eaten": true},
 	# For the contact sheet only: the faces, the sword and the kit, larger.
 	"f_man": {"show": "face", "kind": "man"},
 	"f_lion": {"show": "face", "kind": "lion"},
@@ -214,6 +222,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
 		"fall":
 			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
+		"half_eaten":
+			# The feast's swap (beta 4): drawn where and as fall3 was.
+			return _shown("half_eaten")
 		"dart_warn":
 			# Set like a runner, then held lower, shaking.
 			if f < 3:
@@ -227,6 +238,14 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 		"skid":
 			# Brought up short at the far end: squashed back on its heels.
 			return _shown("skid", Vector3(1.1, 0.9, 0.84) if f == 0 and not still else Vector3.ONE)
+		"wheel_warn":
+			if f < 3:
+				return _shown("wheel0")
+			return _shown("wheel1", shiver)
+		"wheel":
+			if f < 2:
+				return _shown("wheel_go", jolt if f == 0 else Vector3(1.05, 0.95, 1.05))
+			return _shown("wheel_go")
 		"ways_warn":
 			if f < 3:
 				return _shown("ways0")
@@ -355,11 +374,23 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		hem = hip + Vector3(0, -0.45, -0.40)
 	var h := Knife.Hide.new([hem, hip, pts[1], pts[2], sh, top], [Vector2(0.80, 0.62), Vector2(0.72, 0.56), Vector2(0.80, 0.60), Vector2(1.04, 0.70), Vector2(1.20, 0.74), Vector2(0.46, 0.42)], 0.0, 3)
 	k.skin(k.dark, h, 18, INK)
+	# Lit by its own light (beta 4): the faces and the sword burn over it, so the front of
+	# the body catches one great plane of bone from the breast to the hem, broad under
+	# the faces and narrowing down the robe, its edges black where the cloth turns away.
+	k.crest(h, 4.35, 0.35, 0.18, 0.02, 1.02, BONE)
+	k.crest(h, 4.25, 2.35, -1.05, -1.25, 0.34, BONE)
+	k.crest(h, 4.15, 2.6, 1.15, 1.32, 0.30, BONE)
+	# And over its shoulders behind, under the faces, where a bowed or stooping body is
+	# seen from above.
+	k.crest(h, 4.55, 2.85, PI - 0.25, PI + 0.10, 0.80, BONE)
+	# Folds cut back into the light: a family of black wedges down from the breast, none
+	# as long as the next, and two across the belly where the robe is girt.
+	for c: Array in [[3.95, 0.42, 1.55, 0.30, 0.11], [3.70, -0.20, 2.10, -0.34, 0.09], [3.25, 0.72, 0.85, 0.66, 0.10], [2.60, 0.05, 0.70, 0.12, 0.08], [3.10, -0.62, 2.35, -0.70, 0.07]]:
+		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], INK, 0.0, 0.045)
+	k.gouge(h, Vector2(2.25, -0.70), Vector2(2.40, 0.85), 0.07, INK, 0.12, 0.045)
 	# What light the body has is high on the chest, under the wings.
 	k.gouge(h, Vector2(3.45, 0.95), Vector2(4.40, 0.55), 0.14, BONE)
 	k.gouge(h, Vector2(3.30, -0.85), Vector2(4.25, -0.45), 0.12, BONE)
-	# And a fold down the front of it to the hem, its light dying into black.
-	k.gouge(h, Vector2(2.6, 0.30), Vector2(0.4, 0.42), 0.10, BONE, 0.08)
 	_legs(k, p, hip)
 	# The neck, and the capital the faces are set round, with its torc.
 	var d := (top - sh).normalized()
@@ -384,7 +415,45 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		var w1: Vector3 = wing[0]
 		var w2: Vector3 = wing[1]
 		var wtr: Vector3 = wing[2]
+		if s > 0.0 and p.get("eaten", false):
+			# Gnawed to its bones: the arm of the wing bare, three feathers left at its root.
+			var root := sh + Vector3(s * 0.52, -0.05, -0.42)
+			_wing(k, root, root.lerp(sh + w1 * m, 0.55), root.lerp(sh + w2 * m, 0.40), (wtr * m).normalized(), 1.1, 3, 1.0)
+			k.pale.tube([root, sh + w1 * m, sh + w2 * m], [0.10, 0.09, 0.05], BONE, 6)
+			for along: float in [0.35, 0.7]:
+				var at: Vector3 = (sh + w1 * m).lerp(sh + w2 * m, along)
+				k.pale.tube([at, at + (wtr * m).normalized() * 0.9 + Vector3(0, 0, 0.1)], [0.05, 0.015], BONE, 5)
+			continue
 		_wing(k, sh + Vector3(s * 0.52, -0.05, -0.42), sh + w1 * m, sh + w2 * m, (wtr * m).normalized(), 2.0, 9, 1.0)
+	if p.get("eaten", false):
+		# Its back, which is uppermost as it lies, opened from the girdle to the shoulders; a
+		# bone of it dragged out on to the stones beside it.
+		bitten(k, h, 1.3, 3.9, PI, 0.85, 5)
+		bitten(k, h, 0.35, 1.0, PI + 0.9, 0.35, 2)
+		_gnawed_bone(k, Vector3(2.3, 0.14, 1.9), Vector3(2.9, 0.14, 0.7), 0.13)
+		_gnawed_bone(k, Vector3(-2.7, 0.12, 0.7), Vector3(-2.1, 0.12, 0.0), 0.10)
+
+
+## Half eaten (beta 4; church/eaten.gd cuts the street's figures the same way): the black opened
+## on a raw bed of red from `u0` to `u1` round `a`, `half` radians to either side at its widest,
+## the ribs across it in bone, bowed up out of it, and its lip bitten black all round. Red is
+## the rats': the only red on a Church figure.
+static func bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, half: float, ribs := 4) -> void:
+	k.crest(h, u0, u1, a - 0.03, a + 0.03, half, Knife.RED, 0.05, k.pale)
+	for j in ribs:
+		var t := (j + 0.7) / (ribs + 0.6)
+		var u := lerpf(u0, u1, t)
+		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) * 0.85
+		var out := h.out(u, a)
+		k.sliver(h.at(u, a - w, 0.08), h.at(u + 0.05 * signf(u1 - u0), a + w, 0.08), 0.12, out, BONE, out * 0.06)
+	for j in 9:
+		var t := (j + 0.5) / 9.0
+		var u := lerpf(u0, u1, t)
+		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t)
+		for s: float in [-1.0, 1.0]:
+			if (j + (1 if s > 0.0 else 0)) % 3 == 0:
+				continue
+			k.sliver(h.at(u, a + s * (w + 0.10), 0.075), h.at(u + 0.03, a + s * maxf(0.0, w - 0.18 - 0.08 * (j % 2)), 0.075), 0.06, h.out(u, a + s * w), INK)
 
 
 static func _legs(k: Knife, p: Dictionary, hip: Vector3) -> void:
@@ -484,12 +553,50 @@ static func _wing(k: Knife, root: Vector3, wrist: Vector3, tip: Vector3, trail: 
 			var width := (0.40 if row == 0 else 0.36) * (0.8 + 0.4 * t)
 			var shine := (row == 0 and (i % 2 == 0 or t > 0.8) and lit > 0.5) or (row == 1 and i % 3 == 1)
 			_feather(k, at + plane * (0.05 * float(row)), way, across.normalized(), length, width, shine)
+	_wing_light(k, arm, trail, beyond, long, plane, lit)
 	# The leading edge catches the light: a long cut of bone along the arm, broken at the
 	# wrist, fat where it turns and gone at the tip, so the wing holds its edge in the swarm.
 	var face := (plane * signf(plane.y + plane.z + 0.001) + Vector3(0, 0.6, 0.6)).normalized()
 	var top := Vector3(0, 0.10, 0.04)
 	k.sliver(_along(arm, 0.06) + top, _along(arm, 0.50) + top, 0.11 + 0.05 * lit, face)
 	k.sliver(_along(arm, 0.54) + top, _along(arm, 0.97) + top * 0.6, 0.08 + 0.05 * lit, face)
+
+
+## How far a wing's light runs out from its arm, and the rays that run on from it: each
+## [share of the vane, length of the ray beyond it], none as long as the next.
+const GLOW := [[0.50, 0.0], [0.56, 0.55], [0.48, 0.20], [0.62, 0.80], [0.52, 0.0], [0.58, 0.45], [0.66, 0.95], [0.50, 0.25], [0.60, 0.70], [0.54, 0.0], [0.64, 0.50], [0.46, 0.30], [0.40, 0.0]]
+
+
+## The near side of a wing lit by the Cherub's own fire (beta 4): one sheet of bone from
+## the arm out over the roots of the feathers, printed flat on both faces of the wing,
+## its far edge torn, and rays of uneven length run on from it along the flights and die
+## in their black. The arm itself and the feathers' ends stay black, so the wing is still
+## one black shape with its light inside it.
+static func _wing_light(k: Knife, arm: Array, trail: Vector3, beyond: Vector3, long: float, plane: Vector3, lit: float) -> void:
+	var n := GLOW.size() - 1
+	var share := 0.78 + 0.22 * lit
+	var last_in := Vector3.ZERO
+	var last_out := Vector3.ZERO
+	for i in n + 1:
+		var t := float(i) / float(n)
+		var at := _along(arm, t)
+		var way := trail.lerp(beyond, pow(t, 1.7)).normalized()
+		var reach := long * (0.48 + 0.52 * t) * 0.72 * (1.0 - 0.6 * smoothstep(0.86, 1.0, t))
+		var g: Array = GLOW[i]
+		var start := at + way * 0.16
+		var edge := at + way * maxf(0.2, reach * float(g[0]) * share)
+		if i > 0:
+			for side: float in [-1.0, 1.0]:
+				var o := plane * (0.085 if side > 0.0 else -0.035)
+				var mid := (last_in + edge) * 0.5 + o
+				k.marks.quad(last_in + o, start + o, edge + o, last_out + o, BONE, mid - plane * side)
+		if float(g[1]) > 0.0:
+			var ray := long * float(g[1]) * (0.30 + 0.25 * lit) * (0.6 + 0.4 * t)
+			for side: float in [-1.0, 1.0]:
+				var o := plane * (0.09 if side > 0.0 else -0.04)
+				k.sliver(edge - way * 0.25 + o, edge + way * ray + o, 0.13 + 0.05 * lit, plane * side)
+		last_in = start
+		last_out = edge
 
 
 static func _feather(k: Knife, root: Vector3, way: Vector3, across: Vector3, length: float, width: float, lit: bool) -> void:
@@ -559,6 +666,17 @@ static func _slit(k: Knife, xf: Transform3D, from: Vector3, to: Vector3, width: 
 
 static func _eyes(k: Knife, xf: Transform3D, state: String, at: Vector3, out_dir: Vector3, size: float, slant := 0.25) -> void:
 	var m := _m(xf)
+	if state in ["up", "roar"]:
+		# A face lit by its own light (beta 4): the eyes are narrow black slits in the bone,
+		# a socket of shadow over each and the light caught on the lower lid.
+		for s: float in [-1.0, 1.0]:
+			var c: Vector3 = xf * Vector3(at.x * s, at.y, at.z)
+			var n: Vector3 = (xf.basis * Vector3(out_dir.x * s, out_dir.y, out_dir.z)).normalized()
+			var across: Vector3 = (xf.basis * Vector3(1.0, slant * s, 0.0)).normalized()
+			var up: Vector3 = (xf.basis * Vector3.UP).normalized()
+			k.sliver(c - across * size * 1.35 * m + up * size * 0.55 * m + n * 0.03 * m, c + across * size * 1.25 * m + up * size * 0.35 * m + n * 0.03 * m, size * 0.85 * m, n, INK)
+			k.sliver(c - across * size * 1.05 * m + n * 0.05 * m, c + across * size * 1.15 * m + n * 0.05 * m, size * 0.62 * m, n, INK)
+		return
 	for s: float in [-1.0, 1.0]:
 		var c: Vector3 = xf * Vector3(at.x * s, at.y, at.z)
 		var n: Vector3 = (xf.basis * Vector3(out_dir.x * s, out_dir.y, out_dir.z)).normalized()
@@ -627,7 +745,7 @@ static func _ox(k: Knife, state: String, xf: Transform3D) -> void:
 	var low := state == "low"
 	var lit := not dead and not low
 	var h := _mask(k, xf, [Vector3(0, 0.38, 0.04), Vector3(0, 0.22, 0.12), Vector3(0, -0.02, 0.18), Vector3(0, -0.28, 0.22), Vector3(0, -0.46, 0.24)],
-		[Vector2(0.30, 0.16), Vector2(0.43, 0.22), Vector2(0.31, 0.20), Vector2(0.23, 0.18), Vector2(0.25, 0.15)], low)
+		[Vector2(0.30, 0.16), Vector2(0.43, 0.22), Vector2(0.31, 0.20), Vector2(0.23, 0.18), Vector2(0.25, 0.15)], not dead)
 	# The muzzle, broad and square: bone on the lit face, black on the bone one.
 	var snout := Knife.Hide.new([xf * Vector3(0, -0.28, 0.25), xf * Vector3(0, -0.43, 0.28), xf * Vector3(0, -0.57, 0.25)],
 		[Vector2(0.27, 0.18) * m, Vector2(0.31, 0.20) * m, Vector2(0.27, 0.13) * m], 0.0, 2, Callable(), xf.basis * Vector3.BACK)
@@ -643,10 +761,12 @@ static func _ox(k: Knife, state: String, xf: Transform3D) -> void:
 			_slit(k, xf, Vector3(0.06 * s, -0.40, 0.49), Vector3(0.20 * s, -0.48, 0.44), 0.05, Vector3(0.3 * s, 0.1, 1.0), cut)
 		_slit(k, xf, Vector3(-0.17, -0.56, 0.40), Vector3(0.17, -0.57, 0.40), 0.03, Vector3(0, -0.2, 1.0), cut)
 	if lit:
-		# The light down the long face, and on the ridge over each eye.
-		k.gouge(h, Vector2(0.75, 0.0), Vector2(2.9, 0.06), 0.085 * m, BONE)
+		# Lit from within: the long face is bone, the shadow of the brow falls on the eyes
+		# and one side of the face turns away into black.
 		for s: float in [-1.0, 1.0]:
-			_slit(k, xf, Vector3(0.12 * s, 0.30, 0.30), Vector3(0.36 * s, 0.24, 0.22), 0.06, Vector3(0.3 * s, 0.6, 0.8))
+			_slit(k, xf, Vector3(0.10 * s, 0.28, 0.33), Vector3(0.38 * s, 0.21, 0.24), 0.075, Vector3(0.3 * s, 0.5, 0.8), INK)
+		_slit(k, xf, Vector3(-0.22, 0.12, 0.27), Vector3(-0.18, -0.30, 0.30), 0.10, Vector3(-0.6, 0.0, 0.8), INK)
+		_slit(k, xf, Vector3(-0.15, -0.06, 0.34), Vector3(-0.10, -0.26, 0.36), 0.05, Vector3(-0.4, 0.0, 0.9), INK)
 	elif low:
 		# Set down: the brow throws its shadow on the eyes.
 		for s: float in [-1.0, 1.0]:
@@ -689,9 +809,9 @@ static func _lion(k: Knife, state: String, xf: Transform3D) -> void:
 			var side := Vector3(-sin(a), cos(a), 0.0) * (1.0 if cos(a) > 0.0 else -1.0)
 			# Set down, the inner ruff is lit on every other lock: a ring of flames round
 			# the bone, so that the mane is told from the black body it lies on.
-			_flame_lock(k, xf, root, way, side, long, 0.21 - 0.02 * float(ring), ring == 0 and (i % 4 == 1 if lit else low and i % 2 == 0))
+			_flame_lock(k, xf, root, way, side, long, 0.21 - 0.02 * float(ring), ring == 0 and (i % 3 != 0 if lit else low and i % 2 == 0))
 	var h := _mask(k, xf, [Vector3(0, 0.30, 0.04), Vector3(0, 0.16, 0.13), Vector3(0, -0.02, 0.19), Vector3(0, -0.18, 0.21), Vector3(0, -0.32, 0.15)],
-		[Vector2(0.21, 0.14), Vector2(0.30, 0.20), Vector2(0.27, 0.22), Vector2(0.22, 0.24), Vector2(0.13, 0.12)], low)
+		[Vector2(0.21, 0.14), Vector2(0.30, 0.20), Vector2(0.27, 0.22), Vector2(0.22, 0.24), Vector2(0.13, 0.12)], not dead)
 	# The muzzle: two pads of bone under a broad black nose, and the chin.
 	var pad := DARK if dead else BONE
 	for s: float in [-1.0, 1.0]:
@@ -709,10 +829,12 @@ static func _lion(k: Knife, state: String, xf: Transform3D) -> void:
 		# The brows, heavy black ridges.
 		k.dark.tube([xf * Vector3(0.04 * s, 0.17, 0.35), xf * Vector3(0.18 * s, 0.19, 0.31), xf * Vector3(0.27 * s, 0.13, 0.21)], [0.05 * m, 0.065 * m, 0.035 * m], INK, 5)
 	if lit:
-		# The light down the bridge of the muzzle, and over the brows.
-		k.gouge(h, Vector2(1.2, 0.0), Vector2(2.7, 0.04), 0.065 * m, BONE)
+		# Lit from within: a face of bone in the black ruff, the frown and the lines of the
+		# mouth cut black into it, and the cheek away from the light in shadow.
 		for s: float in [-1.0, 1.0]:
-			_slit(k, xf, Vector3(0.06 * s, 0.24, 0.32), Vector3(0.24 * s, 0.22, 0.26), 0.05, Vector3(0.3 * s, 0.7, 0.6))
+			_slit(k, xf, Vector3(0.03 * s, 0.23, 0.33), Vector3(0.20 * s, 0.27, 0.27), 0.045, Vector3(0.3 * s, 0.5, 0.8), INK)
+			_slit(k, xf, Vector3(0.02 * s, -0.16, 0.49), Vector3(0.16 * s, -0.26, 0.43), 0.035, Vector3(0.3 * s, 0.0, 1.0), INK)
+		_slit(k, xf, Vector3(-0.24, 0.10, 0.22), Vector3(-0.18, -0.22, 0.28), 0.09, Vector3(-0.6, 0.0, 0.8), INK)
 	elif low:
 		for s: float in [-1.0, 1.0]:
 			# A frown, and the lines of the mouth from the nose.
@@ -736,27 +858,25 @@ static func _eagle(k: Knife, state: String, xf: Transform3D) -> void:
 	var low := state == "low"
 	var lit := not dead and not low
 	var h := _skull(k, xf, [Vector3(0, -0.02, -0.10), Vector3(0, 0.04, 0.12), Vector3(0, 0.03, 0.30), Vector3(0, 0.0, 0.38)],
-		[Vector2(0.25, 0.27), Vector2(0.27, 0.28), Vector2(0.21, 0.20), Vector2(0.15, 0.13)], low)
+		[Vector2(0.25, 0.27), Vector2(0.27, 0.28), Vector2(0.21, 0.20), Vector2(0.15, 0.13)], not dead)
 	var beak: Array = []
 	for q: Vector3 in [Vector3(0, 0.07, 0.26), Vector3(0, 0.10, 0.56), Vector3(0, 0.04, 0.86), Vector3(0, -0.16, 1.02), Vector3(0, -0.40, 0.97)]:
 		beak.append(xf * q)
-	k.whip(k.pale if lit else k.dark, beak, 0.21 * m, 0.02 * m, BONE if lit else (DARK if dead else INK), 7)
+	# The bill black on the bone head (lit from within, beta 4), its ridge lit.
+	k.whip(k.dark, beak, 0.21 * m, 0.02 * m, DARK if dead else INK, 7)
 	if state == "roar":
 		# Its breath: the lower bill dropped wide, the enemy's tongue up out of it.
 		k.dark.tube([xf * Vector3(0, -0.10, 0.30), xf * Vector3(0, -0.34, 0.56), xf * Vector3(0, -0.46, 0.70)], [0.12 * m, 0.08 * m, 0.02 * m], INK, 5)
 		k.plate(k.pale, [Vector2(-0.12 * m, 0.0), Vector2(0.12 * m, 0.0), Vector2(0.07 * m, 0.30 * m), Vector2(0.0, 0.42 * m), Vector2(-0.07 * m, 0.30 * m)], Knife.set_to(xf * Vector3(0, -0.08, 0.40), (xf.basis * Vector3(0, -0.55, 0.85)).normalized(), xf.basis * Vector3.RIGHT), 0.04 * m, TRIM)
 	else:
 		k.dark.tube([xf * Vector3(0, -0.07, 0.34), xf * Vector3(0, -0.13, 0.58), xf * Vector3(0, -0.17, 0.70)], [0.11 * m, 0.08 * m, 0.02 * m], INK, 5)
-	if lit:
-		# The gape, black along the bone of the bill.
-		for s: float in [-1.0, 1.0]:
-			_slit(k, xf, Vector3(0.12 * s, -0.03, 0.34), Vector3(0.08 * s, -0.10, 0.74), 0.04, Vector3(s, 0.2, 0.3), INK)
-	elif low:
-		# The bill black on the bone head, its ridge lit.
-		_slit(k, xf, Vector3(0, 0.28, 0.40), Vector3(0, 0.14, 0.92), 0.08, Vector3(0, 1.0, 0.3))
+	if not dead:
+		_slit(k, xf, Vector3(0, 0.28, 0.40), Vector3(0, 0.14, 0.92), 0.09 if lit else 0.08, Vector3(0, 1.0, 0.3))
+		if lit:
+			_slit(k, xf, Vector3(0.10, 0.10, 0.62), Vector3(0.04, -0.22, 0.96), 0.05, Vector3(1.0, 0.3, 0.3))
 	for i in 5:
 		var x := (float(i) - 2.0) / 2.0
-		_feather(k, xf * Vector3(x * 0.16, 0.16 - 0.04 * absf(x), -0.06 - 0.06 * absf(x)), (xf.basis * Vector3(x * 0.6, 0.40, -1.0)).normalized(), (xf.basis * Vector3(1.0, -x * 0.6, 0.0)).normalized(), (0.38 + 0.10 * float(i % 2) - 0.08 * absf(x)) * m, 0.22 * m, lit and i == 3)
+		_feather(k, xf * Vector3(x * 0.16, 0.16 - 0.04 * absf(x), -0.06 - 0.06 * absf(x)), (xf.basis * Vector3(x * 0.6, 0.40, -1.0)).normalized(), (xf.basis * Vector3(1.0, -x * 0.6, 0.0)).normalized(), (0.38 + 0.10 * float(i % 2) - 0.08 * absf(x)) * m, 0.22 * m, lit and i % 2 == 1)
 	for i in 4:
 		var x := (float(i) - 1.5) * 0.14
 		_lock(k, xf, Vector3(x, -0.16, 0.02), Vector3(x * 0.9, -1.0, -0.40).normalized(), 0.40 + 0.06 * float(i % 2), 0.10, false)
@@ -765,9 +885,10 @@ static func _eagle(k: Knife, state: String, xf: Transform3D) -> void:
 		var brow := 0.6 if low else 1.0
 		k.dark.tube([xf * Vector3(0.04 * s, 0.22, 0.40), xf * Vector3(0.20 * s, 0.22, 0.33), xf * Vector3(0.30 * s, 0.12, 0.18)], [0.08 * m * brow, 0.10 * m * brow, 0.03 * m], INK, 5)
 		if lit:
-			k.sliver(xf * Vector3(0.22 * s, -0.02, 0.32), xf * Vector3(0.27 * s, -0.12, 0.08), 0.09 * m, (xf.basis * Vector3(s, 0.0, 0.5)).normalized())
+			# Lit from within: the bone head, the brow's shadow down the cheek behind the eye.
+			k.sliver(xf * Vector3(0.22 * s, -0.02, 0.32), xf * Vector3(0.27 * s, -0.14, 0.06), 0.08 * m, (xf.basis * Vector3(s, 0.0, 0.5)).normalized(), INK)
 	if lit:
-		k.gouge(h, Vector2(0.3, 0.45), Vector2(2.2, 0.25), 0.08 * m, BONE)
+		k.gouge(h, Vector2(0.3, -1.9), Vector2(2.2, -2.2), 0.09 * m, INK)
 	_eyes(k, xf, state, Vector3(0.17, 0.08, 0.31), Vector3(1.0, 0.20, 0.50), 0.11)
 
 
@@ -783,29 +904,32 @@ static func _man(k: Knife, state: String, xf: Transform3D) -> void:
 	var w := 1.3 if low else 1.0
 	var roar := state == "roar"
 	_skull(k, xf, [Vector3(0, -0.06, -0.05), Vector3(0, 0.02, 0.16), Vector3(0, 0.0, 0.34), Vector3(0, -0.05, 0.42)],
-		[Vector2(0.26 * w, 0.36), Vector2(0.28 * w, 0.38 + 0.2 * (w - 1.0)), Vector2(0.24 * w, 0.33), Vector2(0.15 * w, 0.20)], low)
+		[Vector2(0.26 * w, 0.36), Vector2(0.28 * w, 0.38 + 0.2 * (w - 1.0)), Vector2(0.24 * w, 0.33), Vector2(0.15 * w, 0.20)], not dead)
 	if roar:
 		# Its breath: the mouth thrown open under the nose, the enemy's inside it.
 		k.plate(k.pale, [Vector2(-0.15 * m, 0.0), Vector2(0.15 * m, 0.0), Vector2(0.11 * m, 0.30 * m), Vector2(-0.11 * m, 0.30 * m)], Knife.set_to(xf * Vector3(0, -0.14, 0.55), (xf.basis * Vector3(0, -1.0, 0.30)).normalized(), xf.basis * Vector3.RIGHT), 0.04 * m, TRIM)
 	k.dark.tube([xf * Vector3(0, 0.12, -0.16), xf * Vector3(0, 0.30, 0.02), xf * Vector3(0, 0.31, 0.22)], [0.31 * m * w, 0.28 * m * w, 0.12 * m * w], INK, 8)
-	if low:
+	if not dead:
 		# Seen from the brow as it lies, the hair comes down over the forehead, parted
 		# off the middle, so that the bone is a face and not a bare skull.
 		for s: float in [-1.0, 1.0]:
 			k.dark.tube([xf * Vector3(0.03 * s, 0.44, 0.30), xf * Vector3(0.20 * s, 0.38 - 0.03 * s, 0.33), xf * Vector3(0.36 * s, 0.18, 0.22)], [0.07 * m, 0.10 * m, 0.05 * m], INK, 6)
 	for i in 7:
 		var x := (float(i) - 3.0) / 3.0
-		_lock(k, xf, Vector3(x * 0.28 * w, 0.26 - 0.10 * absf(x), 0.10 - 0.15 * absf(x)), Vector3(x * 0.24, -1.0, -0.28).normalized(), (0.80 + 0.16 * float(i % 2)) / w, 0.13, lit and i == 1)
+		_lock(k, xf, Vector3(x * 0.28 * w, 0.26 - 0.10 * absf(x), 0.10 - 0.15 * absf(x)), Vector3(x * 0.24, -1.0, -0.28).normalized(), (0.80 + 0.16 * float(i % 2)) / w, 0.13, lit and i in [1, 4, 6])
 	# The beard: one long blade, forked at the end.
 	var bxf := Knife.set_to(xf * Vector3(0, -0.40 if roar else -0.22, 0.40), (xf.basis * Vector3(0, -1.0, 0.18)).normalized(), xf.basis * Vector3.RIGHT)
 	k.plate(k.dark, [Vector2(-0.22 * m, 0.0), Vector2(0.22 * m, 0.0), Vector2(0.17 * m, 0.40 * m), Vector2(0.11 * m, 0.66 * m), Vector2(0.03 * m, 0.48 * m), Vector2(-0.05 * m, 0.64 * m), Vector2(-0.14 * m, 0.40 * m)], bxf, 0.08 * m, INK)
 	if lit:
 		k.sliver(bxf * Vector3(0.15 * m, 0.06 * m, 0.05 * m), bxf * Vector3(0.09 * m, 0.58 * m, 0.05 * m), 0.11 * m, bxf.basis.z)
 		k.sliver(bxf * Vector3(-0.02 * m, 0.10 * m, 0.05 * m), bxf * Vector3(-0.04 * m, 0.40 * m, 0.05 * m), 0.08 * m, bxf.basis.z)
-		# The light down one side of the face: brow, the bridge of the nose, the cheek.
-		_slit(k, xf, Vector3(-0.04, 0.17, 0.46), Vector3(0.27, 0.11, 0.36), 0.14, Vector3(0.3, 0.3, 1.0))
-		_slit(k, xf, Vector3(0.15, 0.03, 0.44), Vector3(0.22, -0.24, 0.34), 0.15, Vector3(0.7, 0.0, 1.0))
-		_slit(k, xf, Vector3(0.02, 0.12, 0.50), Vector3(0.03, -0.10, 0.54), 0.10, Vector3(0, 0, 1))
+		# Lit from within (beta 4): a grave face of bone, the brows and the shadow of the
+		# nose cut black, and the cheek turned from the light dying into the black hair.
+		for s: float in [-1.0, 1.0]:
+			_slit(k, xf, Vector3(0.02 * s, 0.17, 0.46), Vector3(0.25 * s, 0.12, 0.37), 0.065, Vector3(0.3 * s, 0.3, 1.0), INK)
+		_slit(k, xf, Vector3(-0.05, 0.08, 0.50), Vector3(-0.08, -0.12, 0.50), 0.05, Vector3(0, 0, 1), INK)
+		_slit(k, xf, Vector3(-0.24, 0.04, 0.38), Vector3(-0.19, -0.26, 0.38), 0.10, Vector3(-0.7, 0.0, 1.0), INK)
+		_slit(k, xf, Vector3(-0.11, -0.19, 0.46), Vector3(0.11, -0.20, 0.46), 0.04, Vector3(0, 0, 1), INK)
 	elif low:
 		# Bone: the brows and the shadow of the nose black on it, the mouth a slit.
 		for s: float in [-1.0, 1.0]:
@@ -956,3 +1080,11 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		sword(k, Transform3D(Basis(Vector3.BACK, 0.5), Vector3(0.0, 2.55, 1.85)), 0)
 	return k
 
+## A bone dragged out on to the stones: a long shaft knobbed at both ends, `thick` across.
+static func _gnawed_bone(k: Knife, from: Vector3, to: Vector3, thick: float) -> void:
+	var along := (to - from).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	k.pale.tube([from, from.lerp(to, 0.18), from.lerp(to, 0.5), from.lerp(to, 0.82), to], [thick * 1.1, thick * 0.7, thick * 0.55, thick * 0.7, thick * 1.1], BONE, 6)
+	for end: Vector3 in [from, to]:
+		for f: float in [-1.0, 1.0]:
+			k.pale.gem(end + side * f * thick * 0.7, (end - from.lerp(to, 0.5)).normalized(), thick * 0.85, BONE)

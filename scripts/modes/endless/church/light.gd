@@ -75,6 +75,14 @@ class Patch extends RefCounted:
 			ink.set_shader_parameter("cut_body", 1.0)
 		return self
 
+	## Holy fire, not holy light (beta 4): when it burns it is one sheet of bone flame rimmed
+	## black (the Cherub's ring and furrows). Its warning is holy light's.
+	func fire() -> Patch:
+		holy = true
+		if ink:
+			ink.set_shader_parameter("holy", 2.0)
+		return self
+
 	func warn(t: float) -> void:
 		_mode(WARN)
 		_fill(clampf(t, 0.0, 1.0))
@@ -119,6 +127,9 @@ func behind(plane: Node3D, reach: float) -> void:
 func open_holy(kind: int, at: Vector3, dir: Vector3, size: Vector2, over := 0) -> Patch:
 	var p := open(kind, at, dir, size, over)
 	p.holy = true
+	# Cut as rays struck out from a bare centre (shaders/church/light.gdshader `holy`).
+	if p.ink:
+		p.ink.set_shader_parameter("holy", 1.0)
 	return p
 
 
@@ -139,6 +150,7 @@ func open(kind: int, at: Vector3, dir: Vector3, size: Vector2, _over := 0) -> Pa
 		p.ink.set_shader_parameter("eyed", 0.0)
 		p.ink.set_shader_parameter("white", Cast.K_BONE)
 		p.ink.set_shader_parameter("cut_body", 0.0)
+		p.ink.set_shader_parameter("holy", 0.0)
 		node.show()
 	p.put(at, dir, size)
 	p.warn(0.0)

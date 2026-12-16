@@ -52,6 +52,10 @@ uniform float seed = 0.0;
 uniform float eyed = 0.0;
 // Where every eye looks, on the ground (the Lead Rat).
 uniform vec2 look = vec2(0.0);
+// The Church's own blows (light.gd `open_holy`, beta 4): 1 holy light, cut as rays struck out
+// from a bare centre; 2 holy fire (`Patch.fire()`), one sheet of bone flame rimmed black.
+// 0 the plain light of everyone else who borrows this shader.
+uniform float holy = 0.0;
 
 float turned(float a) {
 	return abs(mod(a + PI, TAU) - PI);
@@ -171,6 +175,47 @@ float hatch(vec2 along, float gap, float half_wide, float salt) {
 	float swell = 0.45 + 0.75 * ink_noise(vec2(along.x * 0.55 + from * 40.0, row * 3.7));
 	float broken = step(0.30, ink_noise(vec2(along.x * 0.34 + from * 17.0, row * 1.9 + salt)));
 	return step(off, half_wide * swell) * broken;
+}
+
+// Holy light's rays (beta 4): one grammar for every Church blow, sized by its patch. Rays
+// are struck out from a bare centre, about a metre apart where they are widest: from the
+// middle of a round, the point of a cone, the middle line of a ring's band, the root of a
+// lane or the heart of a cross, along each arm. Gives x: across the ray's cell (-0.5..0.5),
+// y: from the centre to the edge (0..1), z: the cell's width in metres here, w: which ray.
+// How many rays go round a cone or a ring this far out: about a metre to two apart at its
+// edge, and doubled as it grows, so that one that travels keeps its rays where they were
+// and new ones open between them.
+float rays_round(float reach) {
+	return 12.0 * exp2(floor(log2(clamp(reach * 0.5, 1.0, 12.0))));
+}
+
+vec4 ray_cell(vec2 p, vec2 q, vec2 arm, float r) {
+	if (kind == ROUND) {
+		float n = max(10.0, floor(TAU * size.x / 1.05));
+		float u = (atan(p.y, p.x) + PI) / TAU * n;
+		return vec4(fract(u) - 0.5, r / max(size.x, 0.01), TAU * r / n, mod(floor(u), n));
+	}
+	if (kind == CONE) {
+		float step_a = TAU / float(max(count, 1));
+		float ang = atan(q.y, q.x);
+		float which = floor((ang + step_a * 0.5) / step_a);
+		float near = ang - which * step_a;
+		float n = rays_round(size.x);
+		float u = near / TAU * n;
+		float from = min(hole, size.x - 0.5);
+		return vec4(fract(u) - 0.5, (r - from) / max(size.x - from, 0.01), TAU * r / n, floor(u) + which * 31.0);
+	}
+	if (kind == RING) {
+		// Turned with `dir`, so that a ring that rolls (the Cherub's Wheel) turns its rays.
+		float n = rays_round(size.x);
+		float u = (atan(q.y, q.x) + PI) / TAU * n;
+		return vec4(fract(u) - 0.5, abs(r - size.x) / max(size.y, 0.01), TAU * size.x / n, mod(floor(u), n));
+	}
+	// Lanes and crosses: light runs along them, in streaks across their width.
+	float n = max(2.0, floor(2.0 * size.y / 0.5));
+	float u = (arm.y + size.y) / (2.0 * size.y) * n;
+	float which = kind == CROSS ? (abs(q.x) > abs(q.y) ? 0.0 : 50.0) + (arm.x > 0.0 ? 0.0 : 100.0) : 0.0;
+	return vec4(fract(u) - 0.5, (kind == CROSS ? abs(arm.x) : arm.x) / max(size.x, 0.01), 2.0 * size.y / n, floor(u) + which);
 }
 
 float seg(vec2 p, vec2 from, vec2 to, out float h) {
@@ -299,6 +344,18 @@ void fragment() {
 	vec2 arm = kind == CROSS && abs(q.y) > abs(q.x) ? q.yx : q;
 	vec3 c = bright.rgb;
 	float keep = 0.0;
+	// Holy light is cut as rays (beta 4); a shape too thin to hold them keeps its plain cut.
+	bool rayed = holy > 0.5 && ((kind == ROUND && size.x > 0.6) || kind == CONE || (kind == RING && size.y > 0.38) || (strap && size.y > 0.28));
+	bool fire = holy > 1.5 && (kind == ROUND || kind == RING || kind == LANE);
+	vec4 rc = vec4(0.0);
+	float s0 = 0.0;
+	float hk = 0.0;
+	if (rayed) {
+		rc = ray_cell(p, q, arm, r);
+		// The bare centre: no ray starts nearer it than this.
+		s0 = kind == ROUND ? clamp(0.9 / size.x, 0.12, 0.45) : kind == CONE ? (size.x - hole > 3.0 ? 0.10 : 0.0) : kind == RING ? 0.18 : clamp(1.0 / max(size.x, 0.1), 0.04, 0.3);
+		hk = ink_hash21(vec2(rc.w, 23.0));
+	}
 	if (kind == EYE || kind == EYES) {
 		// Its eyes: shut in the street while they wait, open when they burn.
 		vec2 l = q;
@@ -342,7 +399,13 @@ void fragment() {
 		// Over the ground it will take: a few long strokes.
 		float ground = 0.0;
 		float thick = max(0.09, dot_m * 1.6);
-		if (strap) {
+		if (rayed) {
+			// Holy: thin rays out of the bare centre, reaching further as the time goes; when
+			// they touch the line it falls. A few are missing, none as long as the next.
+			float reach = s0 + (1.0 - s0) * (0.12 + 0.88 * fill) * (0.80 + 0.20 * hk);
+			float thin = max(dot_m * 2.0, 0.08 + 0.08 * rc.y);
+			ground = step(abs(rc.x) * rc.z, thin) * step(s0, rc.y) * step(rc.y, reach) * step(0.16, hk);
+		} else if (strap) {
 			float lean = abs(arm.y) + 0.0;
 			ground = hatch(vec2(arm.y, arm.x * 0.82 - lean * 0.60), 1.9, thick, 3.0);
 		} else if (kind == ROUND || kind == CONE) {
@@ -366,12 +429,37 @@ void fragment() {
 		}
 		keep = max(max(band, halo), max(max(core, cut), ground * (1.0 - high) * (1.0 - standing)));
 		c = mix(bright.rgb, white.rgb, max(halo, cut) * (1.0 - band));
+	} else if (mode == LIT && fire) {
+		// Holy fire (beta 4): bone flame rimmed black, one sheet of it. A band of black along
+		// each edge, and out of the bone down its middle tongues of bone lick out into the
+		// black towards both edges, leaning as flames do, none as long as the next; it
+		// flickers through three drawings. On the lit page of a seal it is its black that
+		// shows the flames, on the street its bone. The rim is its extent: nothing is drawn
+		// outside it.
+		float dark = step(tone, 0.10) + step(0.30, scene.r - max(scene.g, scene.b));
+		float in_m = -d;
+		float half_w = kind == ROUND ? size.x : size.y;
+		float deep_m = min(half_w * 0.80, 1.4);
+		float tongue = strokes(e * 0.8 + in_m * 1.1, floor(wrap * 0.8), salt + 50.0, 0.04, i);
+		float black = step(in_m, deep_m * (1.0 - 0.84 * tongue));
+		black = max(black, step(in_m, max(dot_m * 2.4, 0.12)));
+		// What is black and dies in it is still seen, scratched into the bone.
+		vec2 way = kind == LANE ? dir : normalize(p + 1e-4);
+		float scratch = step(0.66, ink_noise(vec2(dot(w, vec2(-way.y, way.x)) * 3.4, dot(w, way) * 0.75 + salt)));
+		float bites = max(min(dark, 1.0) * scratch * (1.0 - black), standing);
+		keep = step(d, 0.0) * (1.0 - bites);
+		c = mix(white.rgb, ink.rgb, black);
+		if (high > 0.5) {
+			// On walls and roofs only its black licks are cut.
+			keep *= black;
+		}
 	} else if (mode == LIT) {
 		float dark = step(tone, 0.10) + step(0.30, scene.r - max(scene.g, scene.b));
-		float tear = (kind == JUDGE ? -0.55 : strap ? 0.34 : 0.75) * strokes(e * 0.75, floor(wrap * 0.75), salt, 0.18, i);
+		float tear = (kind == JUDGE ? -0.55 : strap ? 0.34 : rayed ? 0.40 : 0.75) * strokes(e * 0.75, floor(wrap * 0.75), salt, 0.18, i);
 		float t = d - tear;
 		float inside = step(t, 0.0);
 		float green = 0.0;
+		float wedge = 0.0;
 		float rim = max(kind == JUDGE ? 0.40 : 0.24, dot_m * 4.0);
 		float line = 0.0;
 		if (kind == JUDGE) {
@@ -390,6 +478,13 @@ void fragment() {
 			inside *= max(wedge, bite);
 			line = bite * step(d, -0.4);
 			green = max(green, step(abs(t + 0.10), rim));
+		} else if (rayed) {
+			// Holy (beta 4): bare light, and the Church's ink between its rays, widening from
+			// the bare centre out; they stop short of the rim, so that its edge is whole.
+			green = step(-rim, t);
+			float grow = smoothstep(s0, 1.0, rc.y);
+			float wide = (0.26 + 0.30 * hk) * grow * step(0.10, hk);
+			wedge = step(abs(rc.x), wide * 0.5) * step(d, -rim * 1.6);
 		} else {
 			green = step(-rim, t);
 			// Gouges from the edge inwards, long and few.
@@ -401,7 +496,7 @@ void fragment() {
 				green = max(green, step(mid.x, max(dot_m * 1.4, 0.14 * (1.0 - 0.7 * mid.y)) + (ink_noise(w * 1.7) - 0.5) * 0.06) * step(0.34, ink_noise(vec2(mid.y * 9.0, 2.0 + salt))));
 			}
 		}
-		if (cut_body > 0.5 && kind != JUDGE) {
+		if (cut_body > 0.5 && kind != JUDGE && !rayed) {
 			// Strokes of bone along the light's way, none as long as the next: rays out of a
 			// cone (they spread as it goes), across a ring's band, down a lane.
 			vec2 lay;
@@ -419,7 +514,7 @@ void fragment() {
 			float rays = hatch(lay, 0.56, max(dot_m * 1.4, 0.12), salt + 7.0);
 			inside *= max(min(green, 1.0), rays);
 		}
-		c = mix(white.rgb, bright.rgb, min(green, 1.0));
+		c = mix(white.rgb, bright.rgb, min(max(green, wedge), 1.0));
 		c = mix(c, ink.rgb, line);
 		// What is black stays so in scratches, so that what dies in it is seen.
 		vec2 way = strap ? (kind == LANE || abs(q.x) > abs(q.y) ? dir : vec2(-dir.y, dir.x)) : normalize(p + 1e-4);

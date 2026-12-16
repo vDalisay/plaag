@@ -41,7 +41,7 @@ const TABARD := [[-0.55, 0.22, 2.2, 1.0], [-0.02, 0.27, 2.85, -0.7], [0.5, 0.21,
 const HOOKS := [[0.62, 1.25], [1.4, 1.65], [2.12, 0.95], [2.9, 1.45], [3.68, 0.5], [4.4, 1.55], [5.22, 1.05]]
 
 ## The drawings the cast cuts (the rest of POSES is the contact sheet).
-const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "round0", "round1", "round_hit", "hooks0", "hooks1", "hooks_hit", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3"]
+const BODY := ["stand0", "stand1", "walk0", "walk1", "climb", "set0", "set1", "drag", "drag1", "lift", "heave", "heave2", "chop", "cut", "cut2", "wrench", "raise0", "raise1", "plant", "kneel", "hang0", "hang1", "burst", "split", "glare0", "glare1", "gaze", "clench0", "clench1", "reach", "haul", "round0", "round1", "round_hit", "hooks0", "hooks1", "hooks_hit", "bow", "spent0", "spent1", "fall0", "fall1", "fall2", "fall3", "half_eaten"]
 ## The new attacks' drawings (church.md, the Astra lane), shown on drawings already cut
 ## until Opus cuts their own.
 const FALLBACK := {}
@@ -126,6 +126,8 @@ const POSES := {
 	"fall1": {"hip": 1.6, "kneel": 2, "open": 1.0, "dead": true, "limbs": 5, "bend": [34, 48, 58, 60], "right": Vector3(-1.85, 0.3, 1.65), "left": Vector3(1.75, 0.6, 1.95), "look": 0.3},
 	"fall2": {"hip": 1.35, "kneel": 2, "open": 1.0, "dead": true, "limbs": 5, "bend": [52, 70, 82, 70], "right": Vector3(-2.05, 0.26, 2.45), "left": Vector3(1.95, 0.26, 2.65), "look": 0.12},
 	"fall3": {"hip": 1.0, "kneel": 2, "open": 1.0, "dead": true, "limbs": 5, "halo_off": true, "bend": [70, 86, 92, 80], "right": Vector3(-2.35, 0.2, 2.95), "left": Vector3(2.25, 0.2, 3.15), "look": 0.0},
+	# Half eaten (beta 4): as he fell (fall3), his backplate torn off his back and the red under it gnawed.
+	"half_eaten": {"hip": 1.0, "kneel": 2, "open": 1.0, "dead": true, "limbs": 5, "halo_off": true, "bend": [70, 86, 92, 80], "right": Vector3(-2.35, 0.2, 2.95), "left": Vector3(2.25, 0.2, 3.15), "look": 0.0, "eaten": true},
 	# The contact sheet's kit.
 	"sheet_sword": {"show": "sword"},
 	"sheet_seal": {"show": "seal"},
@@ -200,6 +202,9 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _shown("spent%d" % posmod(floori(clock * 2.0), 2))
 		"fall":
 			return _shown("fall%d" % clampi(int(since / 0.55), 0, 3))
+		"half_eaten":
+			# The feast's swap (beta 4): drawn where and as fall3 was.
+			return _shown("half_eaten")
 		"round_warn":
 			return _shown("round0") if f < 3 else _shown("round1", shiver)
 		"round":
@@ -378,6 +383,34 @@ static func _body(k: Knife, p: Dictionary) -> void:
 		# The crows ride him while he hangs.
 		_crow(k, Transform3D(Basis(Vector3.UP, 0.7), sh + tf * Vector3(-1.75, 0.95, 0.1)), true)
 		_crow(k, Transform3D(Basis(Vector3.UP, -2.2), sh + tf * Vector3(1.55, 0.85, -0.2)), true)
+	if p.get("eaten", false):
+		# His back, uppermost as he lies, opened beside the split down his spine, and his hip;
+		# bones of him dragged out on to the stones.
+		_bitten(k, h, 1.5, 3.8, PI + 0.42, 0.62, 5)
+		_bitten(k, h, 0.4, 1.3, PI - 0.7, 0.42, 2)
+		_gnawed_bone(k, Vector3(2.9, 0.2, 1.6), Vector3(3.8, 0.2, 0.2), 0.2)
+		_gnawed_bone(k, Vector3(-2.5, 0.16, -0.5), Vector3(-1.8, 0.16, -1.4), 0.15)
+
+
+## Half eaten (beta 4): the Cherub's cut (cherub_meshes.gd `bitten`), here too so that preview.py
+## prints him alone. The black opened on a raw bed of red, the ribs across it in bone, the lip
+## bitten black all round.
+static func _bitten(k: Knife, h: Knife.Hide, u0: float, u1: float, a: float, half: float, ribs := 4) -> void:
+	k.crest(h, u0, u1, a - 0.03, a + 0.03, half, RED, 0.05, k.pale)
+	for j in ribs:
+		var t := (j + 0.7) / (ribs + 0.6)
+		var u := lerpf(u0, u1, t)
+		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t) * 0.85
+		var out := h.out(u, a)
+		k.sliver(h.at(u, a - w, 0.08), h.at(u + 0.05 * signf(u1 - u0), a + w, 0.08), 0.12, out, BONE, out * 0.06)
+	for j in 9:
+		var t := (j + 0.5) / 9.0
+		var u := lerpf(u0, u1, t)
+		var w := half * sin(PI * pow(t, 0.62)) * (1.12 - 0.35 * t)
+		for s: float in [-1.0, 1.0]:
+			if (j + (1 if s > 0.0 else 0)) % 3 == 0:
+				continue
+			k.sliver(h.at(u, a + s * (w + 0.10), 0.075), h.at(u + 0.03, a + s * maxf(0.0, w - 0.18 - 0.08 * (j % 2)), 0.075), 0.06, h.out(u, a + s * w), INK)
 
 
 ## His sign with the eye: the plate split from his gorget to his belt and stood open
@@ -1283,3 +1316,12 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	if name == "bow":
 		eye(k, Vector3(0.0, 0.0, 2.4))
 	return k
+
+## A bone dragged out on to the stones: a long shaft knobbed at both ends, `thick` across.
+static func _gnawed_bone(k: Knife, from: Vector3, to: Vector3, thick: float) -> void:
+	var along := (to - from).normalized()
+	var side := along.cross(Vector3.UP).normalized()
+	k.pale.tube([from, from.lerp(to, 0.18), from.lerp(to, 0.5), from.lerp(to, 0.82), to], [thick * 1.1, thick * 0.7, thick * 0.55, thick * 0.7, thick * 1.1], BONE, 6)
+	for end: Vector3 in [from, to]:
+		for f: float in [-1.0, 1.0]:
+			k.pale.gem(end + side * f * thick * 0.7, (end - from.lerp(to, 0.5)).normalized(), thick * 0.85, BONE)
