@@ -159,12 +159,15 @@ var stones: Array[Dictionary] = []
 var _dirty := false
 
 
-func _stone(at: Vector3, yaw: float) -> void:
+func _stone(at: Vector3, yaw: float, struck_street: Node) -> void:
 	var turn := Basis.from_euler(Vector3(1.2, yaw, 0.4)).scaled(Vector3.ONE * 1.7)
 	# It lies in a crater of its own (draw), where it settles.
 	var stone := {"at": at, "left": STONE_TIME, "turn": turn, "yaw": yaw}
+	if struck_street:
+		stone.wait_for = struck_street.coordinate
+	else:
+		_dirty = true
 	stones.append(stone)
-	_dirty = true
 
 
 func _safe(at: Vector3, blockers: Array[Dictionary]) -> bool:
@@ -196,15 +199,26 @@ func _step_stones(delta: float) -> void:
 				stone.wall.queue_free()
 				_dirty = true
 			stones.remove_at(i)
+		elif stone.has("wait_for"):
+			# The house fell on impact. Test the crater once its walls are
+			# gone from the installed field, including a threaded street join.
+			var street: Node = crowd.scene.chunks.get(stone.wait_for)
+			if street and (street.has_meta(&"rebaking") or not crowd.colony.nav.joined_regions.has(street.region)):
+				continue
+			stone.erase("wait_for")
+			_dirty = true
 	if not _dirty:
 		return
 	_dirty = false
 	var blockers: Array[Dictionary] = []
 	var incoming: Array[Dictionary] = []
+	# Stones can settle out of order. Keep the existing walls first so a
+	# rejected batch only removes its own blockers.
 	for stone in stones:
 		if stone.has("wall"):
 			blockers.append(stone.blocker)
-		elif not stone.has("tested"):
+	for stone in stones:
+		if not stone.has("tested") and not stone.has("wait_for"):
 			stone.tested = true
 			# A direct hit can be right under the Lead Rat. Let it settle
 			# elsewhere inside the crater if the centre is unsafe.
@@ -518,7 +532,7 @@ func _land(f: Dictionary) -> void:
 	_crush(at, radius, 15.0 if f.shot == "boulder" else 9.0)
 	if f.shot != "hive":
 		crowd.fling(at, ring + 0.6, float(spec[3]))
-	_batter(at, radius)
+	var struck_street := _batter(at, radius)
 	for e in engines:
 		if e.phase != DOWN and e.at.distance_to(at) < radius + 1.5:
 			_wreck(e)
@@ -527,7 +541,7 @@ func _land(f: Dictionary) -> void:
 			InkEffects.play(get_tree(), &"endless_collapse", at, Vector3.ZERO, radius * 0.8, ring)
 	match f.shot:
 		"boulder":
-			_stone(at, f.yaw)
+			_stone(at, f.yaw, struck_street)
 		"barrel":
 			for k in 3:
 				var out := Vector3.RIGHT.rotated(Vector3.UP, float(f.yaw) + k * TAU / 3.0) * (1.25 if k else 0.2)
@@ -560,7 +574,7 @@ func _crush(at: Vector3, radius: float, force: float) -> void:
 
 
 ## A house it comes down on.
-func _batter(at: Vector3, radius: float) -> void:
+func _batter(at: Vector3, radius: float) -> Node:
 	var chunks: Dictionary = crowd.scene.chunks
 	if not chunks.is_empty():
 		var cell: Vector2i = crowd.scene.coordinate_at(at)
@@ -572,15 +586,16 @@ func _batter(at: Vector3, radius: float) -> void:
 				for lot: Dictionary in chunk._houses:
 					var house := lot.get("house") as House
 					if _try_batter(house, at, radius):
-						return
-		return
+						return chunk
+		return null
 	for node: Node in get_tree().get_nodes_in_group("houses"):
 		if _try_batter(node as House, at, radius):
-			return
+			break
+	return null
 
 
 func _try_batter(house: House, at: Vector3, radius: float) -> bool:
-	if house == null or house.visual == null or house.has_meta("broken") or house.door_position.distance_squared_to(at) > 400.0:
+	if house == null or house.fallen or house.visual == null or house.has_meta("broken") or house.door_position.distance_squared_to(at) > 400.0:
 		return false
 	var local := house.visual.global_transform.affine_inverse() * at
 	if absf(local.x) > house._roof_length * 0.5 + radius * 0.5 or absf(local.z) > house._roof_depth * 0.5 + radius * 0.5:
