@@ -1,8 +1,27 @@
 # Bosses in the street
 
-16 December 2026 · gods-fb3b · feedback 11 and 14 · uncommitted
+16 December 2026 · gods-fb3b · feedback 11 and 14 · lane committed by Opus as `d3cd1444` · merge fix uncommitted
 
-## Completion and remaining work
+## Merge fix
+
+**Game bug.** I reproduced Beasts at 18/19 on `d3cd1444`. Seed 43 kept a visible house centred at (45.5, 17.9) in the Square. The boulder at (46, 18) felled it, then tested the crater against the old walls. The stone stayed marked as tested even after the ground became safe. The ten-second wall rule still applies. I left `tests/rites_flow.gd` unchanged.
+
+`scripts/game/nav_field.gd` keeps the street references used for a join and shares them with dynamic copies. `scripts/modes/endless/siege_engine.gd` waits for the struck street's replacement to appear in the installed field before running the existing safety checks. Open-ground hits still settle immediately. Existing walls count first if stones settle out of order. No extra bake or grid copy is needed.
+
+All requested headless reruns passed on this branch. Logs are under `builds/test-runs/`. Endless used seed 43.
+
+| Route | Passed | Folder |
+| --- | ---: | --- |
+| `run_checks` | 138/138 | `20261216-113226-51848-084b6129` |
+| `--rites-check --beasts-check` | 19/19 | `20261216-113228-30500-3330503b` |
+| `--boss-review` | 522/522 | `20261216-113244-51628-91972661` |
+| `--boss-review --boss-street` | 9/9 | `20261216-113307-24116-23f2eb72` |
+| `--town-check` | 28/28 | `20261216-113322-55964-7758b4d3` |
+| Default | 357/357 | `20261216-113342-51236-65d66a2a` |
+
+A temporary two-stone probe passed 22/22 in `20261216-113441-7344-e6b3d44d`. The open-street stone blocked immediately, both walls held after the house fell and both cleared at ten seconds. I removed the probe and verified the test file against `d3cd1444`. No merge-fix checks remain. The fix is uncommitted on `gods-fb3b`.
+
+## Original lane completion and remaining work
 
 All three lane B changes are in this worktree. The nine required runs passed all 1,227 assertions, including the rendered street take. The fall-cost measurements and additional rendered body checks are complete. No required check, capture or measurement is pending.
 

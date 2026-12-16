@@ -11,6 +11,9 @@ const FLOW_CELL := 1.0      # BFS flow-field resolution (u)
 var bounds := Rect2(-34.0, -34.0, 68.0, 68.0)
 var revision := 0
 var ops := NavFieldOps.new()
+## Immutable street snapshot used for this join. A worker can finish an
+## older join after a house has already changed its street's region.
+var joined_regions: Array[NavField] = []
 # Pocket probes only collect candidate flow cells.
 var _overlay := PackedInt32Array()
 var _stamped_walls := PackedInt32Array()
@@ -43,6 +46,8 @@ var _last_goal_cell := Vector2i(-9999, -9999)
 ## the strip's ends rather than sideways into the next strip of water.
 func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	if not joined_regions.is_empty():
+		joined_regions = []
 	ops.bake(rect, blockers, rat_margin)
 	_use_grid(rect)
 	if PerfCounters.on:
@@ -53,6 +58,7 @@ func bake(rect: Rect2, blockers: Array[Dictionary], rat_margin := 0.28) -> void:
 ## Returns a copy of this baked obstacle grid (with fresh BFS working buffers).
 func clone() -> NavField:
 	var copy := NavField.new()
+	copy.joined_regions = joined_regions
 	copy.ops.publish(bounds, _solid, _push_x, _push_z, _f_solid)
 	copy._use_grid(bounds)
 	return copy
@@ -363,6 +369,7 @@ func _use_grid(rect: Rect2) -> void:
 ## Assemble aligned regions without rasterizing their buildings again.
 func join_regions(rect: Rect2, regions: Array[NavField]) -> void:
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
+	joined_regions = regions
 	var sources: Array[NavFieldOps] = []
 	for region in regions:
 		sources.append(region.ops)
