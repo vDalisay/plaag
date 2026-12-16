@@ -31,7 +31,9 @@ const OUT := {"ringer_reach": 0.6, "ringer_haul": 0.85, "ringer_down": 1.0, "rin
 ## Turned to the rope from out there (he faces across the bed, his back to the street).
 const OUT_TURN := -1.43
 
-const RINGER := {"hood": "cone", "tall": 1.45, "prop": "rope"}
+## They serve a lit thing and wear it lit (beta 4, the owner: the Bell was black and teal): the
+## short cape linen, not the Church's ink, and a plane of bone down the front and the back (`_lit`).
+const RINGER := {"hood": "cone", "tall": 1.45, "prop": "rope", "cape_ink": People.LINEN}
 const POSES := {
 	# On the cart as it rolls: the rope in both fists, swaying with it.
 	"ringer_wait0": {"left": Vector3(-0.16, 0.62, 0.16), "right": Vector3(0.16, 0.70, 0.16), "lean": -0.10, "bob": 0.10, "bend": Vector3(0.10, 0.0, -0.10)},
@@ -60,7 +62,7 @@ const POSES := {
 
 ## The cart's team, on the ropes to its shafts (people.gd's `pull%d` beside them), the cone hood
 ## of the Church's penitents. +Z is the cart's way, which they face.
-const TEAM_BASE := {"hood": "cone"}
+const TEAM_BASE := {"hood": "cone", "cape_ink": People.LINEN}
 const TEAM := {
 	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
 	# along the ground, one leg and then the other driving.
@@ -93,6 +95,7 @@ static func list() -> Dictionary:
 	var sets := {}
 	for key: String in keys():
 		sets[key] = People.person(pose(key))
+		_lit(sets[key], Robe.new(pose(key)))
 	# Half eaten: his back, uppermost as he lies, opened from the shoulders to the girdle and at
 	# the hip, and a bone of him dragged out beside him (church/eaten.gd).
 	var eaten: Variant = sets["ringer_half_eaten"]
@@ -102,6 +105,28 @@ static func list() -> Dictionary:
 	Eaten.wound(eaten, robe.skin(0.70, -PI * 0.40, 0.03), robe.out(0.70, -PI * 0.40), along, 0.46, 0.40, 2)
 	Eaten.bone(eaten, Vector3(0.62, 0.05, 0.42), Vector3(0.96, 0.05, 0.02), 0.045)
 	return sets
+
+
+## [round the robe from his front, its half width, how low the tongue runs], as the
+## Inquisitor's own light (inquisitor_meshes.gd `lit`), here on his front and on his back.
+const LIGHT := [[-0.52, 0.14, 0.36], [-0.30, 0.12, 0.16], [-0.10, 0.12, 0.48], [0.10, 0.11, 0.24]]
+
+
+static func _lit(s: People.Set, robe: Robe) -> void:
+	for side: float in [PI * 0.5, PI * 1.5]:
+		for tongue: Array in LIGHT:
+			var mid: float = side + float(tongue[0])
+			var half: float = tongue[1]
+			var last := []
+			for i in 6:
+				var t := i / 5.0
+				var h := lerpf(1.06, float(tongue[2]), t)
+				var w := half * (1.0 - 0.45 * t) * (1.0 if i < 5 else 0.15)
+				var row := [robe.skin(h, mid - w, 0.03), robe.skin(h, mid + w, 0.03)]
+				if i:
+					s.trim.quad(last[0], row[0], row[1], last[1], People.BONE, robe.middle(h))
+				last = row
+		People.Knife.fold(s.trim, robe, 0.98, side - 0.40, 0.40, side - 0.26, 0.06, People.INK, 0.045)
 
 
 static func slots(key: String, otherwise: int) -> int:

@@ -290,7 +290,9 @@ static func _warp(s: Cut, how: Callable) -> void:
 # ------------------------------------------------------------------ the bell
 ## The bell of Saint Roch: a black weight with a tongue in it. One long cut down
 ## its turn, a crude cross in its side, the Church's ink on the lip it strikes with.
-## Hung from its crown at the origin.
+## Lit by its own light, as the Church's five are (beta 4, the owner: it was black and
+## teal): down the left of each face a broad plane of bone torn into teeth towards the
+## cross, black cut back into it, and the shoulder lit. Hung from its crown at the origin.
 static func bell(split := false, spent := false) -> Cut:
 	var s := Cut.new()
 	var profile := [[-0.16, 0.20], [-0.28, 0.56], [-0.52, 0.86], [-0.95, 1.02], [-1.45, 1.10], [-1.85, 1.24], [-2.06, 1.42], [-2.34, 1.78], [-2.56, 1.84], [-2.60, 1.62]]
@@ -314,16 +316,16 @@ static func bell(split := false, spent := false) -> Cut:
 		for k in sides:
 			var n := (k + 1) % sides
 			# The struck lip: a band that is bitten through twice.
-			var struck: bool = not spent and i in [6, 7, 8] and not k in [[3, 4, 10, 11, 17], [3, 17], [9, 16]][i - 6]
+			var struck: bool = not spent and i == 7 and not k in [3, 10, 11, 17]
 			if split and k in [5, 16] and i >= 7:
 				continue
 			s.dark.quad(rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n], FOE if struck else INK, Vector3(0, profile[i][0] + (0.3 if i == 8 else 0.0), 0))
 	for k in sides:
 		s.dark.tri(Vector3(0, -1.9, 0), rings[9][k], rings[9][(k + 1) % sides], INK, Vector3(0, 0, 0))
-	# The light down its turns: one long cut on each quarter, and short ones that follow it.
+	# The light down its turns, on the dark side of each cross: a long cut under its arm, a short one over it.
 	for q in 3:
 		var base := TAU * q / 3 + 0.5
-		for c: Array in [[0.0, 0.34, 2.02, 0.46, 0.10], [0.34, 0.80, 1.65, 0.16, 0.06]]:
+		for c: Array in [[1.47, 1.32, 2.12, 0.34, 0.06], [1.70, 0.36, 0.80, 0.16, 0.04]]:
 			var path := []
 			var outs := []
 			for i in 9:
@@ -336,6 +338,7 @@ static func bell(split := false, spent := false) -> Cut:
 			Knife.sliver(s.trim, path, outs, c[3], BONE, 0.03)
 		# Each face bears the same sign.
 		var mid := base + 1.15
+		_lit_face(s, profile, mid)
 		var at := func(a: float, h: float) -> Vector3:
 			return Vector3(cos(mid + a), 0, sin(mid + a)) * (_at(profile, -h) + 0.03) + Vector3(0, -h, 0)
 		var out := Vector3(cos(mid), 0.2, sin(mid)).normalized()
@@ -394,6 +397,42 @@ static func bell(split := false, spent := false) -> Cut:
 	return s
 
 
+## The light down one face of the bell, left of its cross at `mid`: a plane of bone from the
+## shoulder to the lip, wide clear of the cross's arms and close in under them, its edge
+## towards the cross cut in teeth; two black cuts back into it; a crescent over the shoulder.
+static func _lit_face(s: Cut, profile: Array, mid: float) -> void:
+	var on := func(a: float, h: float, lift: float) -> Vector3:
+		return Vector3(cos(a), 0, sin(a)) * (_at(profile, -h) + lift) + Vector3(0, -h, 0)
+	# Cut across in narrow columns, each flat piece close to the curve: one quad from edge
+	# to edge was a chord sunk inside the black, so that only its teeth showed.
+	var rows := 12
+	var columns := 7
+	var last := []
+	for i in rows + 1:
+		var h := lerpf(0.52, 2.30, i / float(rows))
+		var from := mid - (1.42 if h > 0.78 and h < 1.34 else 1.78) + 0.06 * sin(h * 3.1)
+		var to := mid - (0.84 if h < 1.30 else 0.40) + (0.12 if i % 2 and i < rows else 0.0)
+		var row := []
+		for j in columns + 1:
+			row.append(on.call(lerpf(from, to, j / float(columns)), h, 0.026))
+		if i:
+			for j in columns:
+				s.trim.quad(last[j], row[j], row[j + 1], last[j + 1], BONE, Vector3(0, -h, 0))
+		last = row
+	for c: Array in [[-1.20, 0.80, -1.02, 2.05, 0.09], [-0.96, 1.55, -0.70, 2.22, 0.07]]:
+		var a: Vector3 = on.call(mid + c[0], c[1], 0.05)
+		var b: Vector3 = on.call(mid + c[2], c[3], 0.05)
+		Knife.nick(s.trim, a, b, Vector3(cos(mid + c[0]), 0.2, sin(mid + c[0])).normalized(), c[4], INK)
+	var path := []
+	var outs := []
+	for i in 9:
+		var a := lerpf(mid - 1.55, mid + 0.55, i / 8.0)
+		var h := 0.40 + 0.06 * sin(i * 1.3)
+		path.append(on.call(a, h, 0.0))
+		outs.append(Vector3(cos(a), 0.9, sin(a)).normalized())
+	Knife.sliver(s.trim, path, outs, 0.30, BONE, 0.03)
+
+
 static func _at(profile: Array, h: float) -> float:
 	for i in profile.size() - 1:
 		if h >= profile[i + 1][0]:
@@ -424,9 +463,11 @@ static func cart() -> Cut:
 	for k in 6:
 		var wide: float = [0.86, 0.70, 0.94, 0.66, 0.90, 0.60][k]
 		var reach: float = [1.42, 1.30, 1.62, 1.36, 1.50, 1.28][k]
-		s.dark.box(Vector3(0.07 * sin(k * 2.0), 1.22 - 0.05 * (k % 2), z + wide * 0.5), Vector3(reach * 2.0, 0.14, wide - 0.06), Basis(Vector3.UP, 0.05 * sin(k * 3.1)) * Basis(Vector3.BACK, 0.03 * cos(k * 2.2)), DARK if k % 2 else INK)
+		# Every other one scrubbed pale by the feet on it, a black split along it.
+		var pale := k % 2 == 1
+		(s.pale if pale else s.dark).box(Vector3(0.07 * sin(k * 2.0), 1.22 - 0.05 * (k % 2), z + wide * 0.5), Vector3(reach * 2.0, 0.14, wide - 0.06), Basis(Vector3.UP, 0.05 * sin(k * 3.1)) * Basis(Vector3.BACK, 0.03 * cos(k * 2.2)), LINEN if pale else INK)
 		if k != 2:
-			Knife.nick(s.trim, Vector3(-reach * 0.85 + 0.3 * (k % 3), 1.31, z + wide * 0.3), Vector3(reach * (0.25 if k % 2 else 0.8), 1.31, z + wide * 0.42), Vector3.UP, 0.10, BONE)
+			Knife.nick(s.trim, Vector3(-reach * 0.85 + 0.3 * (k % 3), 1.31, z + wide * 0.3), Vector3(reach * (0.25 if k % 2 else 0.8), 1.31, z + wide * 0.42), Vector3.UP, 0.10 if pale else 0.16, INK if pale else BONE)
 		z += wide
 	# The beam, thick as a man, pressed down in the middle.
 	_timber(s, Vector3(-2.25, 5.05, 0.1), Vector3(0.16, 4.86, 0.2), 0.52)
@@ -457,12 +498,15 @@ static func wheel() -> Cut:
 		return Vector3(0, sin(a) * r, cos(a) * r)
 	for k in n:
 		for x: float in [-0.15, 0.15]:
-			s.dark.tri(Vector3(x, 0, 0), edge.call(k) + Vector3(x, 0, 0), edge.call(k + 1) + Vector3(x, 0, 0), INK, Vector3(-x * 5.0, 0, 0))
+			# Its faces lit but for the split plank, below the hub on its back side.
+			var lit := not (k in [8, 9, 10] and x < 0.0) and k != 9
+			(s.pale if lit else s.dark).tri(Vector3(x, 0, 0), edge.call(k) + Vector3(x, 0, 0), edge.call(k + 1) + Vector3(x, 0, 0), LINEN if lit else INK, Vector3(-x * 5.0, 0, 0))
 		s.dark.quad(edge.call(k) + Vector3(-0.15, 0, 0), edge.call(k + 1) + Vector3(-0.15, 0, 0), edge.call(k + 1) + Vector3(0.15, 0, 0), edge.call(k) + Vector3(0.15, 0, 0), DARK, Vector3.ZERO)
 	for f: float in [-1.0, 1.0]:
 		var out := Vector3(f, 0, 0)
-		Knife.nick(s.trim, Vector3(f * 0.16, -0.70, 0.26), Vector3(f * 0.16, 0.74, 0.30), out, 0.10, BONE)
-		Knife.nick(s.trim, Vector3(f * 0.16, 0.62, -0.32), Vector3(f * 0.16, -0.30, -0.28), out, 0.08, BONE)
+		# The joints of its planks, cut black across the pale.
+		Knife.nick(s.trim, Vector3(f * 0.17, -0.74, 0.26), Vector3(f * 0.17, 0.76, 0.30), out, 0.09, INK)
+		Knife.nick(s.trim, Vector3(f * 0.17, 0.70, -0.32), Vector3(f * 0.17, -0.40, -0.28), out, 0.07, INK)
 		s.dark.tube([Vector3(f * 0.10, 0, 0), Vector3(f * 0.32, 0, 0)], [0.24, 0.17], INK, 7)
 		s.pale.gem(Vector3(f * 0.30, 0, 0), out, 0.13, BONE)
 	for k in 4:
@@ -472,7 +516,7 @@ static func wheel() -> Cut:
 	return s
 
 
-## A squared trunk: one long cut along its top edge, one short on its side.
+## A squared trunk, black, with the faces that look up lit.
 static func _timber(s: Cut, from: Vector3, to: Vector3, wide: float) -> void:
 	var along := to - from
 	var up := Vector3.UP if absf(along.normalized().y) < 0.9 else Vector3.BACK
@@ -482,13 +526,31 @@ static func _timber(s: Cut, from: Vector3, to: Vector3, wide: float) -> void:
 		var t := k / 3.0
 		var w: float = wide * 0.5 * [1.06, 0.92, 1.0, 0.86][k]
 		rings.append([from.lerp(to, t) + turn.x * wide * 0.10 * sin(t * 5.0), (turn.x + turn.y).normalized(), (turn.y - turn.x).normalized(), w * 1.35, w * 1.35])
-	Knife.loft(s.dark, rings, INK, 4)
-	for f: float in [-1.0, 1.0]:
-		var edge := (turn.y + turn.x * f * 0.35).normalized()
-		var a := from.lerp(to, 0.10 if f > 0.0 else 0.52) + edge * wide * 0.55
-		var b := from.lerp(to, 0.46 if f > 0.0 else 0.94) + edge * wide * 0.50
-		Knife.nick(s.trim, a, b, edge, clampf(wide * 0.34, 0.07, 0.16), BONE)
-	Knife.nick(s.trim, from.lerp(to, 0.25) + turn.x * wide * 0.50, from.lerp(to, 0.60) + turn.x * wide * 0.48, turn.x, 0.08, BONE)
+	var skin := Knife.loft(s.dark, rings, INK, 4)
+	# The faces turned up to the light are bone (beta 4: the bell was black), kept in
+	# from the black arrises, ragged at the ends and split once along the grain.
+	for k in 4:
+		var n := (k + 1) % 4
+		var middle: Vector3 = (skin[1][k] + skin[1][n] + skin[2][k] + skin[2][n]) * 0.25
+		var heart: Vector3 = (rings[1][0] + rings[2][0]) * 0.5
+		var out := (middle - heart).normalized()
+		if out.y < 0.05:
+			continue
+		var last := []
+		for i in 4:
+			var a: Vector3 = skin[i][k]
+			var b: Vector3 = skin[i][n]
+			var keep := 0.14 + (0.10 if i == 0 or i == 3 else 0.0) * (1.0 if k % 2 else -0.4)
+			var row := [a.lerp(b, keep) + out * 0.02, a.lerp(b, 1.0 - keep * 0.8) + out * 0.02]
+			if i == 0:
+				row = [row[0].lerp(skin[1][k], 0.10) + out * 0.02, row[1].lerp(skin[1][n], 0.04) + out * 0.02]
+			if i:
+				s.trim.quad(last[0], row[0], row[1], last[1], BONE, (rings[i][0] + rings[i - 1][0]) * 0.5)
+			last = row
+		var grain := 0.42 + 0.14 * (k % 2)
+		var a0: Vector3 = (skin[0][k] as Vector3).lerp(skin[0][n], grain).lerp((skin[1][k] as Vector3).lerp(skin[1][n], grain), 0.5)
+		var b0: Vector3 = (skin[3][k] as Vector3).lerp(skin[3][n], grain - 0.08).lerp((skin[2][k] as Vector3).lerp(skin[2][n], grain - 0.08), 0.15)
+		Knife.nick(s.trim, a0 + out * 0.04, b0 + out * 0.04, out, clampf(wide * 0.16, 0.05, 0.09), INK)
 
 
 # ------------------------------------------------------------------ small things

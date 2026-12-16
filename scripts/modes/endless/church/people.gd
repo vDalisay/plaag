@@ -84,7 +84,8 @@ static func person(pose: Dictionary) -> Set:
 	# The priests' short cape is the Church's ink, gouged black: it is what is seen of
 	# them in a swarm from far off. The bearers have their yoke, and he has his hood.
 	var caped: bool = pose.get("hood", "cowl") in ["cowl", "cone"]
-	_mantle(s, robe, FOE if caped else DARK, pose.get("cape", 1.16) - (0.08 if caped else 0.0), 0.13 if caped else 0.10)
+	# Those who serve a lit thing wear it lit (`cape_ink`; the Bell's ringer and team).
+	_mantle(s, robe, pose.get("cape_ink", FOE if caped else DARK), pose.get("cape", 1.16) - (0.08 if caped else 0.0), 0.13 if caped else 0.10)
 	# Few cuts, in two families: up from the hem, and off the shoulders.
 	for c: Array in pose.get("folds", FOLDS):
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
