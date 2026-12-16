@@ -11,7 +11,7 @@ const TITLES := {
 	"bone_burner": "The Charnel Abbot",
 	"quarantine_master": "The Quarantine Master",
 	"net_caster": "The Net-Caster",
-	"field_burner": "The Field-Burner",
+	"field_burner": "The Burning Rider",
 	"mother_of_cats": "The Mother of Cats",
 	"rat_knotter": "The Rat-Knotter",
 	"reliquary": "The Reliquary",

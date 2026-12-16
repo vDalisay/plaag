@@ -21,7 +21,7 @@ const NAMES := {
 	"fumigator": "Fumigator",
 	"gravedigger_captain": "Gravedigger Captain",
 	"bone_burner": "Charnel Abbot",
-	"field_burner": "Field-Burner",
+	"field_burner": "Burning Rider",
 	"mother_of_cats": "Mother of Cats",
 	"rat_knotter": "Rat-Knotter",
 	"quarantine_master": "Quarantine Master",

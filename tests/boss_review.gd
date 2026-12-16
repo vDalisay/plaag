@@ -1042,10 +1042,10 @@ func country_blows() -> bool:
 		struck_at("rat_knotter", "flail", 1.35, 0.01),
 	]
 	print("COUNTRY blows ", seen)
-	return seen == ["sweep", "sweep", "fling", "raise1", "spring", "spring", "rake0", "rake1", "hold1",
+	return seen == ["gal0", "gal0", "rear1", "turn1", "spring", "spring", "rake0", "rake1", "hold1",
 		"grab", "grab", "sweep", "sweep", "sweep", "sweep", "wind1",
-		"gather", "gather", "gather", "gather", "crouch", "brace", "brace",
-		"pitch", "pitch_back", "round0", "round_hit", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
+		"turn0", "turn0", "gather", "gather", "crouch", "brace", "brace",
+		"fling", "bale_back", "ring0", "skid0", "fling_tom", "tom_back", "spin0", "spin_hit0", "rake0", "flail_hit", "gather", "brace"]
 
 
 func gate_blows() -> bool:
