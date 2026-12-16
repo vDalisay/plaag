@@ -186,7 +186,7 @@ static func cut(name: String) -> Knife:
 	var given: Array = p.head
 	var head := _head(k, withers + along * 0.30 + top * 0.20, given[0], given[1], p)
 	if p.get("fan", false):
-		_fan(k, line, p.arc)
+		_fan(k, p.arc)
 	if p.has("streak"):
 		_streak(k, p.streak)
 	if p.has("heave"):
@@ -350,9 +350,10 @@ static func _tail(k: Knife, line: Array, spines: float, bristle: float) -> void:
 		k.pale.tube([end - stand * 0.26, end + stand * 0.02], [0.06, 0.0], TRIM, 3)
 
 
-## Where the tail came over from: black streaks fanning to the barb, and the spines
-## gone off it ahead, each with its own streak behind.
-static func _fan(k: Knife, line: Array, arc: Array) -> void:
+## Where the tail came over from: black streaks fanning to the barb. The spines gone off
+## it are the live ones (stage.gd), flying from the barb as this is drawn; a drawn fan of
+## them ahead of the barb led the live ones and is cut out.
+static func _fan(k: Knife, arc: Array) -> void:
 	var path := Knife.curve(arc, 3)
 	for c: Array in [[0.0, 0.0, 0.24], [0.30, -0.26, 0.15], [-0.34, 0.20, 0.10]]:
 		var pts := []
@@ -362,14 +363,6 @@ static func _fan(k: Knife, line: Array, arc: Array) -> void:
 		for i in pts.size():
 			widths.append(0.02 + float(c[2]) * pow(i / float(pts.size() - 1), 1.4))
 		k.strap(k.dark if float(c[2]) >= 0.2 else k.marks, pts, widths, 0.06, Parts.EYE, INK)
-	var from: Vector3 = line[line.size() - 1]
-	var ahead := Vector3(0, -0.45, 1.0).normalized()
-	for c: Array in [[-0.62, 2.0], [-0.30, 2.8], [0.02, 3.4], [0.34, 2.6], [0.66, 1.8]]:
-		var way := ahead.rotated(Vector3.UP, float(c[0])).normalized()
-		var at := from + way * float(c[1])
-		_spine_at(k, at, way, 1.5)
-		var tail_end := at - way * 1.10
-		k.strap(k.marks, [tail_end, tail_end.lerp(at, 0.5), at - way * 0.42], [0.0, 0.05, 0.09], 0.04, Parts.EYE, INK)
 
 
 ## One spine: a black thorn thick at the root, its point in the enemy's ink and a

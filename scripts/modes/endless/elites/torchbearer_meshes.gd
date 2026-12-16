@@ -267,6 +267,10 @@ static func pools(into: Figures) -> void:
 		flat_mat.shader = FLAT
 		flat_mat.set_shader_parameter("tint", Color.WHITE)
 		var mats: Array = [into.ink(Color.WHITE, Figures.BONE, RIM), into.ink(Color.WHITE, Figures.INK, RIM * 0.5), flat_mat]
+		# Fire and the brand stay whole by the Lead Rat: the window the ink keeps over him
+		# hatched the near tongues of the line out where they burn him.
+		for m: ShaderMaterial in [mats[0], mats[0].next_pass, mats[1], mats[1].next_pass, flat_mat]:
+			m.set_shader_parameter("window_radius", 0.0)
 		for n in 4:
 			_mesh_cache["brand_roll%d" % n] = brand_roll(n).commit(mats)
 		for n in 3:
