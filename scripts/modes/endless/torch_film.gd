@@ -91,8 +91,45 @@ func _ready() -> void:
 			await _wait(0.1)
 			await _shot("torch_%s_bare" % shot[0])
 			overlay.set("_no_pools", false)
+	if OS.get_cmdline_user_args().has("--torch-cost") and overlay != null:
+		await _cost(overlay as MeshInstance3D, lead.global_position)
 	print("TORCH_FILM ok=true")
 	get_tree().quit(0)
+
+
+## --torch-cost: what the pools cost. The overlay's own time to find and hand them over,
+## and the frame's GPU time with eight pools spread over the middle of the view against
+## none, in alternate blocks of sixty frames (medians), so a busy machine weighs on both.
+func _cost(overlay: MeshInstance3D, mid: Vector3) -> void:
+	var mat := overlay.material_override as ShaderMaterial
+	var cam := get_viewport().get_camera_3d()
+	var t0 := Time.get_ticks_usec()
+	for i in 1000:
+		overlay.call("_feed_pools", mat, cam)
+	var cpu := float(Time.get_ticks_usec() - t0) / 1000.0
+	overlay.set("_no_pools", true)
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var eight := PackedVector4Array()
+	for i in 8:
+		eight.append(Vector4(mid.x + (float(i % 4) - 1.5) * 4.0, mid.z + (float(i / 4) - 0.5) * 4.0, 2.3, 1.0))
+	mat.set_shader_parameter("torches_at", eight)
+	var times: Array = [[], []]
+	for block in 10:
+		var on := block % 2 == 0
+		mat.set_shader_parameter("torches_n", 8 if on else 0)
+		for f in 4:
+			await RenderingServer.frame_post_draw
+		for f in 60:
+			await RenderingServer.frame_post_draw
+			times[int(on)].append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	mat.set_shader_parameter("torches_n", 8)
+	await RenderingServer.frame_post_draw
+	await _shot("torch_cost_eight")
+	for k in 2:
+		times[k].sort()
+	print("TORCH_COST feed_us=%.1f gpu_ms_eight=%.3f gpu_ms_none=%.3f frames=%d" % [cpu, times[1][times[1].size() / 2], times[0][times[0].size() / 2], times[0].size() + times[1].size()])
+	overlay.set("_no_pools", false)
 
 
 func _shot(id: String) -> void:
