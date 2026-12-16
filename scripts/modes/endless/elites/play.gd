@@ -33,6 +33,20 @@ const FAR := {"Butcher": 1.25, "Leper": 1.2, "Sexton": 1.35, "Knight": 1.1, "Hou
 	"Bear": 1.4, "Manticore": 1.4}
 
 
+## Facing in the drawing, shared with the fight's sockets. Only a back view
+## can follow the true heading all the way up the page.
+static func facing(kind: String, yaw: float, side: float, back_view: bool) -> float:
+	if back_view or absf(yaw) <= 0.7:
+		return yaw
+	return side * remap(absf(yaw), 0.7, PI, 0.7, FAR[kind])
+
+
+## The back view is cut half a turn around. Apply that offset only after
+## stepping the facing, so a change of drawing cannot turn the body instantly.
+static func figure_turn(yaw: float, back_view: bool) -> Basis:
+	return Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw + (PI if back_view else 0.0))
+
+
 ## World-space point directly above an Elite's leaned head (plus Anointed glory).
 static func head_anchor(feet: Vector3, kind: String, anointed := false) -> Vector3:
 	var scale_: float = float(SIZE.get(kind, 1.14))

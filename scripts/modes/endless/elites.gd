@@ -37,10 +37,6 @@ const BEAR_JAWS := Vector3(0.0, 1.18, 3.38)
 const PAGE_UP := Vector3(0.0, 0.469, -0.883)
 ## Where the rush's jaws are on the street; the lane runs under them.
 var _jaws_at := Vector3.ZERO
-## A rush up the page is drawn turned about (bear_meshes.gd `turned`) and stood facing the
-## page, as nobody shows the page his back (elites/stage.gd): `person.yaw` is the way back
-## round until its bite is over.
-var _about := false
 ## Up the page is within this much of straight away from it (about the up axis), and down
 ## it within this much of straight at it.
 const RUSH_UP := 2.35
@@ -198,7 +194,6 @@ func _warn(to: Vector3) -> void:
 	goal = origin + to
 	var dir := to.normalized() if to.length_squared() > 0.01 else Vector3.FORWARD
 	person.yaw = atan2(dir.x, dir.z)
-	_about = false
 	person.velocity = Vector3.ZERO
 	left = KINDS[kind][5]
 	move = _choose(to.length())
@@ -225,9 +220,6 @@ func _warn(to: Vector3) -> void:
 		"rush":
 			# Drawn running up the page or down it when it runs so, else side on.
 			move = _rush_way(dir)
-			if move == "rush_up":
-				_about = true
-				person.yaw = wrapf(person.yaw + PI, -PI, PI)
 			# The lane is the jaws' run, 5 m from where they are drawn; the body runs
 			# behind them and bites at its end, so the head, the mark and the hit agree.
 			var ahead := _jaws_ahead(dir)
@@ -295,8 +287,6 @@ func _original(to: Vector3, dir: Vector3) -> void:
 func _face_goal() -> void:
 	var ahead := goal - person.position
 	if not ahead.is_zero_approx():
-		# Faced the true way again: no rush's turn about is left to undo.
-		_about = false
 		person.yaw = atan2(ahead.x, ahead.z)
 
 
@@ -313,11 +303,9 @@ func _rushing() -> bool:
 	return move.begins_with("rush")
 
 
-func _turn() -> Basis:
+func _turn(back_view := false) -> Basis:
 	var yaw := wrapf(person.yaw, -PI, PI)
-	if absf(yaw) > 0.7:
-		yaw = signf(yaw) * remap(absf(yaw), 0.7, PI, 0.7, Play.FAR[drawn])
-	return Basis(Vector3.RIGHT, -Play.LEAN) * Basis(Vector3.UP, yaw)
+	return Play.figure_turn(Play.facing(drawn, yaw, signf(yaw), back_view), back_view)
 
 
 ## How far down the lane `dir` the Bear's jaws print ahead of where it stands. Its drawing
@@ -327,7 +315,7 @@ func _turn() -> Basis:
 func _jaws_ahead(dir: Vector3) -> float:
 	if drawn != "Bear":
 		return 0.0
-	var jaws := _turn() * (Play.KINDS.Bear.JAWS.get(move, BEAR_JAWS) as Vector3) * float(Play.SIZE[drawn])
+	var jaws := _turn(move == "rush_up") * (Play.KINDS.Bear.JAWS.get(move, BEAR_JAWS) as Vector3) * float(Play.SIZE[drawn])
 	var seen := Vector2(jaws.x, jaws.dot(PAGE_UP))
 	var way := Vector2(dir.x, dir.dot(PAGE_UP))
 	return maxf(0.0, seen.dot(way) / way.length_squared())
@@ -574,10 +562,6 @@ func tick(delta: float) -> void:
 	defence.step(delta, rites.colony, person.position, rites.lead.position, KINDS[kind][4])
 	rest = maxf(0.0, rest - delta)
 	_sniff -= delta
-	if _about and phase not in ["warning", "charge"] and rest <= 0.0:
-		# The bite is over: round again, the way it ran.
-		_about = false
-		person.yaw = wrapf(person.yaw + PI, -PI, PI)
 	if phase == "eat":
 		if rest <= 0.0:
 			phase = "approach"

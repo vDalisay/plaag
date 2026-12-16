@@ -1126,7 +1126,15 @@ func _step_exhausted(delta: float) -> void:
 		_idle_t = IDLE_GAP / haste()
 		act = "raise"
 		act_left = CROSS_WARN / haste()
-		_cast_cross(_inside(position, 1.0), _lead_angle() + PI * 0.25, CROSS_WARN / haste())
+		# Keep the approach clear to the same corner of the crossing as
+		# before. Turn about that corner so the arms stay upright and
+		# the crossing still covers his feet, even on an axial approach.
+		var way := _lead_angle()
+		var diagonal := way + PI * 0.25
+		var tilt := wrapf(diagonal, -PI * 0.25, PI * 0.25)
+		var turn := clampf(tilt, -PI / 16.0, PI / 16.0)
+		var shift := (_dir(way) - _dir(way + turn - tilt)) * CROSS_HALF * sqrt(2.0)
+		_cast_cross(_inside(position + shift, 1.0), turn, CROSS_WARN / haste())
 
 
 func _begin_lull() -> void:

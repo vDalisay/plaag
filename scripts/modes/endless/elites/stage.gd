@@ -13,7 +13,6 @@ const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
 const Hourglass := preload("res://scripts/modes/endless/hourglass.gd")
 const LEAN := 0.46
-const TURNED := 0.7
 const OVER_RATS := preload("res://scripts/vfx/vfx_layers.gd").THREAT
 const LIES := 90.0
 const SINK := 2.2
@@ -321,18 +320,22 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 	elif f.block.mesh == null:
 		f.block.mesh = Foundry.now(f.kind, "walk1")
 	var calm := UiKit.reduce_motion()
-	# Nobody shows the page his back, and the turn is made in drawings.
-	var want := wrapf(yaw, -PI, PI)
-	var away := absf(want)
-	if away < 2.5:
-		f.side = signf(want) if want != 0.0 else f.side
-	if away > TURNED:
-		want = f.side * remap(away, TURNED, PI, TURNED, float(Play.FAR[f.kind]))
+	var back_view: bool = f.kind == "Bear" and Play.KINDS.Bear.POSES.get(pose.get_slice("+", 0), {}).get("turned", false)
+	# A touch can face the wearer towards the Lead Rat during recovery.
+	# Hold the bite on its lane until the last back drawing has played.
+	if back_view:
+		var run: Vector3 = f.fight.goal - f.fight.origin
+		if not run.is_zero_approx():
+			yaw = atan2(run.x, run.z)
+	yaw = wrapf(yaw, -PI, PI)
+	if absf(yaw) < 2.5 and yaw != 0.0:
+		f.side = signf(yaw)
+	var want := Play.facing(f.kind, yaw, f.side, back_view)
 	if is_nan(f.yaw):
 		f.yaw = want
 	f.yaw = want if calm else wrapf(f.yaw + clampf(wrapf(want - f.yaw, -PI, PI), -0.62, 0.62), -PI, PI)
 	var hurt := _clock - f.struck < 0.17
-	var turn := Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, f.yaw)
+	var turn := Play.figure_turn(f.yaw, back_view)
 	var size := Vector3.ONE * float(Play.SIZE[f.kind])
 	if hurt and not calm:
 		turn = Basis(Vector3.BACK, 0.07 if tick % 2 else -0.05) * turn

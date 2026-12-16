@@ -40,11 +40,40 @@ const TILT := 0.12
 
 enum { STALK, RAISE, CASTING, HAUL, OPEN, PRAY, REEL, GREAT, BRAND, SENTENCE }
 
-## What his Infection may climb by, in a second.
+## Use the two printed rectangles for Colony steering too. Fixed samples
+## stopped short of the long foot, especially on the view-sized great cross.
+class Arm extends DangerZone:
+	func danger_contains(p: Vector3) -> bool:
+		var offset := p - danger_center
+		return absf(offset.dot(arc_dir)) < danger_radius and absf(offset.cross(arc_dir).y) < lane_half_width
+
+
+class CrossMark extends PrintedMark:
+	var lanes: Array[Arm] = []
+
+	func steer(when: float) -> void:
+		if lanes.is_empty():
+			for zone in zones:
+				var lane := Arm.new()
+				zone.add_child(lane)
+				lane.set_meta(&"own_mark", true)
+				lane.set_circle(zone.danger_center, zone.danger_radius, when)
+				lane.lane_half_width = zone.lane_half_width
+				lane.arc_dir = zone.global_basis.z
+				lane.activate()
+				lanes.append(lane)
+		for lane in lanes:
+			lane.danger_time_left = when
+
+	func close() -> void:
+		for lane in lanes:
+			lane.retire()
+		lanes.clear()
+		super()
 
 
 class Cross extends RefCounted:
-	var patch: Light.Patch
+	var patch: CrossMark
 	var at := Vector3.ZERO
 	var dir := Vector3.RIGHT
 	var size := Vector2(ARM, HALF)
@@ -87,7 +116,7 @@ var end := Vector3.ZERO         # where it ends
 var links: Array[Soul] = []
 var pyre: Light.Patch
 var lane: Light.Patch
-var _great_patch: Light.Patch
+var _great_patch: CrossMark
 var _great_at := Vector3.ZERO
 var _great_dir := Vector3.RIGHT
 var _burnt := -1.0
@@ -261,7 +290,8 @@ func cross_at(at: Vector3, turn: float, when: float, refuge: Vector3, size := Ve
 		c.at = refuge + (c.dir + side) * (size.y + 0.8)
 	c.wait = when
 	c.t = when
-	c.patch = PrintedMark.new(self, Light.CROSS, c.at, c.dir, size, shape)
+	c.patch = CrossMark.new(self, Light.CROSS, c.at, c.dir, size, shape)
+	c.patch.steer(when)
 	crosses.append(c)
 
 
@@ -275,7 +305,7 @@ func _step_crosses(delta: float) -> void:
 		c.t -= delta
 		if not c.lit:
 			c.patch.warn(1.0 - c.t / c.wait)
-			_cross_zones(c, maxf(0.05, c.t))
+			c.patch.steer(c.t if c.t > 0.0 else -1.0)
 			if c.t <= 0.0:
 				c.lit = true
 				c.t = c.duration
@@ -289,25 +319,12 @@ func _step_crosses(delta: float) -> void:
 					church.bits.spear(c.at + Vector3(0, 0.4, 0), atan2(c.dir.z, c.dir.x) + PI * 0.5 * k, 6.0, 0.34)
 				impact(c.at, 0.4)
 		else:
-			_cross_zones(c, -1.0)
 			if now:
 				c.quota -= sear_rats(c.inside, 0.75, 0.9)
 				bless(c.inside, 8.0, 10)
 			if c.t <= 0.0:
 				c.patch.close()
 				crosses.remove_at(i)
-
-
-func _cross_zones(c: Cross, when: float) -> void:
-	var down := c.dir.cross(Vector3.UP)
-	var radius := c.size.y * 1.2
-	danger(c.at, radius, when)
-	for arm: Array in [[c.dir, c.shape.y], [-c.dir, c.shape.y], [down, c.shape.z], [-down, c.shape.x]]:
-		var long: float = c.size.x * float(arm[1])
-		for r: float in [2.6, 5.0, 7.6]:
-			danger(c.at + (arm[0] as Vector3) * minf(r, long - radius), radius, when)
-			if r >= long - radius:
-				break
 
 
 func _begin_great() -> void:
@@ -319,8 +336,9 @@ func _begin_great() -> void:
 	_great_at = great.origin
 	var turn := TILT * (0.5 if (great.casts % 2 == 1) else -0.5)
 	_great_dir = Vector3(cos(turn), 0.0, sin(turn))
-	_great_patch = PrintedMark.new(self, Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), GREAT_LATIN)
+	_great_patch = CrossMark.new(self, Light.CROSS, _great_at, _great_dir, Vector2(great.reach, GREAT_HALF), GREAT_LATIN)
 	_great_patch.warn(0.0)
+	_great_patch.steer(great.charge_left())
 
 
 func _step_great(delta: float, face: float) -> void:
@@ -335,6 +353,7 @@ func _step_great(delta: float, face: float) -> void:
 	if ev == "strike":
 		if _great_patch:
 			_great_patch.burn()
+			_great_patch.steer(-1.0)
 		great.sear_step(delta, great_contains)
 		bless(great_contains, 12.0, 14)
 		colony.knockback_rats_in_circle(_great_at, 3.4, 8.0, false, 0.0)
@@ -348,9 +367,8 @@ func _step_great(delta: float, face: float) -> void:
 	if great.charging():
 		if _great_patch:
 			_great_patch.warn(great.charge_progress())
-		_great_cross_zones(maxf(0.05, great.charge_left()))
+			_great_patch.steer(great.charge_left())
 	elif great.striking():
-		_great_cross_zones(-1.0)
 		if great.sear_step(delta, great_contains) > 0:
 			bless(great_contains, 8.0, 10)
 
@@ -363,17 +381,6 @@ func _end_great() -> void:
 		great.cancel()
 	if state == GREAT:
 		_reel(1.2, "vigil")
-
-
-func _great_cross_zones(when: float) -> void:
-	var side := Vector3(-_great_dir.z, 0.0, _great_dir.x)
-	danger(_great_at, GREAT_HALF * 1.2, when)
-	# The side the foot runs to (down the page), the head the other way.
-	for arm: Array in [[_great_dir, GREAT_LATIN.y], [-_great_dir, GREAT_LATIN.y], [side, GREAT_LATIN.z], [-side, GREAT_LATIN.x]]:
-		for r: float in [3.0, 6.5, 11.0, 16.5, 23.0]:
-			if r > great.reach * float(arm[1]):
-				break
-			danger(_great_at + (arm[0] as Vector3) * r, GREAT_HALF * 1.2, when)
 
 
 func great_contains(p: Vector3) -> bool:
