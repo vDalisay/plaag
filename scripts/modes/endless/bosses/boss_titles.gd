@@ -8,7 +8,7 @@ const TITLES := {
 	"piper": "The Piper",
 	"fumigator": "The Fumigator",
 	"gravedigger_captain": "The Gravedigger Captain",
-	"bone_burner": "The Bone-Burner",
+	"bone_burner": "The Charnel Abbot",
 	"quarantine_master": "The Quarantine Master",
 	"net_caster": "The Net-Caster",
 	"field_burner": "The Field-Burner",

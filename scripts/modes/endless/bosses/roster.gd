@@ -20,7 +20,7 @@ const NAMES := {
 	"piper": "Piper",
 	"fumigator": "Fumigator",
 	"gravedigger_captain": "Gravedigger Captain",
-	"bone_burner": "Bone-Burner",
+	"bone_burner": "Charnel Abbot",
 	"field_burner": "Field-Burner",
 	"mother_of_cats": "Mother of Cats",
 	"rat_knotter": "Rat-Knotter",

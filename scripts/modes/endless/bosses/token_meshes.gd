@@ -16,14 +16,15 @@ const POSES := {"trap": {}, "snapped": {}, "bottle": {}, "pot": {}, "fume": {}, 
 	"flag": {}, "flag_limp": {}, "post": {}, "post_tip": {}, "post_down": {}, "link": {}, "link_edge": {}, "link_ward": {}, "link_ward_edge": {},
 	"brand": {}, "fire0": {}, "fire1": {}, "fire2": {}, "net_fly": {}, "net_open": {}, "net_full": {}, "drag": {}, "sack0": {}, "sack1": {},
 	"chain_laid": {}, "chain_haul": {}, "chain_end": {}, "torch_brand": {}, "clod": {}, "skull": {}, "bone": {}, "sheaf": {}, "tom": {}, "tom_run0": {}, "tom_run1": {}, "knot": {}, "sore": {},
-	"hellfire0": {}, "hellfire1": {}, "hellfire2": {}}
+	"hellfire0": {}, "hellfire1": {}, "hellfire2": {},
+	"bone_wall0": {}, "bone_wall1": {}, "bone_wall2": {}, "bone_wall3": {}, "bone_wall4": {}, "skull_roll0": {}, "skull_roll1": {}, "skull_roll2": {}, "skull_roll3": {}, "bone_laid": {}}
 ## Strokes that go where their mark is; the true are cut again for each quarter.
 const AIMED := {}
 const SHOWN := ["trap", "bottle", "fume", "note", "block", "axe", "lantern", "gnawed"]
 ## The scale a hunter asks for that means: as large as it was cut.
-const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0, "hellfire0": 1.0, "hellfire1": 1.0, "hellfire2": 1.0}
+const ASKED := {"trap": 0.062, "bottle": 0.085, "pot": 0.085, "fume": 0.041, "gas": 0.041, "note": 0.054, "block": 0.07, "axe": 0.10, "splinter": 0.05, "lantern": 1.0, "gnawed": 1.0, "snapped": 0.062, "flag": 1.0, "flag_limp": 1.0, "post": 1.0, "post_tip": 1.0, "post_down": 1.0, "link": 1.0, "link_edge": 1.0, "link_ward": 1.0, "link_ward_edge": 1.0, "brand": 1.0, "fire0": 1.0, "fire1": 1.0, "fire2": 1.0, "net_fly": 1.0, "net_open": 1.0, "net_full": 1.0, "drag": 1.0, "sack0": 1.0, "sack1": 1.0, "chain_laid": 1.0, "chain_haul": 1.0, "chain_end": 1.0, "torch_brand": 1.0, "clod": 1.0, "skull": 1.0, "bone": 1.0, "sheaf": 1.0, "tom": 1.0, "tom_run0": 1.0, "tom_run1": 1.0, "knot": 1.0, "sore": 1.0, "hellfire0": 1.0, "hellfire1": 1.0, "hellfire2": 1.0, "bone_wall0": 1.0, "bone_wall1": 1.0, "bone_wall2": 1.0, "bone_wall3": 1.0, "bone_wall4": 1.0, "skull_roll0": 1.0, "skull_roll1": 1.0, "skull_roll2": 1.0, "skull_roll3": 1.0, "bone_laid": 1.0}
 ## How far each leans back to the page. The links lean as the chain they hang in is turned.
-const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8, "hellfire0": HELL_LEAN, "hellfire1": HELL_LEAN, "hellfire2": HELL_LEAN}
+const LEANS := {"bottle": 0.9, "pot": 0.7, "fume": 1.05, "gas": 1.05, "note": 1.0, "splinter": 0.9, "lantern": 0.46, "gnawed": 0.46, "block": 0.3, "trap": 0.12, "flag": 0.40, "flag_limp": 0.40, "post": 0.32, "post_tip": 0.32, "post_down": 0.24, "brand": 0.5, "fire0": 0.5, "fire1": 0.5, "fire2": 0.5, "net_fly": 0.26, "net_open": 0.10, "net_full": 0.30, "torch_brand": 0.5, "clod": 0.9, "skull": 0.62, "bone": 0.5, "sheaf": 0.5, "knot": 0.46, "sore": 0.8, "hellfire0": HELL_LEAN, "hellfire1": HELL_LEAN, "hellfire2": HELL_LEAN, "skull_roll0": 0.62, "skull_roll1": 0.62, "skull_roll2": 0.62, "skull_roll3": 0.62, "bone_laid": 0.5}
 ## Cerberus's fire faces the page square (the camera looks 62 degrees down) and is
 ## turned in that plane the way it flies (elites.gd).
 const HELL_LEAN := 1.08
@@ -112,6 +113,14 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		"hellfire0": _hellfire(k, 0)
 		"hellfire1": _hellfire(k, 1)
 		"hellfire2": _hellfire(k, 2)
+		# The Charnel Abbot's wall of bones heaving up (0-2) and crumbling (3-4), 8 by 0.8 m and
+		# 1.6 high, laid along +x; his skulls bowled rolling (four turns, at twice life); a
+		# burning bone of his row lying in the street (bone_burner_meshes.gd).
+		"bone_wall0", "bone_wall1", "bone_wall2", "bone_wall3", "bone_wall4":
+			preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd").bone_wall(k, int(name.right(1)))
+		"skull_roll0", "skull_roll1", "skull_roll2", "skull_roll3":
+			preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd").skull_roll(k, int(name.right(1)))
+		"bone_laid": preload("res://scripts/modes/endless/bosses/bone_burner_meshes.gd").bone_laid(k)
 		# The Miller's sack bowled down the street, tumbling: two turns of it, about
 		# its middle, as big as it is on his shoulder.
 		"sack0": preload("res://scripts/modes/endless/elites/miller_meshes.gd")._sack(k, {"sack": Vector3.ZERO, "lie": [0.0, 0.0], "grow": 0.84})

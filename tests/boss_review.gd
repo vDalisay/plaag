@@ -221,7 +221,7 @@ func pits_tells() -> void:
 			# and the skull as they leave the blade and the hand, the rest as
 			# the mark bites.
 			var release := warn * 0.45 if move == "spadeful" else warn * 0.55 if move == "skull" else warn
-			var key: String = {"spadeful": "heave_hit", "skull": "bowl"}.get(move, move + "_hit")
+			var key: String = {"spadeful": "heave_hit", "skull": "sow", "club": "wall_hit"}.get(move, move + "_hit")
 			var seen := struck_at(kind, move, warn, release)
 			f.check(seen == key and b.Drawings.POSES.has(key), move + " strike drawing " + seen)
 			var safe: Vector3 = b.position - Vector3.RIGHT
@@ -991,8 +991,8 @@ func pits_blows() -> bool:
 		struck_at("bone_burner", "skull", 1.4, 0.01),
 	]
 	print("PITS blows ", seen)
-	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "hurl", "hurl", "order_hit", "swing", "raise0", "rake",
-		"jet0", "censer0", "tamp0", "load0", "order0", "club0", "skull0"]
+	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "sow", "sow", "order_hit", "swing", "raise0", "pluck",
+		"jet0", "censer0", "tamp0", "load0", "order0", "wall0", "lift"]
 
 
 ## The Countryside's blows land on the drawings that strike (docs/work/gods/anim/countryside.md):
