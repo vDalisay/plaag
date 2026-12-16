@@ -45,6 +45,7 @@ const BOT_SEES := 2.5
 
 ## One telegraphed blow of a sealed end boss.
 class Blow extends RefCounted:
+	var holy: Holy
 	var name := ""
 	var kind := ""
 	var t := 0.0
@@ -70,6 +71,7 @@ class Blow extends RefCounted:
 	var gaps: Array = []          # Array of Vector4(angle, half, 0, 0)
 	## Lane blows: [[from: Vector3, dir: Vector3, length: float], ...]
 	var lanes: Array = []
+	var offsets: Array[Vector2] = []
 	var patches: Array = []
 	var owner_soul: Node3D
 	var struck := false
@@ -393,12 +395,14 @@ func _start_lull() -> void:
 	raid.exhausted = 0.0
 	colony.knockback_rats_in_circle(position, 4.5, 5.5, false, 0.0)
 	shake(0.6)
-	var pulse := light.open(Light.RING, position, Vector3.RIGHT, Vector2(1.0, 0.6), 4)
+	var grow := MARK if _seal_group() != "forsworn" else 1.0
+	var pulse := light.open(Light.RING, position, Vector3.RIGHT, Vector2(1.0, 0.6) * grow, 4)
+	pulse.holy = grow == MARK
 	pulse.gaps(0, [])
 	pulse.burn()
 	var from := position
 	var tw := create_tween()
-	tw.tween_method(func(r: float) -> void: pulse.put(from, Vector3.RIGHT, Vector2(r, 0.6)), 1.0, ring_r, 0.85)
+	tw.tween_method(func(r: float) -> void: pulse.put(from, Vector3.RIGHT, Vector2(r, 0.6) * grow), 1.0, ring_r, 0.85)
 	tw.tween_callback(pulse.close)
 	_send_pilgrims()
 	rec["lull"] = {
@@ -503,6 +507,14 @@ func _step_lull(_delta: float) -> void:
 
 
 # ------------------------------------------------------------------ blows, hits & shield
+func cast_holy(kind: String, origin: Vector3, aim: Vector3) -> void:
+	var h := Holy.new(light, kind, origin, aim)
+	var b := _new_blow(kind, kind, h.warn, h.burn)
+	b.holy = h
+	b.at = h.at
+	b.patches = h.patches
+
+
 func _new_blow(label: String, kind: String, warn: float, burn: float) -> Blow:
 	var b := Blow.new()
 	b.name = label
@@ -528,7 +540,14 @@ func _wound(b: Blow) -> float:
 ## Resolves Lead Rat hits through church/shield.gd BEFORE searing followers in the blow,
 ## matching church/archangel.gd so packed followers shield the Lead Rat without double-kills.
 func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
-	game.squares.fell(game, inside, ring_at, 42.0)
+	if b.holy:
+		game.squares.fell(game, inside, b.at, 19.0)
+	elif b.kind in ["arms", "sweep", "roar"]:
+		game.squares.fell(game, inside, b.at, b.reach)
+	elif b.kind in ["ring_in", "ring_out"]:
+		game.squares.fell(game, inside, b.at, b.r + b.thick)
+	else:
+		game.squares.fell(game, inside, ring_at, 42.0 if _seal_group() == "forsworn" else 42.0 * MARK)
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		var origin := b.at if b.at != Vector3.ZERO else global_position
 		var hit_res: Dictionary = Shield.strike_lead(self, _wound(b), origin, "Church light")
@@ -610,7 +629,11 @@ func _step_blows(delta: float) -> void:
 
 func _step_blow(b: Blow, delta: float) -> void:
 	b.t += delta
-	if not b.live():
+	if b.holy:
+		b.holy.advance(b.t)
+		if not b.live():
+			return
+	elif not b.live():
 		var f := b.t / maxf(b.warn, 0.01)
 		for p: Light.Patch in b.patches:
 			p.warn(f)
@@ -618,16 +641,20 @@ func _step_blow(b: Blow, delta: float) -> void:
 	if not b.struck:
 		b.struck = true
 		b.before = colony_size()
-		_on_blow_strike(b)
+		if not b.holy:
+			_on_blow_strike(b)
+		elif b.kind != "arcs":
+			impact(b.at, 0.45)
 	var into := b.t - b.warn
-	_on_blow_live(b, delta, into)
+	if not b.holy:
+		_on_blow_live(b, delta, into)
 	b.sear_left -= delta
 	if b.sear_left <= 0.0:
 		b.sear_left = _blow_sear_gap(b)
 		var inside := func(q: Vector3) -> bool: return _hits(b, q, 0.0)
 		b.taken += _burn(b, inside, LEAD_HIT_REST)
 		bless(inside, 10.0, 8)
-	if _blow_finished(b, into):
+	if (into >= b.burn if b.holy else _blow_finished(b, into)):
 		_end_blow(b)
 
 

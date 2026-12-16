@@ -10,14 +10,14 @@ const ESCORT := [Vector3(2.0, 0, 5.8), Vector3(-2.0, 0, 5.8), Vector3(1.5, 0, -5
 const POLE := 1.98              # the height of a shoulder
 const BIG := 1.72
 const PACE := 2.5
-const REACH := 16.0
+const REACH := 16.0 * MARK
 const ARMS := 3
-const HALF := 0.36
-const WARN := 1.3
-const HEAVE := 1.4
+const HALF := 0.36 * MARK
+const WARN := 1.8
+const HEAVE := 1.7
 const FLING := 0.55
-const HAND_RADIUS := 2.4
-const DROP_BAND := Vector2(3.5, 1.5)
+const HAND_RADIUS := 2.4 * MARK
+const DROP_BAND := Vector2(3.5, 1.5) * MARK
 const DROP_REST := 1.5
 const HAND_REST := 0.8
 const Bits := preload("res://scripts/modes/endless/church/bits.gd")
@@ -27,8 +27,8 @@ const BEARER_CAP := 17.0
 const TAKES := 0.15             # of the Colony, in one blaze
 const TURN := 0.46
 const LEAD_DAMAGE := 0.75
-const GREAT_HALF := 0.34        # half-angle of each of the three screen-wide arms
-const GREAT_HOLE := 1.8         # inner dark ring under the shrine
+const GREAT_HALF := 0.34 * MARK        # half-angle of each of the three screen-wide arms
+const GREAT_HOLE := 1.8 * MARK         # inner dark ring under the shrine
 const GREAT_BURN := 4.4         # seconds to sweep a third of a turn
 const GREAT_TURN := TAU / 3.0   # one third of a turn
 
@@ -123,7 +123,7 @@ func step(delta: float) -> void:
 	if over:
 		_come_down(delta)
 		return
-	if state not in [HAND, SETDOWN]:
+	if state not in [HAND, SETDOWN] and holy.is_empty():
 		keep_up()
 	if _pool:
 		_step_pool(delta)
@@ -162,7 +162,9 @@ func step(delta: float) -> void:
 				_begin_great()
 			elif not (great != null and great.film_fast and great.casts == 0) and left <= 0.0 and held >= 2:
 				var far := to_lead().length()
-				if far <= 5.0 and clock >= _drop_ready:
+				if _turns % 4 == 3 and far <= Holy.SUN.x:
+					_sunburst()
+				elif far <= 5.0 and clock >= _drop_ready:
 					_set_down()
 				elif _turns % 3 == 2 and far >= 8.0 and far <= 16.0:
 					_hand()
@@ -174,6 +176,15 @@ func step(delta: float) -> void:
 			_step_heave(delta)
 		OPENING:
 			left -= delta
+			if not _patch:
+				if holy.is_empty():
+					_shut()
+				elif left <= 0.0:
+					state = BLAZING
+					left = holy.back().burn
+				_follow(delta)
+				_sway(delta, held)
+				return
 			_patch.put(position, _dir())
 			_patch.warn(1.0 - left / (WARN / haste()))
 			_zones_of(maxf(0.05, left))
@@ -185,6 +196,13 @@ func step(delta: float) -> void:
 				_patch.burn()
 				impact(position, 0.45)
 		BLAZING:
+			if not _patch:
+				left -= delta
+				if holy.is_empty():
+					_shut()
+				_follow(delta)
+				_sway(delta, held)
+				return
 			left -= delta
 			at_angle += spin * TURN * haste() * delta
 			_patch.put(position, _dir())
@@ -217,14 +235,21 @@ func step(delta: float) -> void:
 		_fling(delta)
 
 
+func _sunburst() -> void:
+	state = OPENING
+	cast_holy("sunburst", position, to_lead())
+	left = holy.back().warn
+
+
 func _open(off: Vector3) -> void:
 	state = OPENING
 	left = WARN / haste()
 	spin = 1.0 if dice.randf() < 0.5 else -1.0
 	# The Lead Rat stands in a dark between two arms when it opens.
 	at_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
-	_patch = light.open(Light.CONE, position, _dir(), Vector2(REACH, HALF)).cut()
+	_patch = light.open_holy(Light.CONE, position, _dir(), Vector2(REACH, HALF)).cut()
 	_patch.gaps(ARMS, [])
+	_patch.hole(1.2 * MARK)
 	shake(0.15)
 
 
@@ -232,14 +257,14 @@ func _hand() -> void:
 	state = HAND
 	left = HEAVE / haste()
 	_flung = false
-	_patch = light.open(Light.ROUND, lead.global_position, Vector3.RIGHT, Vector2(HAND_RADIUS, 0)).cut()
+	_patch = light.open_holy(Light.ROUND, lead.global_position, Vector3.RIGHT, Vector2(HAND_RADIUS, 0)).cut()
 
 
 func _set_down() -> void:
 	state = SETDOWN
 	left = HEAVE / haste()
 	_drop_ready = clock + 8.0
-	_patch = light.open(Light.RING, position, Vector3.RIGHT, DROP_BAND).cut()
+	_patch = light.open_holy(Light.RING, position, Vector3.RIGHT, DROP_BAND).cut()
 	_patch.gaps(0, [])
 
 
@@ -334,7 +359,7 @@ func _begin_great() -> void:
 	var off := attack_point() - position
 	_great_spin = 1.0 if dice.randf() < 0.5 else -1.0
 	_great_angle = atan2(off.z, off.x) + (0.0 if defence.knot.is_finite() else PI / ARMS)
-	_great_patch = light.open(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4).cut()
+	_great_patch = light.open_holy(Light.CONE, position, _great_dir(), Vector2(great.reach, GREAT_HALF), 4).cut()
 	_great_patch.hole(GREAT_HOLE)
 	_great_patch.gaps(ARMS, [])
 	_great_patch.warn(0.0)
@@ -413,11 +438,13 @@ func _zones_of(when: float) -> void:
 	for k in ARMS:
 		var a := at_angle + TAU * k / ARMS
 		var d := Vector3(cos(a), 0, sin(a))
-		for r: float in [2.6, 4.9, 8.0, 12.2]:
+		for r: float in [2.6, 4.9, 8.0, 12.2, 18.0, 22.0]:
 			danger(position + d * r, maxf(0.9, r * tan(HALF) * 0.95), when)
 
 
 func burns(p: Vector3) -> bool:
+	if not holy.is_empty():
+		return super.burns(p)
 	if state == SETDOWN:
 		return _in_drop(p)
 	if state == HAND and _patch:
@@ -429,7 +456,7 @@ func burns(p: Vector3) -> bool:
 	var x := p.x - position.x
 	var z := p.z - position.z
 	var r2 := x * x + z * z
-	if r2 > REACH * REACH or r2 < 1.7:
+	if r2 > REACH * REACH or r2 < (1.2 * MARK) ** 2:
 		return false
 	var a := fposmod(atan2(z, x) - at_angle + PI / ARMS, TAU / ARMS) - PI / ARMS
 	return absf(a) < HALF
@@ -535,7 +562,7 @@ func shown_now() -> Array:
 		OPENING:
 			return Meshes.tell(1.0 - left / (WARN / haste()), clock)
 		BLAZING:
-			return Meshes.blaze(BLAZE - left, clock)
+			return Meshes.blaze((BLAZE if _patch else 1.0) - left, clock)
 		SHUT:
 			if _recovering == HAND:
 				return Meshes.shut(HAND_REST - left)

@@ -8,6 +8,7 @@ const Headsman := preload("res://scripts/modes/endless/bosses/executioner_meshes
 const REACH := 28.0
 const WIDTH := 1.35
 const PIPE_LENGTH := 26.0
+var scale_mark := 1.0
 var caster: Node3D
 var piper: Node3D
 var game: Node
@@ -77,6 +78,7 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 	game = scene
 	caster = boss
 	kind = rule
+	scale_mark = boss.MARK if kind in ["bell", "inquisitor", "wheel", "judgement"] else 1.0
 	origin = boss.global_position
 	origin.y = 0.0
 	var lead: Vector3 = game._rat.position
@@ -106,14 +108,14 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 					axe = preload("res://scripts/modes/endless/bosses/marks.gd").token(boss, "axe", 0.10)
 					axe.hide()
 		"bell", "wheel":
-			marks.append(light.open(Light.RING, origin, axis, Vector2(14.5, 13.5), 3))
+			marks.append(light.open_holy(Light.RING, origin, axis, Vector2(14.5, 13.5) * scale_mark, 3))
 			marks[0].gaps(1, [Vector4(atan2(axis.z, axis.x), 0.58, 0, 0)])
 		"inquisitor":
 			for x: float in [-3.6, 3.6]:
 				for z: float in [-3.6, 3.6]:
 					var at := safe + axis * x + side * z
 					centres.append(at)
-					marks.append(light.open(Light.CROSS, at, axis, Vector2(12, WIDTH), 3))
+					marks.append(light.open_holy(Light.CROSS, at, axis, Vector2(12, WIDTH) * scale_mark, 3))
 		"piper":
 			piper = boss
 			for i: int in [-2, -1, 1, 2]:
@@ -121,8 +123,8 @@ func begin(scene: Node, rule: String, boss: Node3D, beat: int) -> void:
 				centres.append(at)
 				marks.append(light.open(Light.LANE, at, axis, Vector2(PIPE_LENGTH, WIDTH), 3))
 		"judgement":
-			var page := light.open(Light.JUDGE, origin, axis, Vector2(REACH, 0), 3)
-			page.gaps(1, [Vector4(safe.x, safe.z, 3.5, 2.7)])
+			var page := light.open_holy(Light.JUDGE, origin, axis, Vector2(REACH * scale_mark, 0), 3)
+			page.gaps(1, [Vector4(safe.x, safe.z, 3.5 * scale_mark, 2.7 * scale_mark)])
 			page.cover(game.crowd.view)
 			marks.append(page)
 
@@ -132,16 +134,16 @@ func contains(p: Vector3) -> bool:
 	d.y = 0.0
 	match kind:
 		"executioner", "bell", "wheel":
-			var hole := 1.3 if kind == "executioner" else 1.0
-			return d.length() > hole and d.length() <= REACH and d.normalized().dot(axis) < cos(0.56 if kind == "executioner" else 0.58)
+			var hole := 1.3 if kind == "executioner" else scale_mark
+			return d.length() > hole and d.length() <= REACH * scale_mark and d.normalized().dot(axis) < cos(0.56 if kind == "executioner" else 0.58)
 		"judgement":
-			return Vector2((p.x - safe.x) / 3.5, (p.z - safe.z) / 2.7).length_squared() >= 1.0
+			return Vector2((p.x - safe.x) / 3.5, (p.z - safe.z) / 2.7).length_squared() >= scale_mark * scale_mark
 	var side := axis.cross(Vector3.UP)
 	for at in centres:
 		var v := p - at
 		var u := v.dot(axis)
 		var w := absf(v.dot(side))
-		if kind == "inquisitor" and minf(absf(u), w) <= WIDTH and maxf(absf(u), w) <= 12.0:
+		if kind == "inquisitor" and minf(absf(u), w) <= WIDTH * scale_mark and maxf(absf(u), w) <= 12.0 * scale_mark:
 			return true
 		if kind == "piper" and u >= 0.0 and u <= PIPE_LENGTH and w <= WIDTH:
 			return true
@@ -164,6 +166,8 @@ func tick(delta: float) -> bool:
 	elif not hit:
 		hit = true
 		Impact.land(game._rat, origin, 0.45, axis)
+		if kind == "bell":
+			caster.ward_toll()
 		if kind == "piper":
 			Impact.jolt(game._rat, origin, 0.9)
 		for mark in marks:
@@ -184,7 +188,7 @@ func tick(delta: float) -> bool:
 			_strike()
 		slice = frame
 		if kind in ["bell", "wheel"]:
-			marks[0].put(origin, axis, Vector2(1.0 + sweep_to * (REACH - 1.0), 1.1))
+			marks[0].put(origin, axis, Vector2(1.0 + sweep_to * (REACH - 1.0), 1.1) * scale_mark)
 		if axe:
 			axe.show()
 			edge_angle = lerpf(0.56, TAU - 0.56, sweep_to)
@@ -260,7 +264,7 @@ func _swept(p: Vector3) -> bool:
 	d.y = 0.0
 	match kind:
 		"bell", "wheel":
-			var radius := d.length()
+			var radius := d.length() / scale_mark
 			return radius >= 1.0 + sweep_from * (REACH - 1.0) - 1.1 and radius <= 1.0 + sweep_to * (REACH - 1.0) + 1.1
 		"executioner":
 			var angle := fposmod(axis.signed_angle_to(d, Vector3.UP), TAU)
@@ -283,7 +287,7 @@ func _strike() -> void:
 		spared = piper.dancers
 	quota = maxi(0, quota - colony.kill_followers_where(_swept, spared).size())
 	if kind in ["executioner", "bell", "wheel"]:
-		game.squares.fell(game, _swept, origin, REACH)
+		game.squares.fell(game, _swept, origin, REACH * scale_mark)
 	elif kind == "judgement":
 		var view: Rect2 = game.crowd.view
 		var mid := view.get_center()
@@ -295,8 +299,8 @@ func _strike() -> void:
 				game.squares.lane(game, at, at + axis * PIPE_LENGTH, WIDTH)
 			else:
 				var side := axis.cross(Vector3.UP)
-				game.squares.lane(game, at - axis * 12.0, at + axis * 12.0, WIDTH)
-				game.squares.lane(game, at - side * 12.0, at + side * 12.0, WIDTH)
+				game.squares.lane(game, at - axis * 12.0 * scale_mark, at + axis * 12.0 * scale_mark, WIDTH * scale_mark)
+				game.squares.lane(game, at - side * 12.0 * scale_mark, at + side * 12.0 * scale_mark, WIDTH * scale_mark)
 
 
 func _take_dancers(sim: ColonySim) -> void:

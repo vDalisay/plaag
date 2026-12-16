@@ -1077,7 +1077,7 @@ func check_bell_end() -> void:
 	if lead.glutton != null:
 		lead.glutton._fat_left = saved_fat
 	boss._lead_rest = 0.0
-	# Ward I: tolls run out to the seal and stop there (never past the seal).
+	# Ward I: tolls reach 1.5 seal radii and stop at the edge of the mark.
 	var stand_off: Vector2 = colony.nav.resolve_xy(Vector2(boss.ring_at.x + boss.ring_r - 3.0, boss.ring_at.z))
 	lead.global_position = Vector3(stand_off.x, lead.global_position.y, stand_off.y)
 	var toll_blow: SealedFightScript.Blow = null
@@ -1107,14 +1107,14 @@ func check_bell_end() -> void:
 							break
 				for k in 8:
 					var a: float = TAU * float(k) / 8.0
-					if boss._hits(toll_blow, boss.ring_at + Vector3(cos(a), 0.0, sin(a)) * (boss.ring_r + 2.0), 0.0):
+					if boss._hits(toll_blow, toll_blow.at + Vector3(cos(a), 0.0, sin(a)) * (toll_blow.r_to + toll_blow.thick + 0.1), 0.0):
 						outside_safe = false
 			if toll_blow.done:
 				break
 		await get_tree().physics_frame
 	check(is_instance_valid(boss) and toll_blow != null and toll_blow.done and hit_inside and outside_safe
-		and toll_blow.r_to <= boss.ring_r + 0.05 and peak_r >= boss.ring_r - 0.5 and peak_r <= boss.ring_r + 0.05,
-		"Bell end: tolls run out to the seal and stop there (peak=%.2f, ring_r=%.2f, done=%s)" % [peak_r, boss.ring_r if is_instance_valid(boss) else 0.0, str(toll_blow.done) if toll_blow != null else "none"])
+		and is_equal_approx(toll_blow.r_to, boss.ring_r * 1.5) and is_equal_approx(peak_r, toll_blow.r_to),
+		"Bell end: tolls reach 1.5 seal radii and stop at the edge of the mark (peak=%.2f, ring_r=%.2f, done=%s)" % [peak_r, boss.ring_r if is_instance_valid(boss) else 0.0, str(toll_blow.done) if toll_blow != null else "none"])
 	# Ward I: biting the team ends Ward I and it stands exhausted.
 	var crew_kills := 0
 	while is_instance_valid(boss) and boss.ward == 1 and boss.state != boss.WARD1_EXHAUSTED and crew_kills < 20:
@@ -1321,10 +1321,10 @@ func check_inquisitor_end() -> void:
 			var from: Vector3 = lane[0]
 			var u: Vector3 = lane[1]
 			var reach: float = lane[2]
-			arms_reach = arms_reach and absf(boss._ring_dist(from + u * reach) - boss.ring_r) < 0.35
+			arms_reach = arms_reach and absf(boss._ring_dist(from + u * (reach / 1.5)) - boss.ring_r) < 0.35
 			arms_burn = arms_burn and boss._hits(cross, from + u * maxf(0.0, reach - 0.6), 0.0)
 			past_seal = past_seal or boss._hits(cross, from + u * (reach + 2.0), 0.0)
-	check(arms_reach and arms_burn and not past_seal, "Inquisitor end: his crosses' arms reach the seal and stop there")
+	check(arms_reach and arms_burn and not past_seal, "Inquisitor end: his crosses reach 1.5 times the distance to the seal and stop at the mark")
 	# Ward I: his chain catches the Lead Rat and drags it to his pyre. Each chain test
 	# begins from a quiet field (he hushes), so moving the Lead Rat breaks no chain.
 	await _inquisitor_quiet(boss)
@@ -1784,17 +1784,10 @@ func check_cherub_end() -> void:
 		await get_tree().physics_frame
 	# The ring forms: tongues of its fire stood on the seal's line.
 	var layers: int = int(HudMarks.layer_state(0.0, boss.raid.meter.ward_at)["total"]) if is_instance_valid(boss) else 0
-	var on_line := 0
-	var flames := 0
-	if is_instance_valid(boss):
-		flames = boss.ring_kit.size()
-		for k: Array in boss.ring_kit:
-			if absf(boss._ring_dist(k[0] as Vector3) - (boss.ring_r + CherubSealedScript.RING_OUT)) < 0.05:
-				on_line += 1
 	check(is_instance_valid(boss) and boss.sealed and get_tree().has_group("archangel_seal") and get_tree().has_group("cherub_end")
-		and scene.director.pace < 0.05 and layers == 3 and flames >= CherubSealedScript.RING_FLAMES / 2 and on_line == flames,
-		"Cherub end: its ring of flame forms round the square, stops the clock and shows 3 bar layers (flames=%d of %d on the line, layers=%d)" % [
-			on_line, CherubSealedScript.RING_FLAMES, layers])
+		and scene.director.pace < 0.05 and layers == 3 and boss._rim != null and boss._rim.at.is_equal_approx(boss.ring_at)
+		and boss._rim.size.is_equal_approx(Vector2(boss.ring_r, CherubSealedScript.RING_BAND)) and boss._rim.mode == boss.Light.LIT,
+		"Cherub end: one live band seals the square, stops the clock and shows 3 bar layers")
 	if not is_instance_valid(boss) or not boss.sealed:
 		await _cherub_done(boss, was_god, was_run_name, was_beaten)
 		return
@@ -1847,7 +1840,7 @@ func check_cherub_end() -> void:
 		var u: Vector3 = lane[1]
 		var span: float = lane[2]
 		gap_n = furrow.gaps.size()
-		reaches = absf(boss._ring_dist(from) - (boss.ring_r - 0.3)) < 0.1 and absf(boss._ring_dist(from + u * span) - (boss.ring_r - 0.3)) < 0.1
+		reaches = absf(boss._ring_dist(from) - (boss.ring_r - 0.3)) < 0.1 and absf(boss._ring_dist(from + u * (span / 1.5)) - (boss.ring_r - 0.3)) < 0.1
 		start = Run.now_ms()
 		while is_instance_valid(boss) and not furrow.done and Run.now_ms() - start < 15000:
 			_cherub_tend()
@@ -1860,7 +1853,7 @@ func check_cherub_end() -> void:
 					lit = lit or boss._hits(furrow, from + u * behind, 0.0)
 			await get_tree().physics_frame
 	check(furrow != null and gap_n >= 1 and gap_spared and lit and reaches,
-		"Cherub end: the Ox's furrow burns behind the plough, out to the ring, and spares its gaps (gaps=%d, lit=%s, spared=%s, reaches=%s)" % [
+		"Cherub end: the Ox's furrow burns behind the plough, 1.5 times across the ring, and spares its gaps (gaps=%d, lit=%s, spared=%s, reaches=%s)" % [
 			gap_n, str(lit), str(gap_spared), str(reaches)])
 	# Ward I's task: the Ox, set down after its plough, has its eyes bitten out.
 	var ox: Dictionary = await _cherub_put_out(boss, "ox", 30.0)

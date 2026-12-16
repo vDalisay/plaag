@@ -35,14 +35,14 @@ const DYING := 5.4
 const STAKES := 24
 const STAKE_SIZE := 0.95
 const BOUND := [8, 6, 0]          # condemned bound to the stakes in each Ward
-const PYRE_R := 3.1
+const PYRE_R := 3.1 * MARK
 const PYRE_REACH := 1.9           # dragged this near the pyre, it takes
 const PYRE_BURN := 2.4
 const PYRE_FLING := 3.5           # metres the flare throws the swarm as the pyre takes
 const PYRE_STAKE := 1.25
 
 ## The chain (per Ward).
-const CHAIN_WARN := [1.45, 1.3, 1.0]
+const CHAIN_WARN := [1.7, 1.55, 1.25]
 const CHAIN_FIRST := [4.2, 3.0, 3.4]
 const CHAIN_GAP := [5.5, 6.0, 4.2]
 const DRAG := [3.8, 4.1, 4.5]     # metres a second, hand over hand
@@ -55,7 +55,7 @@ const LINKS := 3
 const LINK_CAP := 40.0           # the most a link's meter climbs in a second
 const LINK_HALF := 12.0           # half of it at this bite rate: a thin Colony bites slower
 const LINK_CLEANSE := 4.0
-const LANE_HALF := 0.8
+const LANE_HALF := 0.8 * MARK
 const KNOT_R := 2.6
 const KNOT_MOST := 16
 const KNOT_LEAST := 4
@@ -70,20 +70,20 @@ const REEL_TIME := 1.4
 const WARD1_CHAINS := 3
 const WARD1_SHARE := 7.0          # % of the bar per chain broken; the rest of layer 1 exhausted
 const CROSS_EVERY := 4.6
-const CROSS_WARN := 1.9
+const CROSS_WARN := 2.2
 const CROSS_BURN := 1.1
-const CROSS_HALF := 1.2
+const CROSS_HALF := 1.2 * MARK
 const CROSS_STAFF := 1.7
 
 ## Ward II: the Pits.
 const WARD2_BREAKS := 5
 const WARD2_SHARE := 4.6
 const TRENCH_EVERY := 6.4
-const TRENCH_WARN := 1.9
+const TRENCH_WARN := 2.2
 const FIRE_RUN := 9.0             # metres a second the fire runs along a trench
 const FIRE_HOLD := 2.2            # seconds a stretch of trench burns once lit
 const TRENCH_LEAST := 6.0
-const TRENCH_HALF := 1.1
+const TRENCH_HALF := 1.1 * MARK
 
 ## Ward III: the Auto-da-fe.
 const WARD3_BREAKS := 4
@@ -97,10 +97,10 @@ const LATTICE_EVERY := 6.8
 const LATTICE_GAP_SHOW := 0.8
 const LATTICE_WARN := 1.7
 const LATTICE_BURN := 1.0
-const LATTICE_SPACE := 6.6
-const LATTICE_HALF := 1.2
+const LATTICE_SPACE := 6.6 * MARK
+const LATTICE_HALF := 1.2 * MARK
 const LATTICE_GAPS := 4
-const LATTICE_GAP_MARK := 2.3
+const LATTICE_GAP_MARK := 2.3 * MARK
 
 ## Exhausted.
 const EXHAUSTED_TIME := 14.0
@@ -153,6 +153,7 @@ var fallback_used := false
 var _trench_marks: Array = []
 var _next_trench := 0
 var _ring_to := -1.0
+var _stakes_t := 0.0
 var _cross_t := 0.0
 var _chain_t := 0.0
 var _trench_t := 0.0
@@ -395,6 +396,7 @@ func _begin_ward(n: int) -> void:
 	_set_heart_open(false)
 	_chain_t = float(CHAIN_FIRST[ward - 1])
 	_cross_t = 1.2
+	_stakes_t = 3.0
 	_trench_t = 1.0
 	_step_t = 1.6
 	_lattice_t = 5.2
@@ -411,9 +413,23 @@ func _begin_ward(n: int) -> void:
 
 # ------------------------------------------------------------------ the Ward's patterns
 func _step_fight(delta: float) -> void:
+	# Leave the walk out between stakes free of a forced haul.
 	act_left -= delta
 	if act_left <= 0.0 and act in ["raise", "strike", "reel"]:
-		act = ""
+		if act == "raise" and _has_blow("stakes"):
+			act = "strike"
+			act_left = 0.5
+		else:
+			act = ""
+	if _has_blow("stakes"):
+		return
+	_stakes_t -= delta
+	if _stakes_t <= 0.0 and chains.is_empty() and blows.is_empty():
+		act = "raise"
+		cast_holy("stakes", lead.global_position, to_lead())
+		act_left = blows.back().warn
+		_stakes_t = 15.0
+		return
 	if chains.is_empty():
 		if _thrown_open:
 			_thrown_open = false
@@ -491,7 +507,7 @@ func _cast_cross(at: Vector3, angle: float, warn: float) -> Blow:
 	b.half = CROSS_HALF
 	for k in 4:
 		var d := _dir(angle + PI * 0.5 * float(k))
-		var reach := _to_ring_edge(at, d, ring_r)
+		var reach := _to_ring_edge(at, d, ring_r) * MARK
 		b.lanes.append([at, d, reach])
 		b.patches.append(PrintedMark.new(self, Light.LANE, at, d, Vector2(reach, CROSS_HALF)))
 	return b
@@ -517,7 +533,7 @@ func lay_trenches(given: Array = []) -> void:
 		var clip := _clip_to_ring(av as Vector3, bv as Vector3, ring_r - 0.3)
 		if clip.is_empty():
 			continue
-		var half := maxf(TRENCH_HALF, float(seg.get("width", 1.4)) * 0.5 + 0.5)
+		var half := maxf(TRENCH_HALF, (float(seg.get("width", 1.4)) * 0.5 + 0.5) * MARK)
 		trenches.append([clip[0], clip[1], half])
 	trenches_given = trenches.size() >= 2
 	if not trenches_given:
@@ -530,8 +546,12 @@ func lay_trenches(given: Array = []) -> void:
 	for t: Array in trenches:
 		var a: Vector3 = t[0]
 		var e: Vector3 = t[1]
+		if position.distance_to(e) < position.distance_to(a):
+			var swap := a
+			a = e
+			e = swap
 		var along := e - a
-		var mark := light.open(Light.LANE, a, along.normalized(), Vector2(along.length(), float(t[2])), 2)
+		var mark := light.open_holy(Light.LANE, a, along.normalized(), Vector2(along.length() * MARK, float(t[2])), 2)
 		mark.warn(0.16)
 		_trench_marks.append(mark)
 
@@ -600,15 +620,15 @@ func _cast_trench(t: Array, warn: float) -> Blow:
 		a = e
 		e = swap
 	var along := e - a
-	var span := maxf(0.5, along.length())
-	var u := along / span
+	var span := maxf(0.5, along.length()) * MARK
+	var u := along.normalized()
 	var speed := FIRE_RUN * haste()
 	var b := _new_blow("trench", "trench", warn, span / speed + FIRE_HOLD)
 	b.at = a
 	b.half = float(t[2])
 	b.speed = speed
 	b.lanes.append([a, u, span])
-	b.patches.append(light.open(Light.LANE, a, u, Vector2(span, b.half), 3))
+	b.patches.append(light.open_holy(Light.LANE, a, u, Vector2(span, b.half), 3))
 	return b
 
 
@@ -619,7 +639,7 @@ func _ring_step() -> Blow:
 	b.at = ring_at
 	b.r_from = ring_r
 	b.r_to = ring_r - stride
-	var p := light.open(Light.RING, ring_at, Vector3.RIGHT, Vector2(ring_r - stride * 0.5, stride * 0.5 + 0.4), 4)
+	var p := light.open_holy(Light.RING, ring_at, Vector3.RIGHT, Vector2(ring_r - stride * 0.5, (stride * 0.5 + 0.4) * MARK), 4)
 	p.gaps(0, [])
 	b.patches.append(p)
 	act = "raise"
@@ -649,10 +669,10 @@ func _lattice() -> Blow:
 	for i in range(-n, n + 1):
 		for j in range(-n, n + 1):
 			var p := origin + u * (float(i) * LATTICE_SPACE) + v * (float(j) * LATTICE_SPACE)
-			if _ring_dist(p) + arm > ring_r + 0.2:
+			if _ring_dist(p) > ring_r - 0.5:
 				continue
 			nodes.append(p)
-	if nodes.size() < LATTICE_GAPS + 2:
+	if nodes.size() < 3:
 		return null
 	var w := (LATTICE_GAP_SHOW + LATTICE_WARN) / haste()
 	# One gap within the Lead Rat's reach, the rest spread across the seal.
@@ -682,12 +702,12 @@ func _lattice() -> Blow:
 		order[k] = order[j]
 		order[j] = swap
 	for k in order:
-		if gaps.size() >= LATTICE_GAPS:
+		if gaps.size() >= mini(LATTICE_GAPS, nodes.size() - 1):
 			break
 		var p := nodes[k]
 		var spread := true
 		for g in gaps:
-			if g.distance_to(p) < LATTICE_SPACE * 1.9:
+			if g.distance_to(p) < LATTICE_SPACE * (1.9 if nodes.size() >= 8 else 0.95):
 				spread = false
 				break
 		if spread:
@@ -704,7 +724,7 @@ func _lattice() -> Blow:
 		b.gaps.append(g)
 	var marks: Array[Light.Patch] = []
 	for g in gaps:
-		var ring := light.open(Light.RING, g, Vector3.RIGHT, Vector2(LATTICE_GAP_MARK, 0.18), 3)
+		var ring := light.open_holy(Light.RING, g, Vector3.RIGHT, Vector2(LATTICE_GAP_MARK, 0.18 * MARK), 3)
 		ring.gaps(0, [])
 		ring.warn(1.0)
 		marks.append(ring)
@@ -767,7 +787,7 @@ func _aim_lane(c: Chain, b: Blow) -> void:
 	var off := target - from
 	var far := off.length()
 	var dir := off / far if far > 0.1 else _dir(heart.yaw)
-	var reach := minf(far + 1.2, _to_ring_edge(from, dir, ring_r))
+	var reach := minf(far + 1.2, _to_ring_edge(from, dir, ring_r)) * MARK
 	b.at = from
 	b.lanes.clear()
 	b.lanes.append([from, dir, reach])
@@ -1133,6 +1153,7 @@ func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
 	var hits_before := int(rec["lead_hits"])
 	var got := 0
 	if FIRE.has(b.kind):
+		game.squares.fell(game, inside, ring_at, 42.0 * MARK)
 		_strike_lead(b, inside, rest)
 	else:
 		got = super._burn(b, inside, rest)
@@ -1211,9 +1232,8 @@ func _step_fire(delta: float) -> void:
 
 
 func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
-	# Nothing he does reaches past his seal.
-	if sealed and _ring_dist(p) > ring_r + 0.8:
-		return false
+	if b.holy:
+		return b.holy.hits(p, ahead)
 	match b.kind:
 		"cross", "chain_lane":
 			if b.kind == "chain_lane" and ahead > 0.0:
@@ -1238,7 +1258,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var span: float = lane[2]
 			var q := _flat(p - from)
 			var s := q.dot(u)
-			if s < -0.3 or s > span + 0.3 or absf(q.x * u.z - q.z * u.x) > b.half:
+			if s < 0.0 or s > span or absf(q.x * u.z - q.z * u.x) > b.half:
 				return false
 			var on_at := maxf(0.0, s) / maxf(b.speed, 0.1)
 			var now := b.t - b.warn
@@ -1247,7 +1267,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			return now + ahead >= on_at and now <= on_at + FIRE_HOLD
 		"ring_band":
 			var d := _ring_dist(p)
-			return d >= b.r_to - 0.2 and d <= b.r_from + 0.8
+			return absf(d - (b.r_to + b.r_from) * 0.5) <= ((b.r_from - b.r_to) * 0.5 + 0.4) * MARK
 		"pyre":
 			return _flat(p).distance_to(_flat(b.at)) < b.radius
 	return false
@@ -1259,7 +1279,7 @@ func _in_lane(lane: Array, p: Vector3, half: float) -> bool:
 	var span: float = lane[2]
 	var q := _flat(p - from)
 	var s := q.dot(u)
-	return s >= -half and s <= span and absf(q.x * u.z - q.z * u.x) <= half
+	return s >= 0.0 and s <= span and absf(q.x * u.z - q.z * u.x) <= half
 
 
 func _on_blow_strike(b: Blow) -> void:
@@ -1396,7 +1416,7 @@ func _come_down(delta: float) -> void:
 	if not _pyre_on and _fell > 0.35:
 		_pyre_on = true
 		_pyre_flare = 3.2
-		var flare := light.open(Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R + 1.0, 0.0), 1)
+		var flare := light.open_holy(Light.ROUND, ring_at, Vector3.RIGHT, Vector2(PYRE_R + MARK, 0.0), 1)
 		flare.burn()
 		get_tree().create_timer(2.6, false).timeout.connect(flare.close)
 		colony.knockback_rats_in_circle(ring_at, PYRE_R + 1.5, 7.0, false, 0.0)

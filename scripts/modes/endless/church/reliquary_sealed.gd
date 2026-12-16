@@ -37,9 +37,9 @@ const WARD1_ORBIT_FRAC := 0.34    # procession orbit radius as fraction of ring_
 const WARD1_PACE := 3.1
 const WARD1_WALK_TIME := 2.8
 const WARD1_ARMS := 3
-const WARD1_ARM_HALF := 0.34
-const WARD1_HOLE := 1.8
-const WARD1_WARN := 1.9
+const WARD1_ARM_HALF := 0.34 * MARK
+const WARD1_HOLE := 1.8 * MARK
+const WARD1_WARN := 2.3
 const WARD1_BLAZE := 5.2
 const WARD1_SHUT_TIME := 0.5
 const WARD1_TURN := 0.48
@@ -51,7 +51,7 @@ const WARD1_BEARER_SHARE := 8.0   # % of boss bar drained per bearer (4 * 8 = 32
 const WARD1_EXHAUSTED_TIME := 14.0
 const WARD1_IDLE_RAY_GAP := 4.5
 const RAY_COUNT := 3              # inward rays from the seal's candles
-const RAY_HALF := 0.85
+const RAY_HALF := 0.85 * MARK
 const RAY_WARN := 1.95
 const RAY_BURN := 0.45
 const RAY_COOLDOWN := 5.8
@@ -62,11 +62,11 @@ const LULL_PILGRIMS_EACH := 16    # two bands -> 32 pilgrims
 ## Ward II: the Relic bared.
 const WARD2_INTRO := 1.4
 const WARD2_ARMS := 5
-const WARD2_ARM_HALF := 0.28
-const WARD2_ARM_NARROW := 0.044   # rad shaved off half-angle per snuffed candle
-const WARD2_ARM_MIN := 0.08
-const WARD2_HOLE := 2.2
-const WARD2_WARN := 1.9
+const WARD2_ARM_HALF := 0.28 * MARK
+const WARD2_ARM_NARROW := 0.044 * MARK   # rad shaved off half-angle per snuffed candle
+const WARD2_ARM_MIN := 0.08 * MARK
+const WARD2_HOLE := 2.2 * MARK
+const WARD2_WARN := 2.3
 const WARD2_BLAZE_TIME := 7.0     # turns one way for half, then reverses
 const WARD2_TURN := 0.36
 const WARD2_REST := 1.8
@@ -76,9 +76,9 @@ const CANDLE_SIZE := 1.48
 const CANDLE_CAP := 13.0
 const CANDLE_HALF := 40.0
 const CANDLE_CLEANSE := 2.0
-const CANDLE_MARK_R := 1.55
-const CANDLE_FLARE_R := 3.8
-const CANDLE_FLARE_WARN := 1.85
+const CANDLE_MARK_R := 1.55 * MARK
+const CANDLE_FLARE_R := 3.8 * MARK
+const CANDLE_FLARE_WARN := 2.2
 const CANDLE_FLARE_BURN := 0.50
 const CANDLE_FLARE_EVERY := 6.0
 const CANDLE_FLARE_COUNT := 3
@@ -116,6 +116,7 @@ var candle_marks := {}            # Soul -> Light.Patch
 var tilt := Vector2.ZERO
 var bearers_bitten := 0
 var candles_snuffed := 0
+var _volleys := 0
 var _ray_left := 2.4
 var _flare_left := 2.6
 var _down := false
@@ -322,13 +323,13 @@ func _open_ward1_arms() -> void:
 	b.at = position
 	b.count = WARD1_ARMS
 	b.half = arm_half
-	b.reach = reach
+	b.reach = reach * MARK
 	b.hole = WARD1_HOLE
 	# Lead Rat starts in the dark between two arms.
 	b.angle = _lead_angle(position) + (0.0 if defence.knot.is_finite() else PI / float(WARD1_ARMS))
 	b.spin = spin * (WARD1_TURN + WARD1_TURN_STEP * float(bearers_bitten)) * haste()
 	b.reverse = false
-	var cone := light.open(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)
+	var cone := light.open_holy(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)
 	cone.hole(b.hole)
 	cone.gaps(b.count, [])
 	b.patches.append(cone)
@@ -368,6 +369,10 @@ func _arm_reach(from: Vector3) -> float:
 
 ## Seal-candle rays: thin lanes of light cast inward from the escort's candles on the seal.
 func _cast_seal_rays() -> void:
+	_volleys += 1
+	if _volleys % 2 == 0:
+		cast_holy("sunburst", position, to_lead())
+		return
 	var w := RAY_WARN / haste()
 	var b := _new_blow("ray", "ray", w, RAY_BURN)
 	b.at = ring_at
@@ -387,9 +392,9 @@ func _cast_seal_rays() -> void:
 		var d := to.normalized()
 		# Stops cleanly at the opposite side of the seal (never off the screen).
 		var length := _to_ring_edge(from + d * 0.2, d, ring_r) + 0.2
-		length = clampf(length, ring_r * 0.7, ring_r * 2.0)
+		length = clampf(length, ring_r * 0.7, ring_r * 2.0) * MARK
 		b.lanes.append([from, d, length])
-		b.patches.append(light.open(Light.LANE, from, d, Vector2(length, RAY_HALF), 4))
+		b.patches.append(light.open_holy(Light.LANE, from, d, Vector2(length, RAY_HALF), 4))
 
 
 func _enter_ward1_exhausted() -> void:
@@ -504,7 +509,7 @@ func _spawn_candles() -> void:
 		s.infection.gain_half = CANDLE_HALF
 		s.add_to_group("raid_quarry")
 		candles.append(s)
-		var mark := light.open(Light.RING, at, Vector3.RIGHT, Vector2(CANDLE_MARK_R, 0.20), 3)
+		var mark := light.open_holy(Light.RING, at, Vector3.RIGHT, Vector2(CANDLE_MARK_R, 0.20 * MARK), 3)
 		mark.gaps(0, [])
 		mark.warn(1.0)
 		candle_marks[s] = mark
@@ -535,12 +540,12 @@ func _open_ward2_arms() -> void:
 	b.at = ring_at
 	b.count = WARD2_ARMS
 	b.half = arm_half
-	b.reach = ring_r
+	b.reach = ring_r * MARK
 	b.hole = WARD2_HOLE
 	b.angle = _lead_angle(ring_at) + (0.0 if defence.knot.is_finite() else PI / float(WARD2_ARMS))
 	b.spin = spin * WARD2_TURN * haste()
 	b.reverse = true
-	var cone := light.open(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)
+	var cone := light.open_holy(Light.CONE, b.at, _dir(b.angle), Vector2(b.reach, b.half), 4)
 	cone.hole(b.hole)
 	cone.gaps(b.count, [])
 	b.patches.append(cone)
@@ -590,7 +595,7 @@ func _cast_candle_flares() -> void:
 		b.at = c.global_position
 		b.radius = CANDLE_FLARE_R
 		b.owner_soul = c
-		b.patches.append(light.open(Light.ROUND, b.at, Vector3.RIGHT, Vector2(b.radius, 0.0), 4))
+		b.patches.append(light.open_holy(Light.ROUND, b.at, Vector3.RIGHT, Vector2(b.radius, 0.0), 4))
 
 
 func _candle_snuffed(s: Soul) -> void:
@@ -644,9 +649,8 @@ func _ceiling_share(b: Blow) -> float:
 
 
 func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
-	# Nothing hits outside the seal.
-	if sealed and Vector2(p.x - ring_at.x, p.z - ring_at.z).length() > ring_r + 0.5:
-		return false
+	if b.holy:
+		return b.holy.hits(p, ahead)
 	match b.kind:
 		"arms":
 			var off := p - b.at
@@ -659,7 +663,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var span := maxf(ahead, 0.0) if b.live() else maxf(0.0, ahead - b.until())
 			var turn := b.angle + b.spin * span * 0.5
 			var near := absf(fposmod(a - turn + step_a * 0.5, step_a) - step_a * 0.5)
-			return near < b.half + absf(b.spin) * span * 0.5 + 0.7 / maxf(r, 1.0)
+			return near < b.half + absf(b.spin) * span * 0.5 + (0.7 / maxf(r, 1.0) if ahead > 0.0 else 0.0)
 		"ray":
 			for lane: Array in b.lanes:
 				var from: Vector3 = lane[0] as Vector3
@@ -667,7 +671,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 				var length: float = float(lane[2])
 				var o := p - from
 				var u := o.x * d.x + o.z * d.z
-				if u < -0.4 or u > length + 0.4:
+				if u < 0.0 or u > length:
 					continue
 				var v := absf(o.x * -d.z + o.z * d.x)
 				if v < b.half + (0.2 if ahead > 0.0 else 0.0):

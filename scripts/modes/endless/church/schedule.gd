@@ -280,7 +280,7 @@ func _begin_archangel_announce(forced: bool, land_at: float) -> void:
 	_archangel_spot.y = 0.0
 	if _archangel_patch != null and not _archangel_patch.gone:
 		_archangel_patch.close()
-	_archangel_patch = light.open(Light.ROUND, _archangel_spot, Vector3.RIGHT, Vector2(4.5, 1.0))
+	_archangel_patch = light.open_holy(Light.ROUND, _archangel_spot, Vector3.RIGHT, Vector2(4.5 * Encounter.MARK, 1.0))
 	var hud: Node = game.get_node_or_null("HUD")
 	if hud != null:
 		if hud.has_method("toast"):
@@ -304,7 +304,7 @@ func _step_archangel_announce(delta: float) -> void:
 	var u: float = clampf(1.0 - left / span, 0.0, 1.0)
 	if _archangel_patch != null and not _archangel_patch.gone:
 		var pulse := 0.0 if UiKit.reduce_motion() else 0.7 * (0.5 + 0.5 * sin(_archangel_warn_elapsed * 9.0))
-		_archangel_patch.put(_archangel_spot, Vector3.RIGHT, Vector2(lerpf(4.5, 11.5, u) + pulse, 1.0))
+		_archangel_patch.put(_archangel_spot, Vector3.RIGHT, Vector2((lerpf(4.5, 11.5, u) + pulse) * Encounter.MARK, 1.0))
 		_archangel_patch.warn(u)
 	_archangel_feather_left -= delta
 	if _archangel_kind == "archangel" and _archangel_feather_left <= 0.0:

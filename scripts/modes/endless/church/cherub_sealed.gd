@@ -36,10 +36,10 @@ const WALK := 3.4
 const FLY := 13.0
 const FLY_LIFT := 1.4
 const HOME_OFF := 3.0             # where it stands between patterns, off the middle away from the Lead Rat
-const RING_FLAMES := 44
-const RING_FLAME := 1.15
-const RING_OUT := 0.45            # the flames stand this far out past the seal's line
-const RING_BAND := 0.45           # rats this near the seal's line or past it burn by dwell
+const WHEEL_RUN := 20.0
+const WHEEL_TIME := 4.0
+const WHEEL_BAND := Vector2(1.35, 0.4)
+const RING_BAND := 0.45 * MARK           # rats this near the seal's line or past it burn by dwell
 const SWORD := 0.82               # the sword in the hand, as cut (bosses/cherub_meshes.gd)
 const TURN_RATE := 3.4            # radians a second the faces turn round the neck
 const OUT_DROOP := 0.95
@@ -60,9 +60,9 @@ const FURROWS := 3                # the first time; one more each time it plough
 const FURROWS_MOST := 4
 const FURROW_TIGHT := 5.0          # the nearest furrows lie, to keep them in a narrow field
 const FURROW_SPACE := 6.2
-const FURROW_HALF := 1.05
+const FURROW_HALF := 1.05 * MARK
 const FURROW_GAPS := 2
-const GAP_LEN := 3.4
+const GAP_LEN := 3.4 * MARK
 const PLOUGH_WARN := 2.3
 const PLOUGH_SPEED := 10.5
 const PLOUGH_IN := 2.6            # it starts and stops this far in from the seal
@@ -71,45 +71,45 @@ const FURROW_STEP := 2.6
 const FURROW_SIZE := 1.3
 
 ## Ward II: the Lion's roar and the Eagle's stoop.
-const ROAR_WARN := 1.55
+const ROAR_WARN := 2.25
 const ROAR_BURN := 1.5
-const ROAR_HALF := 0.46           # radians either side of its way
-const ROAR_HOLE := 1.4
+const ROAR_HALF := 0.46 * MARK           # radians either side of its way
+const ROAR_HOLE := 1.4 * MARK
 const ROAR_PUSH := 7.5            # metres a second it drives the swarm back
 const ROAR_NEXT := 0.45           # each roar follows the last by this
 const ROARS_MOST := 4              # two, three, then four quick turns
 const RISE_TIME := 1.0
 const RISE_HEIGHT := 7.5
 const HUNT_TIME := 2.5
-const LOCK_TIME := 0.55
+const LOCK_TIME := 1.1
 const STOOP_TIME := 0.35
 const STOOP_BURN := 0.3
 const SHADOW_CHASE := 0.78        # of the Lead Rat's best speed
-const STOOP_R := 4.2
+const STOOP_R := 4.2 * MARK
 const STOOP_FIRE := 1.6
 const STOOPS_MOST := 2             # one the first time, then two, the second risen to at once
 const RERISE := 0.55               # of RISE_TIME, for the second
 const SHADOW_SIZE := 1.15
-const DART_WARN := 1.9
-const RETURN_WARN := 0.8
+const DART_WARN := 2.2
+const RETURN_WARN := 1.1
 const DART_TIME := 0.35
-const DART_HALF := 1.5
+const DART_HALF := 1.5 * MARK
 const DART_RECOVERY := 1.2
 
 ## Ward III: the sword that turns every way, and the Man's mark.
-const WAYS_WARN := 1.6
+const WAYS_WARN := 1.9
 const WAYS_BURN := 1.2
-const WAYS_HALF := 1.3
+const WAYS_HALF := 1.3 * MARK
 const WAYS_RECOVERY := 1.0
-const SWEEP_WARN := 1.9
+const SWEEP_WARN := 2.3
 const SWEEP_TIME := 1.5
-const SWEEP_HALF := 0.85          # metres either side of the blade
-const SWEEP_HOLE := 2.2
-const SWEEP_GAP := 3.2            # the band it leaves
+const SWEEP_HALF := 0.85 * MARK          # metres either side of the blade
+const SWEEP_HOLE := 2.2 * MARK
+const SWEEP_GAP := 3.2 * MARK            # the band it leaves
 const MARK_FOLLOW := 2.8
-const MARK_LOCK := 0.55
+const MARK_LOCK := 1.1
 const MARK_BURN := 0.35
-const MARK_R := 3.0
+const MARK_R := 3.0 * MARK
 const MARK_CHASE := 0.8
 const MARK_CHASE_MORE := 0.08       # faster each time the Man is raised again
 const SWEEPS_MOST := 3
@@ -118,8 +118,8 @@ const MARK_STUCK := 1.4           # the sword stands in the street this long aft
 ## Exhausted.
 const EXHAUSTED_TIME := 14.0
 const IDLE_GAP := 4.6
-const SPENT_WARN := 1.7
-const SPENT_R := 4.4
+const SPENT_WARN := 2.1
+const SPENT_R := 4.4 * MARK
 
 ## Fire by dwell, whole wounds.
 const FIRE_TICK := 0.15
@@ -178,8 +178,8 @@ var _idle_t := 0.0
 var _exhausted_shrugged := false
 var _fire_dwell := {}
 var _fire_t := 0.0
-var _flame_t := 0.0
-var _toss_t := 0.0
+var _wave: Light.Patch
+var _rim: Light.Patch
 var _die_from := Vector3.ZERO
 var _burnt := false
 var _strides := 0.0
@@ -316,13 +316,15 @@ func step(delta: float) -> void:
 		_lull_wave += delta
 		if _lull_wave > 0.9:
 			_lull_wave = -1.0
+			_wave.close()
+		else:
+			_wave.put(position, Vector3.RIGHT, Vector2(lerpf(1.5, ring_r, minf(1.0, _lull_wave / 0.85)) * MARK, RING_BAND))
 	if ring_falls >= 0.0:
 		ring_falls += delta
 	if over or state == DIE:
 		_step_blows(delta)
 		_step_fire(delta)
 		_come_down(delta)
-		_flames(delta)
 		return
 	_set_heart_open(state == EXHAUSTED)
 	left -= delta
@@ -348,7 +350,6 @@ func step(delta: float) -> void:
 	heart.global_position = position
 	_place_faces()
 	_watch_out_faces()
-	_flames(delta)
 	_trace_t -= delta
 	if _trace and _trace_t <= 0.0:
 		_trace_t = 2.0
@@ -470,6 +471,10 @@ func _turn_faces(delta: float) -> void:
 	var look := _look()
 	var kind: String = look[0]
 	var want := wrapf(float(look[1]) - float(Meshes.TURN.get(kind, 0.0)), -PI, PI)
+	# The neck leans out of the plane of the street. Aim the projected
+	# lion face down its marked cone, including the lean of the roar pose.
+	if act == "roar" and kind == "lion":
+		want = head_yaw + angle_difference(face_yaw(kind), float(look[1]))
 	var d := angle_difference(head_yaw, want)
 	head_yaw = wrapf(head_yaw + clampf(d, -TURN_RATE * haste() * delta, TURN_RATE * haste() * delta), -PI, PI)
 
@@ -492,23 +497,20 @@ func _on_seal_place() -> void:
 
 
 func _on_seal_burst() -> void:
-	for k in 16:
-		var a := TAU * float(k) / 16.0
-		church.bits.toss("cherub_flame%d" % (k % 3), position + Vector3(0.0, 0.6, 0.0), _dir(a) * dice.randf_range(7.0, 11.0) + Vector3.UP * 3.0, 0.7, 0.9, 0.0)
 	InkEffects.play(get_tree(), &"stomp", position)
 
 
 func _build_ring_kit() -> void:
-	# The seal is its own fire: tongues of flame stood round the square in the enemy's ink.
-	var from := _lead_angle(ring_at)
-	for k in RING_FLAMES:
-		var a := TAU * float(k) / float(RING_FLAMES)
-		var at := ring_at + _dir(a) * (ring_r + RING_OUT)
-		if colony.nav.is_blocked_xy(at.x, at.z):
-			continue
-		var turn := fposmod(a - from, TAU) / TAU
-		# [at, angle, lands_at]
-		ring_kit.append([at, a, clock + 0.15 + 0.85 * minf(turn, 1.0 - turn) * 2.0])
+	_rim = light.open_holy(Light.RING, ring_at, Vector3.RIGHT, Vector2(ring_r, RING_BAND))
+	_rim.gaps(0, [])
+
+
+func _drop_ring() -> void:
+	if _rim:
+		_rim.close()
+	if _wave:
+		_wave.close()
+	super._drop_ring()
 
 
 func _on_sealed() -> void:
@@ -516,6 +518,7 @@ func _on_sealed() -> void:
 
 
 func _begin_ward(n: int) -> void:
+	_rim.burn()
 	if n > 1:
 		ward = n
 		wards_seen.append(n)
@@ -530,8 +533,6 @@ func _begin_ward(n: int) -> void:
 	if n > 1:
 		shake(0.6)
 		InkEffects.play(get_tree(), &"stomp", position)
-		for k in 10:
-			church.bits.toss("cherub_flame%d" % (k % 3), position + Vector3(0.0, 2.4, 0.0), _dir(TAU * float(k) / 10.0) * 6.0 + Vector3.UP * 4.0, 0.6, 0.8, 0.0)
 
 
 # ------------------------------------------------------------------ the Ward's patterns
@@ -554,9 +555,12 @@ func _begin_pattern() -> void:
 	var left_now := _ward_left()
 	if left_now.is_empty():
 		return
+	_cycles += 1
+	if _cycles % 3 == 2:
+		_wheel()
+		return
 	var kind: String = left_now[_next_face % left_now.size()]
 	_next_face += 1
-	_cycles += 1
 	# Each time a face is raised again its pattern comes back more, faster and wider.
 	match kind:
 		"ox":
@@ -569,6 +573,27 @@ func _begin_pattern() -> void:
 			_rise()
 		_:
 			_man()
+
+
+func _wheel() -> void:
+	act = "wheel"
+	var b := _new_blow("wheel", "wheel", 1.9, WHEEL_TIME)
+	var target := _flat(lead.global_position)
+	var u := _flat(target - position).normalized()
+	if u.is_zero_approx():
+		u = Vector3.RIGHT
+	var centre := ring_at + (target - ring_at).limit_length(maxf(0.0, ring_r - WHEEL_RUN * 0.5 - 1.75))
+	b.at = centre - u * WHEEL_RUN * 0.5
+	b.lanes.append([b.at, u, WHEEL_RUN])
+	b.patches.append(light.open_holy(Light.LANE, b.at, u, Vector2(WHEEL_RUN, WHEEL_BAND.x + WHEEL_BAND.y)))
+	var ring := light.open_holy(Light.RING, b.at, u, WHEEL_BAND)
+	ring.gaps(0, [])
+	b.patches.append(ring)
+
+
+func _wheel_at(b: Blow, into: float) -> Vector3:
+	var d: Vector3 = b.lanes[0][1]
+	return b.at + d * WHEEL_RUN * clampf(into / b.burn, 0.0, 1.0)
 
 
 ## How many times this face has been set down already.
@@ -697,7 +722,7 @@ func _plough() -> void:
 			var sw := la
 			la = le
 			le = sw
-		var span := la.distance_to(le)
+		var span := la.distance_to(le) * MARK
 		var b := _new_blow("furrow", "furrow", warn, 0.1)
 		b.at = la
 		b.half = FURROW_HALF
@@ -709,7 +734,7 @@ func _plough() -> void:
 		b.count = plough_n
 		if plough_n == mid_i:
 			_mid_furrow = b
-		_gap_furrow(b, span, plough_n)
+		_gap_furrow(b, la.distance_to(le), plough_n)
 		_mark_furrow(b)
 		plough_n += 1
 		rec["furrows"] = int(rec["furrows"]) + 1
@@ -744,8 +769,14 @@ func _mark_furrow(b: Blow) -> void:
 	for g: Vector2 in cuts:
 		var to := clampf(g.x, 0.0, span)
 		if to - s > 0.4:
-			b.patches.append(light.open(Light.LANE, from + u * s, u, Vector2(to - s, FURROW_HALF), 3))
+			b.offsets.append(Vector2(s, to))
+			b.patches.append(light.open_holy(Light.LANE, from + u * s, u, Vector2(to - s, FURROW_HALF), 3))
 		s = maxf(s, g.y)
+	for extent in b.offsets:
+		var fire := light.open_holy(Light.LANE, from + u * extent.x, u, Vector2(extent.y - extent.x, b.half))
+		if fire.node:
+			fire.node.hide()
+		b.patches.append(fire)
 
 
 func _line_crosses(a: Vector3, b: Vector3, r: Rect2) -> bool:
@@ -760,11 +791,6 @@ func _line_crosses(a: Vector3, b: Vector3, r: Rect2) -> bool:
 ## The plough's head along furrow `b`, `into` seconds after it sets off.
 func _furrow_head(b: Blow, into: float) -> float:
 	return b.r_from + b.speed * into
-
-
-func _furrow_lit(b: Blow, s: float, now: float) -> bool:
-	var on_at := maxf(0.0, s - b.r_from) / maxf(b.speed, 0.1)
-	return now >= on_at and now <= on_at + FIRE_HOLD
 
 
 func _in_gap(b: Blow, s: float) -> bool:
@@ -809,8 +835,8 @@ func _cast_roar(angle: float, warn: float) -> Blow:
 	b.angle = angle
 	b.half = ROAR_HALF
 	b.hole = ROAR_HOLE
-	b.reach = _to_ring_edge(b.at, _dir(angle), ring_r)
-	var p := light.open(Light.CONE, b.at, _dir(angle), Vector2(b.reach, ROAR_HALF), 3)
+	b.reach = _to_ring_edge(b.at, _dir(angle), ring_r) * MARK
+	var p := light.open_holy(Light.CONE, b.at, _dir(angle), Vector2(b.reach, ROAR_HALF), 3)
 	p.hole(ROAR_HOLE)
 	b.patches.append(p)
 	return b
@@ -836,7 +862,7 @@ func _hunt() -> void:
 	b.at = _inside(position, 2.0)
 	b.radius = STOOP_R
 	b.reversed = false            # locked
-	b.patches.append(light.open(Light.ROUND, b.at, Vector3.RIGHT, Vector2(STOOP_R, 0.0), 3))
+	b.patches.append(light.open_holy(Light.ROUND, b.at, Vector3.RIGHT, Vector2(STOOP_R, 0.0), 3))
 	rec["stoops"] = int(rec["stoops"]) + 1
 
 
@@ -856,8 +882,8 @@ func _dart_lane(u: Vector3, back: bool) -> void:
 	b.reversed = back
 	b.at = ring_at - u * ring_r
 	b.half = DART_HALF
-	b.lanes.append([b.at, u, ring_r * 2.0])
-	b.patches.append(light.open(Light.LANE, b.at, u, Vector2(ring_r * 2.0, b.half), 3))
+	b.lanes.append([b.at, u, ring_r * 2.0 * MARK])
+	b.patches.append(light.open_holy(Light.LANE, b.at, u, Vector2(ring_r * 2.0 * MARK, b.half), 3))
 	_dart_previous = 0.0
 
 
@@ -874,7 +900,7 @@ func _sweep(warn: float) -> Blow:
 	b.at = at
 	b.hole = SWEEP_HOLE
 	b.half = SWEEP_HALF
-	b.reach = ring_r + _ring_dist(at)
+	b.reach = (ring_r + _ring_dist(at)) * MARK
 	var near_edge := maxf(SWEEP_HOLE + SWEEP_GAP + 2.0, ring_r - _ring_dist(at))
 	var lead_r := _flat(lead.global_position - at).length()
 	var lo := SWEEP_HOLE + 1.5
@@ -894,10 +920,10 @@ func _sweep(warn: float) -> Blow:
 	var turn_way := 1.0 if dice.randf() < 0.5 else -1.0
 	b.angle = _lead_angle(at) + PI
 	b.spin = turn_way * TAU / b.burn
-	var inner := light.open(Light.RING, at, Vector3.RIGHT, Vector2((b.hole + b.r_from) * 0.5, (b.r_from - b.hole) * 0.5), 3)
+	var inner := light.open_holy(Light.RING, at, Vector3.RIGHT, Vector2((b.hole + b.r_from) * 0.5, (b.r_from - b.hole) * 0.5), 3)
 	inner.gaps(0, [])
 	b.patches.append(inner)
-	var outer := light.open(Light.RING, at, Vector3.RIGHT, Vector2((b.r_to + b.reach) * 0.5, (b.reach - b.r_to) * 0.5), 3)
+	var outer := light.open_holy(Light.RING, at, Vector3.RIGHT, Vector2((b.r_to + b.reach) * 0.5, (b.reach - b.r_to) * 0.5), 3)
 	outer.gaps(0, [])
 	b.patches.append(outer)
 	rec["sweeps"] = int(rec["sweeps"]) + 1
@@ -920,9 +946,9 @@ func _ways(diagonal := false) -> void:
 		b.angle = angle + i * PI * 0.5
 		b.half = WAYS_HALF
 		var u := _dir(b.angle)
-		var span := _to_ring_edge(b.at, u, ring_r)
+		var span := _to_ring_edge(b.at, u, ring_r) * MARK
 		b.lanes.append([b.at, u, span])
-		b.patches.append(light.open(Light.LANE, b.at, u, Vector2(span, b.half), 3))
+		b.patches.append(light.open_holy(Light.LANE, b.at, u, Vector2(span, b.half), 3))
 
 
 func _name() -> void:
@@ -933,7 +959,7 @@ func _name() -> void:
 	b.at = _inside(here + (back.normalized() * 3.0 if back.length() > 0.5 else Vector3.ZERO), 1.5)
 	b.radius = MARK_R
 	b.reversed = false            # locked
-	b.patches.append(light.open(Light.ROUND, b.at, Vector3.RIGHT, Vector2(MARK_R, 0.0), 3))
+	b.patches.append(light.open_holy(Light.ROUND, b.at, Vector3.RIGHT, Vector2(MARK_R, 0.0), 3))
 	rec["marks"] = int(rec["marks"]) + 1
 
 
@@ -1122,8 +1148,8 @@ func _step_exhausted(delta: float) -> void:
 		var b := _new_blow("spent", "spent", SPENT_WARN / haste(), 0.3)
 		b.at = _flat(position)
 		b.radius = SPENT_R
-		b.hole = 1.0
-		var p := light.open(Light.RING, b.at, Vector3.RIGHT, Vector2((SPENT_R + 1.0) * 0.5, (SPENT_R - 1.0) * 0.5), 3)
+		b.hole = MARK
+		var p := light.open_holy(Light.RING, b.at, Vector3.RIGHT, Vector2((SPENT_R + b.hole) * 0.5, (SPENT_R - b.hole) * 0.5), 3)
 		p.gaps(0, [])
 		b.patches.append(p)
 
@@ -1148,6 +1174,10 @@ func _start_lull() -> void:
 	colony.knockback_rats_in_circle(position, 4.5, 5.5, false, 0.0)
 	shake(0.6)
 	_lull_wave = 0.0
+	_wave = light.open_holy(Light.RING, position, Vector3.RIGHT, Vector2(1.5 * MARK, RING_BAND))
+	_wave.gaps(0, [])
+	_wave.burn()
+	_rim.warn(0.0)
 	_from_road = false
 	_send_pilgrims()
 	rec["lull"] = {
@@ -1214,6 +1244,7 @@ func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
 	var hits_before := int(rec["lead_hits"])
 	var got := 0
 	if FIRE.has(b.kind):
+		game.squares.fell(game, inside, ring_at, 42.0 * MARK)
 		_strike_lead(b, inside, ROAR_WOUND_EVERY if b.kind == "ways" else rest)
 	else:
 		got = super._burn(b, inside, rest)
@@ -1303,10 +1334,12 @@ func _step_fire(delta: float) -> void:
 
 
 func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
-	# Nothing it does reaches past its seal.
-	if sealed and _ring_dist(p) > ring_r + 0.8:
-		return false
 	match b.kind:
+		"wheel":
+			if not b.live() and ahead < b.until():
+				return false
+			var centre := _wheel_at(b, b.t - b.warn + ahead)
+			return absf(_flat(p - centre).length() - WHEEL_BAND.x) <= WHEEL_BAND.y
 		"dart", "ways":
 			if not b.live() and ahead < b.until():
 				return false
@@ -1327,7 +1360,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 			var span: float = lane[2]
 			var q := _flat(p - from)
 			var s := q.dot(u)
-			if s < -0.3 or s > span + 0.3 or absf(q.x * u.z - q.z * u.x) > b.half:
+			if s < 0.0 or s > span or absf(q.x * u.z - q.z * u.x) > b.half:
 				return false
 			if _in_gap(b, s):
 				return false
@@ -1343,7 +1376,7 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 				return false
 			var off := _flat(p - b.at)
 			var r := off.length()
-			if r < b.hole * 0.5:
+			if r < b.hole or r > b.reach:
 				return false
 			return absf(angle_difference(b.angle, atan2(off.z, off.x))) <= b.half
 		"stoop", "mark", "stoop_fire":
@@ -1364,37 +1397,44 @@ func _hits(b: Blow, p: Vector3, ahead := 0.0) -> bool:
 	return false
 
 
-## The sword turns once round, out to the seal, sparing the band it leaves (r_from
-## to r_to) and the ground at its feet.
+## The blade and its short trail occupy two joined spans separated by the
+## safe band. Measure its width at each span's midpoint, as on the cone.
+func _blade_half(b: Blow, inner: bool) -> float:
+	return 2.0 * b.half / ((b.hole + b.r_from) if inner else (b.r_to + b.reach))
+
+
 func _sweep_hits(b: Blow, p: Vector3, ahead: float) -> bool:
 	var off := _flat(p - b.at)
 	var r := off.length()
-	if r < b.hole or (r >= b.r_from and r <= b.r_to):
+	if r < b.hole or r > b.reach or (r >= b.r_from and r <= b.r_to):
 		return false
 	if not b.live():
 		return ahead > 0.0 and ahead >= b.until()
 	var into := b.t - b.warn
-	var way := signf(b.spin) if b.spin != 0.0 else 1.0
-	var swept := absf(b.spin) * into
-	var blade := b.angle + b.spin * into
-	var a := atan2(off.z, off.x)
-	var w := b.half / maxf(r, 1.0)
-	var behind := wrapf((blade - a) * way, 0.0, TAU)
-	if behind <= w + absf(b.spin) * 0.12 and behind <= swept + w:
-		return true
-	var before := wrapf((a - blade) * way, 0.0, TAU)
-	if before <= w:
-		return true
-	if ahead > 0.0 and before / maxf(absf(b.spin), 0.01) <= ahead and swept + before <= TAU + w:
-		return true
-	return false
+	var first := maxf(0.0, into - 0.12)
+	var last := minf(b.burn, into + maxf(0.0, ahead))
+	var mid := b.angle + b.spin * (first + last) * 0.5
+	var half := _blade_half(b, r < b.r_from) + absf(b.spin) * (last - first) * 0.5
+	return absf(angle_difference(mid, atan2(off.z, off.x))) <= half
 
 
 func _on_blow_strike(b: Blow) -> void:
-	# Its patterns are its own fire and blade, drawn (_draw_kit); their marks stay
-	# in the enemy's ink while they burn, never Church light.
-	for p: Light.Patch in b.patches:
-		p.warn(1.0)
+	# Keep the warning until release, then light one sheet per connected span.
+	if b.kind == "wheel":
+		b.patches[0].close()
+		b.patches[1].burn()
+		impact(b.at, 0.35)
+		return
+	if b.kind == "sweep":
+		for i in 2:
+			b.patches[i].close()
+			var p := light.open_holy(Light.CONE, b.at, _dir(b.angle), Vector2(b.r_from if i == 0 else b.reach, b.half))
+			p.hole(b.hole if i == 0 else b.r_to)
+			p.burn()
+			b.patches[i] = p
+	elif b.kind != "furrow":
+		for p: Light.Patch in b.patches:
+			p.burn()
 	match b.kind:
 		"furrow":
 			if b == _mid_furrow and act == "fly":
@@ -1430,11 +1470,9 @@ func _on_blow_strike(b: Blow) -> void:
 			var fire := _new_blow("stoop_fire", "stoop_fire", 0.05, STOOP_FIRE)
 			fire.at = _flat(b.at)
 			fire.radius = STOOP_R * 0.75
-			var mark := light.open(Light.ROUND, fire.at, Vector3.RIGHT, Vector2(fire.radius, 0.0), 3)
+			var mark := light.open_holy(Light.ROUND, fire.at, Vector3.RIGHT, Vector2(fire.radius, 0.0), 3)
 			mark.warn(1.0)
 			fire.patches.append(mark)
-			for k in 12:
-				church.bits.toss("cherub_flame%d" % (k % 3), b.at + Vector3(0.0, 0.4, 0.0), _dir(TAU * float(k) / 12.0) * dice.randf_range(4.0, 8.0) + Vector3.UP * 4.0, 0.6, 0.85, 0.0)
 			InkEffects.mark(get_tree(), &"crack", b.at, dice.randf() * TAU, 3.0, 12.0)
 			impact(b.at, 0.7)
 		"sweep":
@@ -1445,8 +1483,6 @@ func _on_blow_strike(b: Blow) -> void:
 			_struck_at = _flat(b.at)
 			_struck_t = MARK_STUCK + MARK_BURN
 			colony.knockback_rats_in_circle(b.at, MARK_R + 0.5, 4.5, false, 0.0)
-			for k in 8:
-				church.bits.toss("cherub_flame%d" % (k % 3), b.at + Vector3(0.0, 0.4, 0.0), _dir(TAU * float(k) / 8.0) * 5.0 + Vector3.UP * 5.0, 0.55, 0.8, 0.0)
 			InkEffects.mark(get_tree(), &"crack", b.at, dice.randf() * TAU, 2.4, 12.0)
 			impact(b.at, 0.6)
 		"spent":
@@ -1456,10 +1492,20 @@ func _on_blow_strike(b: Blow) -> void:
 
 func _on_blow_live(b: Blow, delta: float, into: float) -> void:
 	match b.kind:
+		"wheel":
+			b.patches[1].put(_wheel_at(b, into))
+		"sweep":
+			var first := maxf(0.0, into - 0.12)
+			var last := minf(b.burn, into)
+			var d := _dir(b.angle + b.spin * (first + last) * 0.5)
+			for i in 2:
+				var end := b.r_from if i == 0 else b.reach
+				var half := _blade_half(b, i == 0) + absf(b.spin) * (last - first) * 0.5
+				b.patches[i].put(b.at, d, Vector2(end, half))
 		"dart":
-			var span := ring_r * 2.0
+			var span: float = b.lanes[0][2]
 			_dart_previous = span * maxf(0.0, into - delta) / b.burn
-			position = b.at + _dart_way * clampf(span * into / b.burn, PLOUGH_IN, span - PLOUGH_IN)
+			position = b.at + _dart_way * clampf(span * into / b.burn, PLOUGH_IN, ring_r * 2.0 - PLOUGH_IN)
 		"furrow":
 			var lane: Array = b.lanes[0]
 			var from: Vector3 = lane[0]
@@ -1477,32 +1523,30 @@ func _on_blow_live(b: Blow, delta: float, into: float) -> void:
 					_lower("ox")
 		"roar":
 			_push_roar(b, delta)
-			_toss_t -= delta
-			if _toss_t <= 0.0 and DisplayServer.get_name() != "headless":
-				_toss_t = 0.07
-				var a := b.angle + dice.randf_range(-b.half, b.half) * 0.8
-				church.bits.toss("cherub_flame%d" % dice.randi_range(0, 2), b.at + _dir(a) * 1.6 + Vector3(0.0, 1.8, 0.0), _dir(a) * dice.randf_range(11.0, 16.0) + Vector3.UP * 0.8, 0.75, 1.0, 0.0, 6.0)
 
 
-## Only what of a furrow still burns, or is still to burn, keeps its mark: each
-## stretch between its gaps from where the fire has gone out (`tail`) on.
+# Keep the original warning in front of the advancing fire. No per-tick
+# sorting or spawning. Gaps divide the sheet into independent spans.
 func _trim_furrow(b: Blow, from: Vector3, u: Vector3, span: float, tail: float) -> void:
-	var cuts: Array = b.gaps.duplicate()
-	cuts.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x < y.x)
-	cuts.append(Vector2(span, span))
-	var s := 0.0
-	var k := 0
-	for g: Vector2 in cuts:
-		var to := clampf(g.x, 0.0, span)
-		if to - s > 0.4:
-			if k < b.patches.size():
-				var lo := maxf(s, tail)
-				if lo >= to - 0.05:
-					b.patches[k].put(from + u * (to - 0.05), u, Vector2(0.05, 0.05))
-				else:
-					b.patches[k].put(from + u * lo, u, Vector2(to - lo, FURROW_HALF))
-			k += 1
-		s = maxf(s, g.y)
+	var head := clampf(_furrow_head(b, b.t - b.warn), 0.0, span)
+	for i in b.offsets.size():
+		var extent: Vector2 = b.offsets[i]
+		var lo := maxf(extent.x, tail)
+		var hi := minf(extent.y, head)
+		var warning: Light.Patch = b.patches[i]
+		var fire: Light.Patch = b.patches[i + b.offsets.size()]
+		if head >= extent.y:
+			warning.close()
+		elif head > extent.x:
+			warning.put(from + u * head, u, Vector2(extent.y - head, b.half))
+		if hi > lo:
+			fire.put(from + u * lo, u, Vector2(hi - lo, b.half))
+			if fire.mode == Light.WARN:
+				fire.burn()
+				if fire.node:
+					fire.node.show()
+		elif tail >= extent.y:
+			fire.close()
 
 
 func _push_roar(b: Blow, delta: float) -> void:
@@ -1533,6 +1577,9 @@ func _push_roar(b: Blow, delta: float) -> void:
 
 func _on_blow_end(b: Blow) -> void:
 	match b.kind:
+		"wheel":
+			act = ""
+			_pattern_t = PATTERN_GAP / haste()
 		"roar":
 			_breath_at = clock
 			if state == FIGHT and act == "roar" and not _has_blow_besides("roar", b):
@@ -1583,7 +1630,7 @@ func _has_blow_besides(kind: String, not_this: Blow) -> bool:
 
 
 func _blow_sear_gap(b: Blow) -> float:
-	return 0.0 if b.kind == "dart" else (0.05 if b.kind == "sweep" else 0.10)
+	return 0.0 if b.kind in ["dart", "wheel"] else (0.05 if b.kind == "sweep" else 0.10)
 
 
 func _on_hush() -> void:
@@ -1629,9 +1676,6 @@ func _come_down(delta: float) -> void:
 	if not _burnt and _fell > 1.6:
 		_burnt = true
 		colony.knockback_rats_in_circle(position, 5.0, 6.0, false, 0.0)
-		for k in 24:
-			var a := TAU * float(k) / 24.0
-			church.bits.toss("cherub_flame%d" % (k % 3), position + Vector3(0.0, 1.0, 0.0), _dir(a) * dice.randf_range(4.0, 10.0) + Vector3.UP * dice.randf_range(3.0, 7.0), dice.randf_range(0.6, 1.1), 0.9, 0.0)
 		for k in 18:
 			var a := TAU * float(k) / 18.0 + dice.randf() * 0.2
 			church.bits.toss("shard", position + Vector3(0.0, 0.8, 0.0), _dir(a) * dice.randf_range(2.0, 7.0) + Vector3.UP * dice.randf_range(3.0, 8.0), dice.randf_range(0.7, 1.3), dice.randf_range(0.5, 1.2), dice.randf_range(-12.0, 12.0))
@@ -1644,31 +1688,6 @@ func _come_down(delta: float) -> void:
 		church.won("cherub_end")
 
 
-func _flames(delta: float) -> void:
-	_flame_t -= delta
-	if _flame_t > 0.0 or DisplayServer.get_name() == "headless":
-		return
-	_flame_t = 0.12
-	for b in blows:
-		if not b.live() or b.done:
-			continue
-		match b.kind:
-			"furrow":
-				var lane: Array = b.lanes[0]
-				var from: Vector3 = lane[0]
-				var u: Vector3 = lane[1]
-				var span: float = lane[2]
-				var head := clampf(_furrow_head(b, b.t - b.warn), 0.0, span)
-				if head < span and not _in_gap(b, head):
-					InkEffects.play(get_tree(), &"flame", from + u * head + Vector3.UP * 0.4, u, 1.1)
-			"stoop_fire":
-				InkEffects.play(get_tree(), &"flame", b.at + _dir(dice.randf() * TAU) * dice.randf_range(0.0, b.radius) + Vector3.UP * 0.4, Vector3.UP, 1.0)
-
-
-# ------------------------------------------------------------------ dev bot hooks
-## Its fire keeps to its furrows and its sweep leaves its band, so a blow elsewhere
-## in the seal is no reason to stand still: when nothing reaches the way to the
-## goal, the bot walks there; otherwise it dodges as the base bot does.
 func bait() -> Vector3:
 	if naive or blows.is_empty():
 		return super.bait()
@@ -2036,27 +2055,6 @@ func _ways_drawn_yaw(a: float) -> float:
 	return yaw - roundf(yaw / (PI * 0.5)) * PI * 0.5
 
 
-func _draw_ring_kit() -> void:
-	if ring_kit.is_empty():
-		return
-	var low := 0.55 if state == LULL else 1.0
-	for k in ring_kit.size():
-		var row: Array = ring_kit[k]
-		var at: Vector3 = row[0]
-		var lands: float = float(row[2])
-		if ring_falls < 0.0 and clock < lands - 0.15:
-			continue
-		var size := RING_FLAME * low
-		if ring_falls >= 0.0:
-			if ring_falls > RING_DROP_TIME:
-				continue
-			size *= 1.0 - clampf(ring_falls / RING_DROP_TIME, 0.0, 1.0)
-		var grow := clampf((clock - lands + 0.15) / 0.3, 0.15, 1.0) if ring_falls < 0.0 else 1.0
-		var f := (frame(clock, 8.0, 3) + k) % 3
-		var tilt := (float(k % 5) - 2.0) * 0.12
-		cast.place("cherub_flame%d" % f, Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, tilt) * Basis.from_scale(Vector3(size, size * grow, size)), at))
-
-
 func _draw_boss() -> void:
 	_draw_kit()
 	if over or state == DIE:
@@ -2167,56 +2165,17 @@ func _draw_thrown_sword(f: int, body: Transform3D) -> void:
 
 
 func _draw_kit() -> void:
-	var fb := frame(clock, 8.0, 3)
 	for b in blows:
 		match b.kind:
-			"ways":
-				if b.live():
-					var u: Vector3 = b.lanes[0][1]
-					for i in ceili(float(b.lanes[0][2]) / 1.8):
-						_flame_at(b.at + u * (0.8 + 1.8 * i), (fb + i) % 3, 1.05)
 			"furrow":
-				_draw_furrow(b, fb)
+				_draw_furrow(b)
 			"stoop":
 				var yaw := _yaw_of(_flat(lead.global_position) - b.at) if _flat(lead.global_position).distance_to(b.at) > 0.5 else 0.0
 				var grow := clampf(lift / RISE_HEIGHT, 0.55, 1.0)
 				cast.place("cherub_shadow", Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * SHADOW_SIZE * grow), _flat(b.at) + Vector3(0.0, 0.02, 0.0)))
-			"stoop_fire":
-				var n := 9
-				for k in n:
-					var a := TAU * float(k) / float(n) + clock * 0.4
-					var r := b.radius * (0.35 + 0.6 * float((k * 5) % 3) / 2.0)
-					_flame_at(b.at + _dir(a) * r, (fb + k) % 3, 0.8)
-			"sweep":
-				if not b.live():
-					continue
-				var into := b.t - b.warn
-				for row in 3:
-					var a := b.angle + b.spin * (into - 0.05 * float(row))
-					var r := b.hole + 3.2
-					var k := 0
-					while r < ring_r + _ring_dist(b.at) and k < 12:
-						var p := b.at + _dir(a) * r
-						if (r < b.r_from or r > b.r_to) and _ring_dist(p) < ring_r:
-							_flame_at(p, (fb + k + row) % 3, 1.05 - 0.25 * float(row))
-						r += 1.8
-						k += 1
-			"spent":
-				if not b.live() and b.until() > 0.5:
-					continue
-				for k in 10:
-					_flame_at(b.at + _dir(TAU * float(k) / 10.0) * (b.radius - 0.8), (fb + k) % 3, 0.75)
-	if _lull_wave >= 0.0:
-		var r := lerpf(1.5, ring_r, clampf(_lull_wave / 0.85, 0.0, 1.0))
-		for k in 20:
-			_flame_at(position + _dir(TAU * float(k) / 20.0) * r, (fb + k) % 3, 0.8)
 
 
-func _flame_at(at: Vector3, f: int, size: float) -> void:
-	cast.place("cherub_flame%d" % f, Transform3D(Basis(Vector3.RIGHT, -LEAN) * Basis.from_scale(Vector3.ONE * size), _flat(at)))
-
-
-func _draw_furrow(b: Blow, fb: int) -> void:
+func _draw_furrow(b: Blow) -> void:
 	if not b.live():
 		return
 	var lane: Array = b.lanes[0]
@@ -2231,9 +2190,6 @@ func _draw_furrow(b: Blow, fb: int) -> void:
 	while s < head and k < 24:
 		if not _in_gap(b, s):
 			cast.place("cherub_furrow", Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * FURROW_SIZE), from + u * s + Vector3(0.0, 0.02, 0.0)))
-			if _furrow_lit(b, s, now):
-				var n := Vector3(-u.z, 0.0, u.x)
-				_flame_at(from + u * s + n * (0.35 if k % 2 == 0 else -0.35), (fb + k) % 3, 0.95)
 		s += FURROW_STEP
 		k += 1
 

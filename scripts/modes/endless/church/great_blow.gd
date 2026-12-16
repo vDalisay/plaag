@@ -211,7 +211,7 @@ func begin_charge(at: Vector3, strike_duration := 0.0) -> bool:
 		return false
 	origin = Vector3(at.x, 0.0, at.z)
 	var game_node: Node = foe.get("game") as Node
-	reach = reach_from(game_node, origin)
+	reach = reach_from(game_node, origin) * foe.MARK
 	last_reach = reach
 	burn_time = strike_duration
 	phase = Phase.CHARGING
@@ -275,7 +275,7 @@ func sear_step(delta: float, inside: Callable, interval := SEAR_INTERVAL, lead_k
 func burn(inside: Callable, lead_knockback := 0.0, knock_from := Vector3.ZERO) -> int:
 	if phase != Phase.STRIKING or foe == null or not is_instance_valid(foe):
 		return 0
-	foe.game.squares.fell(foe.game, inside, foe.position, 36.0)
+	foe.game.squares.fell(foe.game, inside, foe.position, reach + 3.0)
 	var lead_node: Node3D = foe.get("lead") as Node3D
 	var rest_left: float = float(foe.get("_lead_rest"))
 	if not hit_lead and rest_left <= 0.0 and lead_node != null and is_instance_valid(lead_node) \

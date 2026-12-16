@@ -322,7 +322,9 @@ func begin(n: int) -> void:
 		return
 	if foe.global_position.distance_to(game._rat.position) < 18.0:
 		game.crowd.rout(12.0)
-	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24), 3)
+	var church_foe := kind in ["reliquary", "inquisitor", "bell"]
+	ring = game.church.light.open(Light.RING, foe.global_position, Vector3.RIGHT, Vector2(2.8, 0.24) * (foe.MARK if church_foe else 1.0), 3)
+	ring.holy = church_foe
 	ring.gaps(0, [])
 	ring.warn(1.0)
 	if foe.has_method("ward_begin"):
@@ -369,7 +371,8 @@ func _target(i: int, count: int) -> void:
 	_record_walk(at, target.global_position)
 	targets.append(target)
 	hp.died.connect(_gnawed.bind(target), CONNECT_ONE_SHOT)
-	var patch: Light.Patch = game.church.light.open(Light.RING, target.global_position, Vector3.RIGHT, Vector2(1.25, 0.20))
+	var patch: Light.Patch = game.church.light.open(Light.RING, target.global_position, Vector3.RIGHT, Vector2(1.25, 0.20) * (foe.MARK if kind == "reliquary" else 1.0))
+	patch.holy = kind == "reliquary"
 	patch.gaps(0, [])
 	patch.warn(1.0)
 	glyphs[target] = patch

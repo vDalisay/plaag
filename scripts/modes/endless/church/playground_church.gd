@@ -2,12 +2,12 @@ extends RefCounted
 ## Only the choice of the next turn belongs here. The Church still runs its
 ## encounter, the people, danger marks, blows, openings and fall.
 const MOVES := {
-	"inquisitor": ["raise", "strike", "cast", "haul", "pull", "stagger", "great", "brand", "sentence"],
+	"inquisitor": ["raise", "strike", "cast", "haul", "pull", "stagger", "great", "brand", "sentence", "stakes"],
 	"bell": ["ring", "toll", "great", "run", "knell"],
-	"reliquary": ["bearers", "blaze", "great", "hand", "setdown"],
-	"cherub": ["plough", "roar", "rise", "stoop", "dart", "sweep", "ways", "name"],
+	"reliquary": ["bearers", "blaze", "great", "hand", "setdown", "sunburst"],
+	"cherub": ["wheel", "plough", "roar", "rise", "stoop", "dart", "sweep", "ways", "name"],
 	"forsworn": ["drag", "cut", "round", "plant", "split", "gaze", "hooks", "reach"],
-	"archangel": ["sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
+	"archangel": ["seals", "sweep", "fan", "cross", "rain", "wheel", "eyes", "judge", "eyeline",
 		"field", "fan2", "star", "sweep2", "wheel_eyes", "tempest", "close", "cleave", "lull"],
 }
 ## In enum order, for the contact sheet.
@@ -165,7 +165,9 @@ func _turn() -> void:
 	elif kind == "reliquary":
 		if boss.carried() < 2:
 			return
-		if move == "hand":
+		if move == "sunburst":
+			boss._sunburst()
+		elif move == "hand":
 			boss._hand()
 		elif move == "setdown":
 			boss._set_down()
@@ -173,6 +175,8 @@ func _turn() -> void:
 			boss._open(boss.attack_point() - boss.position)
 		else:
 			return
+	elif move == "stakes":
+		boss._stakes()
 	elif move == "brand":
 		boss._brand()
 	elif move == "sentence":
@@ -218,6 +222,8 @@ func _free() -> bool:
 
 func _cherub(move: String) -> bool:
 	match move:
+		"wheel":
+			boss._wheel()
 		"plough":
 			boss.ward = 1
 			boss._furrow_n = boss.FURROWS
