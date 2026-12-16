@@ -177,6 +177,9 @@ const POSES := {
 	"fall1": {"blind": true, "bend": [-6, -8, 22, 60], "kneel": true, "twist": 8, "right": Vector3(-1.9, 1.3, 0.2), "left": Vector3(1.9, 1.1, 0.3), "open": 0.3, "stood": true, "lamp": "ground", "lamp_at": Vector3(2.3, 0.0, -0.1), "fire": 0.9},
 	"fall2": {"blind": true, "bend": [60, 80, 88, 96], "kneel": true, "twist": -8, "sink": 0.3, "right": Vector3(-1.9, 0.35, 2.3), "left": Vector3(1.6, 0.35, 2.5), "open": 0.1, "stood": true, "tip": 0.32, "lamp": "ground", "lamp_at": Vector3(2.4, 0.0, -0.2), "lie": 0.8, "fire": 0.5},
 	"fall3": {"blind": true, "bend": [80, 90, 94, 96], "kneel": true, "twist": -12, "sink": 0.55, "right": Vector3(-1.9, 0.22, 2.6), "left": Vector3(1.6, 0.22, 2.7), "open": 0.0, "stood": true, "tip": 1.46, "lamp": "ground", "lamp_at": Vector3(2.5, 0.0, -0.3), "lie": 1.45, "fire": 0.0},
+	# Half eaten on his feast (first_night/gatewarden.gd): bowed over his knees as he
+	# fell, the cloak of his back opened.
+	"half_eaten": {"remains": "fall3"},
 }
 
 
@@ -362,6 +365,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if f < 14:
 				return ["fall2", 0.0, 0.45, 0.0, 0.0, JOLT if f == 8 else Vector3.ONE]
 			return ["fall3", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.92, 1.08) if f == 14 else Vector3.ONE]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.45]
 		"hook":
 			# Thrown out flat along the stones past you, the hook turned in, run out
 			# further at each beat with all of him after it, held shaking.
@@ -426,8 +431,17 @@ static func _ground(v: Vector3, quarter: int, lean := LEAN) -> Vector3:
 	return Vector3(v.x, cos(lean) * v.y - s * sin(lean) * v.z, s * sin(lean) * v.y + cos(lean) * v.z)
 
 
+## Where the Colony bit him, on the hide of his bowed back: [u, a, half along, half
+## round, depth] (knife.gd gnaw). The first opens his ribs; the others his flanks.
+const BITES := [[3.0, PI, 0.85, 1.05, 0.42], [1.7, PI * 0.5 + 0.6, 0.45, 0.5, 0.55], [2.1, -PI * 0.5 - 0.6, 0.45, 0.5, 0.55]]
+
+
 static func cut(name: String, quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	# What is left of him: the drawing he fell in, eaten.
+	if p.has("remains"):
+		p = (POSES[p.remains] as Dictionary).merged({"gnawed": true}, true)
+	var gnawed: bool = p.get("gnawed", false)
 	if p.has("far"):
 		# The halberd laid on the stones: its head where it lies, whichever way he faces.
 		p = p.duplicate()
@@ -462,7 +476,9 @@ static func cut(name: String, quarter := 0) -> Knife:
 			var low := clampf(1.3 - u, 0.0, 1.0)
 			var cape := smoothstep(3.35, 3.85, u) * (1.0 - smoothstep(4.25, 4.7, u))
 			return 1.0 + low * (0.13 * cos(a * 9.0 + 0.4) + 0.05 * cos(a * 5.0 + 1.3)) + cape * (0.09 + 0.05 * cos(a * 6.0 + 2.2)))
-	k.skin(k.dark, h, 22, INK)
+	if gnawed:
+		k.gnaw(h, BITES)
+	k.skin(k.dark, h, 22 if not gnawed else 26, INK)
 	# The hem is wet and drags behind him, torn.
 	var drag := Vector3(0, -1, -0.45).normalized()
 	k.rags(k.dark, h, 0.0, [[0.15, 0.20, 0.22], [0.70, 0.22, 0.12], [1.25, 0.20, 0.30], [1.85, 0.24, 0.16], [2.45, 0.20, 0.34], [3.05, 0.24, 0.42], [3.65, 0.20, 0.26], [4.25, 0.22, 0.38], [4.90, 0.20, 0.18], [5.55, 0.22, 0.28]], INK, 0.12, drag)
@@ -472,16 +488,22 @@ static func cut(name: String, quarter := 0) -> Knife:
 	# His own lantern's light, cut up the folds of his left side from the hem,
 	# longest where the cloak turns from it.
 	for c: Array in [[0.10, 1.05, 1.60, 0.92, 0.10, 0.07], [0.12, 0.60, 1.12, 0.52, 0.075, -0.05], [0.16, 1.45, 1.28, 1.32, 0.065, 0.04], [0.22, 0.22, 0.74, 0.20, 0.05, 0.0], [0.42, 1.80, 1.02, 1.68, 0.05, 0.0], [1.30, 1.10, 2.05, 1.02, 0.045, 0.03], [0.30, 0.86, 0.80, 0.78, 0.04, 0.02], [0.18, 1.24, 0.62, 1.16, 0.035, 0.0], [0.55, 0.40, 1.40, 0.34, 0.05, -0.04], [0.26, 2.05, 0.66, 1.98, 0.04, 0.0], [1.55, 0.70, 2.30, 0.62, 0.05, 0.02], [2.10, 1.30, 2.75, 1.18, 0.06, 0.0]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, c[5])
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, c[5])
 	# On the side away from it, a fold or two and no more.
 	for c: Array in [[0.12, -0.85, 0.62, -0.80, 0.06], [0.16, -1.32, 0.44, -1.26, 0.045]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE)
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE)
 	# The knife's light along the tops of the shoulders and the cape.
 	for c: Array in [[3.55, 0.62, 4.28, 0.24, 0.085, 0.10], [3.72, -0.72, 4.30, -0.34, 0.075, -0.10], [3.30, 1.38, 3.96, 1.06, 0.06, 0.0], [3.05, -1.50, 3.62, -1.22, 0.05, 0.0]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, c[5])
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, c[5])
 	# Down his back, the rain on the cape.
 	for c: Array in [[4.15, 2.75, 3.20, 2.85, 0.07], [4.05, 3.55, 3.05, 3.40, 0.055], [4.20, 3.15, 3.55, 3.12, 0.045]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
+	if gnawed:
+		k.wounds(h, BITES, 3, 0.09)
 	_keys(k, h, eye)
 	_badge(k, h)
 	_hat(k, h, pts, p, eye)
@@ -647,6 +669,10 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary, eye: Vector3) -> void:
 		var bend := (frames.x * side * 1.0 + Vector3.DOWN * 0.35 - frames.z * 0.5).normalized()
 		if float(p.get("air", 0.0)) > 0.0 or to.y > from.y + 0.4:
 			bend = (frames.x * side * 1.2 + frames.z * 0.2).normalized()
+		if s == 0 and p.get("gnawed", false) and not has_pole:
+			# His right arm, flung out before him, picked to the bone.
+			k.picked(from, Knife.joint(from, to, lens.x, lens.y, bend), to, 0.5, 0.11, Vector3.UP)
+			continue
 		var elbow := k.limb(k.dark, from, to, lens, bend, widths, INK, 9)
 		var up := (Vector3.UP - (elbow - from).normalized() * (elbow - from).normalized().y).normalized()
 		k.sliver(from.lerp(elbow, 0.14) + up * 0.52, from.lerp(elbow, 0.96) + up * 0.38, 0.085, up, BONE, (elbow - to).normalized() * 0.05)

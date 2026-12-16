@@ -57,7 +57,7 @@ func _ready() -> void:
 func _film_field_burner(sq: Vector3) -> void:
 	var lead: Node3D = game._rat
 	var colony: Colony = game._colony as Colony
-	lead.position = Vector3(sq.x + 1.5, lead.position.y, sq.z)
+	lead.position = Vector3(sq.x + 1.5, lead.position.y, sq.z - 3.5)
 	lead.velocity = Vector3.ZERO
 	_ensure_followers(colony.sim, colony.nav, lead.position, 36, 2.4)
 	var boss: Node3D = game.call_hunter("field_burner")
@@ -65,7 +65,7 @@ func _film_field_burner(sq: Vector3) -> void:
 		_say("Burning Rider spawned", false)
 		return
 	# Keep the closing gate on clear ground, away from the dark track.
-	boss.global_position = lead.position + Vector3(1.5, 0.0, 6.85)
+	boss.global_position = lead.position + Vector3(6.85, 0.0, 1.5)
 	boss.has_arrived = true
 	boss.enter("walk", 99.0)
 	_say("Ring starts", boss.playground_move("ring"))
@@ -82,7 +82,6 @@ func _film_field_burner(sq: Vector3) -> void:
 	await _expose("01e_closed")
 	_say("Ring closed", boss.fires.size() == 1 and boss.fires[0].area.gap <= 0.001)
 	boss._clear_fires()
-	lead.position.z = sq.z - 3.5
 	boss.global_position = lead.position - Vector3.RIGHT * 7.0
 	_say("Gallop starts", boss.playground_move("gallop"))
 	await _wait(0.85)
@@ -96,7 +95,9 @@ func _film_field_burner(sq: Vector3) -> void:
 	_say("Bale starts", boss.playground_move("bale"))
 	await _wait(1.1)
 	await _expose("02d_bale_mark")
-	await _wait(1.05)
+	await _wait(0.65)
+	await _expose("02da_bale_roll")
+	await _wait(0.4)
 	await _expose("02e_bale_roll")
 	await _wait(0.55)
 	await _expose("02f_burst")
@@ -175,13 +176,21 @@ func _film_rat_knotter(sq: Vector3) -> void:
 		_say("Gaoler " + move, boss.playground_move(move))
 		await _wait(0.95)
 		await _expose("07_" + move + "_mark")
+		if move == "throw":
+			await _wait(boss.remaining - 0.1)
+			await _expose("07_release")
 		await _wait(boss.remaining + 0.18)
 		await _expose("07_" + move + "_hit")
 		if move == "throw":
-			await _wait(0.72)
+			await _wait(0.28)
+			await _expose("07_cast")
+			_say("Chain reaches the ball in flight", _linked(boss))
+			await _wait(0.44)
 			await _expose("07_haul_mark")
+			_say("Chain reaches the landed ball", _linked(boss))
 			await _wait(1.65)
 			await _expose("07_drag")
+			_say("Chain reaches the dragged ball", _linked(boss))
 			await _wait(0.5)
 			await _expose("07_drag_in")
 		if move == "barrage":
@@ -189,6 +198,15 @@ func _film_rat_knotter(sq: Vector3) -> void:
 			await _expose("07_spin_wide")
 	_retire_boss(boss)
 	await _wait(0.25)
+
+
+func _linked(boss: Node3D) -> bool:
+	if boss.flights.size() != 2 or boss.figure.block.mesh.has_meta(&"ball"):
+		return false
+	var ball: Node3D = boss.flights[0].block
+	var links: Node3D = boss.flights[1]
+	var centre := ball.to_global(Vector3.UP * boss.Drawings.BALL)
+	return links.visible and links.to_global(Vector3(0, 0.08, 6)).distance_to(centre) < 0.01
 
 
 func _retire_boss(boss: Node3D) -> void:

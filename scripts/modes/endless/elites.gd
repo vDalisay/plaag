@@ -51,6 +51,7 @@ class Projectile:
 	var line: Charge
 	var circle: DangerZone
 	var from: Vector3
+	var at: Vector3
 	var travel: float
 	var hit := false
 	var art: Node3D
@@ -125,6 +126,8 @@ func _lane(start: Vector3, end: Vector3, half: float, seconds: float) -> Charge:
 	lane.start = start
 	lane.finish = end
 	lane.direction = start.direction_to(end)
+	if move == "thrust":
+		lane.set_meta(&"spear", true)
 	lane.mark(person, half, seconds)
 	return lane
 
@@ -327,10 +330,10 @@ func _fly_fire(delta: float) -> void:
 		var end := ball.circle.danger_center
 		var landed := elapsed + 0.000001 >= ball.travel
 		var radius := ball.line.lane_half_width
-		var at := ball.from.move_toward(end, elapsed * FIRE_SPEED)
-		var before := ball.from.move_toward(end, maxf(0.0, elapsed - delta) * FIRE_SPEED)
+		var before := ball.at
+		ball.at = ball.from.move_toward(end, elapsed * FIRE_SPEED)
 		before.y = 0.0
-		var ground := Vector3(at.x, 0, at.z)
+		var ground := Vector3(ball.at.x, 0, ball.at.z)
 		# Sweep the whole step, including the two round caps.
 		if colony.sim.rat_count():
 			colony.kill_followers_in_lane(before, ground, radius)
@@ -360,31 +363,28 @@ func _fly_fire(delta: float) -> void:
 		else:
 			ball.circle.danger_time_left = ball.travel - elapsed
 			ball.line._warn(ground, ball.travel - elapsed)
+			if move == "spines":
+				continue
 			var beat := floori(elapsed * 12.0)
 			if beat != floori((elapsed - delta) * 12.0):
-				_draw_fire(ball, at, beat + i)
+				_draw_fire(ball, beat + i)
 			elif is_instance_valid(ball.art):
-				ball.art.global_position = at
+				ball.art.global_position = ball.at
 	if _fire.is_empty():
 		_recover()
 
 
-## A fire's drawing at `at`, the `beat`th of its flight: faced square to the page and
+## A fire's drawing on the `beat`th of its flight: faced square to the page and
 ## turned in it the way the fire flies, so that its tail trails along its line.
-func _draw_fire(ball: Projectile, at: Vector3, beat: int) -> void:
+func _draw_fire(ball: Projectile, beat: int) -> void:
 	if DisplayServer.get_name() == "headless":
-		return
-	if move == "spines":
-		if not ball.art:
-			ball.art = Marks.thrown(person, Play.BORROW.spine, 1.4)
-		ball.art.global_position = at
 		return
 	if not is_instance_valid(ball.art):
 		ball.art = Marks.token(person, "hellfire0", FIRE_DRAWN)
 	else:
 		Marks.redraw(ball.art, "hellfire%d" % (beat % 3))
 	ball.art.global_basis = _fire_turn(ball.from.direction_to(ball.line.finish))
-	ball.art.global_position = at
+	ball.art.global_position = ball.at
 
 
 func _fire_turn(way: Vector3) -> Basis:
@@ -432,7 +432,7 @@ func _warn_hurl(dir: Vector3) -> void:
 
 
 func brand_key() -> String:
-	return "hellfire0" if drawn == "Houndmaster" else Play.BORROW.roll
+	return "hellfire0" if drawn == "Houndmaster" else "torch_brand"
 
 
 func _fly() -> void:
@@ -584,7 +584,9 @@ func _strike() -> void:
 			var ball := _fire[i]
 			ball.circle.danger_time_left = ball.travel
 			ball.line.danger_time_left = ball.travel
-			_draw_fire(ball, ball.from, i)
+			ball.at = ball.from
+			if move == "fire":
+				_draw_fire(ball, i)
 		return
 	if move == "thrust":
 		_lunge()

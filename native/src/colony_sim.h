@@ -155,6 +155,7 @@ public:
 			const Dictionary &scattered, const PackedVector3Array &giants, double giant_weight) const;
 	PackedInt32Array rat_ids() const;
 	PackedInt32Array lure_adults(const Vector3 &from, const Vector3 &to, float width, int limit);
+	void set_net(int64_t id, const Vector3 &at, float radius);
 	void lure_goal(int id, const Vector3 &goal);
 	void release_lure(int id);
 	bool has_rat(int rat_id) const { barrier(); return index_of(rat_id) >= 0; }

@@ -271,6 +271,24 @@ void finish_colony(SimCore &c, float delta) {
 			continue;
 		}
 
+		// A lying net catches later arrivals too. No target, state or lure to restore.
+		if (!c.nets.empty()) {
+			bool held = false;
+			for (const auto &entry : c.nets) {
+				const auto &net = entry.second;
+				const float dx = px - net.x, dz = pz - net.z;
+				if (dx * dx + dz * dz <= net.radius_squared) {
+					held = true;
+					break;
+				}
+			}
+			if (held) {
+				r.vel_x[i] = r.vel_z[i] = 0.0f;
+				pack_plain(c, i, c.scale_of(i));
+				continue;
+			}
+		}
+
 		if (!c.lures.empty()) {
 			const auto lure = c.lures.find(r.id[i]);
 			if (lure != c.lures.end()) {

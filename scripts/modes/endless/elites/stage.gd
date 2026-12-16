@@ -7,6 +7,7 @@ extends Node3D
 const Foundry := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Street := preload("res://scripts/modes/endless/elites/street_meshes.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
+const Charge := preload("res://scripts/modes/endless/bosses/charge_lane.gd")
 const Person := preload("res://scripts/modes/endless/crowd_person.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Gnaws := preload("res://scripts/modes/endless/gnaws.gd")
@@ -70,6 +71,8 @@ func setup(host: Node) -> void:
 	crowd = host
 	_pools = crowd.volleys.archers.figures
 	Street.pools(_pools, crowd.abbey != null)
+	Play.KINDS.Manticore.pools(_pools)
+	Play.KINDS.Torchbearer.pools(_pools)
 
 
 ## The iron comes off: five pieces, thrown where he is not looking, then litter.
@@ -81,11 +84,14 @@ func shatter(at: Vector3, yaw: float, size: float) -> void:
 		_loose.append({"n": n, "at": at, "out": Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, "from": 1.5 * size - 0.15 * n, "a": a * 2.3, "size": size * 1.15, "t": 0.0})
 
 
-## A hound borrowing either Torchbearer move leaves only hellfire on the stones.
+const CALTROPS := ["caltrops0", "caltrops1", "caltrops2"]
+const ROLL := ["brand_roll0", "brand_roll1", "brand_roll2", "brand_roll3"]
+const LINE := ["fireline0", "fireline1", "fireline2"]
 const BLAZE := ["blaze0", "blaze1", "blaze2"]
 const HELL := ["hellfire0", "hellfire1", "hellfire2"]
 
 
+## A hound borrowing either Torchbearer move leaves only hellfire on the stones.
 func _burn(wearer: String, beat: int, xf: Transform3D) -> void:
 	if wearer == "Houndmaster":
 		const Boss := preload("res://scripts/modes/endless/bosses/foundry.gd")
@@ -99,15 +105,41 @@ func _burn(wearer: String, beat: int, xf: Transform3D) -> void:
 		_pools.place(BLAZE[beat % 3], xf)
 
 
+## Ground hazards outlive their wearer. The brand follows the growing damage lane.
+func _ground(roster: RefCounted) -> void:
+	for patch in roster.patches:
+		var zone: DangerZone = patch.zone
+		var key: String = CALTROPS[zone.get_instance_id() % CALTROPS.size()]
+		_pools.place(key, Transform3D(Basis.IDENTITY, zone.danger_center))
+	var beat := floori(_clock * 8.0)
+	for fire in roster.lines:
+		var lane := fire.zone as Charge
+		var road := lane.direction
+		var hound: bool = fire.wearer == "Houndmaster"
+		var patch := Basis.IDENTITY
+		if not hound:
+			var turn := Basis.looking_at(road, Vector3.UP, true)
+			if roster.BURN - fire.left < roster.ROLL:
+				_pools.place(ROLL[floori(_clock * 12.0) % 4], Transform3D(turn, lane.finish))
+			# Widen the 0.9 m print across the road without turning the flames.
+			patch = turn * Basis.from_scale(Vector3(1.3, 1, 1)) * turn.transposed()
+		var fade := minf(1.0, ceilf(fire.left * 8.0) / 8.0)
+		for i in 8:
+			var along := i + 0.5 if hound else 0.62 * i + 0.3
+			if along > 2.0 * lane.danger_radius:
+				break
+			var at := lane.start + road * along
+			if hound:
+				_burn(fire.wearer, beat + i, Transform3D(Basis.from_scale(Vector3.ONE * fade), at))
+			else:
+				var scale_ := Vector3(-1.0 if i % 2 else 1.0, 1, 1) * fade
+				_pools.place(LINE[(beat + i) % 3], Transform3D(patch * Basis.from_scale(scale_), at))
+
+
 ## Called between the crowd's begin and finish.
 func draw_loose() -> void:
 	if crowd.scene.rites:
-		for fire in crowd.scene.rites.roster.lines:
-			var lane: DangerZone = fire.zone
-			for i in 5:
-				if i + 0.5 <= 2.0 * lane.danger_radius:
-					var at: Vector3 = lane.start + lane.arc_dir * (i + 0.5)
-					_burn(fire.wearer, floori(_clock * 8.0) + i, Transform3D(Basis.IDENTITY, at))
+		_ground(crowd.scene.rites.roster)
 	var calm := UiKit.reduce_motion()
 	for s in _loose:
 		if not crowd.in_sight(s.at, 3.0):
@@ -124,7 +156,14 @@ func draw_loose() -> void:
 
 ## What a blow leaves on the stones while it lasts. `left` counts 2.5 s down.
 func _leave(fight: RefCounted) -> void:
-	if fight.phase != "hazard" or fight.move != "":
+	if fight.phase != "hazard":
+		return
+	if fight.move == "spines":
+		for spine in fight._fire:
+			var way: Vector3 = spine.from.direction_to(spine.line.finish)
+			var turn := Basis.looking_at(way, Vector3.UP, true).scaled(Vector3.ONE * 1.8)
+			_pools.place("manticore_spine", Transform3D(turn, spine.at))
+	if fight.move != "":
 		return
 	var beat := floori(_clock * 8.0)
 	var t := 2.5 - float(fight.left)

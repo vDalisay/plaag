@@ -440,6 +440,11 @@ func _physics_process(delta: float) -> void:
 			going.remove_at(i)
 
 
+## What each fallen Church figure is drawn as once half its feast is eaten (feast.gd).
+const HALVES := {"inq_fallen": "inq_half_eaten", "shrine1": "shrine_half_eaten", "ringer_fallen": "ringer_half_eaten",
+	"cherub_fall3": "cherub_half_eaten", "forsworn_fall3": "forsworn_half_eaten", "angel_fallen": "angel_half_eaten"}
+
+
 ## Street encounters can outlive their killers by many streets. Retain
 ## their last drawing when the scheduler releases the encounter.
 func _keep_fall(e: Encounter) -> void:
@@ -447,13 +452,13 @@ func _keep_fall(e: Encounter) -> void:
 		return
 	if e.get_script() == KINDS.archangel:
 		if is_instance_valid(e.feast):
-			e.feast.keep(seraph._pools, seraph._counts, {}, seraph.global_transform)
+			e.feast.keep(seraph._pools, seraph._counts, {}, seraph.global_transform, HALVES)
 		seraph.start()
 		seraph.finish()
 	elif is_instance_valid(e.feast):
 		cast.begin()
 		e.draw()
-		e.feast.keep(cast._pools, cast._counts, {}, cast.global_transform)
+		e.feast.keep(cast._pools, cast._counts, {}, cast.global_transform, HALVES)
 
 
 ## Somewhere in a street, out of sight, `reach` metres off or a little more.

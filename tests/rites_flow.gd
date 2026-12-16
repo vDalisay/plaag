@@ -354,9 +354,11 @@ func wrath() -> void:
 			await test.capture_frame("sleeping")
 			game.picker.select("")
 			await test.wait_seconds(0.8)
+		var pack = boss.swarm
 		boss.infection._set_value(99.6)
 		boss.infection.bite(120.0, 0.5)
 		await frames(42)
+		test.check(pack.points.is_empty(), patron + " sludge melts on defeat")
 		var t: RefCounted = null if game.rites.trophies.is_empty() else game.rites.trophies.back()
 		if form == "wyrm":
 			test.check(game.wrath.is_empty() and not game.sources.hatched and not game.effects.amount(effect) and form not in game.forms and game.stacks.wyrm == 1, "Wrath returns the Egg")

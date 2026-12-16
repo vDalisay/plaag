@@ -132,21 +132,15 @@ static func _check_fumigator(flow: Node, pits_scene: Node, sq: Vector3) -> void:
 	var pots: Array = boss.get("pots") as Array
 	flow.check(int(boss.get("pots_placed")) >= 1 and pots.size() >= 1, "Fumigator: smoking pot placed after mark")
 
-	# Wait until smoke plume has drifted at least 4.5 m downwind.
-	t0 = Run.now_ms()
-	while pots.size() >= 1 and float((pots[0] as Dictionary)["length"]) < 4.5 and Run.now_ms() - t0 < 2500:
-		boss.set("remaining", 99.0)
-		_clear_interrupts(pits_scene)
+	var pot0: Dictionary = pots[0]
+	var launch: Vector3 = pot0.pos
+	for tick in 60:
+		boss.remaining = 99.0
 		await flow.get_tree().physics_frame
-	var pot0: Dictionary = pots[0] as Dictionary
-	var pot_pos: Vector3 = pot0["pos"] as Vector3
-	var downwind_pos := pot_pos + Vector3(3.2, 0.0, 0.0)
-	var upwind_pos := pot_pos + Vector3(-4.0, 0.0, 0.0)
-	var in_smoke_down: bool = bool(boss.call("is_in_smoke", downwind_pos))
-	var in_smoke_up: bool = bool(boss.call("is_in_smoke", upwind_pos))
-	flow.check(in_smoke_down and not in_smoke_up,
-		"Fumigator: smoke drifts downwind only (down=%s, up=%s, len=%.2f)" % [
-			str(in_smoke_down), str(in_smoke_up), float(pot0["length"])])
+	var downwind_pos: Vector3 = pot0.pos
+	var upwind_pos := launch - Vector3.RIGHT * 4.0
+	flow.check(downwind_pos.x > launch.x + 0.25 and boss.is_in_smoke(downwind_pos) and not boss.is_in_smoke(upwind_pos),
+		"Fumigator: poison drifts with the wind, leaving clean air behind")
 
 	# Place one rat downwind inside smoke and one rat upwind outside smoke.
 	var rat_in: int = sim.add_rat(false, downwind_pos, 0)

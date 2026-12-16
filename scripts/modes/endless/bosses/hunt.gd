@@ -4,6 +4,8 @@ extends Exterminator
 const Barrage := preload("res://scripts/modes/endless/bosses/barrage.gd")
 const Defence := preload("res://scripts/modes/endless/defence.gd")
 var defence := Defence.new()
+const ThrowSite := preload("res://scripts/modes/endless/bosses/throw_site.gd")
+var sites: Array[ThrowSite] = []
 var barrage: Barrage
 var turns_to_barrage := 1
 var playground_turn := Callable()
@@ -70,7 +72,7 @@ func pose_position() -> Vector3:
 func pose_phase() -> float:
 	if raid.shrug.active and kind in ["catcher", "doctor", "piper"]:
 		return 1.0 - raid.shrug.left / raid.shrug.WARN
-	return 0.55
+	return 0.55 if action in ["ward", "exhausted"] else 1.0 - remaining / duration
 
 
 func runs_during_ward() -> bool:
@@ -104,11 +106,34 @@ const Feast := preload("res://scripts/modes/endless/bosses/feast.gd")
 var feast: Feast
 
 
+func leave_throw(at: Vector3, radius: float, seconds: float, token: String, pace: float, cap: int) -> void:
+	if sites.size() >= cap:
+		sites.pop_front().retire()
+	var site := ThrowSite.new()
+	site.land(self, at, radius, seconds, token, pace)
+	sites.append(site)
+
+
+func _step_sites(delta: float) -> void:
+	for i in range(sites.size() - 1, -1, -1):
+		if sites[i].step(delta, self):
+			sites[i].retire()
+			sites.remove_at(i)
+
+
+func _clear_sites() -> void:
+	for site in sites:
+		site.retire()
+	sites.clear()
+
+
 func _physics_process(delta: float) -> void:
 	if held():
 		velocity = Vector3.ZERO
 		return
 	age += delta
+	if not sites.is_empty():
+		_step_sites(delta)
 	if not is_beaten and raid.tick(delta):
 		if figure:
 			figure.pose(global_position, heading, age, pose_action(), pose_phase(), 0.0)
@@ -175,7 +200,7 @@ func _physics_process(delta: float) -> void:
 	if figure:
 		figure.visible = not is_beaten or is_instance_valid(feast)
 		var pose := pose_action()
-		var phase := 1.0 - remaining / duration
+		var phase := pose_phase()
 		if barrage:
 			pose = Barrage.TURNS[kind][1]
 			if kind == "executioner":
@@ -420,6 +445,7 @@ func _on_cleanse_broken() -> void:
 
 
 func _on_beaten() -> void:
+	_clear_sites()
 	raid.cancel_shrug()
 	enter("death", 1.3)
 	velocity = Vector3.ZERO
@@ -450,12 +476,13 @@ func _finish_fall() -> void:
 		return
 	if figure and is_instance_valid(feast):
 		figure.infection = null
-		figure.reparent(feast)
+		feast.lay(figure)
 		figure = null
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()
 
 
 func _exit_tree() -> void:
+	_clear_sites()
 	raid.cancel_shrug()
 	clear_zone()

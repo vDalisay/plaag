@@ -84,6 +84,8 @@ const POSES := {
 	"kneel": {"high": 2.30, "stoop": 0.60, "lump": 0.4, "flare": 0.05, "wide": 1.2, "rf": Vector3(-0.50, 0.10, 0.50), "lf": Vector3(0.50, 0.10, 0.45), "right": Vector3(-1.10, 1.30, 0.80), "left": Vector3(1.10, 1.30, 0.80), "open": 0.6, "cat": -1.0, "eyes": 1, "tails": 0.4},
 	"collapse": {"high": 1.55, "stoop": 1.25, "lump": 0.0, "wide": 1.3, "rf": Vector3(-0.50, 0.10, 0.50), "lf": Vector3(0.50, 0.10, 0.45), "right": Vector3(-1.30, 0.25, 1.55), "left": Vector3(1.30, 0.25, 1.50), "open": 0.7, "cat": -1.0, "eyes": 0, "tails": 0.0},
 	"fallen": {"high": 0.85, "stoop": 1.70, "lump": 0.0, "wide": 1.4, "rf": Vector3(-0.50, 0.10, 0.50), "lf": Vector3(0.50, 0.10, 0.45), "right": Vector3(-1.45, 0.18, 2.10), "left": Vector3(1.40, 0.18, 2.05), "open": 0.9, "cat": -1.0, "eyes": 0, "tails": 0.0},
+	# Half eaten on her feast (feast.gd): sunk over her skirts as she fell, opened.
+	"half_eaten": {"remains": "fallen"},
 }
 
 
@@ -175,6 +177,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.6:
 				return ["collapse", 0.0, 0.45]
 			return ["fallen", 0.0, 0.45, 0.0, 0.0, Vector3(1.08, 0.84, 1.08) if t < 0.66 else Vector3.ONE]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.45]
 	return ["walk%d" % posmod(beat / 3, 4), 0.0, 1.0]
 
 
@@ -254,8 +258,17 @@ static func _rakes(t: float, since: float) -> Array:
 	return ["cock1", 0.0, 1.0, 0.0, 0.0, JOLT if since < RAKE_LANDS + 3.0 / 12.0 else (SHAKE if n % 2 == 0 and left < 0.4 else Vector3.ONE)]
 
 
+## Where the Colony bit her: [u, a, half along, half round, depth] (knife.gd gnaw).
+## All three in the dome of her skirts, where the page sees it; the hem stays whole.
+const BITES := [[1.25, 0.1, 0.34, 0.28, 0.4], [1.05, -0.95, 0.24, 0.16, 0.5], [1.05, 1.05, 0.24, 0.16, 0.5]]
+
+
 static func cut(name: String, _quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
+	# What is left of her: the drawing she fell in, eaten.
+	if p.has("remains"):
+		p = (POSES[p.remains] as Dictionary).merged({"gnawed": true}, true)
+	var gnawed: bool = p.get("gnawed", false)
 	var k := Knife.new()
 	var high: float = p.high + float(p.get("bob", 0.0))
 	var flare: float = p.get("flare", 0.0)
@@ -271,7 +284,9 @@ static func cut(name: String, _quarter := 0) -> Knife:
 		deg_to_rad(float(p.get("twist", 0.0))), 3,
 		# The cats under her skirts: lumps that move round her between drawings.
 		func(u: float, a: float) -> float: return 1.0 + clampf(1.0 - u / 1.8, 0.0, 1.0) * (0.11 * maxf(0.0, cos(a * 3.0 + lump)) + 0.05 * cos(a * 7.0 + lump * 2.3)))
-	k.skin(k.dark, h, 18, INK)
+	if gnawed:
+		k.gnaw(h, BITES)
+	k.skin(k.dark, h, 18 if not gnawed else 22, INK)
 	# The torn hem.
 	k.rags(k.dark, h, 0.02, [[0.2, 0.22, 0.34], [-0.9, 0.18, 0.42], [1.3, 0.26, 0.30], [2.2, 0.20, 0.48], [-2.0, 0.24, 0.36], [3.0, 0.22, 0.40], [-2.8, 0.18, 0.30]], INK, 0.35)
 	# Two little feet under it.
@@ -281,7 +296,10 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	# Her shawl's edges, lit: a band crossing the skirt and the light down her lit side.
 	_band(k, h, 2.75, 3.35, 0.13)
 	for c: Array in [[0.15, 1.05, 1.25, 1.35, 0.075], [3.85, -0.80, 2.40, -1.20, 0.09], [3.30, 3.45, 1.95, 2.25, 0.085], [1.6, 0.6, 0.6, 0.9, 0.055]]:
-		k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.14)
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(h, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.14)
+	if gnawed:
+		k.wounds(h, BITES, 3, 0.06)
 	_eyes(k, h, int(p.get("eyes", 0)))
 	_tails(k, h, float(p.get("tails", -1.0)))
 	_hood(k, h.middle(5.0) + Vector3(0.12, 0.14, 0.40), stoop)
@@ -447,6 +465,10 @@ static func _arms(k: Knife, h: Knife.Hide, p: Dictionary) -> void:
 			bend = (f.x * side * 1.2 + Vector3.DOWN * 0.3).normalized()
 		var reach := (to - from).length()
 		var arm := maxf(1.3, reach * 0.56)
+		if s == 0 and p.get("gnawed", false):
+			# Her right arm, out before her, picked to the bone, the long fingers too.
+			k.picked(from, Knife.joint(from, to, arm, arm, bend), to, 0.24, 0.075, Vector3.UP)
+			continue
 		var elbow := k.limb(k.dark, from, to, Vector2(arm, arm), bend, [0.24, 0.24, 0.22, 0.30, 0.34], INK, 7)
 		var way := (to - elbow).normalized()
 		var lit := Vector3.UP - way * way.y

@@ -117,6 +117,8 @@ const POSES := {
 	"fall1": {"kneel": true, "bend": [44, 52, 44, 30], "sink": 0.1, "rf": Vector3(-0.60, 0.0, -0.75), "lf": Vector3(0.62, 0.0, -0.70), "right": Vector3(-1.05, 0.25, 1.35), "left": Vector3(0.95, 0.25, 1.25), "open": 0.3, "jaw": 0.6, "chin": 10, "pile": true, "bare": true},
 	"fall2": {"down": 0.0},
 	"fall3": {"down": 1.0},
+	# Half eaten on his feast (feast.gd): under his net still, eaten through it.
+	"half_eaten": {"down": 1.0, "gnawed": true},
 }
 
 
@@ -233,6 +235,8 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			if t < 0.62:
 				return ["fall2", 0.0, 0.4, 0.0, 0.0, Vector3(1.06, 0.82, 1.06) if t < 0.48 else Vector3.ONE]
 			return ["fall3", 0.0, 0.4]
+		"half_eaten":
+			return ["half_eaten", 0.0, 0.4]
 	return ["walk%d" % posmod(beat / 4, 4), 0.0, 1.0]
 
 
@@ -270,7 +274,7 @@ static func cut(name: String, _quarter := 0) -> Knife:
 	var p: Dictionary = POSES[name]
 	var k := Knife.new()
 	if p.has("down"):
-		_fallen(k, float(p.down))
+		_fallen(k, float(p.down), p.get("gnawed", false))
 		return k
 	var kneel: bool = p.get("kneel", false)
 	var hip := Vector3(0, (1.0 if kneel else 1.72) - float(p.get("sink", 0.0)) + float(p.get("bob", 0.0)), 0.0)
@@ -671,15 +675,31 @@ static func _coil(k: Knife, elbow: Vector3, wrist: Vector3, bight: bool) -> void
 
 ## Face down on the stone, his arms out, the sou'wester rolled off; at the last his
 ## own net comes down over him.
-static func _fallen(k: Knife, over: float) -> void:
+## Where the Colony bit him, on the hide of his body as it lies (`a` 0 is up):
+## [u, a, half along, half round, depth] (knife.gd gnaw). The first opens his
+## chest through the net.
+const BITES := [[2.0, 0.1, 0.75, 0.7, 0.45], [1.1, 1.15, 0.45, 0.5, 0.55], [3.1, -1.05, 0.45, 0.5, 0.55]]
+
+
+static func _fallen(k: Knife, over: float, gnawed := false) -> void:
 	var body := Knife.Hide.new([Vector3(-1.30, 0.30, 0.05), Vector3(-0.95, 0.46, 0.0), Vector3(-0.30, 0.56, 0.0), Vector3(0.35, 0.50, 0.02), Vector3(0.85, 0.40, 0.0)],
 		[Vector2(0.30, 0.24), Vector2(0.92, 0.44), Vector2(0.86, 0.52), Vector2(0.80, 0.46), Vector2(0.76, 0.36)], 0.0, 3,
 		func(u: float, a: float) -> float: return 1.0 + 0.05 * cos(a * 5.0 + u * 1.3), Vector3.UP)
-	k.skin(k.dark, body, 18, INK)
+	if gnawed:
+		k.gnaw(body, BITES)
+	k.skin(k.dark, body, 18 if not gnawed else 22, INK)
 	for c: Array in [[1.2, 0.5, 3.2, 0.35, 0.10], [1.6, -0.6, 3.4, -0.5, 0.08]]:
-		k.gouge(body, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
+		if not gnawed or Knife.clear_of(BITES, c):
+			k.gouge(body, Vector2(c[0], c[1]), Vector2(c[2], c[3]), c[4], BONE, 0.0, 0.05)
+	if gnawed:
+		k.wounds(body, BITES, 3, 0.065)
 	for s: int in 2:
 		var side := -1.0 if s == 0 else 1.0
+		if gnawed and s == 1:
+			# His left arm, thrown out from under the net, picked to the bone.
+			var from := Vector3(-0.95, 0.50, side * 0.80)
+			var to := Vector3(-1.55 + 0.25 * s, 0.16, side * 1.75)
+			k.picked(from, Knife.joint(from, to, 0.95, 0.90, Vector3(0, 1, 0)), to, 0.3, 0.085, Vector3.UP)
 		var ankle := Vector3(2.15 + 0.15 * s, 0.32, side * 0.60)
 		var knee := k.limb(k.dark, Vector3(0.85, 0.40, side * 0.36), ankle, Vector2(0.85, 0.80), Vector3(0, 1, 0), [0.32, 0.30, 0.29, 0.29, 0.27], DARK, 7)
 		k.dark.tube([ankle + Vector3(-0.35, 0, 0), ankle, ankle + Vector3(0.08, -0.12, 0)], [0.29, 0.27, 0.24], INK, 8)
@@ -690,6 +710,8 @@ static func _fallen(k: Knife, over: float) -> void:
 			var a := TAU * j / 9.0
 			fold.append(top + Vector3(0.0, sin(a), cos(a)) * 0.36)
 		k.pale.tube(fold, Knife.taper(0.08, 0.08, 10), BONE, 5)
+		if gnawed and s == 1:
+			continue
 		var to := Vector3(-1.55 + 0.25 * s, 0.16, side * 1.75)
 		var elbow := k.limb(k.dark, Vector3(-0.95, 0.50, side * 0.80), to, Vector2(0.95, 0.90), Vector3(0, 1, 0), [0.30, 0.27, 0.25, 0.28, 0.30], INK, 8)
 		k.hand(k.dark, to + (to - elbow).normalized() * 0.06, (to - elbow).normalized(), Vector3.UP, 0.96, 0.35, INK, 0.45, side)
@@ -728,6 +750,11 @@ static func _fallen(k: Knife, over: float) -> void:
 		sheet.append(line)
 	for r in rows:
 		for c2 in cols:
+			# Eaten through where they ate him.
+			var uc := lerpf(-0.4, 4.6, (r + 0.5) / rows)
+			var ac := lerpf(-1.75, 1.75, (c2 + 0.5) / cols)
+			if gnawed and not Knife.clear_of(BITES, [uc, ac, uc, ac]):
+				continue
 			var mid: Vector3 = (sheet[r][c2] + sheet[r + 1][c2 + 1]) * 0.5
 			k.dark.quad(sheet[r][c2], sheet[r][c2 + 1], sheet[r + 1][c2 + 1], sheet[r + 1][c2], INK_FAR, mid - Vector3.UP)
 	for fam: float in [-1.0, 1.0]:
@@ -738,6 +765,12 @@ static func _fallen(k: Knife, over: float) -> void:
 				var y := j / 8.0
 				var x := x0 + fam * y * 0.55
 				if x < -0.01 or x > 1.01:
+					continue
+				if gnawed and not Knife.clear_of(BITES, [lerpf(-0.4, 4.6, y), lerpf(-1.75, 1.75, x), lerpf(-0.4, 4.6, y), lerpf(-1.75, 1.75, x)]):
+					# The rope bitten through: what is left of the line lies apart.
+					if path.size() > 1:
+						k.pale.tube(path, Knife.taper(0.05, 0.05, path.size()), BONE, 4)
+					path = []
 					continue
 				path.append(_sheet_at(sheet, rows, cols, x, y) + Vector3(0, 0.05, 0))
 			if path.size() > 1:

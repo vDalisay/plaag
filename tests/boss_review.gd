@@ -18,6 +18,17 @@ func shot(id: String) -> void:
 		await f.capture_frame(id)
 		print("STILL ", id, " view=", cam._swarm_height(), " size=", cam.size)
 
+## --boss-street --film-check --feast-film: every frame of the boss's fall and his
+## feast, as feast_0000.jpg on, to be run together (ffmpeg -i feast_%04d.jpg).
+var reel := -1
+
+func roll(n: int) -> void:
+	for i in n:
+		await frames(1)
+		if reel >= 0:
+			await f.capture_frame("feast_%04d" % reel)
+			reel += 1
+
 func clear_rats() -> void:
 	for id in g._colony.sim.rat_ids():
 		g._colony.sim.kill_rat(id)
@@ -380,14 +391,14 @@ func country_tells() -> void:
 func moving_blows() -> void:
 	var sim: ColonySim = g._colony.sim
 	for turn in [
-		["field_burner", "gallop", 1.5, 0.9],
-		["field_burner", "bale", 1.6, 2.1],
-		["field_burner", "barrage", 1.5, 1.5],
-		["rat_knotter", "throw", 1.5, 0.95],
-		["rat_knotter", "swing", 1.43, 5.6],
-		["rat_knotter", "slam", 1.63, 2.5],
-		["rat_knotter", "barrage", 1.35, 7.1],
-		["bone_burner", "barrage", 1.5, 0.8],
+		["field_burner", "gallop", 1.5, 0.9, "gal0"],
+		["field_burner", "bale", 1.6, 2.1, "bale_back"],
+		["field_burner", "barrage", 1.5, 1.5, "charge0"],
+		["rat_knotter", "throw", 1.5, 0.95, "throw1"],
+		["rat_knotter", "swing", 1.43, 5.6, "swing_hit"],
+		["rat_knotter", "slam", 1.63, 2.5, "slam_hit"],
+		["rat_knotter", "barrage", 1.35, 7.1, "spin0"],
+		["bone_burner", "barrage", 1.5, 0.8, "sky0"],
 	]:
 		reset()
 		var b := hunter(turn[0])
@@ -403,7 +414,13 @@ func moving_blows() -> void:
 		f.check(z.danger_contains(home) and not z.danger_contains(safe), what + " mark")
 		b._physics_process(b.remaining - 0.01)
 		f.check(sim.has_rat(victim) and lead.health == lead.max_health, what + " waits")
+		var tell: String = b.pose_action()
+		var warned: float = b.duration
 		b._physics_process(b.remaining)
+		# A held drawing keeps its clock when the moving front takes over.
+		var since := (warned if tell == b.pose_action() else 0.0) + 1.0 / 24.0
+		var key: String = b.Drawings.drawing(b.pose_action(), b.pose_phase(), since, 0.0, 1.0)[0]
+		f.check(key == turn[4] and b.Drawings.POSES.has(key), what + " starts on " + key)
 		if b.kind == "rat_knotter" and move == "barrage":
 			b._physics_process(1.0)
 			f.check(sim.has_rat(victim) and lead.health == lead.max_health, "First turn falls short of six metres")
@@ -413,7 +430,7 @@ func moving_blows() -> void:
 		if move == "throw":
 			reset()
 			victim = sim.add_rat(false, home)
-			f.check(b.zone.arc_dir.dot(Vector3.RIGHT) < -0.99 and b.duration >= 1.5, "Drag warns in reverse")
+			f.check(b.zone.arc_dir.dot(Vector3.RIGHT) < -0.99 and b.duration >= 1.5 and b.pose_action() == "drag", "Drag warns in reverse")
 			b._physics_process(b.remaining)
 			f.check(sim.has_rat(victim), "Drag waits")
 			b._physics_process(b.remaining)
@@ -453,6 +470,9 @@ func run(flow: Node) -> void:
 	cam.snap()
 	await frames(12)
 	print("REVIEW at ", home)
+	if "--throw-check" in OS.get_cmdline_user_args():
+		await lasting_throws()
+		return
 	if "--boss-close" in OS.get_cmdline_user_args():
 		await defend()
 		return
@@ -687,6 +707,7 @@ func run(flow: Node) -> void:
 	await frames(125)
 	if not film:
 		reset()
+		await lasting_throws()
 		await town_tells()
 		await harbour_tells()
 		await pits_tells()
@@ -733,7 +754,8 @@ func rooted_young() -> void:
 
 
 ## The real street and the real feeds, with a staged arrival and a shorter
-## wait between mouthfuls. --boss-street [--film-check]
+## wait between mouthfuls. --boss-street [--film-check [--feast-film]]; the feast film
+## eats at a pace a viewer can follow (builds/anim/pass/feast_fb4.mp4).
 func street() -> void:
 	clear_rats()
 	lead.god_mode = true
@@ -798,8 +820,12 @@ func street() -> void:
 	await frames(95)
 	f.check(other.house.fallen and b.position.distance_to(next) < other.size.y * 0.5, "Boss walks through the second wall")
 	lead.position = b.position + Vector3.RIGHT * 7.0
+	if film and "--feast-film" in OS.get_cmdline_user_args():
+		reel = 0
+		cam.least_view = 14
+		cam.snap()
 	b.infection._set_value(100.0)
-	await frames(180)
+	await roll(180)
 	var feast: Node3D = g.get_tree().get_first_node_in_group("boss_feast")
 	f.check(is_instance_valid(feast) and feast.meals_left == 8 and feast.max_gorge, "Boss leaves eight heavy meals")
 	if not is_instance_valid(feast):
@@ -809,20 +835,28 @@ func street() -> void:
 	cam.snap()
 	var near: Node3D = g.crowd.drop_corpse(lead.position)
 	f.check(g._colony.find_corpse(lead.position, 3.5) == feast, "Boss chosen before nearer body")
-	g._colony.feed_time = 0.28
-	g._colony.breed_cooldown = 0.12
-	lead._feed_left = 0.28
+	g._colony.feed_time = 0.28 if reel < 0 else 0.6
+	g._colony.breed_cooldown = 0.12 if reel < 0 else 0.25
+	lead._feed_left = g._colony.feed_time
 	await shot("street_7_feast")
 	var eating := false
+	var half := false
+	f.check(not feast.halved, "Boss lies whole before the first meal")
 	for i in 650:
 		if not is_instance_valid(feast) or feast.meals_left <= 0:
 			break
 		if feast.meals_left == 4 and not eating:
+			# Half of him gone: what is left lies where he fell (feast.gd), drawn so.
+			half = feast.halved and (not is_instance_valid(feast.body) or feast.body.pose_key == "half_eaten")
 			await shot("street_8_eating")
 			eating = true
-		await frames(1)
+		await roll(1)
+	f.check(half, "Feast shows what is left at four meals")
 	f.check(not is_instance_valid(feast) and near.meals_left == 1, "Last meal clears only the boss")
 	await shot("street_9_gone")
+	if reel >= 0:
+		await roll(60)
+		print("FEAST_FILM frames=", reel)
 
 
 func elite_tells() -> void:
@@ -844,7 +878,7 @@ func elite_tells() -> void:
 			for row: Array in Play.PLAY[kind][key]:
 				for pose: String in row[1]:
 					var poses: Dictionary = Play.KINDS[kind].POSES
-					if not poses.has(pose) and not poses.has(Play.BORROW.get(pose, Play.FALLBACK.get(pose, ""))):
+					if not poses.has(pose):
 						missing.append(pose)
 		f.check(missing.is_empty(), kind + " missing poses " + str(missing))
 		var t: RefCounted = g.rites.wear(null, g.perks["reach"], kind, home)
@@ -910,6 +944,8 @@ func elite_tells() -> void:
 					f.check(fight.marks.size() == 1, "Second thrust waits for aim")
 					fight.tick(0.01)
 					f.check(fight.marks.size() == 2 and fight.marks[1].danger_time_left >= 0.8 and fight.marks[1].start == fight.goal, "Second thrust warned from first end")
+					for strip: DangerZone in fight.marks:
+						f.check(strip.has_meta(&"spear") and strip.has_meta(&"priority_telegraph") and strip.lane_half_width == 0.35, "Priority spear print spans the thrust")
 				if fight.move != "hurl":
 					lead.position = mark0.danger_center
 				fight.tick(fight.left)
@@ -1060,14 +1096,25 @@ func pits_blows() -> bool:
 		struck_at("gravedigger_captain", "tamp", 1.35, 0.01),
 		struck_at("gravedigger_captain", "spadeful", 1.4, 0.01),
 		struck_at("gravedigger_captain", "cave", 1.35, 0.01),
+		struck_at("bone_burner", "lantern", 1.4, 0.01),
+		struck_at("bone_burner", "lantern", 1.4, 1.4),
+		struck_at("bone_burner", "lantern_rest", 1.3, 0.01),
+		struck_at("bone_burner", "wall", 1.4, 0.01),
+		struck_at("bone_burner", "wall", 1.4, 1.4),
+		struck_at("bone_burner", "wall_rest", 1.3, 0.01),
+		struck_at("bone_burner", "bones", 0.65, 0.01),
+		struck_at("bone_burner", "bones_rest", 2.15, 0.01),
+		struck_at("bone_burner", "ward_hurl", 1.4, 0.9),
+		struck_at("bone_burner", "barrage", 1.55, 1.55),
 	]
 	print("PITS blows ", seen)
 	return seen == ["throw", "prime3", "burst", "drive", "drive", "drive", "order_hit", "swing", "raise0",
-		"jet0", "censer0", "tamp0", "load0", "order0"]
+		"jet0", "censer0", "tamp0", "load0", "order0",
+		"lant0", "lant_hit", "lant_hit", "wall0", "wall_hit", "wall_hit", "pluck", "sow", "sow", "sky0"]
 
 
-## Keep the Mother's release, Ward and Barrage contacts. The three
-## replacement sets of drawings are reviewed when draw7 replaces BORROW.
+## Sample the contacts on the drawing clock. The rides and the spin loop
+## on the street beat. Check both lengths of the spinning chain.
 func country_blows() -> bool:
 	var seen := [
 		struck_at("mother_of_cats", "recover", 1.45, 0.01),
@@ -1081,10 +1128,34 @@ func country_blows() -> bool:
 		struck_at("mother_of_cats", "tom_rest", 1.3, 0.01),
 		struck_at("mother_of_cats", "claw_rest", 1.2, 0.01),
 		struck_at("mother_of_cats", "claw", 1.35, 0.01),
+		struck_at("field_burner", "rear", 1.5, 0.01),
+		struck_at("field_burner", "gallop", 1.6, 0.01),
+		struck_at("field_burner", "turn", 1.65, 0.01),
+		struck_at("field_burner", "ring_ride", 4.0, 0.01),
+		struck_at("field_burner", "bale", 1.6, 0.8),
+		struck_at("field_burner", "bale_rest", 1.3, 0.01),
+		struck_at("field_burner", "charge", 1.25, 0.01),
+		struck_at("field_burner", "charge_rest", 1.65, 0.01),
+		struck_at("field_burner", "ward", 4.0, 0.01),
+		struck_at("rat_knotter", "swing", 1.45, 0.01),
+		struck_at("rat_knotter", "swing_rest", 1.35, 0.01),
+		struck_at("rat_knotter", "slam", 1.65, 0.01),
+		struck_at("rat_knotter", "slam_rest", 1.3, 0.01),
+		struck_at("rat_knotter", "throw", 1.5, 0.01),
+		struck_at("rat_knotter", "throw", 1.5, 1.5),
+		struck_at("rat_knotter", "drag", 1.1, 0.01),
+		struck_at("rat_knotter", "spin", 3.0, 0.01),
+		struck_at("rat_knotter", "spin", 3.0, 2.01),
+		struck_at("rat_knotter", "spin_rest", 1.65, 0.01),
+		struck_at("rat_knotter", "ward_swing", 1.45, 0.01),
+		struck_at("rat_knotter", "ward_swung", 0.33, 0.01),
 	]
 	print("COUNTRY blows ", seen)
 	return seen == ["spring", "spring", "rake0", "rake1", "hold1", "gather", "gather",
-		"fling_tom", "tom_back", "rake0", "gather"]
+		"fling_tom", "tom_back", "rake0", "gather",
+		"rear0", "gal0", "turn0", "ring0", "fling", "bale_back", "charge0", "skid0", "ring0",
+		"brace", "swing_hit", "slam0", "slam_hit", "throw0", "throw1", "drag0",
+		"spin0", "spin4", "spun", "brace", "swing_hit"]
 
 
 func gate_blows() -> bool:
@@ -1259,6 +1330,107 @@ func gate_tells() -> void:
 	await frames(3)
 
 
+## Advance the hunters through the same landings used for the rendered stills.
+func lasting_throws() -> void:
+	if film:
+		await frames(250) # Let the Town title pass.
+	var sim: ColonySim = g._colony.sim
+	for kind in ["doctor", "catcher", "net_caster", "quarantine_master", "fumigator"]:
+		reset()
+		lead.god_mode = true
+		clear_rats()
+		var b := hunter(kind)
+		b.position = home - Vector3.RIGHT * 8.0
+		b.enter("walk", 0.1)
+		var move: String = {"doctor": "flask", "fumigator": "pots"}.get(kind, "barrage")
+		b.playground_move(move)
+		if kind == "fumigator":
+			b.wind_dir = Vector3.BACK
+		if film:
+			cam.least_view = 21
+			cam.snap()
+			await frames(4)
+			# Wait until the bottle clears the Doctor's raised glove.
+			for i in (15 if kind == "doctor" else 13 if kind == "fumigator" else 12):
+				b._physics_process(0.075)
+			await frames(2)
+			await shot(kind + "_flight")
+		b._physics_process(b.remaining)
+		await frames(3)
+		await shot(kind + "_land")
+		match kind:
+			"fumigator":
+				b.playground_move("bellows")
+				f.check(b.duration >= 1.65 and b.zone.danger_radius == 9.0 and is_equal_approx(b.zone.arc_half, deg_to_rad(25)), "Bellows cone")
+				b._physics_process(1.0)
+				await shot("bellows_tell")
+				b._physics_process(b.remaining)
+				var first: Vector3 = b.pots[0].pos
+				f.check(first.z > home.z and b.pots[0].push == 1.5 and b.pots[1].push == 1.5, "Wind drifts, both clouds caught")
+				var toward := first.direction_to(home)
+				lead.god_mode = false
+				lead._invulnerable_left = 0.0
+				b._physics_process(0.75)
+				f.check(b.is_in_smoke(first + toward * 4.0) and lead.health < lead.max_health, "Poison moves and hurts in gust")
+				await shot("bellows_mid")
+				b._physics_process(0.75)
+				f.check(b.pots[0].pos.is_equal_approx(first + toward * 8.0), "Gust carries eight metres")
+				await shot("bellows_end")
+				b._step_pots(7.99 - b.pots[0].age, lead)
+				f.check(b.pots.size() == 2, "Poison lasts")
+				if film:
+					await frames(45)
+				await shot("fumigator_late")
+				b._step_pots(0.02, lead)
+				f.check(b.pots.is_empty(), "Poison clears at eight seconds")
+			"quarantine_master":
+				f.check(b.pens.size() == 1 and not b.fence([home, home + Vector3.RIGHT * 6.0], home), "Row stands, rejects a fence on the rat")
+				b._step_pens(9.99)
+				f.check(not b.pens.is_empty() and b.pens[0].blocking, "Fence lasts")
+				if film:
+					await frames(45)
+				await shot(kind + "_late")
+				b._step_pens(0.02)
+				f.check(b.pens.is_empty(), "Fence clears at ten seconds")
+			_:
+				var count: int = b.sites.size()
+				f.check(count == {"doctor": 1, "catcher": 5, "net_caster": 4}[kind], kind + " landings")
+				if not count:
+					b.queue_free()
+					continue
+				var site: DangerZone = b.sites.back()
+				lead.position = site.danger_center
+				if kind == "net_caster":
+					var rat := sim.add_rat(false, site.danger_center)
+					await frames(15)
+					f.check(lead.ground_pace() == 0.6 and sim.rat_position(rat).distance_to(site.danger_center) < 0.1, "Latecomer held, Lead slowed")
+					clear_rats()
+				else:
+					lead.god_mode = false
+					lead._invulnerable_left = 0.0
+					b._step_sites(0.8)
+					f.check(lead.health < lead.max_health and (lead.ground_pace() == 0.7 if kind == "doctor" else b.sites.size() == 4), kind + " contact")
+				lead.position = home + Vector3.BACK * 7.0
+				f.check(lead.ground_pace() == 1.0, "Full pace outside")
+				if kind == "catcher":
+					var victim := sim.add_rat(false, b.sites.back().danger_center)
+					await frames(2)
+					b._step_sites(0.0)
+					f.check(not sim.has_rat(victim) and b.sites.size() == 3, "One trap spent on a follower")
+				b._step_sites((10.0 if kind == "catcher" else 6.0) - (0.0 if kind == "net_caster" else 0.8) - 0.01)
+				f.check(not b.sites.is_empty(), kind + " lasts")
+				if film:
+					# Keep the entire front in view. The middle of the nets is open.
+					lead.position = home if kind == "net_caster" else home - Vector3.RIGHT * 3.2
+					await frames(45)
+				await shot(kind + "_late")
+				b._step_sites(0.02)
+				f.check(b.sites.is_empty() and lead.slow_ground.is_empty(), kind + " clears")
+		b.queue_free()
+		await frames(110 if film else 3) # Let spent marks fade between stills.
+	reset()
+
+
 ## Two ordinary blows and the third turn, through the real Hunt clock. Stand
 ## still for the first, dodge the second (the Tide must have missed), then step
 ## into the new mark. Check the drawing at contact or at the moving front's start.
@@ -1281,6 +1453,15 @@ func wrath_blows() -> bool:
 		b.position = from
 		g.add_child(b)
 		b.set_physics_process(false)
+		reset()
+		# Clear the pack with two real Swipes before measuring the boss alone.
+		var count: int = b.swarm.points.size()
+		for j in count:
+			b.swarm.points[j] = home + Vector3.RIGHT
+		lead._bite._lash(Vector3.RIGHT)
+		f.check(count >= 12 and count <= 30 and b.swarm.points.size() == count / 2, "First Swipe through sludge")
+		lead._bite._lash(Vector3.RIGHT)
+		f.check(b.swarm.points.is_empty(), "Second Swipe clears sludge")
 		var floor_s := 1.2 if kind == "maw" else 11.0 / 12.0 if kind == "drowned" else 1.35
 		for i in 2:
 			reset()
@@ -1299,14 +1480,9 @@ func wrath_blows() -> bool:
 				f.check(vfx.enemy_flames.n > flames, "Wrath bursts in the enemy's ink")
 			if i == 0:
 				match kind:
-					"maw": f.check(b.maw.move == "pounce" and b.maw.drawing == 8, "Pounce lands")
+					"maw", "great_bubo": f.check(b.copy_pose(0) == "slam", kind + " lands")
 					"drowned": f.check(b.slam.limb.drawing == 11, "Limb flat")
-					"tide": f.check(b._crest(0, 0, 0).phase == "break", "Breaking crest")
-					"wyrm": f.check(b._wyrm_pose(0, 0) == "gape", "Gout opens")
-					"rider": f.check(b._rider_pose(0, 0) == "strike", "Ride opens")
-					"great_bubo":
-						b._bubo_beat(0, 0.0)
-						f.check(b.body.body.pulse() == 1.0, "Burst swells")
+					"tide", "wyrm", "rider": f.check(b.copy_pose(0) == "lunge", kind + " opens")
 					_: f.check(b.action == "rush", kind + " rush opens")
 			if b.action == "rush":
 				if kind == "great_crow":
@@ -1356,30 +1532,27 @@ func wrath_blows() -> bool:
 				(spot.danger_center.is_equal_approx(at) and spot.danger_radius == turn[2])), move + " mark " + str(i))
 		b._physics_process(b.remaining - 0.001)
 		f.check(sim.has_rat(caught) and lead.health == lead.max_health and z.is_active(), move + " waits")
-		if move == "stoop_sun":
-			f.check(b._sun_pose(19) == b.body.god.Cut.FOLD, "Crow folded before impact")
-		if move == "spatter":
-			b._bubo_beat(17, 0.0)
-			f.check(b.body.body.beat_left == 0.0 and b.body.body.pulse() == 0.0, "Sores away, Bubo drawn in")
+		if move in ["stoop_sun", "spatter"]:
+			f.check(b.copy_pose(17) == "lunge", move + " in flight")
 		b._physics_process(b.remaining)
 		match move:
-			"stoop_sun": seen.append(b._sun_pose(0) == b.body.god.Cut.FLARE and b._sun_pose(2) == b.body.god.Cut.MANTLE1 and b._sun_pose(4) == b.body.god.Cut.MANTLE0)
-			"undertow": seen.append(b.action == "drag" and b._crest(0, 0, 0).phase == "back")
+			"stoop_sun": seen.append(b.copy_pose(0) == "slam" and b.copy_pose(4) == "gather")
+			"undertow": seen.append(b.action == "drag" and b.copy_pose(0) == "lunge")
 			"spatter": seen.append(b.landings.is_empty() and b.flights.is_empty() and b.Marks.Tokens.POSES.has("sore") and b.Marks.Tokens.ASKED.has("sore"))
 			"ring": seen.append(b.action == "close")
-			"bellow": seen.append(b.maw.move == "bellow" and b.maw.drawing == 7)
+			"bellow": seen.append(b.copy_pose(0) == "slam")
 			"sweep": seen.append(b.action == "swept" and b.slam.limb.drawing == 5)
 			"bound":
 				for i in 3:
 					seen.append(b.position.is_equal_approx(marks[i].danger_center) and is_zero_approx(b._wheel_height()) and not marks[i].is_active()
-						and b._wheel_pose(0) == "wheel_squash")
+						and b.copy_pose(0) == "slam")
 					if i < 2:
 						b._physics_process(0.15)
-						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3 and b._wheel_pose(1) == "wheel_up", "Wheel in the air")
+						f.check(is_equal_approx(b._wheel_height(), 1.2) and marks[i + 1].is_active() and b.duration == 0.3 and b.copy_pose(1) == "roll", "Wheel in the air")
 						b._physics_process(b.remaining)
 			"crush": seen.append(b.position.is_equal_approx(home) and b.action == "rest")
-			"wide": seen.append(b._wyrm_pose(0, 0) == "gape")
-			"reap": seen.append(b._rider_pose(0, 0) == "strike_in" and b._rider_pose(3, 0) == "ride_in1" and b.duration == 1.0)
+			"wide": seen.append(b.copy_pose(0) == "lunge")
+			"reap": seen.append(b.copy_pose(0) == "lunge" and b.action == "ring" and b.duration == 1.0)
 		if move in ["undertow", "wide", "reap"]:
 			b._physics_process(b.remaining * 0.35)
 			f.check(lead.health == lead.max_health and sim.has_rat(caught), move + " waits for front")
