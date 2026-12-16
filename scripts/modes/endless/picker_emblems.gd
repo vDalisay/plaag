@@ -110,7 +110,7 @@ const EMBLEMS := {
 	"numbers": [["rat_face", 50, 30, 0.44], ["rat_face", 26, 64, 0.44], ["rat_face", 74, 64, 0.44], ["rat_face", 50, 80, 0.4]],
 	"shoulder": [["rat_top", 20, 50, 0.6], ["rat_top", 50, 46, 0.66], ["rat_top", 80, 50, 0.6]],
 	"foundations": [["house", 50, 42, 0.86], ["incisors", 50, 84, 0.46]],
-	"rib": [["ribs", 50, 50, 0.86], ["heart", 50, 54, 0.24]],
+	"rib": [["rat_bow", 50, 66, 0.70], ["scourge", 48, 38, 0.78]],
 	"rot": [["milk", 50, 40, 0.8], ["skull", 50, 84, 0.26]],
 	"rosary": [["chain", 46, 50, 0.9], ["cross", 78, 78, 0.36]],
 	"runner": [["speed", 36, 46, 0.9], ["powder", 20, 30, 0.36, -70], ["pup", 60, 56, 0.76]],
