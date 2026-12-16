@@ -27,6 +27,11 @@ var _far := 1.0
 var _pigment := ""
 
 
+## Struck, the Church prints as the hunters do: the drawing the other way round.
+func _init() -> void:
+	struck_print = 2.0
+
+
 ## The enemy ink where it must shine: cut on black, or in the light itself.
 static func bright() -> Color:
 	var m := Pigment.mark()

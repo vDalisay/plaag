@@ -192,7 +192,7 @@ func draw(p: Person) -> void:
 	if sick > f.sick + 0.4:
 		f.struck = _clock
 	f.sick = sick
-	_whiten(f, p.infection.flashing(Run.now_ms()))
+	_whiten(f, InfectionComponent.lit(p.infection.flash_from, Run.now_ms(), InfectionComponent.STRUCK_MS))
 	var phase: String = fight.phase
 	if fight.casts > f.casts:
 		f.casts = fight.casts
@@ -295,11 +295,12 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 		Foundry.pigment(f.kind)
 
 
-## Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
+## Printed the other way round, bone for ink, for one drawing after a hit (ink_titan's
+## `flash` 2), so that his blow still reads through it.
 func _whiten(f: Figure, white: bool) -> void:
 	if white != f.white:
 		f.white = white
-		f.block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
+		f.block.set_instance_shader_parameter(&"flash", 2.0 if white else 0.0)
 
 
 ## Down, and left for the Colony. Takes the place of a body of bodies.gd.
@@ -331,8 +332,8 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
 	d.block.set_instance_shader_parameter(&"lift_scale", 1.0)
 	d.flash_from = p.infection.flash_from
-	d.white = InfectionComponent.lit(d.flash_from, Run.now_ms())
-	d.block.set_instance_shader_parameter(&"flash", 1.0 if d.white else 0.0)
+	d.white = InfectionComponent.lit(d.flash_from, Run.now_ms(), InfectionComponent.STRUCK_MS)
+	d.block.set_instance_shader_parameter(&"flash", 2.0 if d.white else 0.0)
 	d.block.show()
 	fallen.append(d)
 
@@ -365,7 +366,7 @@ func _physics_process(delta: float) -> void:
 func _lie(d: Fallen, delta: float) -> bool:
 	var last := d.t
 	d.t += delta
-	if d.white and not InfectionComponent.lit(d.flash_from, Run.now_ms()):
+	if d.white and not InfectionComponent.lit(d.flash_from, Run.now_ms(), InfectionComponent.STRUCK_MS):
 		d.white = false
 		d.block.set_instance_shader_parameter(&"flash", 0.0)
 	var pose := "dead"

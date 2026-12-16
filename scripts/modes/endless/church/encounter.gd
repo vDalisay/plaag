@@ -35,6 +35,7 @@ class Soul extends Node3D:
 		role = what
 		hood = hood_kind
 		infection.name = "Infection"
+		infection.flash_ms = InfectionComponent.STRUCK_MS
 		infection.cleanse_rate = 1.5
 		infection.gain_cap = cap
 		add_child(infection)

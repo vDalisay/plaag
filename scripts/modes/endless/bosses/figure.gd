@@ -105,13 +105,14 @@ func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float,
 		tick = floori((clock - _since) * 12.0 + 0.00001)
 	# All of it: a top-level child takes its parent's turn when it enters the tree.
 	global_transform = Transform3D(Basis.IDENTITY, at)
-	# Printed in paper inside an ink line while a hit's flash lasts (ink_titan's `flash`).
+	# Printed the other way round, bone for ink, for one drawing after a hit (ink_titan's
+	# `flash` 2), so that the blow he is striking still reads through it.
 	# Not before his first drawing is on: a parameter set on an empty block is lost,
 	# and the renderer complains when the drawing arrives (no material yet).
-	var white := infection != null and infection.flashing(Run.now_ms()) and block.mesh != null
+	var white := infection != null and InfectionComponent.lit(infection.flash_from, Run.now_ms(), InfectionComponent.STRUCK_MS) and block.mesh != null
 	if white != _white:
 		_white = white
-		block.set_instance_shader_parameter(&"flash", 1.0 if white else 0.0)
+		block.set_instance_shader_parameter(&"flash", 2.0 if white else 0.0)
 	if tick == _frame:
 		return
 	_frame = tick

@@ -13,6 +13,9 @@ var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
 var _drawn := {}                # transforms last sent to each batch slot
+## How a struck pool prints (ink_titan's `flash`): 1 in paper inside an ink line, 2 the
+## same drawing the other way round, bone for ink (the Church, cast.gd).
+var struck_print := 1.0
 
 
 func ink(tint: Color, rim_tint: Color, width: float, tones := true) -> ShaderMaterial:
@@ -101,7 +104,7 @@ func _white(key: String) -> String:
 	if not _pools.has(white) and _pools.has(key):
 		var mm: MultiMesh = _pools[key]
 		pool(white, mm.mesh, int(_slots[key]), _instances[key].cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		_instances[white].set_instance_shader_parameter(&"flash", 1.0)
+		_instances[white].set_instance_shader_parameter(&"flash", struck_print)
 	return white if _pools.has(white) else key
 
 
