@@ -174,6 +174,83 @@ static func boulder(figures: Node) -> ArrayMesh:
 	return _bind(figures, dark, pale, trim, 0.12)
 
 
+## Where a stone came down and lies (siege_engine.gd draw; the owner's point 23 of
+## 16 December): the setts broken into a hole about four metres across, ink, with
+## the light caught along its lip; setts heaved up round it and tipped out, their
+## tops bone; cracks run out from it to four metres, a kink in each; a few setts
+## thrown. Laid flat on the street, its middle at the stone's.
+static func crater(figures: Node) -> ArrayMesh:
+	var dark := Block.new()
+	var pale := Block.new()
+	var below := Vector3.DOWN * 5.0
+	var n := 22
+	var hole: Array[Vector3] = []
+	for k in n:
+		var a := TAU * k / n
+		var r: float = 1.95 + 0.14 * sin(a * 3.0 + 0.7) + [0.12, -0.05, 0.05][k % 3]
+		hole.append(Vector3(cos(a) * r, 0.05, sin(a) * r))
+	for k in n:
+		dark.tri(Vector3(0, 0.05, 0), hole[k], hole[(k + 1) % n], INK, below)
+	# The lip on the near side, lit, and a shorter stroke under it; one on the far lip.
+	for s: Array in [[1.80, 0.35, 2.55, 0.10], [1.62, 0.85, 2.05, 0.06], [1.86, 3.75, 5.55, 0.08]]:
+		_arc(pale, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.06, BONE)
+	# Heaved, unevenly, two gaps where the street went down whole: [round it, how far
+	# out, size, how far tipped].
+	for h: Array in [[0.10, 2.15, 0.44, 0.55], [0.48, 2.30, 0.30, 0.80], [0.80, 2.12, 0.40, 0.45], [1.30, 2.20, 0.46, 0.65],
+			[1.62, 2.42, 0.28, 0.95], [1.95, 2.14, 0.38, 0.50], [2.85, 2.18, 0.42, 0.60], [3.20, 2.36, 0.32, 0.85],
+			[3.55, 2.10, 0.40, 0.50], [3.95, 2.25, 0.36, 0.70], [4.95, 2.16, 0.44, 0.55], [5.30, 2.40, 0.30, 0.90],
+			[5.65, 2.12, 0.38, 0.45], [6.00, 2.26, 0.34, 0.70]]:
+		var a: float = h[0]
+		var out := Vector3(cos(a), 0.0, sin(a))
+		_sett(dark, pale, out * float(h[1]), out, float(h[2]), float(h[3]), 0.25 * sin(a * 5.0))
+	# Cracks: [round it, length, which way the kink].
+	for c: Array in [[0.4, 1.4, 0.22], [1.2, 1.0, -0.18], [1.9, 1.6, 0.16], [2.8, 1.1, -0.22], [3.6, 1.5, 0.20], [4.4, 0.9, -0.16], [5.1, 1.3, 0.18], [5.8, 1.0, -0.20]]:
+		var out := Vector3(cos(c[0]), 0.0, sin(c[0]))
+		var side := out.cross(Vector3.UP)
+		var from: Vector3 = out * 2.25 + Vector3.UP * 0.05
+		var kink: Vector3 = from + out * float(c[1]) * 0.55 + side * float(c[2])
+		var to: Vector3 = kink + (out * 0.9 - side * float(c[2]) * 1.4).normalized() * float(c[1]) * 0.5
+		dark.quad(from + side * 0.07, from - side * 0.07, kink - side * 0.035, kink + side * 0.035, INK, from + below)
+		dark.tri(kink + side * 0.035, kink - side * 0.035, to, INK, kink + below)
+	# Thrown: [round it, how far out, size, turned].
+	for t: Array in [[0.9, 2.9, 0.26, 0.5], [2.3, 3.3, 0.22, 1.7], [3.2, 2.8, 0.30, 2.6], [4.7, 3.1, 0.24, 0.9], [5.6, 3.5, 0.20, 2.1]]:
+		var out := Vector3(cos(t[0]), 0.0, sin(t[0]))
+		_sett(dark, pale, out * float(t[1]), out.rotated(Vector3.UP, float(t[3])), float(t[2]), 0.08, 0.0)
+	return _bind(figures, dark, pale, null, 0.06)
+
+
+## A stroke along a circle of radius `r` from angle `a0` to `a1` (about +Y from +X),
+## `w` wide at its middle and running out at both ends, laid at height `y`.
+static func _arc(b: Block, r: float, a0: float, a1: float, w: float, y: float, ink: Color) -> void:
+	var steps := 12
+	var last: Array[Vector3] = []
+	for i in steps + 1:
+		var t := float(i) / steps
+		var a := lerpf(a0, a1, t)
+		var half := w * sin(PI * t) + 0.004
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var pair: Array[Vector3] = [out * (r - half) + Vector3.UP * y, out * (r + half) + Vector3.UP * y]
+		if i:
+			b.quad(last[0], last[1], pair[1], pair[0], ink, out * r + Vector3.DOWN * 5.0)
+		last = pair
+
+
+## A sett at `at`, tipped `tip` out over `out` and rolled `roll` about it: its top
+## bone, its sides ink.
+static func _sett(dark: Block, pale: Block, at: Vector3, out: Vector3, size: float, tip: float, roll: float) -> void:
+	var side := out.cross(Vector3.UP).normalized()
+	var turn := Basis(side, -tip) * Basis(out, roll)
+	var c: Array[Vector3] = []
+	for y: float in [0.0, size * 0.36]:
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			c.append(at + turn * (side * corner.x * size * 0.5 + out * corner.y * size * 0.38 + Vector3.UP * y))
+	var heart := at + turn * (Vector3.UP * size * 0.18)
+	pale.quad(c[4], c[5], c[6], c[7], BONE, heart)
+	for i in 4:
+		var j := (i + 1) % 4
+		dark.quad(c[i], c[j], c[j + 4], c[i + 4], INK, heart)
+
+
 static func barrel(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()

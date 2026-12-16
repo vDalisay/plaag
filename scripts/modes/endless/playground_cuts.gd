@@ -9,6 +9,7 @@ const Elites := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
 const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Figures := preload("res://scripts/modes/endless/street_figures.gd")
+const Siege := preload("res://scripts/modes/endless/trebuchet_meshes.gd")
 ## Cerberus's fire in flight; the Piper's note.
 const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note"]
 
@@ -42,6 +43,8 @@ static func measure(entry: String) -> void:
 	for key: String in Young.ROOTED_KEYS:
 		rooted.append([key, func() -> ArrayMesh: return Young.ink(figures, Young.prepared(key))])
 	_report("rooted", rooted)
+	# The siege stone's crater, cut once when the engines are set up.
+	_report("laid", [["crater", func() -> ArrayMesh: return Siege.crater(figures)]])
 	figures.free()
 
 
