@@ -4335,7 +4335,9 @@ func exercise() -> void:
 	check(patient != null and patient.infection.is_dead() and doctor.infection.value == 13.0,"Bleeding a living patient heals the Doctor")
 	doctor.begin_flask(scene._rat.position + Vector3.RIGHT * 8)
 	doctor._finish_flask()
-	check(not get_tree().get_nodes_in_group("fire_patches").is_empty(), "Doctor flask")
+	check(doctor.sites.size() == 1 and doctor.sites[0].danger_contains(doctor.focus)
+		and doctor.sites[0].danger_radius == 2.0 and doctor.sites[0].left == 6.0
+		and doctor.sites[0].pace == 0.7, "Doctor flask leaves vitriol on its mark")
 	await check_breeds()
 	await check_pressure()
 	await check_rage()

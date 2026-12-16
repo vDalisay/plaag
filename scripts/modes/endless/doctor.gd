@@ -208,13 +208,15 @@ func _finish_flask() -> void:
 	clear_zone()
 	if bottle:
 		bottle.hide()
-	var fire := WeaponComponent.FirePatch.new()
-	fire.setup(_props, 2.4, 2.7, 0.15)
-	fire.lethal_followers = true
-	fire.position = focus
-	get_parent().add_child(fire)
+	vitriol(focus)
+	Impact.land(lead_rat(), focus, 0.3, heading)
+	Impact.jolt(lead_rat(), focus, 0.6)
 	if colony:
 		Impact.boom(colony, focus, 2.4, 4.0, 5.0, 1.0, -1, true, "impact", self)
+
+
+func vitriol(at: Vector3) -> void:
+	leave_throw(at, 2.0, 6.0, "", 0.7, 4)
 
 
 ## Take the raised glove before the throw turns him towards the mark.

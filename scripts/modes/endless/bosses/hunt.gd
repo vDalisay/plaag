@@ -4,6 +4,8 @@ extends Exterminator
 const Barrage := preload("res://scripts/modes/endless/bosses/barrage.gd")
 const Defence := preload("res://scripts/modes/endless/defence.gd")
 var defence := Defence.new()
+const ThrowSite := preload("res://scripts/modes/endless/bosses/throw_site.gd")
+var sites: Array[ThrowSite] = []
 var barrage: Barrage
 var turns_to_barrage := 1
 var playground_turn := Callable()
@@ -104,11 +106,34 @@ const Feast := preload("res://scripts/modes/endless/bosses/feast.gd")
 var feast: Feast
 
 
+func leave_throw(at: Vector3, radius: float, seconds: float, token: String, pace: float, cap: int) -> void:
+	if sites.size() >= cap:
+		sites.pop_front().retire()
+	var site := ThrowSite.new()
+	site.land(self, at, radius, seconds, token, pace)
+	sites.append(site)
+
+
+func _step_sites(delta: float) -> void:
+	for i in range(sites.size() - 1, -1, -1):
+		if sites[i].step(delta, self):
+			sites[i].retire()
+			sites.remove_at(i)
+
+
+func _clear_sites() -> void:
+	for site in sites:
+		site.retire()
+	sites.clear()
+
+
 func _physics_process(delta: float) -> void:
 	if held():
 		velocity = Vector3.ZERO
 		return
 	age += delta
+	if not sites.is_empty():
+		_step_sites(delta)
 	if not is_beaten and raid.tick(delta):
 		if figure:
 			figure.pose(global_position, heading, age, pose_action(), pose_phase(), 0.0)
@@ -420,6 +445,7 @@ func _on_cleanse_broken() -> void:
 
 
 func _on_beaten() -> void:
+	_clear_sites()
 	raid.cancel_shrug()
 	enter("death", 1.3)
 	velocity = Vector3.ZERO
@@ -457,5 +483,6 @@ func _finish_fall() -> void:
 
 
 func _exit_tree() -> void:
+	_clear_sites()
 	raid.cancel_shrug()
 	clear_zone()

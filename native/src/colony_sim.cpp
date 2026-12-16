@@ -1027,6 +1027,13 @@ PackedInt32Array ColonySim::lure_adults(const Vector3 &from, const Vector3 &to, 
 	return ids;
 }
 
+// Only landings and retirements cross the script boundary.
+void ColonySim::set_net(int64_t id, const Vector3 &at, float radius) {
+	barrier();
+	if (radius > 0) core.nets[id] = { at.x, at.z, radius * radius };
+	else core.nets.erase(id);
+}
+
 void ColonySim::lure_goal(int id, const Vector3 &goal) {
 	barrier();
 	auto it = core.lures.find(id);
@@ -1344,6 +1351,7 @@ void ColonySim::_bind_methods() {
 			"weights", "scattered", "giants", "giant_weight"), &ColonySim::weigh_contacts);
 	ClassDB::bind_method(D_METHOD("rat_ids"), &ColonySim::rat_ids);
 	ClassDB::bind_method(D_METHOD("lure_adults", "from", "to", "width", "limit"), &ColonySim::lure_adults);
+	ClassDB::bind_method(D_METHOD("set_net", "id", "at", "radius"), &ColonySim::set_net);
 	ClassDB::bind_method(D_METHOD("lure_goal", "id", "goal"), &ColonySim::lure_goal);
 	ClassDB::bind_method(D_METHOD("release_lure", "id"), &ColonySim::release_lure);
 	ClassDB::bind_method(D_METHOD("has_rat", "id"), &ColonySim::has_rat);
