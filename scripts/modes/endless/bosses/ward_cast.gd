@@ -283,7 +283,20 @@ func _strike() -> void:
 		spared = piper.dancers
 	quota = maxi(0, quota - colony.kill_followers_where(_swept, spared).size())
 	if kind in ["executioner", "bell", "wheel"]:
-		game.squares.fell(game, _swept)
+		game.squares.fell(game, _swept, origin, REACH)
+	elif kind == "judgement":
+		var view: Rect2 = game.crowd.view
+		var mid := view.get_center()
+		var marked := func(p: Vector3): return view.has_point(Vector2(p.x, p.z)) and _swept(p)
+		game.squares.fell(game, marked, Vector3(mid.x, 0, mid.y), view.size.length() * 0.5)
+	else:
+		for at in centres:
+			if kind == "piper":
+				game.squares.lane(game, at, at + axis * PIPE_LENGTH, WIDTH)
+			else:
+				var side := axis.cross(Vector3.UP)
+				game.squares.lane(game, at - axis * 12.0, at + axis * 12.0, WIDTH)
+				game.squares.lane(game, at - side * 12.0, at + side * 12.0, WIDTH)
 
 
 func _take_dancers(sim: ColonySim) -> void:

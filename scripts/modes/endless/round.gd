@@ -506,6 +506,11 @@ func themes_at(at: Vector2i) -> Array:
 	return [reservations[at]] if reservations.has(at) else themes
 
 
+func _index_chunks() -> void:
+	super()
+	squares.index(_houses)
+
+
 func _new_chunk() -> Chunk:
 	if abbey_ground:
 		return AbbeyChunk.new()

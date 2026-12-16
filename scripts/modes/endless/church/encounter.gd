@@ -5,6 +5,9 @@ extends Node3D
 
 signal fallen
 
+const Feast := preload("res://scripts/modes/endless/bosses/feast.gd")
+var feast: Feast
+
 const Impact := preload("res://scripts/game/impact.gd")
 const InkEffects := preload("res://scripts/vfx/vfx.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
@@ -110,7 +113,12 @@ func setup(owner_church: Node, at: Vector3) -> void:
 	off.y = 0.0
 	if off.length_squared() > 0.1:
 		heading = off.normalized()
+	# Some sealed fights snap to the nearest navigable point in begin().
+	# Strike the actual landing before the old field can shift that point.
+	game.squares.crush(game, position, SIZE)
 	begin()
+	if position != at:
+		game.squares.crush(game, position, SIZE)
 
 
 # for each of the four
@@ -193,7 +201,13 @@ func tick(delta: float) -> void:
 			shrug.tick(delta)
 			if great != null:
 				great.sync_timers(delta)
+		var before := position
 		step(delta)
+		if not over and before != position:
+			game.squares.crush(game, position, SIZE)
+		if over and is_instance_valid(feast):
+			var at := feast_at()
+			feast.global_position = Vector3(at.x, 0.0, at.z)
 		if not over:
 			raid.tune(raid_open())
 	elif great != null:
@@ -422,6 +436,12 @@ func share(part: float, least := 2) -> int:
 
 ## Kills every exposed follower for whom `inside` (a Callable of Vector3) holds.
 func sear(inside: Callable, _most: int, lead_damage := 0.0, rest := 0.9, shove := 0.0) -> int:
+	game.squares.fell(game, inside, position, 32.0)
+	return sear_rats(inside, lead_damage, rest, shove)
+
+
+## Some blows sweep a separate, wider slice between house tests.
+func sear_rats(inside: Callable, lead_damage: float, rest: float, shove := 0.0) -> int:
 	if lead_damage > 0.0 and _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		_lead_rest = rest
 		var before: float = lead.health
@@ -479,10 +499,16 @@ func burst(at: Vector3, r: float, shards := 26, spears := 18) -> void:
 	impact(at, 0.7)
 
 
+func feast_at() -> Vector3:
+	return position
+
+
 func fall() -> void:
 	if over:
 		return
 	over = true
+	feast = Feast.new()
+	feast.leave(game, position)
 	shrug.cancel()
 	raid.cancel_shrug()
 	if great != null:

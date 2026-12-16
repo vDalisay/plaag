@@ -563,6 +563,7 @@ func ignite_fire_line(spec: Dictionary) -> Dictionary:
 		var seg: Dictionary = segs[seg_idx]
 		var seg_from: float = float(seg["from"])
 		var seg_to: float = float(seg["to"])
+		Squares.lane(get_parent(), origin + x_axis * seg_from, origin + x_axis * seg_to, half_w)
 		var seg_len: float = float(seg["length"])
 		var count: int = maxi(2, ceili(seg_len / (FIRE_PATCH_RADIUS * 1.45)))
 		for k in count:

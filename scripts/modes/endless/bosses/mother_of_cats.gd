@@ -343,6 +343,7 @@ func _release_pending_pour() -> void:
 		return
 	var count: int = int(pending_pour["count"])
 	var is_ward: bool = bool(pending_pour["ward"])
+	smash(pending_pour.zone)
 	_clear_pending_pour()
 	# Use spring's three leapers in her held facing, even without a
 	# renderer. The additional Ward cats come out between them.

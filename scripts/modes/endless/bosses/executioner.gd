@@ -82,7 +82,7 @@ func advance(lead: Node3D) -> void:
 					block_mark.global_position = focus + Vector3.UP * 0.25
 					block_mark.show()
 		"arc":
-			get_parent().squares.fell(get_parent(), func(p: Vector3): return flat_dist(p, position) < REACH + 2.0 and heading.dot(flat(p - position).normalized()) > cos(HALF))
+			smash(zone)
 			if colony:
 				Impact.sweep(colony, global_position, REACH, REACH + 1.4, 6.0, 1.0, heading, HALF, true, "executioner_arc", self)
 			_scar()
@@ -91,6 +91,7 @@ func advance(lead: Node3D) -> void:
 		"stuck":
 			enter("walk", 1.45 if beat_count == 3 else 0.6)
 		"block":
+			smash(zone)
 			if colony:
 				Impact.boom(colony, focus, 2.65, 4.7, 8.0, 1.35, -1, true, "impact", self)
 			if figure:

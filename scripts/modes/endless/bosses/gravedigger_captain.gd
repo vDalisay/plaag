@@ -367,6 +367,7 @@ func open_trench(origin: Vector3, axis: Vector3, length: float, is_ward := false
 	var start_pt: Vector3 = origin - x_axis * (length * 0.5)
 	var end_pt: Vector3 = origin + x_axis * (length * 0.5)
 	# Physics barrier on layer 1 so the Lead Rat cannot cross the open trench either.
+	Squares.lane(get_parent(), start_pt, end_pt, TRENCH_BLOCK_HALF)
 	var body := StaticBody3D.new()
 	body.name = "TrenchWall_%d" % trenches_dug
 	body.collision_layer = 1
@@ -528,6 +529,8 @@ func _begin_cave_in_warn(t: Dictionary) -> void:
 
 
 func _execute_cave_in(t: Dictionary, lead: Node3D) -> void:
+	var span: Vector3 = t.axis * (t.length * 0.5 + 0.35)
+	Squares.lane(get_parent(), t.origin - span, t.origin + span, t.cave_half)
 	t["state"] = "closing"
 	t["state_t"] = 0.0
 	cave_ins += 1

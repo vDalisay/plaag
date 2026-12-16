@@ -528,6 +528,7 @@ func _wound(b: Blow) -> float:
 ## Resolves Lead Rat hits through church/shield.gd BEFORE searing followers in the blow,
 ## matching church/archangel.gd so packed followers shield the Lead Rat without double-kills.
 func _burn(b: Blow, inside: Callable, rest := LEAD_HIT_REST) -> int:
+	game.squares.fell(game, inside, ring_at, 42.0)
 	if _lead_rest <= 0.0 and not lead.is_dead and not lead.is_hidden and inside.call(lead.global_position):
 		var origin := b.at if b.at != Vector3.ZERO else global_position
 		var hit_res: Dictionary = Shield.strike_lead(self, _wound(b), origin, "Church light")

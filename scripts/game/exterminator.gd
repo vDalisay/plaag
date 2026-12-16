@@ -18,6 +18,7 @@ const RunClock := preload("res://scripts/game/run_clock.gd")
 const Vfx := preload("res://scripts/vfx/vfx.gd")
 const Contact := preload("res://scripts/components/contact.gd")
 const Dress := preload("res://scripts/game/boss_dress.gd")
+const Squares := preload("res://scripts/modes/endless/bosses/squares.gd")
 const Impact := preload("res://scripts/game/impact.gd")
 ## Dark sepia of the corpse (drawn as heavy hatching, like a townsperson's).
 const WORLD_MASK := 1
@@ -83,6 +84,8 @@ func _ready() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 	_build()
+	if "squares" in get_parent():
+		Squares.crush(get_parent(), global_position, 1.0)
 	# A boss never sickens on its own (its scene says base_rate 0): only Bites
 	# (bites_raise_rate) push it up against its self-Cleanse.
 	infection.value_changed.connect(_on_infection_changed)
@@ -256,11 +259,33 @@ static func flat_dist(a: Vector3, b: Vector3) -> float:
 
 
 # ---------------------------------------------------------------------- moving
-## Walks along `dir`, sliding around walls, and turns to face it.
+func smash(mark: DangerZone) -> void:
+	if mark == null:
+		return
+	var at := mark.danger_center
+	var r := mark.danger_radius
+	if mark.lane_half_width > 0.0:
+		var arm := mark.arc_dir * r
+		Squares.lane(get_parent(), at - arm, at + arm, mark.lane_half_width)
+	elif mark.get_script() == DangerZone:
+		if mark.arc_half > 0.0:
+			Squares.arc(get_parent(), mark)
+		else:
+			Squares.crush(get_parent(), at, r)
+	elif mark.get_script() == preload("res://scripts/modes/endless/bosses/harbour_mark.gd"):
+		Squares.crush(get_parent(), at, r, mark.inner)
+	else:
+		Squares.fell(get_parent(), mark.danger_contains, at, r)
+
+
+## Break a wall on contact before the ordinary obstacle probe can steer
+## around it. The deferred collision change takes effect next tick.
 func walk(dir: Vector3, speed: float, delta: float) -> void:
 	var d := dir
 	if _dress and speed <= walk_speed * 1.2:
 		speed *= RHYTHM[_beat][1]
+	if is_inside_tree() and "squares" in get_parent():
+		Squares.crush(get_parent(), global_position + d * speed * delta, 1.0)
 	if is_inside_tree() and not _clear(global_position, global_position + d * 1.3):
 		d = _slide_dir(d)
 	velocity = d * speed
@@ -316,6 +341,11 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 	q.transform = Transform3D(Basis.IDENTITY, from)
 	q.motion = Vector3(b.x, 0.8, b.z) - from
 	var hit := get_world_3d().direct_space_state.cast_motion(q)
+	if not hit.is_empty() and hit[0] < 1.0 and "squares" in get_parent():
+		# Houses yield on contact. Continue probing for water and street
+		# obstacles behind them, including when aiming a leap or charge.
+		q.exclude = get_parent().squares.exclusions(get_parent())
+		hit = get_world_3d().direct_space_state.cast_motion(q)
 	return hit.is_empty() or hit[0] >= 1.0
 
 

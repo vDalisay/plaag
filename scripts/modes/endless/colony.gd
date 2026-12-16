@@ -223,6 +223,9 @@ func _send_corpses() -> void:
 		_sent_meals = false
 
 func gorge_near(at: Vector3, first: Node3D) -> int:
+	# Give each portion of the feast its own beat before nearby scraps.
+	if first.is_in_group(&"boss_feast"):
+		return 0
 	var eaten := 0
 	var big_at := Vector3.INF
 	for body: Node3D in get_tree().get_nodes_in_group("corpses"):

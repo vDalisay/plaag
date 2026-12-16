@@ -699,13 +699,21 @@ func _pick_target() -> void:
 	_stuck_check = 0.6
 
 
+func _buried_by_boss() -> bool:
+	return is_indoors and is_instance_valid(current_house) and current_house.get_meta(&"fell_by", &"") == &"town"
+
+
 func _on_infection_changed(value: float) -> void:
 	if _dead:
 		return
-	# Infection spreads over the person as ink blotches (docs/adr/0002).
-	_model.set_plague(plague_amount(value))
 	if _infection.has_meta("plated"):
 		preload("res://scripts/modes/endless/street_armour.gd").shed(value, self, _infection)
+	# A fatal hit inside a falling house leaves no visible figure. Avoid
+	# duplicating every material and attaching flies during the strike.
+	if value >= 100.0 and _buried_by_boss():
+		return
+	# Infection spreads over the person as ink blotches (docs/adr/0002).
+	_model.set_plague(plague_amount(value))
 	if value >= FLIES_AT and not _flies and is_inside_tree():
 		_flies = true
 		Vfx.attach_to(get_tree(), &"flies", self)
@@ -782,6 +790,8 @@ func _on_died() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
+	if _buried_by_boss():
+		return
 	_model.set_plague(CORPSE_PLAGUE)
 	# Compact slumped fall (smaller horizontal footprint so streets stay clean).
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0

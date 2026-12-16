@@ -228,10 +228,13 @@ func _check_dead() -> void:
 		if inf and not inf.is_dead():
 			return
 	_dead = true
-	_draw_roof_x()
-	_paint_cross()
-	if visual != null:
-		_settle_house()
+	# A town blow has already claimed this house. The collapse queue
+	# handles its shell, and a roof about to fall needs no plague marks.
+	if get_meta(&"fell_by", &"") != &"town":
+		_draw_roof_x()
+		_paint_cross()
+		if visual != null:
+			_settle_house()
 	house_died.emit()
 
 

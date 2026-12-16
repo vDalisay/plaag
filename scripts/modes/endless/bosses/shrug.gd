@@ -174,6 +174,7 @@ func _strike() -> void:
 		else:
 			lit_patch.close()
 	strikes += 1
+	game.squares.crush(game, at, radius)
 	last_seared = 0
 	last_thrown = 0
 	var colony: Node = game.get("_colony") as Node

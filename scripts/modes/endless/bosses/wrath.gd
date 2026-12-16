@@ -169,12 +169,14 @@ func advance(lead: Node3D) -> void:
 		"walk":
 			begin_turn(lead)
 		"drop", "fall":
+			smash(zone)
 			position = finish
 			Impact.boom(colony, finish, zone.danger_radius, zone.danger_radius, 8.0, DAMAGE, -1, true, "impact", self)
 			enter("rest", 1.75, true)
 		"spatter":
 			var centres := PackedVector3Array()
 			for spot in landings:
+				smash(spot)
 				centres.append(spot.danger_center)
 			colony.kill_followers_in_circles(centres, landings[0].danger_radius)
 			if landings.any(func(z: DangerZone): return z.danger_contains(lead.position)):
@@ -183,6 +185,7 @@ func advance(lead: Node3D) -> void:
 			enter("rest", 1.75, true)
 		"leap":
 			var spot: DangerZone = landings.pop_front()
+			smash(spot)
 			position = spot.danger_center
 			Impact.boom(colony, position, spot.danger_radius, spot.danger_radius, 8.0, DAMAGE, -1, true, "impact", self)
 			spot.retire()
@@ -193,6 +196,7 @@ func advance(lead: Node3D) -> void:
 				enter("leap", LEAP, false, true)
 		"ring":
 			if kind == "danse":
+				smash(zone)
 				colony.kill_followers_where(zone.danger_contains)
 				if zone.danger_contains(lead.position):
 					lead.hit(DAMAGE, finish, title, self)
@@ -215,6 +219,7 @@ func advance(lead: Node3D) -> void:
 		"gout":
 			enter("rest", 1.75, true)
 		"bellow", "sweep":
+			smash(zone)
 			Impact.sweep(colony, start, zone.danger_radius, zone.danger_radius, 8.0, DAMAGE, heading, zone.arc_half, true, "impact", self)
 			if action == "sweep":
 				enter("swept", Limb.SWEEP_OVER * Limb.FRAME)
@@ -232,6 +237,7 @@ func advance(lead: Node3D) -> void:
 		"undertow":
 			enter("drag", 0.72, false, true)
 		"pounce", "burst":
+			smash(zone)
 			if kind == "maw":
 				position = finish
 			else:
@@ -477,6 +483,7 @@ func during(delta: float, lead: Node3D) -> void:
 	elif action == "reap":
 		var rim := finish + _radial * ORBIT
 		position = start.lerp(rim, minf(t / RIDE_IN, 1.0))
+		Squares.crush(get_parent(), position, 1.0)
 		heading = start.direction_to(rim) if t < RIDE_IN and not start.is_equal_approx(rim) else _radial.cross(Vector3.UP)
 	if action == "reap" or (action == "ring" and kind == "danse"):
 		zone.warn(t / duration)
@@ -529,11 +536,13 @@ func _cross_turn(lead: Node3D, before: float, after: float) -> void:
 	if riding:
 		var spoke := first.rotated(Vector3.UP, span * after)
 		position = finish + spoke * ORBIT
+		Squares.crush(get_parent(), position, 1.0)
 		heading = spoke.cross(Vector3.UP)
 	var mid := first.rotated(Vector3.UP, span * (before + after) * 0.5)
 	var half := absf(span) * (after - before) * 0.5
 	var inside := func(p: Vector3) -> bool:
 		return zone.danger_contains(p) and DangerZone.arc_contains(zone.danger_center, mid, zone.danger_radius, half, 0.0, p)
+	Squares.fell(get_parent(), inside, zone.danger_center, zone.danger_radius)
 	if riding:
 		colony.kill_followers_where(inside)
 	else:
@@ -557,11 +566,36 @@ func _progress(left: float) -> float:
 ## Called inside the existing street figure batch, between begin and finish.
 ## Every form's turn has its drawings (wrath.md): a tell that grows and boils, a
 ## strike on its first drawing, an overshoot and returns, a flinch at a bite, a fall.
+## Keep the last legible death drawing before the shrinking forms vanish.
+## Only the new slots belong to Wrath. The player's own form can return.
+const REST_FRAME := {"wyrm": 8, "rat_wheel": 8, "drowned": 8, "great_bubo": 7, "danse": 12, "rat_king": 12}
+
+
 func show_form(delta: float) -> void:
+	if action != "death" or kind in ["tide", "maw"]:
+		_show_form(delta)
+		return
+	if not is_instance_valid(feast) or not feast._prints.is_empty():
+		return
+	var last: int = REST_FRAME.get(kind, 13)
+	if duration - remaining < last / 12.0:
+		_show_form(delta)
+		return
+	var batch: Node = arms.deep if kind == "drowned" else arms.figures
+	if batch == arms.figures and batch.holding:
+		return
+	var before: Dictionary = batch.counts.duplicate()
+	_show_form(delta, last)
+	feast.keep(batch.pools, batch.counts, before, batch.global_transform)
+
+
+func _show_form(delta: float, last := -1) -> void:
 	var u := 1.0 - remaining / duration
 	var drawing := floori(arms.clock * 12.0)
 	# Drawings into this turn, counted from its start: every turn opens on its first.
 	var n := floori((duration - remaining) * 12.0)
+	if last >= 0:
+		n = last
 	var dying := action == "death"
 	var shock := 0.0 if dying else _flinch()
 	var at := position - heading * float(FLINCH_BACK.get(kind, 0.0)) * shock
@@ -918,7 +952,7 @@ func _process(_delta: float) -> void:
 		return
 	var n := floori((duration - remaining) * 12.0)
 	if kind == "tide" and body and body.god.page and (falls or not arms.forms.has("tide")):
-		_show_tide(1.0 - remaining / duration, n, 0.0, position)
+		_show_tide(1.0 - remaining / duration, mini(n, 10), 0.0, position)
 
 
 ## Steady and small while it hunts; the bosses' twinkle when it warns and when it strikes.
@@ -955,6 +989,16 @@ func _on_beaten() -> void:
 
 
 func _finish_fall() -> void:
+	if is_instance_valid(feast):
+		if kind == "tide" and body.god.page:
+			var page: Node3D = body.god.page
+			for wave: MultiMesh in page._foe_waves:
+				if wave and wave.visible_instance_count > 0:
+					feast.keep_batch(wave, 0, wave.visible_instance_count, page.global_transform)
+		if maw and maw.king:
+			maw.king.set_process(false)
+			maw.king.reparent(feast)
+			maw.king = null
 	_release()
 	super()
 

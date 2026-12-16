@@ -2948,12 +2948,13 @@ func check_gnaws() -> void:
 		"Elite spill without a ring or reduced-motion shake")
 	Settings.reduce_motion = calm
 
-	# Many small meals at once: a few piles, one jolt.
+	# Step the rats first. A live attack can kill some of the market
+	# between recruitment and the simultaneous deaths being measured.
 	_clear_street(at)
 	_stage_pile(colony, ids, at)
+	await get_tree().physics_frame
 	var many := _market(at + Vector3(-2.0, 0.0, 0.0), called) + _market(at + Vector3(2.0, 0.0, 0.0), called)
 	_gather(many, at, true)
-	await get_tree().physics_frame
 	var jolts: int = g.jolts
 	var started: int = g.started[Gnaws.LEAST]
 	var dead := 0
@@ -2963,7 +2964,7 @@ func check_gnaws() -> void:
 			dead += 1
 	await wait_seconds(0.3)
 	check(dead >= 10 and g.started[Gnaws.LEAST] - started >= dead and g.jolts - jolts <= 1 and g.get_child_count() == 0,
-		"Every death spills without a decorative pile and simultaneous deaths share one jolt")
+		"Every death spills without a decorative pile and simultaneous deaths share one jolt (dead=%d spills=%d jolts=%d children=%d)" % [dead, g.started[Gnaws.LEAST] - started, g.jolts - jolts, g.get_child_count()])
 
 	# The big one: a stunned boss with the Surge on him, the street about him cleared
 	# (the Elite's band, the market's stragglers) so whatever piles there is his.
@@ -3591,13 +3592,16 @@ func check_breeds() -> void:
 	var hits: int = breeds.burst_hits
 	var bloater := sim.add_rat(false, victim.position + Vector3(0.6, 0, 0), Breeds.BLOATER)
 	sim.kill_rat(bloater)
-	# Observe the hit before the Crowd can reuse a fallen victim.
+	# Settle the death and advance the queued burst with this victim still
+	# beside it. Another live attack can kill the target during its delay.
+	colony.settle()
+	scene.effects.arms.place([victim])
 	for i in 30:
-		await get_tree().physics_frame
+		breeds._physics_process(1.0 / 60.0)
 		if breeds.bursts > bursts:
 			break
 	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
-		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %.1f to %.1f)" % [breeds.bursts - bursts, shot, victim.infection.value])
+		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %d hits, %.1f to %.1f)" % [breeds.bursts - bursts, breeds.burst_hits - hits, shot, victim.infection.value])
 	victim = _breeds_victim(lead.position, called)
 	if victim != null:
 		var clouds: int = breeds.clouds

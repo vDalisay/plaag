@@ -8,6 +8,8 @@ var pool_slot := -1
 var meals_left := 0:
 	set(value):
 		meals_left = value
+		if value == 0 and is_in_group(&"boss_feast"):
+			queue_free()
 		if value == 0 and pool_slot >= 0:
 			pool.release_meal(pool_slot)
 var age := 0.0

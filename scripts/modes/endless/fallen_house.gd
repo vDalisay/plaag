@@ -25,7 +25,7 @@ static func _ink() -> StandardMaterial3D:
 
 ## Takes the walls of `house` out of its street: what stops a body, what the
 ## swarm and the Crowd find their way round, and the smoke over it.
-static func open_ground(scene: Node, house: House) -> void:
+static func open_ground(scene: Node, house: House, batch := false) -> void:
 	if house.fallen:
 		return
 	house.come_down()
@@ -50,14 +50,31 @@ static func open_ground(scene: Node, house: House) -> void:
 			stay.append(b)
 	chunk._blockers.assign(stay)
 	chunk._house_by_body.erase(house)
-	# The old field may be in a worker's hands: the street gets a new one.
-	var region := NavField.new()
-	region.bake(chunk.bounds, stay)
-	chunk.region = region
-	scene.dirty = true
+	if batch:
+		rebake(scene, chunk)
+	else:
+		_bake(scene, chunk)
 	for child: Node in chunk.get_children():
 		if child.has_method("add_emitter"):
 			child.call("stop", house)
+
+
+## Remove walls immediately, publish one replacement field per affected
+## street before the next frame. A worker may still own the old field.
+static func rebake(scene: Node, chunk: Node) -> void:
+	if not chunk.has_meta(&"rebaking"):
+		chunk.set_meta(&"rebaking", true)
+		_bake.call_deferred(scene, chunk)
+
+
+static func _bake(scene: Node, chunk: Node) -> void:
+	if not is_instance_valid(chunk) or not is_instance_valid(scene):
+		return
+	chunk.remove_meta(&"rebaking")
+	var region := NavField.new()
+	region.bake(chunk.bounds, chunk._blockers)
+	chunk.region = region
+	scene.dirty = true
 
 
 static func lot_of(chunk: Node, house: Node) -> Dictionary:

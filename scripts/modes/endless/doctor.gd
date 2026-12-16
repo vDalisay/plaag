@@ -125,6 +125,7 @@ func advance(lead: Node3D) -> void:
 			else:
 				enter("bow", 1.75, true)
 		"vapour":
+			smash(zone)
 			if colony:
 				Impact.boom(colony, global_position, PURGE_RADIUS, 5.8, 4.0, 1.0, -1, true, "impact", self)
 			Vfx.play(get_tree(), &"cleanse_pulse", global_position, Vector3.ZERO, PURGE_RADIUS)
@@ -132,6 +133,7 @@ func advance(lead: Node3D) -> void:
 				Vfx.play(get_tree(), &"ward_swing", global_position, heading, PURGE_RADIUS, 0.0, PI)
 			enter("bow", 1.8, true)
 		"gape":
+			smash(zone)
 			if colony:
 				Impact.sweep(colony, global_position, GAPE_REACH, 5.6, 6.0, 1.0, heading, GAPE_HALF, true, "impact", self)
 			if figure:
@@ -202,6 +204,7 @@ func begin_flask(at: Vector3) -> void:
 
 
 func _finish_flask() -> void:
+	smash(zone)
 	clear_zone()
 	if bottle:
 		bottle.hide()

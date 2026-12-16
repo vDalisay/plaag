@@ -51,6 +51,9 @@ class Ring extends RefCounted:
 		var z := p.z - at.z
 		if absf(sqrt(x * x + z * z) - r) > THICK:
 			return false
+		return exposed(x, z)
+
+	func exposed(x: float, z: float) -> bool:
 		var a := atan2(z, x)
 		for g: Vector4 in gaps:
 			if absf(angle_difference(g.x, a)) < g.y:
@@ -285,7 +288,8 @@ func _step_run(delta: float) -> void:
 	rolled += distance - _swept_from
 	swing = -1.05
 	danger_lane(preview.at + heading * distance, heading, RUN_LANE.x - distance, RUN_LANE.y, 0.05)
-	sear(_in_lane, -1, 0.0 if _run_hit else LEAD_DAMAGE, 0.9, 1.5)
+	game.squares.lane(game, preview.at + heading * _swept_from, preview.at + heading * _swept_to, RUN_LANE.y)
+	sear_rats(_in_lane, 0.0 if _run_hit else LEAD_DAMAGE, 0.9, 1.5)
 	_run_hit = _run_hit or _in_lane(lead.global_position)
 	if distance >= RUN_DISTANCE:
 		preview.close()
@@ -525,10 +529,10 @@ func _step_rings(delta: float) -> void:
 			game.squares.fell(game, func(p: Vector3):
 				var off := p - ring.at
 				var distance := off.length()
-				return distance >= ring.felled_to and distance <= outer and not ring.gaps.any(func(g: Vector4): return absf(angle_difference(atan2(off.z, off.x), g.x)) < g.y))
+				return distance >= ring.felled_to and distance <= outer and ring.exposed(off.x, off.z), ring.at, outer)
 			ring.felled_to = outer
 		ring.patch.put(ring.at, Vector3.RIGHT, Vector2(ring.r, THICK))
-		ring.quota -= sear(ring.inside, ceili(minf(ring.quota, 1.0 + ring.quota * 0.14)), 0.0 if ring.hit else LEAD_DAMAGE, 0.6)
+		ring.quota -= sear_rats(ring.inside, 0.0 if ring.hit else LEAD_DAMAGE, 0.6)
 		if not ring.hit and ring.inside(lead.global_position):
 			ring.hit = true
 			lead.knockback(ring.at, 1.2)
@@ -666,6 +670,7 @@ func _come_down(delta: float) -> void:
 		_rolling += delta
 		var pace := lerpf(6.0, 2.0, clampf(_rolling / ROLL_TIME, 0.0, 1.0))
 		var to := _down + _down_dir * pace * delta
+		game.squares.crush(game, to, 1.6)
 		if colony.nav.is_blocked_xy(to.x + _down_dir.x * 1.6, to.z + _down_dir.z * 1.6) or _rolling > ROLL_TIME:
 			_clang()
 		else:
@@ -681,6 +686,10 @@ func _come_down(delta: float) -> void:
 				church.bits.toss("puff3", _down, Vector3(dice.randf_range(-1, 1), 0.6, dice.randf_range(-1, 1)), 0.6, 1.2, 0.0)
 				shake(0.16)
 	done = _fell > 30.0 and (_down - lead.global_position).length() > 28.0 or to_lead().length() > 64.0
+
+
+func feast_at() -> Vector3:
+	return _down if _split else position
 
 
 func _clang() -> void:

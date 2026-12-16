@@ -100,6 +100,10 @@ func _tower() -> void:
 	raid.setup(get_parent(), self, kind, infection, get_parent().hunts + 1)
 
 
+const Feast := preload("res://scripts/modes/endless/bosses/feast.gd")
+var feast: Feast
+
+
 func _physics_process(delta: float) -> void:
 	if held():
 		velocity = Vector3.ZERO
@@ -148,6 +152,10 @@ func _physics_process(delta: float) -> void:
 		if action == "walk" and get_tree().get_node_count_in_group("exterminator") > 1:
 			move_and_collide(_apart() * delta)
 		if zone:
+			# The Piper's note can take rats before its pose ends.
+			if kind == "piper" and time_until_impact() <= delta and not zone.has_meta(&"struck"):
+				zone.set_meta(&"struck", true)
+				smash(zone)
 			zone.danger_time_left = maxf(time_until_impact(), 0.01)
 	if barrage and not lead:
 		enter("walk", 1.0)
@@ -165,6 +173,7 @@ func _physics_process(delta: float) -> void:
 		elif not _try_barrage(lead):
 			advance(lead)
 	if figure:
+		figure.visible = not is_beaten or is_instance_valid(feast)
 		var pose := pose_action()
 		var phase := 1.0 - remaining / duration
 		if barrage:
@@ -375,6 +384,8 @@ func thrust(reach: float, half_width: float) -> void:
 
 
 func strike_thrust(lead: Node3D, tip: DangerZone = null) -> void:
+	smash(zone)
+	smash(tip)
 	var inside := func(p: Vector3) -> bool:
 		return zone.danger_contains(p) or (tip != null and tip.danger_contains(p))
 	if colony:
@@ -425,6 +436,8 @@ func _on_died() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_shape.set_deferred("disabled", true)
+	feast = Feast.new()
+	feast.leave(get_parent(), global_position)
 	_on_beaten()
 	if has_meta("journeyman"):
 		# Keep the Journeyman's smaller death shake and blood spill.
@@ -438,6 +451,10 @@ func _on_died() -> void:
 func _finish_fall() -> void:
 	if not is_inside_tree():
 		return
+	if figure and is_instance_valid(feast):
+		figure.infection = null
+		figure.reparent(feast)
+		figure = null
 	Vfx.play(get_tree(), &"ext_beaten", global_position)
 	beaten.emit()
 
