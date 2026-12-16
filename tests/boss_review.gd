@@ -897,7 +897,8 @@ func elite_tells() -> void:
 			fight._warn(lead.position - t.person.position)
 			var told: bool = fight.move == turn[1] and fight.left >= turn[2] and fight.marks.size() == turn[3]
 			for mark: DangerZone in fight.marks:
-				told = told and mark.danger_time_left >= turn[2] and mark.danger_radius == turn[4]
+				# The Bear's lane starts at its drawn jaws, ahead of the body: its length is a sum.
+				told = told and mark.danger_time_left >= turn[2] and is_equal_approx(mark.danger_radius, turn[4])
 			f.check(told, label + " tell")
 			var sim: ColonySim = g._colony.sim
 			var roster: RefCounted = g.rites.roster

@@ -30,6 +30,13 @@ const BETWEEN := 0.4
 const STEP := 0.16
 const THRUST := 0.8
 const SPRING := 0.42
+## Where the Bear's jaws close in its bite (bear_meshes.gd "bite": the head 2.4 m ahead, the
+## jaws a metre past it), before Play.SIZE.
+const BEAR_JAWS := Vector3(0.0, 1.18, 3.38)
+## Up the page on the street (throw_meshes.gd PAGE.y): the camera looks 62 degrees down.
+const PAGE_UP := Vector3(0.0, 0.469, -0.883)
+## Where the rush's jaws are on the street; the lane runs under them.
+var _jaws_at := Vector3.ZERO
 var height := 0.0
 var _sniff := 0.0
 var _last_meal: Node3D
@@ -207,8 +214,14 @@ func _warn(to: Vector3) -> void:
 			goal = origin + dir * 1.5
 			_circle(goal, 2.2)
 		"rush":
-			goal = _open(origin, dir, 5.0)
-			marks.append(_lane(origin, goal, 0.95, left))
+			# The lane is the jaws' run, 5 m from where they are drawn; the body runs
+			# behind them and bites at its end, so the head, the mark and the hit agree.
+			var ahead := _jaws_ahead(dir)
+			var reach := origin.distance_to(_open(origin, dir, ahead + 5.0))
+			var lead_by := minf(ahead, maxf(0.0, reach - 1.0))
+			goal = origin + dir * (reach - lead_by)
+			_jaws_at = origin + dir * lead_by
+			marks.append(_lane(_jaws_at, origin + dir * reach, 0.95, left))
 		"pounce":
 			goal = _open(origin, dir, 4.0)
 			_circle(goal, 1.6)
@@ -276,6 +289,19 @@ func _turn() -> Basis:
 	if absf(yaw) > 0.7:
 		yaw = signf(yaw) * remap(absf(yaw), 0.7, PI, 0.7, Play.FAR[drawn])
 	return Basis(Vector3.RIGHT, -Play.LEAN) * Basis(Vector3.UP, yaw)
+
+
+## How far down the lane `dir` the Bear's jaws print ahead of where it stands. Its drawing
+## leans to the page and turns no further than Play.FAR, so its raised head prints nearer
+## than it reaches: about 1.3 m running down the page, 3 m across it. Running up the page
+## the head is drawn turned aside, off the lane. Other wearers bite where they stand.
+func _jaws_ahead(dir: Vector3) -> float:
+	if drawn != "Bear":
+		return 0.0
+	var jaws := _turn() * BEAR_JAWS * float(Play.SIZE[drawn])
+	var seen := Vector2(jaws.x, jaws.dot(PAGE_UP))
+	var way := Vector2(dir.x, dir.dot(PAGE_UP))
+	return maxf(0.0, seen.dot(way) / way.length_squared())
 
 
 func _mouth(i: int) -> Vector3:
@@ -481,11 +507,13 @@ func _charge() -> void:
 		marks[0].danger_time_left = maxf(0.0, left)
 	elif move == "rush":
 		var lane := marks[0] as Charge
-		rites.colony.kill_followers_in_lane(before, person.position, lane.lane_half_width)
-		if not lane.hit and lane._inside(lane.nearest(rites.lead), before, person.position) and rites.lead.can_take_hit():
+		var jaws := lane.start.lerp(lane.finish, u)
+		rites.colony.kill_followers_in_lane(_jaws_at, jaws, lane.lane_half_width)
+		if not lane.hit and lane._inside(lane.nearest(rites.lead), _jaws_at, jaws) and rites.lead.can_take_hit():
 			lane.hit = true
-			rites.lead.hit(1.0, before, _cause(), person)
-		lane._warn(person.position, left)
+			rites.lead.hit(1.0, _jaws_at, _cause(), person)
+		_jaws_at = jaws
+		lane._warn(jaws, left)
 	elif move == "thrust":
 		marks[0].danger_time_left = maxf(0.0, left)
 	elif trail:
@@ -503,7 +531,7 @@ func _charge() -> void:
 			move = "thrust"
 		"rush":
 			_land(goal, 0.5, origin.direction_to(goal))
-			Vfx.play(rites.get_tree(), &"jaws", goal, goal - origin, 0.95)
+			Vfx.play(rites.get_tree(), &"jaws", _jaws_at, goal - origin, 0.95)
 		"pounce":
 			_hurt()
 		_:
