@@ -1227,7 +1227,14 @@ func grant_trophy(id: String, _from_boss := false) -> void:
 	$HUD.show_perk_drop(perk, int(stacks.get(id, 1)), recipes, perks, stacks)
 
 
+# Old snapshots and probe kits can still name the smaller cards.
+const MERGED_PERKS := {"long_stride": "swift", "heart": "skin", "litters": "red"}
+
+
 func grant_perk(id: String) -> void:
+	id = MERGED_PERKS.get(id, id)
+	if not _restoring and id == "bell" and not stacks.has("bubo"):
+		return
 	var p: PerkDef = perks.get(id)
 	if not p or int(stacks.get(id, 0)) >= p.max_stacks or (id == sources.FORK and crow_branch == ""):
 		return
@@ -1587,7 +1594,9 @@ func _restore_run(data: Dictionary) -> void:
 	var waiting := {}
 	for r: String in requests:
 		waiting[r] = int(waiting.get(r, 0)) + 1
-	for r: Variant in data.get("trophies", []):
+	for raw: String in data.get("trophies", []):
+		var id := raw.trim_prefix("Trophy:")
+		var r := "Trophy:" + str(MERGED_PERKS.get(id, id))
 		if int(waiting.get(str(r), 0)) > 0:
 			waiting[str(r)] -= 1
 		else:
@@ -1597,9 +1606,11 @@ func _restore_run(data: Dictionary) -> void:
 	skips = int(data.get("skips", skips))
 	banishes = int(data.get("banishes", banishes))
 	locked_perk = str(data.get("locked_perk", ""))
+	locked_perk = MERGED_PERKS.get(locked_perk, locked_perk)
 	var carried_burnt: Variant = data.get("burnt", {})
 	if carried_burnt is Dictionary:
-		burnt = (carried_burnt as Dictionary).duplicate()
+		for id: String in carried_burnt:
+			burnt[MERGED_PERKS.get(id, id)] = carried_burnt[id]
 	distance = float(data.get("distance", 0.0))
 	hunts = int(data.get("hunts", 0))
 	beaten = int(data.get("beaten", 0))
@@ -1658,6 +1669,9 @@ func _restore_run(data: Dictionary) -> void:
 				grant_perk(pid)
 
 	temptations = data.get("temptations", {}).duplicate()
+	if temptations.has("litters"):
+		temptations.red = int(temptations.get("red", 0)) + int(temptations.litters)
+		temptations.erase("litters")
 	missed_legendary = data.get("missed_legendary", {}).duplicate()
 	awakened_at = float(data.get("awakened_at", awakened_at))
 	rites.movement.pounce_left = float(data.get("pounce_left", 0.0))
@@ -1695,6 +1709,13 @@ func _restore_run(data: Dictionary) -> void:
 		var ldata: Dictionary = lead_var as Dictionary
 		_rat.max_health = maxf(1.0, float(ldata.get("max_health", _rat.max_health)))
 		_rat.health = clampf(float(ldata.get("health", _rat.max_health)), 1.0, _rat.max_health)
+		# Saved totals already include Heart's two health per level. Keep
+		# wounds intact when those levels become Iron Pelt, up to its cap.
+		if order_var is Array and order_var.has("heart") and not stacks.has("glass"):
+			var old_health: int = order_var.count("heart") * 2 + order_var.count("skin") * 6
+			var gained := int(stacks.skin) * 6 - old_health
+			_rat.max_health += gained
+			_rat.health += gained
 		_rat.revivals = int(ldata.get("revivals", _rat.revivals))
 		_rat.swallowed = float(ldata.get("swallowed", 0.0))
 		var carried_bulk: float = float(ldata.get("bulk", 1.0))

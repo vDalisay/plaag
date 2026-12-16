@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "litters"
 source = "Black Mother"
 ring = 2
+parked = true
 title = "Plague Litters"
 text = "Birth 2 Pups now. Each Feed births one more Pup."
 next = "2 more Pups, and one more per Feed."

@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "heart"
 source = "Colony"
 ring = 0
+parked = true
 title = "Lead Rat Heart"
 text = "+2 health, and heal 2."
 next = "Another +2 health, and heal 2."

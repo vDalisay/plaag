@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "long_stride"
 source = "Colony"
 ring = 0
+parked = true
 title = "Long Stride"
 text = "Move 8% faster."
 next = "Another 8%."

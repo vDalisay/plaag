@@ -13,9 +13,9 @@ const Nest := preload("res://scripts/modes/endless/nest_upgrades.gd")
 
 const Abominations := preload("res://scripts/modes/endless/abominations.gd")
 ## Base-set Movement moves (open from the start).
-const BASE_MOVES: Array[String] = ["scurry", "swing", "leap"]
+const BASE_MOVES: Array[String] = ["scurry", "burrow", "swing", "leap"]
 ## Locked Movement moves.
-const LOCKED_MOVES: Array[String] = ["burrow", "rooftop", "swap"]
+const LOCKED_MOVES: Array[String] = ["rooftop", "swap"]
 ## Locked Breed Perks (breeds.gd).
 const LOCKED_BREEDS: Array[String] = ["bloaters", "plague_bearers", "sewer_brutes", "runners"]
 ## Locked rare Perks (hardest to read on a first Run).
@@ -23,7 +23,6 @@ const LOCKED_RARES: Array[String] = ["glass", "rib", "knot", "tally"]
 
 ## Item id -> Nest upgrade id that opens it.
 const LOCKS := {
-	"burrow": "unlock_burrow",
 	"rooftop": "unlock_rooftop",
 	"swap": "unlock_swap",
 	"bloaters": "unlock_bloaters",

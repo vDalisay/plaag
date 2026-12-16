@@ -320,7 +320,10 @@ func activate(aim: Vector3) -> bool:
 	if untouchable():
 		_could_bite = lead._bite.enabled
 		lead._bite.enabled = false
-	cooldown = MOVES[held][3] * _recovery()
+	var base: float = MOVES[held][3]
+	if held == "burrow":
+		base -= Arsenal.Nest.boost("unlock_burrow")
+	cooldown = base * _recovery()
 	cooldown_max = cooldown
 	_bite_in = 0
 	lead._knock_left = 0

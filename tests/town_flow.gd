@@ -178,6 +178,15 @@ func _test_roles() -> void:
 	flow.check(colony.sim.rat_hp(follower) == follower_hp - 1.0, "Lone guard wounds the follower once")
 	lead.health = hp
 	lead.god_mode = true
+	# Step only the Lead Rat's beats. No follower or street clock advances.
+	var swipe: BiteComponent = lead._bite
+	var beats := 0
+	while not guard.infection.is_dead() and beats < 6:
+		swipe.step_swipe(swipe.cooldown, Vector3.RIGHT)
+		beats += 1
+	print("TOWN_WATCH swipes=", beats, " chunk=", swipe.chunk, " adult=", colony.bite_chunk)
+	flow.check(beats == 5 and guard.infection.is_dead() and is_equal_approx(colony.bite_chunk, 5.0),
+		"Opening Watch guard falls to five solo Swipes, Adult Bite stays at five")
 
 
 ## Two people use one walker before either number can rise.

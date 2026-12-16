@@ -78,7 +78,7 @@ func _elites() -> void:
 	for kind: String in Elite.KINDS:
 		lead.position = home
 		_stock(0, 0)
-		var perk: PerkDef = game.perks[["swift", "heart", "gorge", "gnaw", "rend", "long_stride", "red_heels", "clear_street"][i]]
+		var perk: PerkDef = game.perks[["swift", "skin", "gorge", "gnaw", "long_teeth", "magnet", "red_heels", "clear_street"][i]]
 		i += 1
 		var t: RefCounted = game.rites.wear(null, perk, kind, home + Vector3.RIGHT * 3.2)
 		var warned := false
@@ -264,7 +264,7 @@ func _street() -> void:
 	print("STREET_PACE quiet=", lead.street_pace())
 	if not is_equal_approx(lead.street_pace(), 1.0):
 		errors += 1
-	for id in ["swift", "long_stride", "clear_street", "red_heels"]:
+	for id in ["swift", "swift", "clear_street", "red_heels"]:
 		game._chosen(id)
 	lead.god_mode = false
 	lead._invulnerable_left = 0.0

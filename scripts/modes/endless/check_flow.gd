@@ -3145,21 +3145,23 @@ func check_arsenal() -> void:
 		and scene.open_perk(scene.perks.upgrade_press, {"numbers": 1}),
 		"A locked Breed closes only its own purple Perk")
 
-	# Movement hand under base set offers only Scurry, Tail Swing and Pack Leap.
+	# The first Movement hand samples three distinct moves from four.
 	scene.rites.movement.offer()
 	var move_ids: Array[String] = []
 	for card: PerkDef in picker.offers:
 		move_ids.append(card.id)
-	var moves_ok: bool = move_ids.size() == 3
+	var moves_ok: bool = move_ids.size() == 3 and Arsenal.BASE_MOVES.size() == 4 and Arsenal.open("burrow")
 	for mid: String in move_ids:
-		moves_ok = moves_ok and Arsenal.BASE_MOVES.has(mid) and not Arsenal.LOCKED_MOVES.has(mid)
-	check(moves_ok, "Arsenal: base-set Movement hand offers only Scurry, Tail Swing and Pack Leap (%s)" % [move_ids])
+		moves_ok = moves_ok and move_ids.count(mid) == 1 and Arsenal.BASE_MOVES.has(mid) and not Arsenal.LOCKED_MOVES.has(mid)
+	check(moves_ok, "Arsenal: three of Scurry, Burrow, Tail Swing and Pack Leap (%s)" % [move_ids])
 	scene.rites.asking = "movement"
 	picker.select("")
 	t0 = Run.now_ms()
 	while picker.visible and Run.now_ms() - t0 < 1500:
 		await get_tree().process_frame
 
+	check(not scene.open_perk(scene.perks.bell, {}) and scene.open_perk(scene.perks.bell, {"bubo": 1})
+		and scene.open_perk(scene.perks.red, {"birth": 1}), "Funeral Bell needs Bubo Rupture and Blight Litter opens Red Litter")
 	# Dealer pool under base set excludes all locked Breed Perks and locked rare Perks.
 	var saved_stacks: Dictionary = scene.stacks.duplicate()
 	var saved_burnt: Dictionary = scene.burnt.duplicate()
@@ -3184,9 +3186,9 @@ func check_arsenal() -> void:
 	var unlocked_pool: Array = scene.shuffled(func(_p: PerkDef) -> bool: return true)
 	var has_bloaters: bool = unlocked_pool.any(func(entry: Array) -> bool: return (entry[1] as PerkDef).id == "bloaters")
 	var has_brutes: bool = unlocked_pool.any(func(entry: Array) -> bool: return entry[1].id == "sewer_brutes")
-	var burrow_now_open: bool = Arsenal.open("burrow")
-	check(bought_bloaters and has_bloaters and bought_brutes and has_brutes and bought_burrow and burrow_now_open,
-		"Arsenal: Sewer Brutes and Burrow open. Powder Pups opens the unlocked Bloaters")
+	var quick_burrow: bool = Nest.boost("unlock_burrow") == 1.0
+	check(bought_bloaters and has_bloaters and bought_brutes and has_brutes and bought_burrow and quick_burrow,
+		"Arsenal: Sewer Brutes open and Quick Burrow shortens recovery. Powder Pups opens the unlocked Bloaters")
 
 	# Restore live scene and disposable save cleanly.
 	scene.stacks = saved_stacks
@@ -4565,7 +4567,7 @@ func check_drop_cards() -> void:
 	# 1. Elite Trophy pickup: queues a Perk drop card and raises no toast.
 	var spot_xy: Vector2 = scene._colony.nav.resolve_xy(Vector2(lead.position.x + 4.0, lead.position.z))
 	var elite_at := Vector3(spot_xy.x, 0.0, spot_xy.y)
-	var elite_perk: PerkDef = scene.perks.get("rend") as PerkDef
+	var elite_perk: PerkDef = scene.perks.get("magnet") as PerkDef
 	var elite_trophy: RefCounted = scene.rites.wear(null, elite_perk, "Butcher", elite_at) if elite_perk != null else null
 	check(elite_trophy != null, "Drops: Elite Trophy staged")
 	if elite_trophy != null:
@@ -4692,7 +4694,10 @@ func _clock_review() -> void:
 	# Walk on while the wound is open, then take another hit in the Harbour.
 	const Road := preload("res://scripts/modes/endless/check_areas.gd")
 	scene.grant_perk("milk")
-	Run.walk_on_to("harbour", scene.snapshot_run())
+	var old_run: Dictionary = scene.snapshot_run()
+	old_run.perk_order.append("long_stride")
+	var paws := mini(5, int(scene.stacks.get("swift", 0)) + 1)
+	Run.walk_on_to("harbour", old_run)
 	scene = await Road._wait_for_new_round(self, scene.scene_file_path, scene, 60000)
 	if not scene:
 		check(false, "Walk on reached Harbour")
@@ -4701,6 +4706,8 @@ func _clock_review() -> void:
 	hud = scene.get_node("HUD")
 	scene.rites.paused = true
 	check(scene.area_id == "harbour" and Run.started_in == "town" and lead.bleed_ticks > 0 and not scene.stacks.is_empty(), "Walk on carries build and wound, preserves start")
+	check(scene.stacks.get("swift") == paws and not scene.stacks.has("long_stride")
+		and is_equal_approx(lead.stride, 0.08 * paws), "Walk on folds Long Stride into Swift Paws")
 	# Keep the fatal tick for the visible street, past the loading overlay.
 	lead.bleed_next = 20.0
 	for i in 600:

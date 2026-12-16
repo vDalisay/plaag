@@ -236,7 +236,9 @@ func _payout_now(_kind: String, _n: int, pos: Vector3) -> void:
 		if carrion_deaths >= 4 - int(amount("carrion_tide")):
 			carrion_deaths = 0
 			birth(1, pos)
-	if amount("burst"):
+	# Funeral Bell can strengthen the burst, never start one on its own
+	# (including while the Great Bubo sleeps or after renouncing it).
+	if amount("burst") and round_node.sources.active("bubo"):
 		# Queue bursts so neighbouring deaths cannot recurse inside a Bite.
 		var orchard := amount("orchard") > 0
 		_queue_area({"pos": pos, "radius": 2.0 + amount("burst"), "power": amount("burst_power"),

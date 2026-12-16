@@ -37,7 +37,7 @@ func _ready() -> void:
 	town.next_hand = INF
 	town.rites.paused = true
 	# Stage a visible Colony, Perks, Bones and Death Toll to verify Walk-on carry-over.
-	for pid: String in ["rend", "gnaw"]:
+	for pid: String in ["magnet", "gnaw"]:
 		if town.perks.has(pid):
 			town.grant_perk(pid)
 	var sim: ColonySim = town._colony.sim
@@ -183,7 +183,7 @@ func _ready() -> void:
 
 	# Verify carried run state & fresh Harbour clock.
 	var post_rats: int = harbour._colony.sim.rat_count()
-	var post_rend: int = int(harbour.stacks.get("rend", 0))
+	var post_magnet: int = int(harbour.stacks.get("magnet", 0))
 	var post_gnaw: int = int(harbour.stacks.get("gnaw", 0))
 	var post_bones: int = int(harbour.director.bones)
 	var post_toll: int = int(harbour.director.dead_count)
@@ -191,7 +191,7 @@ func _ready() -> void:
 	var post_vigil: float = float(harbour.director.vigilance)
 	var post_church_next: int = int(harbour.church.next)
 	_say("Area is Harbour (step 1)", str(harbour.get("area_id")) == "harbour" and int(harbour.get("area_step")) == 1)
-	_say("Perks carried (rend=%d, gnaw=%d)" % [post_rend, post_gnaw], post_rend >= 1 and post_gnaw >= 1)
+	_say("Perks carried (magnet=%d, gnaw=%d)" % [post_magnet, post_gnaw], post_magnet >= 1 and post_gnaw >= 1)
 	_say("Colony carried (%d -> %d), %d after uncover" % [pre_rats, _carried_rats, post_rats], _carried_rats == pre_rats)
 	_say("Bones/Toll/Elapsed carried (bones %d->%d, toll %d->%d, t %.1f->%.1f)" % [pre_bones, post_bones, pre_toll, post_toll, pre_elapsed, post_elapsed],
 		post_bones >= pre_bones and post_toll >= pre_toll and post_elapsed >= pre_elapsed)

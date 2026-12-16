@@ -1059,6 +1059,10 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	if p.infection.has_meta("plated"):
 		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
+	# A lone Lead Rat can cut through the opening Watch. At 20 per Swipe,
+	# three hits in plate (18 each) and two after it breaks (30 each).
+	if band.kind == "guards" and folk_set == "town" and scene.first_night == null and scene.director.area_elapsed() < Clock.WATCH:
+		p.infection.swipe_multiplier = 7.5
 	p.fallen = false
 	p.add_to_group("townsfolk")
 	_enter_street(p)

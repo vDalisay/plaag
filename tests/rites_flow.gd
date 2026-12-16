@@ -463,7 +463,7 @@ func street_laps() -> void:
 		_pipeline_counts("settled")
 	var loaded := "--late-build" in OS.get_cmdline_user_args()
 	if loaded:
-		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "wake", "bell", "lash", "sinew", "upgrade_lash", "manifest_rat_wheel", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
+		for id in ["gnaw", "wave", "wave", "miasma", "miasma", "wisp", "bile", "bile", "bubo", "bell", "lash", "sinew", "upgrade_lash", "manifest_rat_wheel", "runner", "runner", "runner", "fuse", "bloaters", "plague_bearers"]:
 			game.grant_perk(id)
 		for id in game._colony.sim.rat_ids():
 			if id % 4 == 0:
@@ -1288,7 +1288,7 @@ func payment() -> void:
 	await test.capture_frame("chest_free")
 	game.picker._ask_reroll()
 	game.picker._ask_reroll()
-	test.check(fee > 0 and sim.adult_count() == count - fee and game.rerolls == remaining and lead.max_health == hp, "One Adult price, no Rib Cage surcharge")
+	test.check(fee > 0 and sim.adult_count() == count - fee and game.rerolls == remaining and lead.max_health == hp, "One Adult price, no surcharge from The Flagellants")
 	test.check(sim.has_rat(far) and not sim.has_rat(near), "The nearest Adults pay at the Chest")
 	test.check(first != game.picker.offers[0].id and game.picker.offers.all(func(p): return not p.cursed), "Blind replacement")
 	var quantity: int = prizes._chest.size()
@@ -1318,13 +1318,13 @@ func payment() -> void:
 	await test.capture_frame("rib_reroll")
 	game.picker._ask_reroll()
 	print("RIB payment=", game._colony.losses - losses, " price=", prizes.cost(PerkDef.Tier.COMMON), " remaining=", game.rerolls, " hp=", hp, " to ", lead.max_health, " held=", game.stacks)
-	test.check(game._colony.losses - losses == prizes.cost(PerkDef.Tier.COMMON) and game.rerolls == 0 and lead.max_health == hp, "Rib Cage spends a reroll and the Common price")
+	test.check(game._colony.losses - losses == prizes.cost(PerkDef.Tier.COMMON) and game.rerolls == 0 and lead.max_health == hp, "The Flagellants spend a reroll and the Common price")
 	game.picker.select(game.picker.offers[0].id)
 	await test.wait_seconds(1.0)
-	game.grant_perk("heart")
+	game.grant_perk("skin")
 	game.grant_perk("glass")
-	game.rites.Forsaking.give_up(game, "heart")
-	test.check(lead.health <= 1 and not game.open_perk(game.perks.heart), "Trading health respects Porcelain Teeth")
+	game.rites.Forsaking.give_up(game, "skin")
+	test.check(lead.health <= 1 and not game.open_perk(game.perks.skin), "Trading health respects Porcelain Teeth")
 
 
 ## One replenished Square, with Rider counts at one game minute. Only live damage advances the Egg.
@@ -1635,7 +1635,7 @@ func colony_check() -> void:
 		var b = game.crowd.place_band("ratters" if side < 0 else "men_at_arms", at, 3)
 		for z in [-1, 0, 1]:
 			targets.append(game.crowd.recruit(b, at + Vector3.BACK * z * 1.5, Vector2.ZERO))
-	var wearer = game.rites.roster.wear(null, game.perks.heart, "Knight", lead.position + Vector3.FORWARD * 3.0)
+	var wearer = game.rites.roster.wear(null, game.perks.skin, "Knight", lead.position + Vector3.FORWARD * 3.0)
 	var knight = wearer.person
 	var positions := targets.map(func(p): return p.position)
 	await frames(hz * 3)

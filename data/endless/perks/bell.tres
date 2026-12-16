@@ -5,12 +5,13 @@
 [resource]
 script = ExtResource("1")
 id = "bell"
-source = "Bell Foundry"
-ring = 1
-parked = true
+source = "Colony"
+ring = 0
 title = "Funeral Bell"
-text = "Deaths burst for +30 Infection and +3 m."
+text = "Bubo Rupture deals 30 more Infection and reaches 3 m farther."
+next = "Another +30 Infection and +3 m."
+flavour = "One toll for the whole parish."
 archetype = "Carrion"
 max_stacks = 0
 effects = {"burst": 3, "burst_power": 30}
-prerequisite = ""
+prerequisite = "bubo"

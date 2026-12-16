@@ -7,6 +7,7 @@ script = ExtResource("1")
 id = "nose"
 source = "Colony"
 ring = 0
+parked = true
 title = "Keen Nose"
 text = "Scraps drift to you from 1 m further."
 next = "Another 1 m."

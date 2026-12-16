@@ -363,6 +363,10 @@ _Avoid_: Flail wheel, Rat King
 A **Perk** of any **Ring** whose benefit comes with a lasting drawback the player sees before choosing it.
 _Avoid_: Lunar item
 
+**The Flagellants**:
+A **Cursed Perk** that doubles street weapon damage. Every reroll costs **Adults**. A **Chest** charges them only once.
+_Avoid_: Rib Cage
+
 **Landmark**:
 A notable place in an **Area** that belongs to one **Abomination** and shows it from afar, such as a charnel pit or a pest house. Once the **Colony** defeats its keepers, the player chooses from a free hand that leans to its Abomination, or spends **Adults** on a stronger offer.
 _Avoid_: Checkpoint, shrine, waypoint
@@ -520,7 +524,7 @@ A place in an **Endless** street where the player has half a minute to kill as m
 _Avoid_: Challenge, kill rush
 
 **Movement ability**:
-The one way of getting about that a **Lead Rat** takes early in an **Endless** run and keeps to its end: Scurry, Burrow, Rooftop Run, Tail Swing, Swap or Pack Leap. Taking **Pounce** or swearing to the **Bone Wyrm** replaces it with Pounce or **Sacrifice**. The chosen move returns when neither takes its place.
+The move the **Lead Rat** chooses early in a **Run** and keeps to its end. The hand offers three of Scurry, Burrow, Tail Swing and Pack Leap. The **Nest** can add Rooftop Run and Swap to the pool. The **First Night** always offers Scurry, Burrow and Pack Leap. Taking **Pounce** or swearing to the **Bone Wyrm** replaces it with Pounce or **Sacrifice**. The chosen move returns when neither takes its place.
 _Avoid_: Dash, skill, active
 
 **Nest**:

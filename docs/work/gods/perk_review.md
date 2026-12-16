@@ -4,7 +4,16 @@ The user asked: some Perks overlap, for example the percentage points of movemen
 
 Numbers come from `data/endless/perks/*.tres`, `scripts/modes/endless/effects.gd`, `lead_rat.gd`, `movement.gd`, `arsenal.gd` and `nest_upgrades.gd`, on `gods` at e50d4147.
 
-## Movement: three of six, by design
+## Owner decisions and implementation, 16 December 2026
+
+- Deal three Movement abilities from four at the start. Burrow joins Scurry, Tail Swing and Pack Leap. The First Night still deals Scurry, Burrow and Pack Leap. The existing 250-Bone Nest rank becomes Quick Burrow and cuts base recovery from 8 to 7 seconds.
+- Swift Paws gives 8% movement speed per level, up to five. Long Stride folds into it. Keep Heel Bones and the conditional speed cards.
+- Drop Keen Nose and Rend. Fold Lead Rat Heart into Iron Pelt, which gives and heals 6 health per level up to five.
+- Funeral Bell requires Bubo Rupture. With the Bell Foundry parked, the Bell joins the grey Colony Perks. It adds 30 Infection and 3 m to an active burst.
+- Fold Plague Litters into Red Litter. The merged blue card of the Black Mother gives 2 Pups now and 3 more per Feed per level, up to three.
+- Rib Cage becomes The Flagellants. See the curse review for the wording.
+
+## Movement on 14 December, before the decision
 
 There are six moves (`movement.gd` `MOVES`):
 
@@ -26,7 +35,7 @@ How the hand is dealt:
 
 So a player who has not bought Burrow, Rooftop Run or Swap sees the same three every time. This was decided with the Arsenal (Decision 9) but does not read as a choice. The First Night showing Burrow, which then disappears, makes it worse.
 
-## Overlapping Perks
+## Overlapping Perks on 14 December
 
 The Lead Rat's speed is `(6 m/s + flat) x (1 + Nest) x (1 + stride) x (1 + quiet) x (1 + burst)` (`effects.gd`, `lead_rat.gd`).
 
@@ -41,9 +50,3 @@ The Lead Rat's speed is `(6 m/s + flat) x (1 + Nest) x (1 + stride) x (1 + quiet
 | **Pups mature sooner** | Hungry Pups (-2 s, x5); Short Fuse (-3 s, 3 Pups, charging Pup, x1); First Supper (Feed to mature) | Short Fuse and First Supper add something; Hungry Pups is the plain one. | Keep. |
 | **Street weapon damage** | Rib Cage (x2), Porcelain Teeth (x3), Pilgrim Teeth (+40 % a Landmark), Last of the Litter (+12 % a missing health), Bone Tithe (+1 % a Bone), Strength in Numbers (+5 % blow strength / 100 rats), Shoulder to Shoulder (2 % sooner / 100 rats) | Seven multipliers on one number, each with its own condition. They do not duplicate, but the family is large and hard to compare in a hand. | Keep for now. Revisit with Rib Cage (curse review C2). |
 | **Bite reach** | Long Teeth (+0.35 m, x6); Drawn Sinew (+0.6 m and a wider Flail) | Sinew adds a second effect. | Keep. |
-
-## Open for the user
-
-1. Merge Swift Paws and Long Stride into one percentage card?
-2. Drop or merge the other near-duplicates (Keen Nose, Rend, Lead Rat Heart, Plague Litters), and gate Funeral Bell on Bubo Rupture?
-3. Movement: deal more than three once more are open; open one more move from the start; or keep it as is?

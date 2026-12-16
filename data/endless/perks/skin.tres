@@ -12,6 +12,6 @@ text = "+6 health, and heal 6."
 next = "Another +6 health, and heal 6."
 flavour = "Hard as a cellar door."
 archetype = "General"
-max_stacks = 3
+max_stacks = 5
 effects = {"lead_health": 6}
 prerequisite = ""

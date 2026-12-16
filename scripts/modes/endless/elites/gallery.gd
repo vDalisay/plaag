@@ -250,7 +250,7 @@ func _films() -> void:
 		colony.sim.add_rat(false, home + Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * 0.4 * sqrt(i + 1.0))
 	colony.sim.relayout()
 	colony._emit_counts_changed()
-	var perks := ["swift", "heart", "gorge", "gnaw", "rend", "long_stride", "red_heels", "clear_street"]
+	var perks := ["swift", "skin", "gorge", "gnaw", "long_teeth", "magnet", "red_heels", "clear_street"]
 	for kind: String in kinds:
 		_people(home)
 		await get_tree().create_timer(0.5, false).timeout

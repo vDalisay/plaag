@@ -16,6 +16,8 @@ static func givable(scene: Node) -> Array:
 		if perk == null or perk.cursed or perk.custom_hook != "" or perk.id == "cannibal" or perk.ring == 4 or perk.upgrade_hook != "":
 			continue
 		# Keep the companion while its oath or a dependent Perk needs it.
+		if id == "bubo" and scene.stacks[id] == 1 and scene.stacks.has("bell"):
+			continue
 		if id in ["wyrm", "rider"] and scene.stacks[id] == 1:
 			if (id == "wyrm" and scene.patrons.has(perk.source)) or scene.stacks.keys().any(func(key): return scene.perks[key].prerequisite == id):
 				continue

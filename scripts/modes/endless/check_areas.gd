@@ -86,7 +86,7 @@ static func exercise(flow: Node, town: Node) -> void:
 	town.burnt.clear()
 	town.stacks.clear()
 	town.perk_order.clear()
-	for pid: String in ["rend", "gnaw"]:
+	for pid: String in ["magnet", "gnaw"]:
 		if town.perks.has(pid):
 			town.grant_perk(pid)
 	var sim: ColonySim = town._colony.sim
@@ -181,13 +181,13 @@ static func exercise(flow: Node, town: Node) -> void:
 			and harbour.temptations.get("march") == 1 and harbour.wrath == angered,
 		"Walk on keeps both Patrons, both forms, Temptations, Wrath and Black Fog, leaves the tribute behind and resets purple prices")
 	var h_rats: int = harbour._colony.sim.rat_count()
-	var h_rend: int = int(harbour.stacks.get("rend", 0))
+	var h_magnet: int = int(harbour.stacks.get("magnet", 0))
 	var h_gnaw: int = int(harbour.stacks.get("gnaw", 0))
 	var h_vigil: float = float(harbour.director.vigilance)
 	var h_area_t: float = float(harbour.director.area_elapsed())
 	var h_elapsed: float = float(harbour.director.elapsed)
-	flow.check(h_rend >= 1 and h_gnaw >= 1 and h_rats == expected_rats,
-		"Areas: Walk on carries Perks and Colony (rend=%d, gnaw=%d, rats=%d/%d)" % [h_rend, h_gnaw, h_rats, expected_rats])
+	flow.check(h_magnet >= 1 and h_gnaw >= 1 and h_rats == expected_rats,
+		"Areas: Walk on carries Perks and Colony (magnet=%d, gnaw=%d, rats=%d/%d)" % [h_magnet, h_gnaw, h_rats, expected_rats])
 	flow.check(int(harbour.director.bones) >= expected_bones and int(harbour.director.dead_count) >= expected_toll and h_elapsed >= expected_elapsed,
 		"Areas: Walk on carries Bones, Death Toll and run time (bones=%d/%d, toll=%d/%d, elapsed=%.1f/%.1f)" % [
 			int(harbour.director.bones), expected_bones, int(harbour.director.dead_count), expected_toll, h_elapsed, expected_elapsed])

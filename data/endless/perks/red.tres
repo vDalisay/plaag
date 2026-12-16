@@ -6,11 +6,12 @@
 script = ExtResource("1")
 id = "red"
 source = "Black Mother"
-ring = 1
-parked = true
+ring = 2
 title = "Red Litter"
-text = "Birth three more Pups with every Feed."
+text = "Birth 2 Pups now. Each Feed births 3 more Pups."
+next = "2 more Pups now and 3 more per Feed."
+flavour = "Eat for two."
 archetype = "Brood"
 max_stacks = 3
-effects = {"extra_pups_per_feed": 3}
+effects = {"pups_now": 2, "extra_pups_per_feed": 3}
 prerequisite = ""

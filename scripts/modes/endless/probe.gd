@@ -157,11 +157,11 @@ var awoke: Array = []           # [kind, title, second]
 const LOOK := preload("res://scripts/style/look.gd")
 const PRIORITIES := {
 	"glutton": ["cannibal", "pounce", "belly", "haunch", "table", "bellow", "retch", "blubber"],
-	"brood": ["birth", "maturing", "carrion", "brood", "litters", "feeding", "crown"],
+	"brood": ["birth", "maturing", "carrion", "brood", "red", "feeding", "crown"],
 	"contagion": ["miasma", "wisp", "bubo", "contagion", "death", "breath", "vapour"],
-	"carrion": ["corpse", "touch", "feeding", "frenzy", "bell", "gorge", "rot"],
-	"frenzy": ["wave", "gnaw", "teeth", "rend", "king", "wake", "reach"],
-	"crow": ["crow_call", "crow_wings", "crow_peck", "crow_feast", "heart", "skin", "regen"],
+	"carrion": ["corpse", "touch", "feeding", "frenzy", "bubo", "bell", "gorge", "rot"],
+	"frenzy": ["wave", "gnaw", "teeth", "long_teeth", "king", "wake", "reach"],
+	"crow": ["crow_call", "crow_wings", "crow_peck", "crow_feast", "skin", "regen"],
 }
 
 var limb_deaths := 0
@@ -737,7 +737,7 @@ func _pick_score(card: PerkDef) -> int:
 			if game.perks[held].source == card.source:
 				invested += int(game.stacks[held])
 		return -10 * invested - int(game.stacks.get(card.id, 0))
-	var priority: Array = PRIORITIES.get(build, ["skin", "heart", "miasma", "regen", "carrion", "brood", "swift", "gnaw", "wisp"])
+	var priority: Array = PRIORITIES.get(build, ["skin", "miasma", "regen", "carrion", "brood", "swift", "gnaw", "wisp"])
 	var index := priority.find(card.id)
 	if index >= 0:
 		return 30 - index
@@ -1320,7 +1320,7 @@ func _stage_rite(d: RoundDirector) -> void:
 			game.next_hand = INF
 			game.quiet_until = 0.0
 		game.effects.apply({"adults_now": 34})
-		for id in ["gnaw", "rend", "heart", "swift", "bubo"]:
+		for id in ["gnaw", "long_teeth", "skin", "swift", "bubo"]:
 			game._chosen(id)
 		if rite_spec[0] == "elite":
 			for p in game.crowd.people:
