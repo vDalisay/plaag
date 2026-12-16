@@ -216,7 +216,7 @@ func _finish_flask() -> void:
 
 
 func vitriol(at: Vector3) -> void:
-	leave_throw(at, 2.0, 6.0, "", 0.7, 4)
+	leave_throw(at, 2.0, 6.0, "vitriol", 0.7, 4)
 
 
 ## Take the raised glove before the throw turns him towards the mark.

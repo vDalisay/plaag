@@ -23,7 +23,8 @@ var loose := false
 func _ready() -> void:
 	super()
 	if figure:
-		bait = Marks.token(self, "trap", 0.062)
+		# His bait, a small gin and its cheese (throw_meshes.gd), smaller than his volley's jaws.
+		bait = Marks.token(self, "bait", 1.0)
 		bait.hide()
 	for i in 2:
 		var dog := HOUND.instantiate() as Terrier
@@ -162,7 +163,7 @@ func advance(lead: Node3D) -> void:
 			Impact.jolt(lead, bait_at, 0.44)
 			if bait:
 				bait.scale = Vector3.ONE
-				bait.global_position = bait_at + Vector3.UP * 0.36
+				bait.global_position = bait_at + Vector3.UP * 0.04
 				bait.show()
 			enter("walk", 2.0)
 		"taunt":
@@ -225,7 +226,7 @@ func during(delta: float, lead: Node3D) -> void:
 			_lob(lead)
 		if bait:
 			var u := clampf(1.0 - (remaining - delta) / 0.30, 0.0, 1.0)
-			bait.global_position = Marks.toss(global_position + Vector3.UP * 2.1, bait_at + Vector3.UP * 0.36, u, 2.4)
+			bait.global_position = Marks.toss(global_position + Vector3.UP * 2.1, bait_at + Vector3.UP * 0.04, u, 2.4)
 			bait.scale = Vector3.ONE * 1.5
 			bait.show()
 	bait_time = maxf(0, bait_time - delta)

@@ -22,7 +22,7 @@ const GLINT := ["lift", "lift1", "heave", "prime3", "burst", "jet3", "censer2"]
 const SHOWN := ["lift", "walk0", "throw", "walk2", "spent0", "ward0", "bow1", "heave"]
 ## Timed from their own start (figure.gd), so the pot leaves his glove and the cloud
 ## bursts on the drawings they do; "The Jet" and "The Censer" (pits.md) too.
-const BLOWS := ["flask", "prime", "vapour", "bow", "vapour_rest", "jet", "jet_rest", "censer", "censer_rest"]
+const BLOWS := ["flask", "prime", "vapour", "bow", "vapour_rest", "jet", "jet_rest", "censer", "censer_rest", "bellows", "bellows_rest"]
 ## Each step of a held wind-up lands with a jolt, and the last is held shaking (as the
 ## Executioner's dash: executioner_meshes.gd).
 const JOLT := Vector3(1.06, 0.93, 1.06)
@@ -111,6 +111,17 @@ const POSES := {
 	"jet_back": {"bend": [10, 16, 20, 22], "twist": -12, "hip": 2.14, "rf": Vector3(-0.60, 0.22, -0.62), "lf": Vector3(0.54, 0.22, 0.58), "slung": true, "aim": true, "lance": [Vector3(-0.34, 2.38, 0.66), -30.0, 1.6, 10.0], "jet": 3, "tip": 24, "look": 6, "swell": 0.85},
 	"jet_rest0": {"bend": [18, 26, 32, 30], "twist": -26, "hip": 2.08, "rf": Vector3(-0.58, 0.22, -0.40), "lf": Vector3(0.54, 0.22, 0.52), "slung": true, "lance": [Vector3(-0.42, 2.25, 0.72), -38.0, 1.5, 34.0], "spit": 0.35, "tip": 32, "look": 26, "swell": 0.8},
 	"jet_rest1": {"bend": [22, 30, 36, 36], "twist": -6, "hip": 2.06, "rf": Vector3(-0.58, 0.22, -0.30), "lf": Vector3(0.54, 0.22, 0.46), "slung": true, "lance": [Vector3(-0.48, 2.3, 0.62), -22.0, 1.5, -32.0], "tip": 26, "look": -22, "swell": 0.82},
+	# "The Bellows": a great pair of bellows, 1.5 m, in both gloves before his belly, its nozzle
+	# down the gust's lane: taken up; drawn wide open as he leans back; braced lower, held wide
+	# and shaking; slammed shut as the gust goes, lunging after it; then worked open and shut
+	# while it blows. bellows: the middle of its boards' back ends, its pitch (degrees up), how
+	# far open (radians) and its turn (degrees to his left); blow: what comes out of the nozzle.
+	"bellows0": {"bend": [6, 8, 12, 14], "twist": 4, "hip": 2.3, "rf": Vector3(-0.46, 0.22, 0.06), "lf": Vector3(0.46, 0.22, 0.34), "slung": true, "bellows": [Vector3(0.0, 2.75, 0.62), -6.0, 0.30, 0.0], "tip": 8, "look": 0},
+	"bellows1": {"bend": [-4, -10, -4, 6], "twist": -6, "hip": 2.16, "rf": Vector3(-0.60, 0.22, -0.55), "lf": Vector3(0.54, 0.22, 0.70), "trail": -0.04, "slung": true, "bellows": [Vector3(0.0, 2.92, 0.50), -4.0, 0.62, 0.0], "tip": 4, "look": 2},
+	"bellows2": {"bend": [-10, -16, -8, 2], "twist": -8, "hip": 2.0, "rf": Vector3(-0.68, 0.22, -0.74), "lf": Vector3(0.58, 0.22, 0.80), "slung": true, "bellows": [Vector3(0.0, 2.80, 0.48), -6.0, 0.74, 0.0], "tip": 0, "look": 2},
+	"bellows_hit": {"bend": [16, 22, 24, 18], "twist": 4, "hip": 2.04, "rf": Vector3(-0.62, 0.22, -0.86), "lf": Vector3(0.56, 0.40, 0.84), "trail": 0.12, "slung": true, "bellows": [Vector3(0.0, 2.40, 0.86), -16.0, 0.05, 0.0], "blow": 1.0, "tip": 16, "look": 0},
+	"bellows_rest0": {"bend": [10, 14, 18, 18], "twist": 2, "hip": 2.1, "rf": Vector3(-0.60, 0.22, -0.70), "lf": Vector3(0.56, 0.22, 0.74), "slung": true, "bellows": [Vector3(0.0, 2.56, 0.76), -12.0, 0.38, 0.0], "tip": 12, "look": 0},
+	"bellows_rest1": {"bend": [16, 22, 24, 20], "twist": 4, "hip": 2.06, "rf": Vector3(-0.60, 0.22, -0.70), "lf": Vector3(0.56, 0.22, 0.74), "slung": true, "bellows": [Vector3(0.0, 2.44, 0.84), -15.0, 0.06, 0.0], "blow": 0.7, "tip": 16, "look": 0},
 	# "The Censer": the pot let down on a chain from his right glove; swung at his hip, out
 	# behind him and across before him; swung round over his hood, up on his toes, the chain
 	# longer and the pot bigger, its smoke trailing; slammed down on the street at full reach
@@ -178,6 +189,16 @@ static func drawing(action: String, t: float, since: float, clock: float, stride
 			return _prime(t, since)
 		"jet":
 			return _jet(t, since)
+		"bellows":
+			return _bellows_up(t, since)
+		"bellows_rest":
+			# Slammed shut as the gust goes; then worked open and shut, a jolt at each blow, for
+			# as long as it blows; he stands for the walk.
+			if n < 1:
+				return ["bellows_hit", 0.0, 1.0, 0.0, 0.0, Vector3(1.08, 0.88, 1.08)]
+			if _left(t, since) < 0.17:
+				return ["stand", 0.0, 0.5]
+			return ["bellows_rest%d" % posmod((n - 1) / 2, 2), 0.0, 0.6, 0.0, 0.0, JOLT if (n - 1) % 4 == 2 else Vector3.ONE]
 		"jet_rest":
 			# The jet still going as the rest begins; the hose bucks up, comes down with a
 			# last gout; then the tank hangs slack and he wrestles the hose as it whips, and
@@ -294,6 +315,19 @@ static func _jet(t: float, since: float) -> Array:
 	return [steps[step][0], 0.0, 1.0, 0.0, 0.0, JOLT if n == first else (SHAKE if step == 2 and n % 2 == 0 else Vector3.ONE)]
 
 
+## "The Bellows" (fumigator.gd: `bellows`, 1.65 s, the gust let go as it ends): taken up half
+## open, drawn wide as he leans back, then braced lower held wide and shaking, each step landing
+## with a jolt; slammed shut on `bellows_rest`'s first drawing.
+static func _bellows_up(t: float, since: float) -> Array:
+	var n := floori(since * 12.0)
+	if since < 0.25:
+		return ["bellows0", 0.0, 0.6, 0.0, 0.0, JOLT if n == 0 else Vector3.ONE]
+	var left := _left(t, since)
+	if left > 0.6:
+		return ["bellows1", 0.0, 1.0, 0.0, 0.0, JOLT if n == 3 else Vector3.ONE]
+	return ["bellows2", 0.0, 1.0, 0.0, 0.0, JOLT if left > 0.53 else (SHAKE if n % 2 == 0 else Vector3.ONE)]
+
+
 ## "The Censer" (fumigator.gd: `censer`, 1.65 s, the ring struck as it ends): the pot let
 ## down on its chain, swung at his hip (each swing two drawings, out behind him and across
 ## before him), then round over his hood for the last 0.75 s, the chain longer and the pot
@@ -392,7 +426,9 @@ static func cut(name: String, quarter := 0) -> Knife:
 	var sock := _head(k, h, pts, p)
 	var held := _held(p, quarter)
 	var grip: Variant = _arms(k, h, p, valve + side * 0.16 + a * 0.05, held)
-	if held:
+	if p.has("bellows"):
+		_bellows(k, _bellows_at(p), float(p.get("blow", 0.0)))
+	if held.has("n"):
 		_hose_held(k, h, held, valve)
 		_nozzle(k, held["n"], held["d"], float(p.get("spit", 0.0)))
 		if p.has("jet"):
@@ -700,6 +736,9 @@ static func _links(k: Knife, path: Array) -> void:
 ## from the gloves the hose runs on over his left shoulder (as he takes it off), otherwise
 ## back under his right arm. An aimed lance is pitched for its quarter (PITCH).
 static func _held(p: Dictionary, quarter: int) -> Dictionary:
+	if p.has("bellows"):
+		var b := _bellows_at(p)
+		return {"r": b.grip_top, "l": b.grip_low}
 	if p.has("hold"):
 		var hold: Array = p.hold
 		var r: Vector3 = hold[0]
@@ -715,6 +754,94 @@ static func _held(p: Dictionary, quarter: int) -> Dictionary:
 	var reach := float(lance[2])
 	return {"r": r, "l": r + d * (reach - 0.66), "n": r + d * reach, "d": d, "over": false}
 
+
+## The bellows as a pose holds them (POSES "bellows"): its way `d`, across `x` and up `u`, the
+## hinge its boards turn on at the nozzle's root, the way back along the top and bottom boards
+## from it, and the holds of his gloves on the two handles (right on the top).
+static func _bellows_at(p: Dictionary) -> Dictionary:
+	var b: Array = p.bellows
+	var pitch := deg_to_rad(float(b[1]))
+	var d := Vector3(0.0, sin(pitch), cos(pitch)).rotated(Vector3.UP, deg_to_rad(float(b[3])))
+	var x := d.cross(Vector3.UP).normalized()
+	var u := x.cross(d).normalized()
+	var half := float(b[2]) * 0.5
+	var hinge: Vector3 = b[0] + d * BELLOWS
+	var top := -d * cos(half) + u * sin(half)
+	var low := -d * cos(half) - u * sin(half)
+	return {"d": d, "x": x, "u": u, "hinge": hinge, "top": top, "low": low,
+		"grip_top": hinge + top * (BELLOWS + 0.30) + u * 0.04, "grip_low": hinge + low * (BELLOWS + 0.30) - u * 0.04}
+
+
+## How long the bellows' boards are, from the hinge back; the nozzle is a third of that again.
+const BELLOWS := 1.1
+## A board's outline: across, and back from the hinge.
+const BOARD := [Vector2(-0.10, 0.0), Vector2(-0.20, 0.18), Vector2(-0.29, 0.45), Vector2(-0.31, 0.72), Vector2(-0.27, 0.92), Vector2(-0.15, 1.06), Vector2(0.0, 1.1),
+	Vector2(0.15, 1.06), Vector2(0.27, 0.92), Vector2(0.31, 0.72), Vector2(0.29, 0.45), Vector2(0.20, 0.18), Vector2(0.10, 0.0)]
+
+
+## The bellows (`b` from _bellows_at): two pear-shaped boards of black wood hinged at the
+## nozzle, lit along their edges, an iron strap nailed across each at the hinge; the leather
+## between them black, bellied out and creased in bone the wider they are open; a turned
+## handle off each board's back for his fists; the nozzle black, banded in bone. Blowing,
+## the air goes out of it in three hard strokes and a black curl of his poison.
+static func _bellows(k: Knife, b: Dictionary, blow: float) -> void:
+	var d: Vector3 = b.d
+	var x: Vector3 = b.x
+	var u: Vector3 = b.u
+	var hinge: Vector3 = b.hinge
+	var edges := []
+	for s: int in 2:
+		var along: Vector3 = b.top if s == 0 else b.low
+		var n := x.cross(along).normalized() * (-1.0 if s == 0 else 1.0)
+		var xf := Transform3D(Basis(x, along, x.cross(along)), hinge + n * 0.04)
+		k.plate(k.dark, BOARD, xf, 0.07, INK)
+		var rim := []
+		for v: Vector2 in BOARD:
+			rim.append(xf * Vector3(v.x, v.y, 0.0))
+		edges.append(rim)
+		# The light along the board's edge at his left, and the nailed strap.
+		k.sliver(xf * Vector3(0.27, 0.40, 0.0) + n * 0.05, xf * Vector3(0.25, 0.96, 0.0) + n * 0.05, 0.04, n, BONE, x * 0.04)
+		k.sliver(xf * Vector3(-0.22, 0.26, 0.0) + n * 0.05, xf * Vector3(0.22, 0.26, 0.0) + n * 0.05, 0.05, n, INK if s == 0 else BONE)
+		for c: float in [-0.14, 0.0, 0.14]:
+			k.marks.gem(xf * Vector3(c, 0.26, 0.0) + n * 0.07, n, 0.035, BONE)
+		var end: Vector3 = hinge + along * (BELLOWS - 0.02)
+		var grip: Vector3 = b.grip_top if s == 0 else b.grip_low
+		k.dark.tube([end, end.lerp(grip, 0.5) + n * 0.03, grip, grip - along * 0.12], [0.06, 0.05, 0.065, 0.05], INK, 6)
+		k.sliver(end.lerp(grip, 0.2) + n * 0.06, grip + n * 0.06, 0.03, n, BONE)
+	# The leather, bellied out to either side and at the back, creased.
+	var open := (edges[0][6] as Vector3).distance_to(edges[1][6])
+	var belly := 0.04 + 0.16 * clampf(open / 0.8, 0.0, 1.0)
+	var heart := hinge - d * BELLOWS * 0.5
+	for i in BOARD.size() - 1:
+		var a0: Vector3 = edges[0][i]
+		var a1: Vector3 = edges[0][i + 1]
+		var b0: Vector3 = edges[1][i]
+		var b1: Vector3 = edges[1][i + 1]
+		var m0 := (a0 + b0) * 0.5
+		var m1 := (a1 + b1) * 0.5
+		var w0: float = absf((BOARD[i] as Vector2).x) / 0.31
+		var w1: float = absf((BOARD[i + 1] as Vector2).x) / 0.31
+		m0 += (m0 - heart).normalized() * belly * w0
+		m1 += (m1 - heart).normalized() * belly * w1
+		k.dark.quad(a0, a1, m1, m0, INK, heart)
+		k.dark.quad(m0, m1, b1, b0, INK, heart)
+		if i in [1, 3, 8, 10] and open > 0.2:
+			k.sliver(a0.lerp(m0, 0.5), a1.lerp(m1, 0.5), 0.03, (m0 - heart).normalized(), BONE)
+	# The nozzle.
+	var tip := hinge + d * 0.46
+	k.dark.tube([hinge - d * 0.06, hinge + d * 0.10, hinge + d * 0.30, tip], [0.15, 0.12, 0.08, 0.065], INK, 8)
+	k.pale.tube([hinge + d * 0.16, hinge + d * 0.22], [0.11, 0.11], BONE, 8)
+	k.pale.tube([tip - d * 0.05, tip], [0.075, 0.075], BONE, 8)
+	if blow > 0.0:
+		for c: Array in [[0.0, 0.9], [0.5, 0.7], [-0.5, 0.75]]:
+			var way := (d + x * float(c[0]) * 0.35 + u * 0.05).normalized()
+			k.sliver(tip + way * 0.12, tip + way * (0.5 + float(c[1]) * blow), 0.045, u, BONE)
+		# A black curl of the poison with one bone cut, never his green.
+		var tilt := Basis(Vector3.RIGHT, -0.5)
+		var r := 0.22 + 0.12 * blow
+		var c := tip + d * (0.55 + 0.4 * blow) + u * 0.1
+		k.plate(k.dark, _billow(0.4, 14), Transform3D(Basis(tilt.x * r, tilt.y * r, tilt.z), c), 0.06, INK)
+		k.sliver(c + (tilt.x * -0.5 + tilt.y * 0.1) * r + tilt.z * 0.05, c + (tilt.x * 0.1 + tilt.y * 0.55) * r + tilt.z * 0.05, 0.04, tilt.z, BONE, (tilt.x * -0.1 + tilt.y * 0.1) * r)
 
 ## Where a glove must be for its fist (as _arms draws it) to close on `want`.
 static func _reach(from: Vector3, want: Vector3, bend: Vector3) -> Vector3:

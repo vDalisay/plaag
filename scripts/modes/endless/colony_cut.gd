@@ -16,6 +16,7 @@ extends RefCounted
 ## -Z is the nose; the size is the old swarm model's, so the sim's scales stand.
 
 const Rats := preload("res://scripts/modes/endless/rat_meshes.gd")
+const EnemyInk := preload("res://scripts/style/enemy_ink.gd")
 const Block := Rats.Block
 const BODY := preload("res://shaders/ink/colony_cut.gdshader")
 const EDGE := preload("res://shaders/ink/colony_cut_rim.gdshader")
@@ -86,6 +87,34 @@ const BRUTE := {"name": "brute", "girth": 0.96, "long": 0.90, "snout": 1.0, "ear
 const RUNNER := {"name": "runner", "girth": 0.72, "long": 1.30, "snout": 1.22, "ear": 0.082, "eye": 0.034, "tail": 1.12, "leg": 0.98, "tufts": 0.8,
 	"families": 6, "first": 0.10, "lift": -0.07, "bend": [-14, -4, 8, 8, 10], "mark": "slash",
 	"shape": [0.86, 0.92, 1.0, 1.0, 1.0, 0.98, 0.94, 0.90, 0.76, 0.72, 0.80, 0.78, 0.70]}
+## Wrath's sludge (bosses/sludge.gd): the Adult gone to tar and turned on us. Low
+## and slumped, the haunch heavy and the head slung; no bone raked along its back
+## but tar running down its flanks to drops, a wet sheen down the ridge, tongues of
+## it hanging off its belly. Its eyes and its rim the enemy's ink, never red.
+const SLUDGE := {"name": "sludge", "girth": 0.86, "long": 0.86, "snout": 1.10, "ear": 0.090, "eye": 0.048, "tail": 0.74, "leg": 0.78, "tufts": 1.15,
+	"families": 4, "first": 0.0, "lift": -0.03, "bend": [6, 4, -8, -12, -10], "sludge": true,
+	"shape": [0.92, 1.04, 1.14, 1.14, 1.10, 1.04, 0.98, 0.94, 0.76, 0.72, 0.78, 0.76, 0.66]}
+## Its drawings in the rows the Colony's shader counts on: standing low, four slinking
+## (the trot), four at a gallop, two biting (the meal's: the lunge in, then the worry),
+## two melting (the tug's: slumping, then gone to a puddle).
+const SLUDGE_STAND := {"bend": [22, 4, -16, -18, -22], "fore": [[-0.06, 0.0], [0.02, 0.0]], "hind": [[0.04, 0.0], [-0.04, 0.0]], "lift": -0.06, "tail": [0.34, 0.02]}
+const SLUDGE_BITE := [
+	{"bend": [10, 14, 8, 14, 26], "fore": [[-0.36, 0.18], [-0.28, 0.14]], "hind": [[0.30, 0.0], [0.36, 0.0]], "lift": 0.06, "tail": [0.06, 0.10], "bite": 1.0},
+	{"bend": [26, 8, -22, -26, -30], "turn": [0, 4, 10, 18, 26], "fore": [[-0.16, 0.0], [-0.06, 0.0]], "hind": [[0.06, 0.0], [0.12, 0.0]], "lift": -0.06, "tail": [0.40, 0.04], "bite": 0.7},
+]
+const SLUDGE_MELT := [
+	{"bend": [16, 2, -20, -22, -24], "fore": [[-0.12, 0.0], [-0.02, 0.0]], "hind": [[0.10, 0.0], [0.02, 0.0]], "lift": -0.08, "tail": [0.40, 0.02], "melt": 0.45},
+	{"bend": [6, 0, -8, -10, -12], "fore": [[-0.20, 0.0], [-0.10, 0.0]], "hind": [[0.18, 0.0], [0.10, 0.0]], "lift": -0.10, "tail": [0.46, 0.02], "melt": 1.0},
+]
+## Tar run down the flanks to a drop: [the families that wear it, its path [along,
+## off the ridge], the drop's half width]. Families 1 to 3 (bits 2, 4, 8).
+const TAR_RUNS := [
+	[14, [[6.3, 0.40], [6.1, 0.85], [5.9, 1.38]], 0.034], [6, [[4.9, 0.30], [4.7, 0.80], [4.4, 1.42]], 0.042],
+	[10, [[3.6, 0.46], [3.4, 0.95], [3.1, 1.46]], 0.036], [12, [[5.6, 0.36], [5.4, 0.90], [5.2, 1.32]], 0.030],
+	[14, [[5.8, -0.38], [5.6, -0.86], [5.4, -1.38]], 0.036], [6, [[4.2, -0.32], [4.0, -0.84], [3.7, -1.44]], 0.042],
+	[10, [[5.0, -0.42], [4.8, -0.90], [4.6, -1.30]], 0.030], [12, [[3.2, -0.40], [3.0, -0.92], [2.7, -1.42]], 0.034],
+	[8, [[2.4, 0.30], [2.2, 0.80], [1.9, 1.22]], 0.028], [2, [[7.2, -0.30], [7.0, -0.70], [6.8, -1.08]], 0.026],
+]
 ## Every Adult's kind by Breed, the plain one first (the sim's Breed numbers).
 const BREEDS := [ADULT, BLOATER, BEARER, BRUTE, RUNNER]
 ## The bone rim, metres at the size of one.
@@ -163,6 +192,10 @@ const BLIND := [[9.70, -0.20], [9.36, -0.66], [9.02, -1.02]]
 
 static var _baked := {}
 static var _with_rim: Dictionary[Mesh, ArrayMesh] = {}
+## Drawings cut ahead on a worker, waiting to be made into their texture and mesh
+## (cut_ahead(): bosses/sludge.gd warm()), by the kind's name.
+static var _cut := {}
+static var _guard := Mutex.new()
 
 
 ## The cut, each corner with a second place a pull may take it to (by default
@@ -203,6 +236,24 @@ static func drawings() -> Array[Dictionary]:
 		out.append(meal)
 	for tug: Dictionary in TUG:
 		out.append(tug)
+	return out
+
+
+## The sludge's drawings, in the same rows.
+static func sludge_drawings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [SLUDGE_STAND]
+	for k in Rats.RUN.size():
+		var slink := _trot(Rats.RUN[k])
+		slink.lift = float(slink.lift) - 0.03
+		out.append(slink)
+	for k in Rats.RUN.size():
+		var run: Dictionary = (Rats.RUN[k] as Dictionary).duplicate(true)
+		run.lift = float(run.lift) - 0.05
+		out.append(run)
+	for bite: Dictionary in SLUDGE_BITE:
+		out.append(bite)
+	for melt: Dictionary in SLUDGE_MELT:
+		out.append(melt)
 	return out
 
 
@@ -301,12 +352,39 @@ static func ink(poses: Texture2D, kind: Dictionary) -> ShaderMaterial:
 	return body
 
 
+## The sludge's ink: its eyes, its bite and its rim the enemy's, never red nor bone.
+static func ink_sludge(poses: Texture2D) -> ShaderMaterial:
+	var body := ink(poses, SLUDGE)
+	body.set_shader_parameter("red_color", EnemyInk.KEY)
+	var edge := body.next_pass as ShaderMaterial
+	edge.set_shader_parameter("bone_color", EnemyInk.KEY)
+	edge.set_shader_parameter("red_color", EnemyInk.KEY)
+	# Wider than our bone rim, and never under three pixels: at the farthest view a
+	# rat is a dozen pixels long, and this is what says which side it is on.
+	edge.set_shader_parameter("rim_width", 0.06)
+	edge.set_shader_parameter("rim_pixels", 3.0)
+	return body
+
+
 ## The rat in one drawing, every variant in it: [hide and limbs, what lies on them].
 static func cut(kind: Dictionary, drawing: Dictionary) -> Array:
 	var skin := Cut.new()
 	var marks := Cut.new()
 	var pose := _posed(kind, drawing)
 	var sp := spine(kind, pose)
+	if kind.has("sludge"):
+		_hide(skin, sp, kind)
+		_tar(marks, sp)
+		_head(marks, sp, kind)
+		_maw(marks, sp, float(drawing.get("bite", 0.0)))
+		for flank: float in [-1.0, 1.0]:
+			var k := 0 if flank < 0.0 else 1
+			_leg(skin, marks, sp, kind, flank, pose.fore[k], true)
+			_leg(skin, marks, sp, kind, flank, pose.hind[k], false)
+		_tail(marks, sp, kind, pose.get("tail", [0.2, 0.1]))
+		for part: Cut in [skin, marks]:
+			_melt(part, float(drawing.get("melt", 0.0)))
+		return [skin, marks]
 	_hide(skin, sp, kind)
 	_fur(marks, sp, kind)
 	_head(marks, sp, kind)
@@ -336,6 +414,55 @@ static func _posed(kind: Dictionary, pose: Dictionary) -> Dictionary:
 		bend[k] = float(bend[k]) + float(add[k])
 	out.lift = float(out.get("lift", 0.0)) + float(kind.get("lift", 0.0))
 	return out
+
+
+## The sludge's coat: a wet sheen cut down the ridge, broken where the back rounds,
+## and the tar running down its flanks to drops, which runs going by its family.
+static func _tar(marks: Cut, sp: Rats.Spine) -> void:
+	_scar(marks, sp, [[7.7, 0.12], [6.9, 0.04], [6.0, -0.02], [5.2, 0.06]], 0.032, role(CUT))
+	_scar(marks, sp, [[4.6, 0.10], [3.9, 0.02], [3.1, -0.06], [2.4, 0.02]], 0.028, role(CUT))
+	for run: Array in TAR_RUNS:
+		_drip(marks, sp, run[1], float(run[2]), int(run[0]))
+
+
+## Its bite: the jaws thrown open `gape` (0 shut, the whole of it closed to nothing),
+## the throat between them the enemy's ink and two fangs of bone above and below.
+static func _maw(marks: Cut, sp: Rats.Spine, gape: float) -> void:
+	var f := sp.frame[11]
+	var tip := sp.at[Rats.NOSE] - f.z * 0.01
+	var hinge := sp.at[9]
+	var mid := hinge.lerp(tip, 0.55)
+	var low := tip - f.y * 0.10 * gape - f.z * 0.04 * gape
+	var throat := tip.lerp(low, 0.5) - f.z * 0.10 * gape + f.y * 0.03 * gape
+	var w := f.x * 0.060 * gape
+	marks.tri(hinge + f.y * 0.02, mid + w + f.y * 0.04 * gape, throat, role(EYE), mid - f.y)
+	marks.tri(hinge + f.y * 0.02, throat, mid - w + f.y * 0.04 * gape, role(EYE), mid - f.y)
+	for side: float in [-1.0, 1.0]:
+		var top := tip + f.x * side * 0.026
+		marks.tri(top - f.z * 0.016, top + f.z * 0.016, top - (f.y * 0.06 + f.z * 0.05) * gape - f.z * 0.014, role(PATCH), top + f.y)
+		var foot := low + f.x * side * 0.022
+		marks.tri(foot - f.z * 0.014, foot + f.z * 0.014, foot + (f.y * 0.05 - f.z * 0.04) * gape - f.z * 0.012, role(PATCH), foot - f.y)
+
+
+## Melting `much` (0 not at all, 1 a puddle): every corner sunk toward the ground and
+## spread, the eyes going out.
+static func _melt(part: Cut, much: float) -> void:
+	if much <= 0.0:
+		return
+	for i in part.points.size():
+		part.points[i] = _sunk(part.points[i], much)
+		part.alts[i] = _sunk(part.alts[i], much)
+	for i in range(0, part.points.size(), 3):
+		if roundi(part.colors[i].r * 8.0) != EYE:
+			continue
+		var heart := (part.points[i] + part.points[i + 1] + part.points[i + 2]) / 3.0
+		for k in 3:
+			part.points[i + k] = part.points[i + k].lerp(heart, minf(1.0, much * 1.6))
+			part.alts[i + k] = part.points[i + k]
+
+
+static func _sunk(p: Vector3, much: float) -> Vector3:
+	return Vector3(p.x * (1.0 + 0.65 * much), 0.03 + (p.y - 0.03) * (1.0 - 0.86 * much), p.z * (1.0 + 0.14 * much))
 
 
 ## A Runner's slash: from behind the left ear, over the ridge, down the right hip
@@ -551,6 +678,13 @@ static func _hide(b: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
 	# The edge of the coat: locks standing off the flanks, the rump and the cheeks;
 	# a sleek rat has lost some, a shaggy one has more.
 	var much: float = kind.tufts
+	if kind.has("sludge"):
+		# Tongues of tar hanging off it, where the Adult's locks stand.
+		for k in LOCKS.size():
+			_tongue(b, sp, LOCKS[k], much, role(HIDE, -T_SLEEK if k in SLEEK else 0))
+		for lock: Array in SHAGGY:
+			_tongue(b, sp, lock, much * 1.1, role(HIDE, T_SHAGGY))
+		return
 	for k in LOCKS.size():
 		_lock(b, sp, LOCKS[k], much, role(HIDE, -T_SLEEK if k in SLEEK else 0))
 	for lock: Array in SHAGGY:
@@ -571,6 +705,26 @@ static func _lock(b: Cut, sp: Rats.Spine, lock: Array, much: float, ink: Color) 
 	b.tri(foot + side * wide, tip, from - back * wide * 1.4, ink, from - n)
 	b.tri(foot - side * wide, tip, from - back * wide * 1.4, ink, from - n)
 	b.tri(foot + side * wide, foot - side * wide, tip, ink, from + n * 0.2)
+
+
+## A tongue of tar: a lock that hangs, swelling to a drop at its end.
+static func _tongue(b: Cut, sp: Rats.Spine, lock: Array, much: float, ink: Color) -> void:
+	var s: float = lock[0]
+	var a: float = lock[1]
+	var long := 0.11 * float(lock[2]) * much
+	var wide := 0.034 * much
+	var from := sp.hide(s, a, -0.012)
+	var n := sp.out(s, a)
+	var back := sp.turn_at(s).z
+	var side := n.cross(back).normalized()
+	var hang := (n * 0.45 + Vector3.DOWN * 0.8 + back * 0.35).normalized()
+	var drop := from + hang * long
+	var neck := from + hang * long * 0.55
+	b.tri(from + side * wide, neck + side * wide * 0.35, from - side * wide, ink, from - n)
+	b.tri(neck + side * wide * 0.35, neck - side * wide * 0.35, from - side * wide, ink, from - n)
+	b.tri(neck - side * wide * 0.35, neck + side * wide * 0.35, drop + side * wide * 0.8, ink, from - n)
+	b.tri(neck - side * wide * 0.35, drop + side * wide * 0.8, drop - side * wide * 0.8, ink, from - n)
+	b.tri(drop - side * wide * 0.8, drop + side * wide * 0.8, drop + hang * wide * 1.4, ink, from - n)
 
 
 static func _fur(b: Cut, sp: Rats.Spine, kind: Dictionary) -> void:
@@ -799,7 +953,41 @@ static func bake(kind: Dictionary) -> Array:
 	var key: String = kind.get("name", "pup" if kind.has("pup") else "adult")
 	if _baked.has(key):
 		return _baked[key]
-	var poses := drawings()
+	_guard.lock()
+	var laid: Dictionary = _cut.get(key, {})
+	_cut.erase(key)
+	_guard.unlock()
+	if laid.is_empty():
+		laid = cut_all(kind)
+	var image := Image.create_from_data(laid.width, laid.rows, false, Image.FORMAT_RGBAF, (laid.data as PackedFloat32Array).to_byte_array())
+	var texture := ImageTexture.create_from_image(image)
+	var arrays: Array = laid.arrays
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# The same again with a second surface of the rim's triangles only (split_rim()).
+	var split := ArrayMesh.new()
+	split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var edged := arrays.duplicate()
+	edged[Mesh.ARRAY_INDEX] = laid.edge
+	split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, edged)
+	var out := [mesh, texture]
+	_with_rim[mesh] = split
+	_baked[key] = out
+	return out
+
+
+## A kind's drawings cut and laid out for its texture and mesh, with no resource made:
+## any thread may run it (bosses/sludge.gd warm() does, on a worker).
+static func cut_ahead(kind: Dictionary) -> void:
+	var key: String = kind.get("name", "pup" if kind.has("pup") else "adult")
+	var cut := cut_all(kind)
+	_guard.lock()
+	_cut[key] = cut
+	_guard.unlock()
+
+
+static func cut_all(kind: Dictionary) -> Dictionary:
+	var poses := sludge_drawings() if kind.has("sludge") else drawings()
 	var places: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
 	var seconds: Array[PackedVector3Array] = []
@@ -848,8 +1036,6 @@ static func bake(kind: Dictionary) -> Array:
 				data[o + 2] = row.z
 				data[o + 3] = row.w
 				o += width * 4
-	var image := Image.create_from_data(width, poses.size() * 3, false, Image.FORMAT_RGBAF, data.to_byte_array())
-	var texture := ImageTexture.create_from_image(image)
 	var vertices := PackedVector3Array()
 	var rest_normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -867,8 +1053,6 @@ static func bake(kind: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 	arrays[Mesh.ARRAY_INDEX] = order
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	# Keep every body triangle and every pose column. Only the rim is
 	# shortened, to the triangles passing the shader's role < 1.5 test.
 	var edge := PackedInt32Array()
@@ -877,13 +1061,7 @@ static func bake(kind: Dictionary) -> Array:
 			edge.append(order[i])
 			edge.append(order[i + 1])
 			edge.append(order[i + 2])
-	var split := mesh.duplicate() as ArrayMesh
-	arrays[Mesh.ARRAY_INDEX] = edge
-	split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_with_rim[mesh] = split
-	var out := [mesh, texture]
-	_baked[key] = out
-	return out
+	return {"width": width, "rows": poses.size() * 3, "data": data, "arrays": arrays, "edge": edge}
 
 
 ## Install the Round's actual materials on a private copy. Never attach a

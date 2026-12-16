@@ -195,10 +195,17 @@ func _wrath_cuts(kind: String) -> void:
 				jobs.append(["gcrow_foe%d" % pose, func() -> ArrayMesh: return _crow_foe(figures, pose)])
 		"great_bubo":
 			jobs.append(["token_sore", _sore_cut])
-	if jobs.is_empty():
-		if loose:
-			loose.free()
-		return
+	# The tar copy itself (wrath_meshes.gd): every drawing of its body, and this Patron's sign.
+	const CopyCut := preload("res://scripts/modes/endless/bosses/wrath_meshes.gd")
+	for pose: String in CopyCut.POSES:
+		if pose.begins_with("sign_") and not pose.begins_with("sign_%s_" % kind):
+			continue
+		jobs.append(["copy_" + pose, func() -> ArrayMesh: return _copy_cut(pose)])
+	# Its sludge (bosses/sludge.gd): all thirteen drawings baked into the one batch.
+	jobs.append(["sludge_bake13", func() -> ArrayMesh:
+		const Cut := preload("res://scripts/modes/endless/colony_cut.gd")
+		Cut._baked.erase("sludge")
+		return Cut.bake(Cut.SLUDGE)[0]])
 	var worst := [0.0, ""]
 	var most := [0, ""]
 	for job: Array in jobs:
@@ -221,6 +228,14 @@ func _wrath_cuts(kind: String) -> void:
 		"within" if worst[0] < 20.0 and most[0] < 6000 else "OVER"])
 	if loose:
 		loose.free()
+
+
+## A drawing of the tar copy, cut and inked as the Foundry does on the worker and the page.
+func _copy_cut(pose: String) -> ArrayMesh:
+	const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+	var k: RefCounted = Foundry.KINDS["wrath"].cut(pose)
+	k.prepare()
+	return k.commit(Foundry.ink("wrath"))
 
 
 ## The Great Bubo's flung sore, cut as the Foundry cuts it on its first throw.

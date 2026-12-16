@@ -92,8 +92,10 @@ func setup(owner_node: Node) -> void:
 		kinds.clear()
 		for entry: String in owner_node.playground._roster:
 			kinds.append(entry.get_slice(":", 0))
-	kinds.append_array(["token", "hound"])
+	# Wrath's copy may come in any Run once a Patron is taken (wrath_meshes.gd).
+	kinds.append_array(["token", "hound", "wrath"])
 	Foundry.warm(kinds)
+	preload("res://scripts/modes/endless/bosses/sludge.gd").warm()
 	owner_node._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
 		if round_node.playground and round_node.playground.no_intro:
 			return
@@ -142,6 +144,7 @@ func _page_pixels() -> float:
 
 func _exit_tree() -> void:
 	Foundry.rest()
+	preload("res://scripts/modes/endless/bosses/sludge.gd").rest()
 	_death.rest()
 	for task in [_task, _word_task]:
 		if task >= 0:

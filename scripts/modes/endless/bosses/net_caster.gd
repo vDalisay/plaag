@@ -377,7 +377,7 @@ func begin_cast_net(target_pos: Vector3, is_ward := false, mark_time := -1.0) ->
 	dz.set_circle(target, NET_RADIUS, dur)
 	var fly_tok: Node3D = null
 	if figure != null:
-		fly_tok = Marks.token(self, "net_fly", 1.0)
+		fly_tok = Marks.token(self, "net_fly0", 1.0)
 		fly_tok.global_position = Vector3(global_position.x, 1.75, global_position.z)
 		fly_tok.visible = false
 	var cast_data := {
@@ -733,9 +733,13 @@ func _step_pending_casts(delta: float) -> void:
 			pos.y = lerpf(from_p.y, 0.22, u) + 4.0 * NET_ARC_HEIGHT * u * (1.0 - u)
 			tok.global_position = pos
 			tok.rotation.y = u * TAU * 2.0
-			# It opens as it flies, to the net that lies on the stone as it lands.
-			var size := lerpf(0.45, 1.15, u * u) if bool(c["ward"]) else lerpf(0.7, 1.4, u * u)
-			tok.scale = Vector3.ONE * size
+			# It opens as it flies, its weights swung out, to the net that lies on the stone as
+			# it lands (throw_meshes.gd net_fly: 4.6 m across when open).
+			var open := "net_fly%d" % mini(2, int(u * 3.0))
+			if tok.get_meta(&"drawn", "") != open:
+				tok.set_meta(&"drawn", open)
+				Marks.redraw(tok as Marks.Token, open)
+			tok.scale = Vector3.ONE * (0.93 if bool(c["ward"]) else 1.13)
 			tok.visible = frac >= 0.35
 		if t >= dur and (bool(c["ward"]) or action != "cast_mark"):
 			pending_casts.remove_at(i)

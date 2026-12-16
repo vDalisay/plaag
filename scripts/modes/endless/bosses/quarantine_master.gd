@@ -639,7 +639,7 @@ func fence(posts: PackedVector3Array, lead_pos: Vector3) -> bool:
 	var spec := {
 		"center": (a + b) * 0.5, "along": along, "inland": along.cross(Vector3.UP),
 		"depth": 0.0, "half_w": a.distance_to(b) * 0.5,
-		"segments": [[a, b]], "posts": Array(posts), "flags": [],
+		"segments": [[a, b]], "posts": Array(posts), "flags": [], "fence": true,
 	}
 	if not can_place_pen(spec, lead_pos):
 		return false
@@ -700,8 +700,10 @@ func close_pen(spec: Dictionary, is_ward := false) -> Dictionary:
 			cp.warn(0.55 if is_ward else 0.42)
 			chain_patches.append(cp)
 
-		if figure != null:
+		if figure != null and not spec.get("fence", false):
 			_hang_chain(a, b, is_ward, chain_links)
+	if figure != null and spec.get("fence", false):
+		_lay_fence(spec["posts"] as Array, chain_links)
 
 	# Destructible Quarantine Posts at the inland corners: biting a post down opens the pen.
 	var post_nodes: Array[Node3D] = []
@@ -830,6 +832,44 @@ func _hang_chain(a: Vector3, b: Vector3, is_ward: bool, into: Array[Node3D]) -> 
 		into.append(link)
 
 
+## A fence's chain laid along the street from post to post (token_meshes.gd chain_ground,
+## 0.84 m across), and its loose ends run on past the first and last posts, where the row is
+## open.
+func _lay_fence(posts: Array, into: Array[Node3D]) -> void:
+	for i in posts.size() - 1:
+		into.append(_chain_token("chain_ground", flat(posts[i] as Vector3), flat(posts[i + 1] as Vector3)))
+	if posts.size() >= 2:
+		for e: Array in [[posts[0], posts[1]], [posts[-1], posts[-2]]]:
+			var at := flat(e[0] as Vector3)
+			into.append(_chain_token("chain_loose", at, at + at - flat(e[1] as Vector3), false))
+
+
+## A chain drawing (3 m along +z) laid from `a` towards `b`, stretched to reach it.
+func _chain_token(key: String, a: Vector3, b: Vector3, stretch := true) -> Node3D:
+	var span := b - a
+	var length := maxf(0.3, span.length())
+	var along := span / length
+	var tok := Marks.token(self, key, 1.0)
+	tok.global_transform = Transform3D(Basis(Vector3.UP.cross(along).normalized(), Vector3.UP, along * (length / 3.0 if stretch else 1.0)), a)
+	return tok
+
+
+## A bitten pen's chain fallen slack along each side a while (token_meshes.gd chain_fallen).
+func _fall_chain(spec: Dictionary) -> void:
+	var sides: Array = []
+	var posts: Array = spec.get("posts", []) as Array
+	if spec.get("fence", false):
+		for i in posts.size() - 1:
+			sides.append([posts[i], posts[i + 1]])
+	else:
+		sides = spec.get("segments", []) as Array
+	for pair: Array in sides:
+		var tok := _chain_token("chain_fallen", flat(pair[0] as Vector3), flat(pair[1] as Vector3))
+		var lie := tok.create_tween()
+		lie.tween_interval(2.4)
+		lie.tween_callback(tok.queue_free)
+
+
 ## How high the chain hangs a share `t` of the way along a side: from the corners down.
 static func _chain_height(t: float) -> float:
 	return 0.30 + 0.62 * pow(2.0 * t - 1.0, 2.0)
@@ -858,6 +898,8 @@ func _open_pen(idx: int, broken: bool, timed_out: bool) -> void:
 	for body: Variant in pen["bodies"] as Array:
 		if body is StaticBody3D and is_instance_valid(body):
 			(body as StaticBody3D).queue_free()
+	if broken and figure != null:
+		_fall_chain(pen["spec"] as Dictionary)
 	for link: Variant in pen["links"] as Array:
 		if is_instance_valid(link):
 			(link as Node3D).queue_free()

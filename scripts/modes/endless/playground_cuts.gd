@@ -11,8 +11,12 @@ const Young := preload("res://scripts/modes/endless/young_meshes.gd")
 const Figures := preload("res://scripts/modes/endless/street_figures.gd")
 const Siege := preload("res://scripts/modes/endless/trebuchet_meshes.gd")
 ## Cerberus's fire in flight; the Piper's note; the Gravedigger Captain's graves and
-## quicklime (draw11); the Abbot's wall standing and crumbling, its top cut too.
-const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note", "grave_open", "grave_filled", "lime", "lime_burn", "bone_wall2", "bone_wall3", "bone_wall4"]
+## quicklime (draw11); the Abbot's wall standing and crumbling, its top cut too; what the
+## throwers' throws fly as and leave lying (throw_meshes.gd).
+const TOKENS := ["hellfire0", "hellfire1", "hellfire2", "note", "grave_open", "grave_filled", "lime", "lime_burn", "bone_wall2", "bone_wall3", "bone_wall4",
+	"cloud0", "cloud1", "cloud2", "burst_pot", "gust0", "gust1", "gust2", "vitriol0", "vitriol1", "vitriol2",
+	"jaws", "jaws_wait0", "jaws_wait1", "jaws_shut", "bait", "net_fly0", "net_fly1", "net_fly2", "net_laid",
+	"chain_ground", "chain_loose", "chain_fallen"]
 
 
 static func asked() -> bool:

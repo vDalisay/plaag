@@ -81,6 +81,10 @@ static func token(parent: Node3D, key: String, size: float) -> Token:
 		# Keep a throw clear of the thrower even at close quarters.
 		Foundry.each(ink, "lift", Layers.THREAT + 2.0)
 		Foundry.each(ink, "window_radius", 0.0)
+	elif ink == "laid":
+		# Lying on the street, under the feet of what walks in it.
+		Foundry.each(ink, "lift", Layers.GROUND + 0.05)
+		Foundry.each(ink, "window_radius", 0.0)
 	else:
 		Foundry.each(ink, "lift", Layers.OVER_CROWD + 0.4)
 	art.block.mesh = Foundry.now("token", key)
@@ -112,7 +116,8 @@ static func toss(from: Vector3, to: Vector3, t: float, apex: float) -> Vector3:
 
 static func fly_flask(prop: Node3D, from: Vector3, to: Vector3, t: float, scale_by: float) -> void:
 	prop.global_position = from.lerp(to, t) + Vector3.UP * (3.5 * sin(PI * t))
-	prop.rotation.z = -4.5 * t
+	# Tumbling end over end, the faster as it falls.
+	prop.rotation.z = -TAU * (1.2 * t + 0.6 * t * t)
 	prop.scale = Vector3.ONE * 1.6 * scale_by
 
 

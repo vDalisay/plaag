@@ -11,6 +11,7 @@ const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Cast := preload("res://scripts/modes/endless/bosses/ward_cast.gd")
 const Wind := preload("res://scripts/modes/endless/bosses/wind.gd")
 const Drawings := preload("res://scripts/modes/endless/bosses/fumigator_meshes.gd")
+const Throws := preload("res://scripts/modes/endless/bosses/throw_meshes.gd")
 var _next_censer := 0.0
 
 # Two pots between fumigations. He plants his feet and lets the pressure
@@ -34,7 +35,8 @@ const PUSH_TIME := 1.5
 const PUSH_RANGE := 8.0
 const GUST_HALF := deg_to_rad(25.0)
 var _bellows_due := false
-const BORROW := {"bellows": "jet", "bellows_rest": "jet_rest"}
+## The bellows' gust over its lane while it blows (throw_meshes.gd gust).
+var _gust: Marks.Token
 const SMOKE_DRIFT_SPEED := 4.8
 const SMOKE_BASE_LEN := 6.5
 const SMOKE_BASE_RAD := 2.2
@@ -85,8 +87,6 @@ func runs_during_ward() -> bool:
 ## the tank swelling), and the recovery after the cloud (2.25 s) is the cloud's cost,
 ## not the pot's bow (1.5 s).
 func pose_action() -> String:
-	if BORROW.has(action):
-		return BORROW[action]
 	match action:
 		"mark_pot":
 			return "flask"
@@ -411,13 +411,21 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 		ring.gaps(0, [])
 		ring.warn(1.0)
 	var token: Node3D = null
+	var burst: Node3D = null
 	var fume_nodes: Array[Node3D] = []
 	if figure != null:
 		if is_ward:
 			token = Marks.token(self, "pot", 0.095)
 			token.global_position = spot + Vector3.UP * 0.42
-		var fume_count: int = 2 if Settings.effects_level == 0 else 4
-		fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048, "gas")
+			var fume_count: int = 2 if Settings.effects_level == 0 else 4
+			fume_nodes = Wind.spawn_wisps(self, spot, fume_count, 0.048, "gas")
+		else:
+			# The pot burst where it landed; its poison hangs over the place and goes where
+			# the place goes (throw_meshes.gd cloud, burst_pot).
+			token = Marks.thrown(self, "cloud0", rad / Throws.CLOUD)
+			token.global_position = spot
+			burst = Marks.token(self, "burst_pot", 1.0)
+			burst.global_position = spot
 	var target: Node3D = null
 	if is_ward:
 		target = Node3D.new()
@@ -445,6 +453,7 @@ func place_pot(spot: Vector3, max_len: float, rad: float, is_ward := false) -> D
 		"lane": lane,
 		"ring": ring,
 		"token": token,
+		"burst": burst,
 		"fumes": fume_nodes,
 		"target": target,
 	}
@@ -491,9 +500,10 @@ func _retire_pot(idx: int) -> void:
 	var ring: Light.Patch = p.get("ring") as Light.Patch
 	if ring != null:
 		ring.close()
-	var token: Node3D = p.get("token") as Node3D
-	if token != null and is_instance_valid(token):
-		token.queue_free()
+	for art: String in ["token", "burst"]:
+		var token: Node3D = p.get(art) as Node3D
+		if token != null and is_instance_valid(token):
+			token.queue_free()
 	var fume_list: Variant = p.get("fumes")
 	if fume_list is Array:
 		Wind.free_wisps(fume_list as Array)
@@ -552,6 +562,7 @@ func during(delta: float, lead: Node3D) -> void:
 				colony.kill_followers_in_circle(_cloud.danger_center, CLOUD_RADIUS)
 	_step_pending_marks(delta)
 	_step_pots(delta, lead)
+	_blow()
 
 
 func fly() -> void:
@@ -607,8 +618,8 @@ func _step_pots(delta: float, lead: Node3D) -> void:
 			p.cloud.danger_center = p.pos
 			if p.lane:
 				p.lane.put(p.pos)
-			var radius: float = p.radius
-			Wind.step_wisps(p.fumes, p.pos - wind_dir * radius, wind_dir, 2.0 * radius, radius, p.age)
+			if p.token:
+				_boil(p)
 			continue
 		var max_len: float = float(p["max_len"])
 		var length: float = minf(max_len, float(p["length"]) + SMOKE_DRIFT_SPEED * delta)
@@ -625,6 +636,36 @@ func _step_pots(delta: float, lead: Node3D) -> void:
 		if emit_vfx:
 			Wind.emit_drift_vfx(get_tree(), pos, wind_dir, length, rad * 0.75, _rng, &"herb")
 	_step_smoke_health(delta, lead)
+
+
+## A thrown pot's cloud over its place: down with a jolt on the drawing it lands, then
+## boiling, three drawings at four a second.
+func _boil(p: Dictionary) -> void:
+	var cloud: Marks.Token = p.token
+	cloud.global_position = p.pos
+	var size: float = p.radius / Throws.CLOUD
+	cloud.scale = Vector3(1.08, 0.86, 1.08) * size if p.age < 1.0 / 12.0 else Vector3.ONE * size
+	var key := "cloud%d" % (int(p.age * 4.0) % 3)
+	if cloud.get_meta(&"drawn", "cloud0") != key:
+		cloud.set_meta(&"drawn", key)
+		Marks.redraw(cloud, key)
+
+
+## The gust off the bellows down its lane from his boots while it blows: three drawings at
+## eight a second, the strokes running outward.
+func _blow() -> void:
+	if action != "bellows_rest" or figure == null:
+		if _gust:
+			_gust.hide()
+		return
+	if not _gust:
+		_gust = Marks.token(self, "gust0", 1.0)
+	_gust.show()
+	_gust.global_transform = Transform3D(Basis.looking_at(-heading), flat(global_position))
+	var key := "gust%d" % (int((duration - remaining) * 8.0) % 3)
+	if _gust.get_meta(&"drawn", "gust0") != key:
+		_gust.set_meta(&"drawn", key)
+		Marks.redraw(_gust, key)
 
 
 func _step_smoke_health(delta: float, lead: Node3D) -> void:
