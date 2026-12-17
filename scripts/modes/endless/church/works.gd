@@ -405,13 +405,18 @@ static func _lit_face(s: Cut, profile: Array, mid: float) -> void:
 		return Vector3(cos(a), 0, sin(a)) * (_at(profile, -h) + lift) + Vector3(0, -h, 0)
 	# Cut across in narrow columns, each flat piece close to the curve: one quad from edge
 	# to edge was a chord sunk inside the black, so that only its teeth showed.
-	var rows := 12
+	# 17 December: at the widest view the old teeth (twelve rows, every other one stepped) and two
+	# cuts ran together into grey, and its bone fell from 38 % of it close to 25 % far off. Fewer,
+	# bigger teeth, the plane carried in under the arms to the stave, one cut back into it: the
+	# light holds as a plane at 55 m. Its far edge stays clear of the face's edge, so that the bell
+	# is outlined black on either side however it swings.
+	var rows := 8
 	var columns := 7
 	var last := []
 	for i in rows + 1:
-		var h := lerpf(0.52, 2.30, i / float(rows))
-		var from := mid - (1.42 if h > 0.78 and h < 1.34 else 1.78) + 0.06 * sin(h * 3.1)
-		var to := mid - (0.84 if h < 1.30 else 0.40) + (0.12 if i % 2 and i < rows else 0.0)
+		var h := lerpf(0.50, 2.32, i / float(rows))
+		var from := mid - (1.42 if h > 0.78 and h < 1.34 else 1.59) + 0.05 * sin(h * 3.1)
+		var to := mid - (0.76 if h < 1.30 else 0.30) + (0.20 if i % 2 and i < rows else 0.0)
 		var row := []
 		for j in columns + 1:
 			row.append(on.call(lerpf(from, to, j / float(columns)), h, 0.026))
@@ -419,7 +424,7 @@ static func _lit_face(s: Cut, profile: Array, mid: float) -> void:
 			for j in columns:
 				s.trim.quad(last[j], row[j], row[j + 1], last[j + 1], BONE, Vector3(0, -h, 0))
 		last = row
-	for c: Array in [[-1.20, 0.80, -1.02, 2.05, 0.09], [-0.96, 1.55, -0.70, 2.22, 0.07]]:
+	for c: Array in [[-1.20, 0.80, -1.02, 2.05, 0.10]]:
 		var a: Vector3 = on.call(mid + c[0], c[1], 0.05)
 		var b: Vector3 = on.call(mid + c[2], c[3], 0.05)
 		Knife.nick(s.trim, a, b, Vector3(cos(mid + c[0]), 0.2, sin(mid + c[0])).normalized(), c[4], INK)

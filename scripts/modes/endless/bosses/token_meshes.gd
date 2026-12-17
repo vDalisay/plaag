@@ -549,72 +549,88 @@ static func _torch_brand(k: Knife) -> void:
 	torch.flame(k, way * 1.3 * s, (way * 0.4 + Vector3.UP * 0.8).normalized(), 0.95 * s, 1)
 
 
-## Cerberus's fire in flight (elites.gd; the user's call of 2026-12-16): a ball of black
-## flame a metre across, flying +X, its face to the page (z). Its front licked back at
-## every point and edged in the enemy's ink, broken; a bone heart with a streak of it
-## blown back; a short tail torn into three tongues behind it along its line, and two
-## flecks torn off them. Three drawings, so that it boils.
+## Cerberus's fire in flight (elites.gd; the user's calls of 2026-12-16 and 17): a ball of
+## black flame about a metre across flying +X, its face to the page (z). A round head,
+## edged in front with the enemy's ink in three broken strokes; behind it a lick peels
+## off over and one under, and three long tongues wave back and close in on its line,
+## the middle one longest, so that it is a comet whichever way it flies: thrown fire,
+## never a torch on a stick. A bone heart that streams back into the tongues in three
+## points, and three drops torn off them. Three drawings, so that it boils.
 static func _hellfire(k: Knife, n: int) -> void:
 	var boil: float = [0.0, 1.0, -1.0][n]
 	var outline: Array[Vector2] = []
-	# The front, from under the tail round to over it.
-	var arc := [[-1.95, 0.42], [-1.45, 0.49], [-0.95, 0.46], [-0.45, 0.52], [0.0, 0.48], [0.45, 0.53], [0.95, 0.45], [1.45, 0.50], [1.95, 0.41]]
-	for i in arc.size():
-		var a: float = arc[i][0]
-		var r: float = float(arc[i][1]) + 0.035 * boil * float((i + n) % 3 - 1)
-		outline.append(Vector2(cos(a), sin(a)) * r)
-		if i < arc.size() - 1:
-			# A lick between two points, its tip thrown back the way it came.
-			var mid := (a + float(arc[i + 1][0])) * 0.5
-			var tip := Vector2(cos(mid), sin(mid)) * (r + 0.10 + 0.05 * float((i + n) % 2)) - Vector2(0.10 + 0.04 * float((i + n) % 3), 0.0)
-			outline.append(tip)
-	# The tail: three tongues, the middle one longest, each bowed as the air takes it.
-	var tongues := [
-		[Vector2(-0.80, 0.34 + 0.06 * boil), Vector2(-0.44, 0.15), 0.06],
-		[Vector2(-1.02 - 0.06 * boil, 0.04 - 0.05 * boil), Vector2(-0.46, -0.12), -0.05],
-		[Vector2(-0.76 + 0.04 * boil, -0.32 + 0.05 * boil), outline[0], 0.05],
-	]
-	var from: Vector2 = outline[outline.size() - 1]
-	for t: Array in tongues:
-		var tip: Vector2 = t[0]
-		var to: Vector2 = t[1]
-		var bow: float = t[2]
-		outline.append((from + tip) * 0.5 + (tip - from).orthogonal().normalized() * bow)
-		outline.append(tip)
-		if to != outline[0]:
-			outline.append((tip + to) * 0.5 + (to - tip).orthogonal().normalized() * bow * 0.6)
-			outline.append(to)
-		else:
-			outline.append((tip + to) * 0.5 + (to - tip).orthogonal().normalized() * bow * 0.6)
-		from = to
+	# The head: round and a little uneven, from under it round the front to over it.
+	var knots := [-1.95, -1.30, -0.65, 0.0, 0.65, 1.30, 1.95]
+	var radii := [0.42, 0.45, 0.47, 0.48, 0.47, 0.45, 0.42]
+	var last := Vector2.from_angle(knots[0]) * float(radii[0])
+	outline.append(last)
+	for i in range(1, knots.size()):
+		var p := Vector2.from_angle(knots[i]) * (float(radii[i]) + 0.02 * boil * float((i + n) % 3 - 1))
+		_bow(outline, last, p, -(0.035 + 0.015 * float((i + n) % 2)), 3)
+		last = p
+	# The tail, over to under.
+	var lick_up := Vector2(-0.44 + 0.03 * boil, 0.50 - 0.02 * boil)
+	var long_up := Vector2(-0.94 - 0.04 * boil, 0.20 + 0.04 * boil)
+	var middle := Vector2(-1.06 + 0.04 * boil, -0.04 - 0.04 * boil)
+	var long_down := Vector2(-0.90 + 0.04 * boil, -0.30 - 0.03 * boil)
+	var lick_down := Vector2(-0.42 - 0.03 * boil, -0.50 + 0.02 * boil)
+	_bow(outline, last, lick_up, -0.05, 3)
+	_bow(outline, lick_up, Vector2(-0.34, 0.33), 0.02, 2)
+	_wave(outline, Vector2(-0.34, 0.33), long_up, 0.035 + 0.01 * boil)
+	_bow(outline, long_up, Vector2(-0.60, 0.08), 0.02, 2)
+	_wave(outline, Vector2(-0.60, 0.08), middle, 0.025)
+	_bow(outline, middle, Vector2(-0.62, -0.15), -0.02, 2)
+	_bow(outline, Vector2(-0.62, -0.15), long_down, 0.02, 2)
+	_wave(outline, long_down, Vector2(-0.32, -0.33), -0.035 + 0.01 * boil)
+	_bow(outline, Vector2(-0.32, -0.33), lick_down, 0.02, 2)
+	_bow(outline, lick_down, outline[0], -0.05, 3)
+	outline.remove_at(outline.size() - 1)
 	k.plate(k.dark, outline, Transform3D.IDENTITY, 0.06, INK)
-	# Flecks torn off the tongues.
-	for f: Array in [[Vector2(-1.16 + 0.07 * boil, 0.28 - 0.04 * boil), 0.075, 0.4], [Vector2(-1.10 - 0.05 * boil, -0.24 - 0.05 * boil), 0.06, 1.3]]:
+	# Drops torn off the tongues, their points to the fire.
+	for f: Array in [[Vector2(-1.18 + 0.06 * boil, 0.14 - 0.04 * boil), 0.055, 0.2], [Vector2(-1.08 - 0.05 * boil, -0.22 - 0.05 * boil), 0.045, -0.3], [Vector2(-0.70 + 0.04 * boil, 0.56 + 0.03 * boil), 0.04, 0.6]]:
 		var at: Vector2 = f[0]
 		var size: float = f[1]
-		var turn: float = float(f[2]) + boil * 0.5
 		var bit: Array[Vector2] = []
-		for c in 4:
-			var a := turn + TAU * c / 4.0
-			bit.append(at + Vector2(cos(a) * (1.6 if c % 2 == 0 else 0.8), sin(a)) * size)
+		for c in 6:
+			var a := TAU * c / 6.0 + float(f[2]) * 0.3
+			var r := size * (2.2 if c == 0 else 1.0)
+			bit.append(at + Vector2(cos(a) * r, sin(a) * r * 0.8))
 		k.plate(k.dark, bit, Transform3D.IDENTITY, 0.04, INK)
 	# The enemy's ink round its front, in three strokes, not one.
 	var z := 0.045
 	for c: Array in [[-1.30, -0.62], [-0.38, 0.36 + 0.08 * boil], [0.60, 1.28]]:
 		var a0: float = c[0]
 		var a1: float = c[1]
-		var p0 := Vector2(cos(a0), sin(a0)) * 0.40
-		var p1 := Vector2(cos(a1), sin(a1)) * 0.40
-		var out := Vector2(cos((a0 + a1) * 0.5), sin((a0 + a1) * 0.5)) * 0.05
-		k.sliver(Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), 0.035, Vector3.BACK, TRIM, Vector3(out.x, out.y, 0.0))
-	# Its heart, bone, never white; a streak of it blown back into the tail.
+		var p0 := Vector2.from_angle(a0) * 0.37
+		var p1 := Vector2.from_angle(a1) * 0.37
+		var out := Vector2.from_angle((a0 + a1) * 0.5) * 0.045
+		k.sliver(Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), 0.032, Vector3.BACK, TRIM, Vector3(out.x, out.y, 0.0))
+	# Its heart, bone, never white: round ahead, three points streaming back. One piece,
+	# so that it is never a pad and toes.
 	var heart: Array[Vector2] = []
-	var radii := [0.22, 0.15, 0.23, 0.14, 0.21, 0.16, 0.24]
-	for c in 7:
-		var a := TAU * c / 7.0 + 0.4 * float(n)
-		heart.append(Vector2(0.06, 0.02) + Vector2(cos(a), sin(a)) * float(radii[(c + n * 2) % 7]))
+	var mid := Vector2(0.10, 0.02)
+	for c: Array in [[-1.7, 0.16], [-1.1, 0.19], [-0.5, 0.20], [0.1, 0.20], [0.7, 0.19], [1.3, 0.17], [1.8, 0.15]]:
+		heart.append(mid + Vector2(cos(c[0]) * float(c[1]) * 1.1, sin(c[0]) * float(c[1])))
+	for p: Vector2 in [Vector2(-0.42 + 0.03 * boil, 0.18), Vector2(-0.14, 0.09), Vector2(-0.60 - 0.04 * boil, 0.01 - 0.02 * boil), Vector2(-0.13, -0.05), Vector2(-0.38 + 0.03 * boil, -0.14)]:
+		heart.append(p)
 	k.plate(k.marks, heart, Transform3D(Basis.IDENTITY, Vector3(0, 0, z)), 0.01, BONE, BONE)
-	k.sliver(Vector3(-0.10, 0.05, z), Vector3(-0.56, 0.08 + 0.05 * boil, z), 0.06, Vector3.BACK, BONE, Vector3(0.0, 0.05 * (1.0 - boil), 0.0))
+
+
+## Points from `a` (left out) to `b` along a curve bowed `bulge` to the left of the way
+## from one to the other; onto `out`.
+static func _bow(out: Array[Vector2], a: Vector2, b: Vector2, bulge: float, steps: int) -> void:
+	var side := (b - a).orthogonal().normalized() * -1.0
+	var c := (a + b) * 0.5 + side * bulge * 2.0
+	for i in range(1, steps + 1):
+		var t := i / float(steps)
+		out.append(a.lerp(c, t).lerp(c.lerp(b, t), t))
+
+
+## A wave from `a` to `b`: bowed one way to halfway and the other way after.
+static func _wave(out: Array[Vector2], a: Vector2, b: Vector2, bulge: float) -> void:
+	var half := a.lerp(b, 0.5)
+	_bow(out, a, half, bulge, 3)
+	_bow(out, half, b, -bulge, 3)
 
 
 ## Where a net was hauled: scratches on the stone, uneven, all one way.

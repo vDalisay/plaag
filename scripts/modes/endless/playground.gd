@@ -174,6 +174,8 @@ func _start() -> void:
 	if _roster[0] == first:
 		known.append_array(MASTER_MOVES.get(first, []))
 	for move_name in _moves:
+		if move_name.begins_with("death@") and Elites.knows(_roster[0]):
+			continue
 		if move_name.begins_with("walk=") or ("ward" in known and move_name.begins_with("ward=")):
 			var seconds := move_name.get_slice("=", 1)
 			if seconds.is_valid_float() and is_finite(float(seconds)) and float(seconds) > 0.0:

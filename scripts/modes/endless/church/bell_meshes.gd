@@ -61,8 +61,12 @@ const POSES := {
 }
 
 ## The cart's team, on the ropes to its shafts (people.gd's `pull%d` beside them), the cone hood
-## of the Church's penitents. +Z is the cart's way, which they face.
-const TEAM_BASE := {"hood": "cone", "cape_ink": People.LINEN}
+## of the Church's penitents. +Z is the cart's way, which they face. Each one a bone cone on a
+## black back (17 December: in linen, lit like the ringer, four men ran together into one pale
+## heap, and in the Church's teal cape each was a teal coat): the cone tells one man from the
+## next however close they haul, the enemy's ink only in the points round its foot, and the
+## ringer, lit, is the one on the cart.
+const TEAM_BASE := {"hood": "cone", "cape_ink": People.INK}
 const TEAM := {
 	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
 	# along the ground, one leg and then the other driving.
@@ -95,7 +99,8 @@ static func list() -> Dictionary:
 	var sets := {}
 	for key: String in keys():
 		sets[key] = People.person(pose(key))
-		_lit(sets[key], Robe.new(pose(key)))
+		if key in POSES:
+			_lit(sets[key], Robe.new(pose(key)))
 	# Half eaten: his back, uppermost as he lies, opened from the shoulders to the girdle and at
 	# the hip, and a bone of him dragged out beside him (church/eaten.gd).
 	var eaten: Variant = sets["ringer_half_eaten"]

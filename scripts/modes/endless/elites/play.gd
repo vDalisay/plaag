@@ -120,6 +120,7 @@ const PLAY := {
 		"charge:rush_down": [[END, ["rush_down0", "rush_down1", "rush_down2"], 9.0]],
 		"after:rush_down": [[0.17, ["bite_down"], 1.0], [1.5, ["bite_after_down"], 1.0]],
 		"eat": [[END, ["eat0", "eat1"], 3.0]],
+		"eat:eat_up": [[END, ["eat_up0", "eat_up1"], 3.0]],
 		"warning": [[0.20, ["gather"], 1.0], [END, ["rear0", "rear1"], 6.0]],
 		"after": [[0.12, ["slam"], 1.0], [0.42, ["slam1"], 1.0], [1.2, ["slam_after0", "slam_after1"], 3.0]]},
 	# The spines: planted, the tail drawn back over the rump and boiling, every spine

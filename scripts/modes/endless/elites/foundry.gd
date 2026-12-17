@@ -17,6 +17,9 @@ const Pigment := preload("res://scripts/style/enemy_ink.gd")
 const EnemyEdge := preload("res://scripts/style/enemy_edge.gd")
 ## The dead are the print turned over: pale, cut in black, so rats read on them.
 const BLED := Color("d6c7a3")
+## The drawings of the dead and the fall each is cut from: felled up the page, a Bear lies
+## as it fell, from behind.
+const DEAD := {"dead": "fall3", "dead_up": "fall_up3"}
 
 ## Stage asks meshes.get("kind/pose") as it draws. With a physics tick
 ## on every frame there may be no background upload slot at all, so a
@@ -33,7 +36,7 @@ class PoseLookup:
 			return null
 		var kind := key.get_slice("/", 0)
 		var pose := key.get_slice("/", 1)
-		if not Play.KINDS.has(kind) or (pose != "dead" and not Play.KINDS[kind].POSES.has(pose.get_slice("+", 0))):
+		if not Play.KINDS.has(kind) or not Play.KINDS[kind].POSES.has(DEAD.get(pose, pose.get_slice("+", 0))):
 			return null
 		return _fetch.call(kind, pose)
 
@@ -43,6 +46,11 @@ static var _meshes := {}             # "kind/pose" -> ArrayMesh
 static var inks := {}               # kind -> [body, pale, marks]
 static var _pigment := {}           # kind -> the ink it was last printed in
 static var _queue := Bosses.CutQueue.new(_make)
+
+
+## The drawings of `kind` dead.
+static func dead(kind: String) -> Array:
+	return DEAD.keys().filter(func(d: String) -> bool: return Play.KINDS[kind].POSES.has(DEAD[d]))
 
 
 static func warm(kind: String) -> void:
@@ -63,7 +71,7 @@ static func _ask(what: String) -> void:
 		return
 	_queue.asked[what] = true
 	var kind := what.trim_suffix("+")
-	var poses: Array = Play.anointed(kind) if what.ends_with("+") else Play.KINDS[kind].POSES.keys() + ["dead"]
+	var poses: Array = Play.anointed(kind) if what.ends_with("+") else Play.KINDS[kind].POSES.keys() + dead(kind)
 	var keys: Array[String] = []
 	for first: bool in [true, false]:
 		for pose: String in poses:
@@ -81,10 +89,10 @@ static func _make(key: String) -> Knife:
 	var kind := key.get_slice("/", 0)
 	var pose := key.get_slice("/", 1)
 	var plain := pose.get_slice("+", 0)
-	var k: Knife = Play.KINDS[kind].cut("fall3" if plain == "dead" else plain)
+	var k: Knife = Play.KINDS[kind].cut(DEAD.get(plain, plain))
 	if plain != pose:
 		Anoint.glory(k, kind, pose.ends_with("+r"))
-	if pose == "dead":
+	if DEAD.has(pose):
 		for i in k.dark.colors.size():
 			k.dark.colors[i] = BLED
 		for i in k.marks.colors.size():
@@ -106,7 +114,7 @@ static func _commit(key: String, k: Knife) -> void:
 
 static func _mats(key: String) -> Array:
 	var mats := ink(key.get_slice("/", 0))
-	return [mats[1], mats[1], mats[2]] if key.ends_with("/dead") else mats
+	return [mats[1], mats[1], mats[2]] if DEAD.has(key.get_slice("/", 1)) else mats
 
 
 ## A drawing that cannot wait. `pose` may end "+a" or "+r" (_make()).

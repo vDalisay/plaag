@@ -36,6 +36,8 @@ var _cap := 0.0
 ## How near the Lead Rat walks to the first one before its turn: in under the
 ## heads for the jaws, out of their reach for the fire. Zero: it stands.
 var _reach := Vector2.ZERO
+## When the first one's fight came into the phase a "death@" move waits for.
+var _in_phase := INF
 
 
 func _init(playground: Node, round_node: Node) -> void:
@@ -143,6 +145,19 @@ func step() -> void:
 			if way != 0.0:
 				fight.left = TURN
 			_walk(way)
+		return
+	var next: String = ground._moves[0]
+	if next.begins_with("death@"):
+		# Dies half a second into its fight's next such phase ("death@eat", "death@charge"),
+		# to see it fall from that drawing.
+		if fight.phase != next.trim_prefix("death@"):
+			_in_phase = INF
+		elif _in_phase == INF:
+			_in_phase = ground.age
+		elif ground.age - _in_phase >= 0.5:
+			first.person.infection.gain_cap = _cap
+			first.person.infection._set_value(100.0)
+			_took(next, fight.kind)
 		return
 	if fight.phase != "approach" or fight.rest > 0.0 or fight.left > TURN:
 		return

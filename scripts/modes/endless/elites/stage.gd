@@ -38,6 +38,7 @@ class Figure extends RefCounted:
 	var white := false               # printed in paper: a hit has just landed
 	var seen := 0.0
 	var blessed := false             # an Anointed: its glory on (anoint.gd)
+	var back := false                # drawn from behind, cut turned about (Play.figure_turn)
 
 
 class Fallen extends RefCounted:
@@ -56,6 +57,7 @@ class Fallen extends RefCounted:
 	var halves: Array[Vector3] = []
 	var flash_from := -100000        # the blow that felled him flashes like any other
 	var white := false
+	var up := false                  # fell facing up the page: drawn from behind
 
 
 const SHARD_KEYS := ["shard0", "shard1", "shard2", "shard3", "shard4"]
@@ -127,7 +129,8 @@ func _burn(wearer: String, beat: int, xf: Transform3D) -> void:
 		var key: String = HELL[beat % 3]
 		if not _pools.holds(key):
 			_pools.pool(key, Boss.now("token", key), 16)
-		xf.basis *= Basis(Vector3.RIGHT, -Tokens.HELL_LEAN)
+		# Burning where it lies: the head on the stones, the tongues streaming up the page.
+		xf.basis *= Basis(Vector3.RIGHT, -Tokens.HELL_LEAN) * Basis(Vector3.BACK, -PI * 0.5)
 		_pools.place(key, xf)
 	else:
 		_pools.place(BLAZE[beat % 3], xf)
@@ -325,6 +328,7 @@ func held(p: Person) -> void:
 	var mesh := Foundry.now(f.kind, "flinch+a" if f.blessed else "flinch")
 	f.block.mesh = mesh
 	f.block.global_transform = p.held_xf
+	f.back = false
 	f.tick = -1
 
 
@@ -356,7 +360,8 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 	# A touch can face the wearer towards the Lead Rat during recovery.
 	# Hold the bite on its lane until the last back drawing has played.
 	if back_view:
-		var run: Vector3 = f.fight.goal - f.fight.origin
+		# A meal is faced from where it stands; a run from where it set out.
+		var run: Vector3 = f.fight.goal - (f.fight.person.position if f.fight.phase == "eat" else f.fight.origin)
 		if not run.is_zero_approx():
 			yaw = atan2(run.x, run.z)
 	yaw = wrapf(yaw, -PI, PI)
@@ -367,6 +372,7 @@ func _stand(f: Figure, at: Vector3, yaw: float, pose: String, tick: int) -> void
 		f.yaw = want
 	f.yaw = want if calm else wrapf(f.yaw + clampf(wrapf(want - f.yaw, -PI, PI), -0.62, 0.62), -PI, PI)
 	var hurt := _clock - f.struck < 0.17
+	f.back = back_view
 	var turn := Play.figure_turn(f.yaw, back_view)
 	var size := Vector3.ONE * float(Play.SIZE[f.kind])
 	if hurt and not calm:
@@ -405,17 +411,20 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 		var f := living[i]
 		if f.fight.person == p:
 			yaw = f.yaw if not is_nan(f.yaw) else 0.0
+			d.up = f.back and Play.KINDS[kind].POSES.has("fall_up0")
 			d.block = f.block
 			living.remove_at(i)
 			break
 	if d.block == null:
 		d.block = _block()
 	Foundry.rim(kind, Foundry.Figures.BONE)
-	d.turn = Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.UP, yaw)
+	# Felled while it was drawn from behind (up the page), it falls from behind, in drawings
+	# cut turned about as that view's are.
+	d.turn = Play.figure_turn(yaw, d.up)
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	d.halves = [d.at + ahead * 0.4, d.at + ahead * 1.5]
 	d.block.global_transform = Transform3D(d.turn.scaled(Vector3.ONE * d.size), d.at)
-	d.block.mesh = Foundry.now(kind, "fall0")
+	d.block.mesh = Foundry.now(kind, "fall_up0" if d.up else "fall0")
 	# No danger edge during the fall. Drop the depth bias on contact.
 	d.block.set_instance_shader_parameter(&"edged", 0.0)
 	d.block.set_instance_shader_parameter(&"lift_scale", 1.0)
@@ -464,10 +473,10 @@ func _lie(d: Fallen, delta: float) -> bool:
 	if d.white and not InfectionComponent.lit(d.flash_from, Run.now_ms(), InfectionComponent.STRUCK_MS):
 		d.white = false
 		d.block.set_instance_shader_parameter(&"flash", 0.0)
-	var pose := "dead"
+	var pose := "dead_up" if d.up else "dead"
 	for n in 4:
 		if d.t < float(Play.FALL[n]):
-			pose = "fall%d" % n
+			pose = ("fall_up%d" if d.up else "fall%d") % n
 			break
 	var mesh: ArrayMesh = Foundry.meshes.get(d.kind + "/" + pose)
 	if mesh:

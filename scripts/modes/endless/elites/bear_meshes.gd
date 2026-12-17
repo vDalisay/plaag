@@ -181,6 +181,20 @@ const POSES := {
 		"fore": [Vector3(1.30, 0.32, 2.00), Vector3(-1.28, 0.32, 1.66)]},
 	"bite_after_down": {"of": "bite_after", "head": [Vector3(0.0, 1.30, 2.86), Vector3(0.0, -0.04, 1.0)], "jaw": 0.12,
 		"fore": [Vector3(1.30, 0.32, 2.00), Vector3(-1.28, 0.32, 1.66)]},
+	# Eating up the page, drawn from behind as the rush is: the rump to the page and the
+	# hump over it, the head down on the dead past its right shoulder, that paw pinning
+	# it; then the head wrenched up to its left with a rag of someone's linen in the teeth.
+	"eat_up0": {"of": "eat0", "turned": true, "head": [Vector3(-1.62, 1.02, 1.30), Vector3(-0.42, -0.80, -0.30)], "jaw": 0.48,
+		"fore": [Vector3(1.10, 0.32, 1.10), Vector3(-1.40, 0.40, 1.66)], "hind": [Vector3(0.96, 0.0, -1.56), Vector3(-0.96, 0.0, -1.80)]},
+	"eat_up1": {"of": "eat1", "turned": true, "head": [Vector3(0.84, 1.66, 1.70), Vector3(0.80, -0.12, 0.56)], "jaw": 0.62,
+		"fore": [Vector3(1.10, 0.32, 1.10), Vector3(-1.12, 0.40, 2.06)], "hind": [Vector3(0.96, 0.0, -1.56), Vector3(-0.96, 0.0, -1.80)]},
+	# Felled facing up the page, from behind (elites/stage.gd `fall`): the head thrown back
+	# over the hump, the jaws to the sky and the page; then over on its right side, the
+	# spine ridge to the page and the legs out to its left, and still.
+	"fall_up0": {"of": "fall0", "turned": true, "head": [Vector3(0.16, 3.50, 0.50), Vector3(0.22, 0.82, -0.52)], "jaw": 1.0},
+	"fall_up1": {"of": "fall1", "turned": true},
+	"fall_up2": {"of": "fall2", "turned": true},
+	"fall_up3": {"of": "fall3", "turned": true},
 }
 ## Where the jaws are in the rush's drawings, so its lane starts under them (elites.gd):
 ## side on, and the turned drawings up the page and the ones down it.

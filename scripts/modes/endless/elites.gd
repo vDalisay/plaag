@@ -125,7 +125,8 @@ func _eat() -> bool:
 		goal = meal.position
 		_face_goal()
 		acting = kind
-		move = ""
+		# Drawn from behind when the meal is up the page, as the rush is.
+		move = "eat_up" if _rush_way(goal - person.position) == "rush_up" else ""
 		phase = "eat"
 		rest = 1.5
 		return true
@@ -565,6 +566,8 @@ func tick(delta: float) -> void:
 	if phase == "eat":
 		if rest <= 0.0:
 			phase = "approach"
+			if move == "eat_up":
+				move = ""  # the up-page meal is a drawing only, never a blow's name
 		return
 	left -= delta
 	if phase == "warning":

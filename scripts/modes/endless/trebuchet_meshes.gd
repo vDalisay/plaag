@@ -137,7 +137,8 @@ static func weight(figures: Node) -> ArrayMesh:
 	return _bind(figures, dark, pale, trim, 0.10)
 
 
-static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int) -> void:
+## `lit`: where its facets are cut in bone, a third of them and half its two caps.
+static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int, lit: Block = null) -> void:
 	var rings := []
 	for i in 4:
 		var y := lerpf(-0.75, 0.75, i / 3.0)
@@ -154,6 +155,18 @@ static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int) -> voi
 	for k in 6:
 		b.tri(at + Vector3(0, r, 0), rings[3][k], rings[3][(k + 1) % 6], ink, at)
 		b.tri(at - Vector3(0, r, 0), rings[0][k], rings[0][(k + 1) % 6], ink, at)
+	if lit:
+		var up := func(p: Vector3) -> Vector3: return at + (p - at) * 1.03
+		# It lands any way up and beds in its pit, so the light is cut all round it, a facet in
+		# three: whichever way it lies, broad bone planes on black.
+		for k in 6:
+			for i in 3:
+				if (i + k) % 3 == 0:
+					lit.quad(up.call(rings[i][k]), up.call(rings[i][(k + 1) % 6]), up.call(rings[i + 1][(k + 1) % 6]), up.call(rings[i + 1][k]), BONE, at)
+			if k % 2 == 0:
+				lit.tri(up.call(at + Vector3(0, r, 0)), up.call(rings[3][k]), up.call(rings[3][(k + 1) % 6]), BONE, at)
+			else:
+				lit.tri(up.call(at - Vector3(0, r, 0)), up.call(rings[0][k]), up.call(rings[0][(k + 1) % 6]), BONE, at)
 
 
 ## What it throws, about a metre across.
@@ -161,7 +174,8 @@ static func boulder(figures: Node) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
 	var trim := Block.new()
-	_rock(dark, Vector3.ZERO, 0.85, GREY, 3)
+	# Black stone, never grey (the tone gate, 17 December), cut in bone facets.
+	_rock(dark, Vector3.ZERO, 0.85, INK, 3, pale)
 	# Bound in the enemy's ink, so that it is his from far off.
 	for turn: Basis in [Basis(Vector3.RIGHT, 0.5), Basis(Vector3.BACK, 1.25)]:
 		for k in 14:
@@ -197,11 +211,13 @@ static func crater(figures: Node) -> ArrayMesh:
 		hole.append(Vector3(cos(a) * r, 0.05, sin(a) * r))
 	for k in n:
 		dark.tri(Vector3(0, 0.05, 0), hole[k], hole[(k + 1) % n], INK, below)
-	# The far wall's ledges, going down into it, and the light along the near lip and
-	# under it: [radius, from, to (about +Y from +X; up the page is 3/2 pi), width].
-	for s: Array in [[2.78, 3.55, 5.85, 0.13], [2.30, 3.80, 5.55, 0.10], [1.86, 4.10, 5.20, 0.07],
-			[3.02, 0.45, 2.55, 0.10], [2.72, 0.95, 2.05, 0.05], [3.05, 5.95, 6.55, 0.06]]:
-		_arc(pale, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.07, BONE)
+	# Steps down into it (the owner's tone gate, 17 December: thin arcs printed grey under the
+	# street's hatch): two broad bone ledges round the far wall, up the page, where the light
+	# falls in, each with a black drop under its toothed edge; the lower one shows past the
+	# stone on either side. Then the near lip lit. [outer radius, its widest, from, to (about
+	# +Y from +X; up the page is 3/2 pi)].
+	for s: Array in [[2.86, 0.66, 3.05, 6.37], [1.92, 0.50, 3.40, 6.02], [3.12, 0.24, 0.40, 2.70]]:
+		_ledge(pale, float(s[0]), float(s[1]), float(s[2]), float(s[3]), 0.07)
 	# Heaved, unevenly: every few degrees round a sett, but for two gaps.
 	for k in 24:
 		var a := TAU * (k + 0.3 * sin(k * 2.7)) / 24.0
@@ -224,6 +240,23 @@ static func crater(figures: Node) -> ArrayMesh:
 		var out := Vector3(cos(t[0]), 0.0, sin(t[0]))
 		_sett(dark, pale, out * float(t[1]), out.rotated(Vector3.UP, float(t[3])), float(t[2]), 0.08, 0.0)
 	return _bind(figures, dark, pale, null, 0.06)
+
+## A ledge round the pit: bone from radius `r` inwards, `wide` at its middle and running out
+## at both ends, its inner edge broken into teeth; laid at height `y`.
+static func _ledge(b: Block, r: float, wide: float, a0: float, a1: float, y: float) -> void:
+	var steps := 18
+	var last: Array[Vector3] = []
+	for i in steps + 1:
+		var t := float(i) / steps
+		var a := lerpf(a0, a1, t)
+		var full := minf(1.0, 2.6 * sin(PI * t))
+		var bite := (0.12 if i % 2 else 0.0) * full + 0.04 * sin(i * 2.3)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var pair: Array[Vector3] = [out * r + Vector3.UP * y, out * (r - wide * full + bite) + Vector3.UP * y]
+		if i:
+			b.quad(last[0], pair[0], pair[1], last[1], BONE, Vector3.UP * (y - 5.0))
+		last = pair
+
 
 ## A stroke along a circle of radius `r` from angle `a0` to `a1` (about +Y from +X),
 ## `w` wide at its middle and running out at both ends, laid at height `y`.

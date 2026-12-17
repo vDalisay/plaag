@@ -6,6 +6,7 @@ extends Node
 ## and each blow. Pictures go to PLAAG_TEST_ROOT.
 ## --gallery-anointed=<Kind:Second,...> adds those kinds as Anointed: in "films" each
 ## strikes with its own attack and then with the second kind's before it dies.
+## --gallery-poses=<start,...> stands only the drawings whose names begin so, in "sheets".
 
 const Foundry := preload("res://scripts/modes/endless/elites/foundry.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
@@ -20,6 +21,7 @@ var what: PackedStringArray
 var view := 34.0
 var films_view := 26.0
 var seconds := {}                   # an Anointed kind -> the kind whose attack it borrows
+var only := PackedStringArray()
 var _cam: Camera3D
 var _at := Vector3.ZERO
 var _props: Array[Node3D] = []
@@ -40,6 +42,8 @@ func start(scene: Node, of: PackedStringArray) -> void:
 			named = true
 		elif a.begins_with("--gallery-view="):
 			films_view = float(a.trim_prefix("--gallery-view="))
+		elif a.begins_with("--gallery-poses="):
+			only = a.trim_prefix("--gallery-poses=").split(",")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--gallery-anointed="):
 			if not named:
@@ -69,7 +73,7 @@ func _run() -> void:
 	var most := 0
 	for kind: String in kinds:
 		var worst := 0
-		var drawings: Array = Play.KINDS[kind].POSES.keys() + ["dead"]
+		var drawings: Array = Play.KINDS[kind].POSES.keys() + Foundry.dead(kind)
 		if seconds.has(kind):
 			drawings.append_array(Play.anointed(kind))
 		for pose: String in drawings:
@@ -98,6 +102,15 @@ func _run() -> void:
 				await _films()
 	print("GALLERY_DONE")
 	get_tree().quit()
+
+
+func _shown(pose: String) -> bool:
+	if only.is_empty():
+		return true
+	for start: String in only:
+		if pose.begins_with(start):
+			return true
+	return false
 
 
 func _still(on: bool) -> void:
@@ -141,7 +154,7 @@ func _sheets() -> void:
 	for kind: String in kinds:
 		Foundry.each(kind, "lift", 4.0)
 		# An Anointed's drawings after its plain ones, with the glory on and flared.
-		var sets := [["", Play.KINDS[kind].POSES.keys() + ["dead"]]]
+		var sets := [["", (Play.KINDS[kind].POSES.keys() + Foundry.dead(kind)).filter(_shown)]]
 		if seconds.has(kind):
 			sets.append(["_anointed", Play.anointed(kind)])
 		for set_: Array in sets:

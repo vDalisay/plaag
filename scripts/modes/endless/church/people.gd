@@ -487,7 +487,7 @@ static func list() -> Dictionary:
 		all["censer%d" % k] = _with(w, {"hood": "cowl", "prop": "censer", "right": Vector3(-0.26, 0.14, 0.42), "swing": swing, "left": Vector3(-0.16, -0.3, 0.32), "side": [0.08, 0.0, -0.08, 0.0][k]})
 		all["candle%d" % k] = _with(w, {"hood": "cowl", "prop": "candle", "right": Vector3(0.20, -0.10, 0.46), "left": Vector3(-0.22, -0.20, 0.46), "flick": 1.0 if k % 2 else -1.0, "lean": 0.22, "nod": 0.3})
 		all["pike%d" % k] = _with(w, {"hood": "cone", "prop": "halberd", "right": Vector3(-0.10, -0.18, 0.38), "left": Vector3(-0.30, -0.02, 0.44), "aim": Vector3(-0.22, 1, 0.10)})
-		all["pull%d" % k] = _with(w, {"hood": "cone", "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
+		all["pull%d" % k] = _with(w, {"hood": "cone", "cape_ink": INK, "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
 		# The censer thrown round the head: what the escort fights with.
 		var a := TAU * k / 4
 		all["whirl%d" % k] = {"hood": "cowl", "prop": "censer", "right": Vector3(0.1, 0.48, 0.1), "swing": Vector3(cos(a) * 1.35, 0.14, sin(a) * 1.35), "left": Vector3(0.38, 0.06, 0.2), "lean": -0.06 - 0.2 * sin(a), "side": cos(a) * -0.26, "step": 0.5 * cos(a)}

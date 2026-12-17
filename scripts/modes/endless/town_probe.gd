@@ -74,6 +74,18 @@ func _stage() -> void:
 	for send: Array in _sends.duplicate():
 		if now >= send[0] and _bring(send[1], send[2]):
 			_sends.erase(send)
+	for arg in OS.get_cmdline_user_args():
+		# --town-stone=<s>[:<view>]: a siege stone comes down 7 m up the page from the Lead Rat
+		# at that second, the view held at <view> metres; to see its crater.
+		if arg.begins_with("--town-stone="):
+			var bits := arg.trim_prefix("--town-stone=").split(":")
+			if bits.size() > 1:
+				scene._camera.least_view = float(bits[1])
+				scene._camera._steady = float(bits[1])
+			scene._rat.bot_mode = false
+			if now >= float(bits[0]) and not has_meta(&"stone"):
+				set_meta(&"stone", true)
+				scene.crowd.siege._land({"shot": "boulder", "to": scene._rat.position + Vector3(0, 0, -7.0), "yaw": 0.0, "zone": null})
 	_watch_doors()
 	if "--town-fight" in OS.get_cmdline_user_args():
 		var bosses := get_tree().get_nodes_in_group("exterminator")
