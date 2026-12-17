@@ -44,6 +44,27 @@ func capture_frame(id: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(folder + id + ".png")
 
+# During the deal, A and a click hasten the cards instead of choosing one.
+func _wait_for_hand() -> void:
+	var picker: Control = scene.picker
+	var until := Run.now_ms() + 3000
+	while not picker.visible or picker.closing or picker._dealing() or not get_tree().paused:
+		if Run.now_ms() >= until:
+			check(false, "Timed out waiting for the picker to deal " + scene.current_offer)
+			return
+		await get_tree().process_frame
+
+
+# A rendered choice commits when its card reaches the Lead Rat.
+func _wait_for_choice() -> void:
+	var until := Run.now_ms() + 3000
+	while scene.picker.visible or get_tree().paused:
+		if Run.now_ms() >= until:
+			check(false, "Timed out waiting for the picker to close " + scene.current_offer)
+			return
+		await get_tree().process_frame
+
+
 func key(code: Key) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
@@ -2955,8 +2976,11 @@ func check_gnaws() -> void:
 		if is_instance_valid(p) and not p.infection.is_dead():
 			p.infection._set_value(100.0)
 			dead += 1
-	await wait_seconds(0.3)
-	check(dead >= 10 and g.started[Gnaws.LEAST] - started >= dead and g.jolts - jolts <= 1 and g.get_child_count() == 0,
+	# Rendered spills follow the bodies to rest. Headless deaths spill immediately.
+	var landing_deadline := Run.now_ms() + 2000
+	while scene.crowd._flung.size() > 0 and Run.now_ms() < landing_deadline:
+		await get_tree().physics_frame
+	check(scene.crowd._flung.size() == 0 and dead >= 10 and g.started[Gnaws.LEAST] - started >= dead and g.jolts - jolts <= 1 and g.get_child_count() == 0,
 		"Every death spills without a decorative pile and simultaneous deaths share one jolt (dead=%d spills=%d jolts=%d children=%d)" % [dead, g.started[Gnaws.LEAST] - started, g.jolts - jolts, g.get_child_count()])
 
 	# The big one: a stunned boss with the Surge on him, the street about him cleared
@@ -3595,7 +3619,17 @@ func check_breeds() -> void:
 			break
 	check(breeds.bursts == bursts + 1 and breeds.burst_hits == hits + 1 and (victim.infection.value > shot or victim.infection.is_dead()),
 		"Breeds: a Bloater bursts when it dies, and Infects whoever stands by (%d bursts, %d hits, %.1f to %.1f)" % [breeds.bursts - bursts, breeds.burst_hits - hits, shot, victim.infection.value])
+	# The Bloater left only its own target in the weapons' grid. Wait for
+	# a living person indexed at their current spot before staging the Bite.
+	var ready_by := Run.now_ms() + 1500
 	victim = _breeds_victim(lead.position, called)
+	while Run.now_ms() < ready_by:
+		if victim != null and victim in scene.effects.arms.around(victim.position, Breeds.CLOUD_RADIUS):
+			break
+		await get_tree().process_frame
+		victim = _breeds_victim(lead.position, called)
+	check(victim != null and victim in scene.effects.arms.around(victim.position, Breeds.CLOUD_RADIUS),
+		"Breeds: someone in reach of the Plague-bearer's cloud")
 	if victim != null:
 		var clouds: int = breeds.clouds
 		var cloud_hits: int = breeds.cloud_hits
@@ -4151,11 +4185,11 @@ func exercise() -> void:
 	var picked: String = picker.offers[first_i].id
 	var keys: Array[Key] = [KEY_1, KEY_2, KEY_3]
 	await key(keys[first_i])
-	await wait_seconds(0.4)
+	await _wait_for_choice()
 	check(scene.stacks.has(picked) and not get_tree().paused, "Keyboard choice")
 	scene.director.elapsed += scene.CHOICE_GAP
 	scene.requests.append("Blight 2")
-	await wait_seconds(0.4)
+	await _wait_for_hand()
 	var right := InputEventJoypadButton.new()
 	right.button_index = JOY_BUTTON_DPAD_RIGHT
 	right.pressed = true
@@ -4172,7 +4206,7 @@ func exercise() -> void:
 	for pressed in [true, false]:
 		accept.pressed = pressed
 		get_viewport().push_input(accept, true)
-	await wait_seconds(0.4)
+	await _wait_for_choice()
 	check(int(scene.stacks.get(next_id, 0)) == prior + 1, "Gamepad focused card")
 	var boss: Node = scene._spawner.spawn_exterminator()
 	boss.presented.emit()
@@ -4205,7 +4239,7 @@ func exercise() -> void:
 	if oath:
 		check(picker.visible and picker.offers == [scene.perks[trophy.perk]], "See the oath before taking a Trophy")
 		picker.select(trophy.perk)
-		await wait_seconds(0.9)
+		await _wait_for_choice()
 	var boss_card_shown: bool = drop_card != null and bool(drop_card.call("is_showing")) and String(drop_card.call("current_kind")) == "perk"
 	var boss_toasts_after: int = (drop_hud.get("_toasts") as Array).size()
 	check(int(scene.stacks.get(trophy.perk, 0)) == held + 1 and not picker.visible and (boss_card_shown or (oath and scene.perks[trophy.perk].source in scene.patrons)) and boss_toasts_after == boss_toasts_before,
@@ -4218,12 +4252,12 @@ func exercise() -> void:
 	var gift: PerkDef = free.filter(func(p): return not p.cursed)[0]
 	var owned := int(scene.stacks.get(gift.id, 0))
 	picker.select(gift.id)
-	await wait_seconds(0.6)
+	await _wait_for_choice()
 	check(int(scene.stacks.get(gift.id, 0)) == owned + 1 and not scene.rites.prizes.active(), "Take the free Landmark reward")
 	# Skip still belongs to ordinary hands. A Landmark is a single choice.
 	scene.current_offer = "Blight 3"
 	scene._offer()
-	await wait_seconds(0.35)
+	await _wait_for_hand()
 	var bones := d.bones
 	# Read as the Skip lands: the street goes on and pays Bones of its own.
 	var paid := [-1]
@@ -4235,7 +4269,7 @@ func exercise() -> void:
 	for pressed in [true, false]:
 		click.pressed = pressed
 		get_viewport().push_input(click, true)
-	await wait_seconds(0.4)
+	await _wait_for_choice()
 	check(paid[0] == bones + 2, "Mouse Skip reward")
 	# Install the missing stacks through the same transaction used by the picker.
 	while int(scene.stacks.get("wave", 0)) < scene.perks.wave.max_stacks:
@@ -4307,7 +4341,7 @@ func exercise() -> void:
 	check(picker.offers.size() == 4 and picker.offers.all(func(p): return scene.open_perk(p)), "Fourth ordinary choice")
 	check(picker.offers.all(func(p): return p.id != "choice"), "Capped Perk excluded")
 	picker.select("")
-	await wait_seconds(0.4)
+	await _wait_for_choice()
 	var grasp_forced: Dictionary = scene.Nest.forced.duplicate()
 	scene.Nest.forced["grasp"] = 2
 	scene.Nest.forced["wide_hand"] = 2
@@ -4318,7 +4352,7 @@ func exercise() -> void:
 	var selected_id: String = picker.offers[0].id
 	var before := int(scene.stacks.get(selected_id, 0))
 	picker.select(selected_id)
-	await wait_seconds(0.4)
+	await _wait_for_choice()
 	check(not picker.visible and int(scene.stacks[selected_id]) == before + 1, "One choice closes the Blight hand")
 	scene.Nest.forced = grasp_forced
 	scene.hand_picks = 1
