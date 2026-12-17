@@ -145,9 +145,14 @@ static var last_bought := ""
 
 
 ## The Run autoload when mounted (null under autoload-free --script checks).
+static var _cached_run: Node
+
 static func _run() -> Node:
+	if _cached_run != null and is_instance_valid(_cached_run):
+		return _cached_run
 	var tree := Engine.get_main_loop() as SceneTree
-	return tree.root.get_node_or_null("Run") if tree != null and tree.root != null else null
+	_cached_run = tree.root.get_node_or_null("Run") if tree != null and tree.root != null else null
+	return _cached_run
 
 
 static func _progress() -> Dictionary:

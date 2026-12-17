@@ -1,4 +1,4 @@
-## Every HUD mark, drawn in one pass from woodcut stamps: the
+## Every HUD mark, drawn in separate blocks from woodcut stamps: the
 ## bosses' top-centre draining layered bar(s) (while an Exterminator, Church foe
 ## or Area end boss lives), the Lead Rat's ribs (under it, while it matters) and
 ## its health mark in the upper left (hud_health.gd), the Colony under the health
@@ -63,20 +63,31 @@ const BOSS_SLIVERS := [[0.04, 0.21], [0.47, 0.53], [0.66, 0.79]]
 const BOSS_GOUGES := [[0.17, 0.80], [0.43, 0.55], [0.71, 0.92]]
 const CutBar := preload("res://scripts/ui/cut_bar.gd")
 
+# Keep the original exposure times. Between boils a change to the
+# count or bars also advances any pop, flash or fade still on screen.
+enum { BARS = 1, RIBS = 2, COLONY = 4, ROWS = 8, BELL = 16, YEAR = 32 }
+var _changed := 0
+var _moving := 0
+var _ribs: Node2D
+var _colony: Node2D
+var _rows: Node2D
+var _bell: Node2D
+var _year: Node2D
+
 # The Colony
 var followers := -1:
 	set(v):
 		if v > followers and followers >= 0:
 			_follower_pop = 1.0
 		if followers != v:
-			queue_redraw()
+			_changed |= COLONY
 		followers = v
 var cap := -1:
 	set(v):
 		if v > cap and cap >= 0:
 			_cap_pop = 1.0
 		if cap != v:
-			queue_redraw()
+			_changed |= COLONY
 		cap = v
 var _cap_pop := 0.0
 var born := 0              # Pups in the current birth pulse
@@ -141,11 +152,47 @@ func _init() -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	top_room = 14.0
+	# The bars stay on the parent. The children follow in paint order,
+	# underneath the existing wound rim and health mark.
+	_ribs = _block(_draw_ribs)
+	_colony = _block(_draw_colony)
+	_rows = _block(_draw_rows)
+	_bell = _block(_draw_bell)
+	_year = _block(_draw_year)
+	resized.connect(_boil)
 	rim = WoundRim.new()
 	add_child(rim)
 	mark = HudHealth.make()
 	mark.position = HEAD_AT
 	add_child(mark)
+
+
+func _block(paint: Callable) -> Node2D:
+	var block := Node2D.new()
+	block.draw.connect(_paint.bind(paint, block))
+	add_child(block)
+	return block
+
+
+func _paint(paint: Callable, block: Node2D) -> void:
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
+	paint.call(block)
+	if PerfCounters.on:
+		PerfCounters.add(&"hud_draw", Time.get_ticks_usec() - start)
+
+
+func _boil() -> void:
+	_changed |= COLONY
+	if not _boss_drawn_entries.is_empty():
+		_changed |= BARS
+	if mark == null:
+		_changed |= RIBS
+	if not rows.is_empty():
+		_changed |= ROWS
+	if _bell_left > 0.0:
+		_changed |= BELL
+	if _year_t >= 0.0:
+		_changed |= YEAR
 
 
 func show_count(kind: String, value: int) -> void:
@@ -255,7 +302,7 @@ func set_boss_bars(entries: Array[Dictionary]) -> void:
 			_slot_alphas[1] = 0.0
 			_boss_drawn_entries.resize(1)
 	if boss_bars != next_bars:
-		queue_redraw()
+		_changed |= BARS
 	boss_bars = next_bars
 	if not boss_bars.is_empty():
 		var primary := boss_bars[0]
@@ -347,6 +394,22 @@ func bottom_of_top() -> float:
 
 
 func _process(delta: float) -> void:
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
+	_update_marks(delta)
+	if PerfCounters.on:
+		PerfCounters.add(&"marks", Time.get_ticks_usec() - start)
+
+
+func _update_marks(delta: float) -> void:
+	# Check before decrementing so the final, empty drawing also clears.
+	if _born_left > 0.0 or _cap_pop > 0.0 or _follower_pop > 0.0:
+		_moving |= COLONY
+	if _bell_left > 0.0:
+		_moving |= BELL
+	if _year_t >= 0.0:
+		_moving |= YEAR
+	if mark == null and _ribs_left > 0.0:
+		_moving |= RIBS
 	_t += delta
 	_born_left = maxf(0.0, _born_left - delta)
 	_bell_left = maxf(0.0, _bell_left - delta)
@@ -369,6 +432,8 @@ func _process(delta: float) -> void:
 			if rat.get("_bite") != null:
 				rat.get("_bite").connect(&"bit", func(_target: Node3D) -> void: mark.call(&"snapped"))
 	for k: String in rows:
+		if rows[k][1] > 0.0:
+			_moving |= ROWS
 		rows[k][1] = maxf(0.0, rows[k][1] - delta)
 		rows[k][2] = maxf(0.0, rows[k][2] - delta * 5.0)
 	if health < max_health - 0.01:
@@ -379,6 +444,8 @@ func _process(delta: float) -> void:
 		_boss_drawn = boss_kind
 	for slot_idx in BOSS_MAX_BARS:
 		var want := 1.0 if slot_idx < boss_bars.size() else 0.0
+		if _slot_alphas[slot_idx] != want:
+			_moving |= BARS
 		_slot_alphas[slot_idx] = move_toward(_slot_alphas[slot_idx], want, delta / FADE)
 	_boss_alpha = _slot_alphas[0]
 	var feet := Vector2.INF
@@ -387,19 +454,36 @@ func _process(delta: float) -> void:
 		if camera and not camera.is_position_behind(rat.global_position):
 			feet = _rib_anchor(camera)
 	var drawing := floori(RunClock.now_ms() * 0.012)
-	if feet != _feet or drawing != _last_drawing:
+	if feet != _feet:
 		_feet = feet
+		_changed |= RIBS
+	if drawing != _last_drawing:
+		_last_drawing = drawing
+		_boil()
+	if _changed == 0:
+		return
+	var repaint := _changed | _moving
+	_changed = 0
+	_moving = 0
+	if repaint & BARS:
 		queue_redraw()
-	_last_drawing = drawing
+	if repaint & RIBS:
+		_ribs.queue_redraw()
+	if repaint & COLONY:
+		_colony.queue_redraw()
+	if repaint & ROWS:
+		_rows.queue_redraw()
+	if repaint & BELL:
+		_bell.queue_redraw()
+	if repaint & YEAR:
+		_year.queue_redraw()
 
 
 func _draw() -> void:
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
 	_draw_boss()
-	_draw_ribs()
-	_draw_colony()
-	_draw_rows()
-	_draw_bell()
-	_draw_year()
+	if PerfCounters.on:
+		PerfCounters.add(&"hud_draw", Time.get_ticks_usec() - start)
 
 
 func _pop(v: float, amount: float) -> float:
@@ -452,6 +536,8 @@ func _draw_boss_slot(slot_idx: int, bar_rect: Rect2, block_top: float, entry: Di
 	var is_open := bool(entry.get("open", false))
 	var net := float(entry.get("net", 0.0))
 
+	if struck_now or is_open or net < -0.05 or _boss_pop > 0.0 or float(_boss_pops.get(entry.get("id", 0), 0.0)) > 0.0:
+		_moving |= BARS
 	_draw_layered_bar(
 		bar_rect.position,
 		bar_rect.size.x,
@@ -565,7 +651,7 @@ func _rib_anchor(cam: Camera3D) -> Vector2:
 	return feet
 
 
-func _draw_ribs() -> void:
+func _draw_ribs(block: Node2D) -> void:
 	if mark != null or _ribs_left <= 0.0 or max_health <= 0.0 or rat == null or not is_instance_valid(rat):
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -586,9 +672,9 @@ func _draw_ribs() -> void:
 		var off := (i % per) - (n - 1) * 0.5
 		var at := feet + Vector2((off - 0.5) * gap, 14.0 + (24.0 + row * 34.0) * UNIT + absf(off) * 0.5 * UNIT)
 		if i < sound:
-			Woodcut.draw(self, "rib", at, s, tint)
+			Woodcut.draw(block, "rib", at, s, tint)
 		else:
-			Woodcut.draw(self, "rib_lost", at + Vector2(0, 1.5 * s), s, tint)
+			Woodcut.draw(block, "rib_lost", at + Vector2(0, 1.5 * s), s, tint)
 
 
 # ------------------------------------------------------------------ under the head
@@ -602,22 +688,22 @@ func _bell_at() -> Vector2:
 	return HEAD_AT + Vector2(10, 205 + colony_room)
 
 
-func _draw_colony() -> void:
+func _draw_colony(block: Node2D) -> void:
 	if followers < 0:
 		return
 	var at := _colony_at()
-	Woodcut.draw(self, "rat", at, 1.65 * UNIT)
+	Woodcut.draw(block, "rat", at, 1.65 * UNIT)
 	var base := 1.28 * UNIT
 	var next := at + Vector2(95, 0) * UNIT
 	var s := base * _pop(_follower_pop, 0.12)
-	next.x += Woodcut.number(self, str(followers), next - Vector2(0, 15.0 * (s - base)), s)
-	next.x += Woodcut.number(self, " / ", next, base)
+	next.x += Woodcut.number(block, str(followers), next - Vector2(0, 15.0 * (s - base)), s)
+	next.x += Woodcut.number(block, " / ", next, base)
 	s = base * _pop(_cap_pop, 0.12)
-	next.x += Woodcut.number(self, str(cap), next - Vector2(0, 15.0 * (s - base)), s)
+	next.x += Woodcut.number(block, str(cap), next - Vector2(0, 15.0 * (s - base)), s)
 	if _born_left > 0.0:
 		var k := 1.0 - _born_left / BIRTH_SHOW
 		var lift := 0.0 if UiKit.reduce_motion() else -10.0 * k
-		Woodcut.number(self, "+%d" % born, next + Vector2(10.0, -9.0 + lift) * UNIT, 0.96 * UNIT, _fade(_born_left))
+		Woodcut.number(block, "+%d" % born, next + Vector2(10.0, -9.0 + lift) * UNIT, 0.96 * UNIT, _fade(_born_left))
 
 
 func _row_at(kind: String) -> Vector2:
@@ -625,7 +711,7 @@ func _row_at(kind: String) -> Vector2:
 	return Vector2(x * UNIT, size.y - 232.0 * UNIT)
 
 
-func _draw_rows() -> void:
+func _draw_rows(block: Node2D) -> void:
 	for kind: String in rows:
 		var r: Array = rows[kind]
 		if r[1] <= 0.0:
@@ -633,11 +719,11 @@ func _draw_rows() -> void:
 		var tint := _fade(r[1])
 		var at := _row_at(kind)
 		var s := 1.35 * UNIT * _pop(r[2], 0.18)
-		Woodcut.draw(self, kind, at, s, tint)
-		Woodcut.number(self, str(r[0]), at + Vector2(Woodcut.size(kind).x * 1.35 + 12.0, 3.0) * UNIT, 0.96 * UNIT, tint)
+		Woodcut.draw(block, kind, at, s, tint)
+		Woodcut.number(block, str(r[0]), at + Vector2(Woodcut.size(kind).x * 1.35 + 12.0, 3.0) * UNIT, 0.96 * UNIT, tint)
 
 
-func _draw_bell() -> void:
+func _draw_bell(block: Node2D) -> void:
 	var alpha := clampf(_bell_left / FADE, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
@@ -645,11 +731,11 @@ func _draw_bell() -> void:
 	var at := _bell_at()
 	if _bell_pop > 0.0 and not UiKit.reduce_motion():
 		at.x += sin(floorf(_t * 12.0) * 2.1) * 2.0 * _bell_pop
-	Woodcut.draw(self, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
+	Woodcut.draw(block, "bell_%d" % clampi(tier, 0, 3), at, 1.40 * UNIT * _pop(_bell_pop, 0.25), tint)
 
 
 ## The year the toll reached, beside the bell, in the HUD's type: ink, a bone rim.
-func _draw_year() -> void:
+func _draw_year(block: Node2D) -> void:
 	if _year_t < 0.0:
 		return
 	var k := 1.0 if UiKit.reduce_motion() else clampf(_year_t / YEAR_COUNT, 0.0, 1.0)
@@ -663,5 +749,5 @@ func _draw_year() -> void:
 	var text := "AD %d" % year
 	var font := UiKit.display_font()
 	var size_px := roundi(YEAR_TYPE * UNIT)
-	draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, roundi(9 * UNIT), Color(Woodcut.BONE_COLOR, alpha))
-	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(Woodcut.INK_COLOR, alpha))
+	block.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, roundi(9 * UNIT), Color(Woodcut.BONE_COLOR, alpha))
+	block.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(Woodcut.INK_COLOR, alpha))

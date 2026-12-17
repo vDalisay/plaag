@@ -14,7 +14,7 @@ motion_mode = 1
 position = Vector3(0,1.2,0)
 shape = SubResource("shape")
 
-[node name="Infection" type="Node" parent="."]
+[node name="Infection" type="InfectionCore" parent="."]
 script = ExtResource("1")
 bites_raise_rate = true
 chunk_multiplier = 0.7

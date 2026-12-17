@@ -9,6 +9,7 @@ using namespace godot;
 void StreetHeap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup_heap", "size", "cell", "radius"), &StreetHeap::setup_heap);
 	ClassDB::bind_method(D_METHOD("stamp", "at", "amount"), &StreetHeap::stamp);
+	ClassDB::bind_method(D_METHOD("stamp_pair", "a", "b", "amount"), &StreetHeap::stamp_pair);
 	ClassDB::bind_method(D_METHOD("depth", "at"), &StreetHeap::depth);
 	ClassDB::bind_method(D_METHOD("sample_height", "x", "z"), &StreetHeap::sample_height);
 	ClassDB::bind_method(D_METHOD("heap_dirty"), &StreetHeap::heap_dirty);
@@ -19,8 +20,11 @@ void StreetHeap::setup_heap(int size, double cell, double stamp_radius) {
 	ERR_FAIL_COND(size <= 0 || cell <= 0 || stamp_radius <= 0);
 	cells = size;
 	width = cell;
+	inv_width = 1.0 / width;
 	radius = stamp_radius;
-	reach = int(std::ceil(radius / width));
+	radius_sq = radius * radius;
+	inv_radius = 1.0 / radius;
+	reach = int(std::ceil(radius * inv_width));
 	sum.resize(cells * cells);
 	pixels.resize(cells * cells);
 	sum.fill(0);
@@ -31,12 +35,20 @@ void StreetHeap::setup_heap(int size, double cell, double stamp_radius) {
 void StreetHeap::stamp(Vector3 at, double amount) {
 	ERR_FAIL_COND(!cells);
 	const int cx = int(std::floor(at.x / width)), cz = int(std::floor(at.z / width));
+	const float r_f = float(radius);
+	const float r2_f = r_f * r_f;
 	float *values = sum.ptrw();
 	uint8_t *bytes = pixels.ptrw();
 	for (int z = cz - reach; z <= cz + reach; ++z) {
+		const float dz = float((z + 0.5) * width - at.z);
+		const float dz2 = dz * dz;
+		if (dz2 >= r2_f) continue;
 		const int row = wrap(z) * cells;
 		for (int x = cx - reach; x <= cx + reach; ++x) {
-			const double off = Vector2((x + 0.5) * width - at.x, (z + 0.5) * width - at.z).length();
+			const float dx = float((x + 0.5) * width - at.x);
+			const float d2 = dx * dx + dz2;
+			if (d2 >= r2_f) continue;
+			const double off = double(std::sqrt(d2));
 			if (off >= radius) continue;
 			const int i = row + wrap(x);
 			values[i] = float(std::max(0.0, values[i] + amount * (1.0 - off / radius) * 1.5));
@@ -45,6 +57,11 @@ void StreetHeap::stamp(Vector3 at, double amount) {
 		}
 	}
 	dirty = true;
+}
+
+void StreetHeap::stamp_pair(Vector3 a, Vector3 b, double amount) {
+	stamp(a, amount);
+	stamp(b, amount);
 }
 
 double StreetHeap::depth(Vector3 at) const {

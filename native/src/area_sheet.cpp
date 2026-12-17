@@ -3,9 +3,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
+
+AreaSheet *AreaSheet::live_surge = nullptr;
+
+AreaSheet::~AreaSheet() {
+	if (live_surge == this) live_surge = nullptr;
+}
 
 // vfx_areas.gd's kinds.
 enum { WAVE, CLOUD, RUPTURE, CRATER, TOLL, TICKS, TELEGRAPH, SURGE, SEEP, SWIPE, BITE, STAR, CROSSES, LANE, SPLASH, TEETH = 27 };
@@ -28,6 +35,12 @@ void AreaSheet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_cap"), &AreaSheet::get_cap);
 	ClassDB::bind_method(D_METHOD("set_limit", "value"), &AreaSheet::set_limit);
 	ClassDB::bind_method(D_METHOD("set_endless", "value"), &AreaSheet::set_endless);
+	ClassDB::bind_method(D_METHOD("hold_surge", "at", "reach", "opening"), &AreaSheet::hold_surge);
+	ClassDB::bind_method(D_METHOD("surge_hit", "at"), &AreaSheet::surge_hit);
+	ClassDB::bind_method(D_METHOD("set_surge_clock", "clock"), &AreaSheet::set_surge_clock);
+	ClassDB::bind_method(D_METHOD("surge_active"), &AreaSheet::surge_active);
+	ClassDB::bind_method(D_METHOD("surge_radius", "dt"), &AreaSheet::surge_radius);
+	ClassDB::bind_method(D_METHOD("get_surge_at"), &AreaSheet::get_surge_at);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "n"), "", "get_n");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "cap"), "", "get_cap");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "shown"), "", "get_shown");
@@ -45,6 +58,40 @@ void AreaSheet::setup(const Ref<MultiMesh> &target) {
 void AreaSheet::set_limit(int value) {
 	limit = value;
 	n = std::min(n, limit);
+}
+
+void AreaSheet::hold_surge(const Vector3 &at, double reach, double opening) {
+	surge_tick = int64_t(Engine::get_singleton()->get_physics_frames());
+	surge_at = at;
+	surge_reach = reach;
+	surge_open = opening;
+	live_surge = this;
+}
+
+void AreaSheet::surge_hit(const Vector3 &at) {
+	if (surge_clock - last_pop < 0.12 || surge_tick < int64_t(Engine::get_singleton()->get_physics_frames()) - 1) {
+		return;
+	}
+	const double dx = double(at.x) - double(surge_at.x);
+	const double dz = double(at.z) - double(surge_at.z);
+	if (dx * dx + dz * dz <= surge_reach * surge_reach) {
+		last_pop = surge_clock;
+	}
+}
+
+void AreaSheet::notify_surge_hit(const Vector3 &at) {
+	if (live_surge) {
+		live_surge->surge_hit(at);
+	}
+}
+
+bool AreaSheet::surge_active() const {
+	return surge_tick == int64_t(Engine::get_singleton()->get_physics_frames());
+}
+
+double AreaSheet::surge_radius(double dt) const {
+	const double kick = (surge_clock - dt - last_pop < 1.0 / FPS) ? 1.08 : 1.0;
+	return surge_reach * surge_open * kick;
 }
 
 // About how many m2 of solid red and black a mark prints.

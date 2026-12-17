@@ -14,11 +14,13 @@ class CrowdInfectionSim : public RefCounted {
 		double rate = 0;
 	};
 	std::vector<Slot> slots;
+	uint64_t strikes_id = 0;
 
 protected:
 	static void _bind_methods();
 
 public:
+	void set_strikes(Node *arms) { strikes_id = arms ? arms->get_instance_id() : 0; }
 	void schedule(int order, Node *meter, double rate);
 	void suspend(int order);
 	int advance(double delta);

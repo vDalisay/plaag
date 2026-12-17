@@ -17,5 +17,5 @@ script = ExtResource("1_terrier")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 shape = SubResource("CapsuleShape3D_terrier")
 
-[node name="Infection" type="Node" parent="."]
+[node name="Infection" type="InfectionCore" parent="."]
 script = ExtResource("2_inf")

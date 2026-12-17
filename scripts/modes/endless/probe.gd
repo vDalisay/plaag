@@ -173,7 +173,63 @@ func _record_kill(_kind: String, _n: int, _at: Vector3) -> void:
 			limb_deaths += game.director.dead_count - attributed_dead
 		attributed_dead = game.director.dead_count
 
+func _hitch(operation: String, key: String, us: int) -> void:
+	print("HITCH frame=%d t=%.3f op=%s key=%s us=%d" % [Engine.get_process_frames(), game.director.elapsed, operation, key, us])
+
+
+# --hitch-trace separates engine draw time from the two parts of the
+# main loop around this probe. Keep render-server queries off normal runs.
+const PIPELINES := [
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION,
+]
+var _trace_post := 0
+var _trace_pre := 0
+var _trace_process := 0
+var _trace_patch := -1
+var _trace_peak := 0
+var _trace_boss: Node
+var _trace_action := ""
+var _trace_pipes := PackedInt64Array([0, 0, 0, 0, 0])
+
+
+func _trace_before() -> void:
+	var age: float = game.playground.age if game.playground else game.director.elapsed
+	if is_instance_valid(_trace_boss) and _trace_action != _trace_boss.action:
+		_trace_action = _trace_boss.action
+		print("HITCH_HUNT frame=%d t=%.3f kind=%s action=%s" % [Engine.get_process_frames(), age, _trace_boss.kind, _trace_action])
+	if _trace_patch < 0 and not game.church.light.patches.is_empty():
+		_trace_patch = Engine.get_process_frames()
+		print("HITCH_LIGHT frame=%d t=%.3f kind=%s" % [_trace_patch, age, game.church.light.patches[0].kind])
+	_trace_pre = Time.get_ticks_usec()
+
+
+func _trace_after() -> void:
+	var now := Time.get_ticks_usec()
+	var frame := now - _trace_post
+	var age: float = game.playground.age if game.playground else game.director.elapsed
+	var peak := age >= profile_from and frame > _trace_peak
+	if peak:
+		_trace_peak = frame
+	var counts := PackedInt64Array()
+	for source in PIPELINES:
+		counts.append(RenderingServer.get_rendering_info(source))
+	if peak or frame > 60000 or counts != _trace_pipes or _trace_patch == Engine.get_process_frames():
+		var changes := counts.duplicate()
+		for i in counts.size():
+			changes[i] -= _trace_pipes[i]
+		print("HITCH_TRACE frame=%d t=%.3f us=%d to_process=%d to_pre=%d draw=%d delta_pipes=%s" % [
+			Engine.get_process_frames(), age, frame, _trace_process - _trace_post, _trace_pre - _trace_process, now - _trace_pre, changes])
+		_trace_pipes = counts
+	_trace_post = now
+
+
 func _ready() -> void:
+	const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+	Foundry.CutQueue.report_hitch = _hitch
 	process_mode = PROCESS_MODE_ALWAYS
 	game = get_parent()
 	game.picker.visibility_changed.connect(func() -> void:
@@ -190,6 +246,15 @@ func _ready() -> void:
 			get_window().min_size = pixels
 			get_window().size = pixels
 	var args := OS.get_cmdline_user_args()
+	if args.has("--hitch-trace") and DisplayServer.get_name() != "headless":
+		print("HITCH_TRACE delta_pipes=canvas,mesh,surface,draw,specialization")
+		_trace_post = Time.get_ticks_usec()
+		game._spawner.exterminator_arrived.connect(func(boss: Node3D) -> void:
+			if "action" in boss:
+				_trace_boss = boss
+				_trace_action = "")
+		RenderingServer.frame_pre_draw.connect(_trace_before)
+		RenderingServer.frame_post_draw.connect(_trace_after)
 	# Dev: --frames films every drawn frame in any mode below (frame_film.gd).
 	if Array(args).any(func(a): return a == "--frames" or a.begins_with("--frames=")) and DisplayServer.get_name() != "headless":
 		var frames: Node = preload("res://scripts/modes/endless/frame_film.gd").new()
@@ -868,6 +933,8 @@ func _report_profile() -> void:
 
 
 func _process(delta: float) -> void:
+	if _trace_post:
+		_trace_process = Time.get_ticks_usec()
 	if game.playground:
 		# The Area clock stays at zero. Measure only uninterrupted fight frames.
 		var age: float = game.playground.age

@@ -39,13 +39,29 @@ func gnaw(at: Vector3, step: int, _reach: float, _delay := 0.0, _most := -1, _al
 
 
 func _land(at: Vector3, step: int) -> void:
-	var s: Dictionary = STEPS[step]
-	if float(s.blood) > 0.0 and is_inside_tree():
+	var blood: float
+	var spill: StringName
+	var shake: float
+	if step == LEAST:
+		blood = 0.6
+		spill = &"bite"
+		shake = 0.05
+	elif step == LESSER:
+		blood = 0.9
+		spill = &"gore"
+		shake = 0.16
+	else:
+		var s: Dictionary = STEPS[step]
+		blood = float(s.blood)
+		spill = s.spill
+		shake = float(s.shake)
+	if blood > 0.0 and is_inside_tree():
 		var way := Vector3.RIGHT.rotated(Vector3.UP, _dice.randf() * TAU)
-		Vfx.play(get_tree(), s.spill, at + Vector3.UP * 0.3, way, float(s.blood))
+		var pt := Vector3(at.x, at.y + 0.3, at.z)
+		Vfx.play(get_tree(), spill, pt, way, blood)
 		if step == LESSER:
-			Vfx.play(get_tree(), s.spill, at + Vector3.UP * 0.3, -way, float(s.blood) * 0.7)
-	if UiKit.reduce_motion():
+			Vfx.play(get_tree(), spill, pt, -way, blood * 0.7)
+	if Settings.reduce_motion:
 		return
 	if step == LEAST:
 		if _clock - _jolt_at < JOLT_GAP:
@@ -53,4 +69,4 @@ func _land(at: Vector3, step: int) -> void:
 		_jolt_at = _clock
 	jolts += 1
 	if is_inside_tree():
-		GameFeel.shake_camera(get_tree(), float(s.shake))
+		GameFeel.shake_camera(get_tree(), shake)

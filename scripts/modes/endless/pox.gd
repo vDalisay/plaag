@@ -97,7 +97,7 @@ func _init(owner: Node) -> void:
 
 
 func stacks() -> float:
-	return maxf(1.0 if arms.forms.has("great_bubo") else 0.0, arms.effects.amount("pox"))
+	return maxf(1.0 if arms.forms.has("great_bubo") else 0.0, arms.effects._pox)
 
 
 func cap() -> int:

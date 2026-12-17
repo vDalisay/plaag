@@ -15,6 +15,22 @@ var ticks := 0
 var last_dead := 0
 var carrion_deaths := 0
 var _human_births := 0.0
+var _death_pups := 0
+var _carrion_tide := 0
+var _burst := 0.0
+var _burst_power := 0.0
+var _orchard := false
+var _crown := 0.0
+var _king := 0.0
+var _tide := 0.0
+var _chain := 0.0
+var _shard := 0.0
+var _overbite := 0.0
+var _lancet := 0.0
+var _flung := 0.0
+var _rosary := 0.0
+var _runner_evolved := 0.0
+var _pox := 0.0
 var surge := false
 var areas: Array[Dictionary] = []
 var bite_counter := 0
@@ -111,6 +127,22 @@ func apply(changes: Dictionary) -> void:
 		if n > 0.0:
 			arms.gain(key)
 		match key:
+			"death_pups": _death_pups = int(amount(key))
+			"carrion_tide": _carrion_tide = int(amount(key))
+			"burst": _burst = amount(key)
+			"burst_power": _burst_power = amount(key)
+			"orchard": _orchard = amount(key) > 0.0
+			"crown": _crown = amount(key)
+			"king": _king = amount(key)
+			"tide": _tide = amount(key)
+			"chain": _chain = amount(key)
+			"shard": _shard = amount(key)
+			"overbite": _overbite = amount(key)
+			"lancet": _lancet = amount(key)
+			"flung": _flung = amount(key)
+			"rosary": _rosary = amount(key)
+			"runner_evolved": _runner_evolved = amount(key)
+			"pox": _pox = amount(key)
 			"glass":
 				lead.health = minf(1, lead.health)
 				lead.max_health = 1
@@ -181,16 +213,16 @@ func birth(count: int, pos := Vector3.INF) -> void:
 func _bite(target: Node3D, chunk: float) -> void:
 	if arms.cause.is_empty():
 		lead.combat()
-	var bonus := mini(colony.adult_count, 200) * 0.012 * amount("crown")
-	if amount("king") and target.position.distance_to(lead.position) < 5:
-		bonus += 1
-	if bonus:
+	var bonus := mini(colony.adult_count, 200) * 0.012 * _crown if _crown != 0.0 else 0.0
+	if _king != 0.0 and target.position.distance_squared_to(lead.position) < 25.0:
+		bonus += 1.0
+	if bonus != 0.0:
 		var infection := arms.infection_of(target)
 		infection.catch_plague(0, chunk * bonus / maxf(0.01, infection.gain_multiplier))
 	arms.on_bite(target, chunk)
-	if amount("tide"):
+	if _tide != 0.0:
 		bite_counter += 1
-		if bite_counter >= 18 / amount("tide"):
+		if bite_counter >= 18 / _tide:
 			bite_counter = 0
 			if colony.spawn_adult_at(target.position) >= 0 and amount("jaw"):
 				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true, "form": "rat_wheel"})
@@ -230,19 +262,19 @@ func _payout_now(_kind: String, _n: int, pos: Vector3) -> void:
 	while _human_births >= 1.0:
 		_human_births -= 1.0
 		birth(1, pos)
-	birth(int(amount("death_pups")), pos)
-	if amount("carrion_tide"):
+	if _death_pups > 0:
+		birth(_death_pups, pos)
+	if _carrion_tide > 0:
 		carrion_deaths += 1
-		if carrion_deaths >= 4 - int(amount("carrion_tide")):
+		if carrion_deaths >= 4 - _carrion_tide:
 			carrion_deaths = 0
 			birth(1, pos)
 	# Funeral Bell can strengthen the burst, never start one on its own
 	# (including while the Great Bubo sleeps or after renouncing it).
-	if amount("burst") and round_node.sources.active("bubo"):
+	if _burst != 0.0 and round_node.sources.active("bubo"):
 		# Queue bursts so neighbouring deaths cannot recurse inside a Bite.
-		var orchard := amount("orchard") > 0
-		_queue_area({"pos": pos, "radius": 2.0 + amount("burst"), "power": amount("burst_power"),
-			"burst": true, "life": 3 if orchard else 1, "spread": 1 if orchard else 0, "cloud": orchard, "form": "great_bubo"})
+		_queue_area({"pos": pos, "radius": 2.0 + _burst, "power": _burst_power,
+			"burst": true, "life": 3 if _orchard else 1, "spread": 1 if _orchard else 0, "cloud": _orchard, "form": "great_bubo"})
 
 ## A Chain of deaths reached a tier: births, and the weapons keep a little of it.
 func chain_tier(tier: int, first: bool) -> void:

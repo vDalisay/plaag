@@ -165,9 +165,15 @@ static func _pad(b: StyleBoxFlat, h: int, v: int) -> void:
 
 
 # ---------------------------------------------------------------- settings access
+static var _settings: Node
+
+
 static func settings() -> Node:
+	if _settings != null and is_instance_valid(_settings):
+		return _settings
 	var loop := Engine.get_main_loop() as SceneTree
-	return loop.root.get_node_or_null("Settings") if loop != null else null
+	_settings = loop.root.get_node_or_null("Settings") if loop != null else null
+	return _settings
 
 
 static func reduce_motion() -> bool:

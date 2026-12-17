@@ -12,7 +12,7 @@
 ## Exterminators (M6) also set `bonus_decay`: their Bite rate bonus fades
 ## (exponentially, per second), so only Bites kept up together can beat them.
 class_name InfectionComponent
-extends Node
+extends InfectionCore
 
 const RunClock := preload("res://scripts/game/run_clock.gd")
 
@@ -29,34 +29,29 @@ signal cleanse_broken
 signal warded(phase: int)
 signal ward_broken
 
-@export var base_rate := 0.0         # %/s once infected (0: ordinary townsfolk never climb on their own)
-@export var gain_multiplier := 1.0   # scales Bite chunk + rate bonus (Exterminators < 1)
-@export var bites_raise_rate := false  # Exterminators: each Bite also raises bonus_rate
+## Hot meter fields (base_rate, gain_multiplier, bites_raise_rate, swipe_multiplier,
+## cleanse_rate, bonus_decay, gain_cap, gain_half, ward_time, ward_left, value,
+## bonus_rate, slow_rate, struck_until, flash_from, flash_ms, _was_infected, _dead,
+## killed_by, slot, batch) live on InfectionCore (native/src/infection_core.h).
 @export var chunk_multiplier := 1.0:  # extra scale on Bite chunks only (Exterminators < 1)
 	get:
 		return chunk_multiplier * swipe_multiplier if swipe_multiplier != 1.0 and BiteComponent.lead_biting else chunk_multiplier
-var swipe_multiplier := 1.0
-@export var cleanse_rate := 0.0      # %/s self-Cleanse (Exterminators > 0)
-@export var bonus_decay := 0.0       # 1/s fade of bonus_rate (0 = permanent; Exterminators > 0)
-
-## Endless: however many Bite, the meter climbs by less than this in a second
-## (0 = no limit). Half of it is reached at `gain_half` %/s over the Cleanse.
-@export var gain_cap := 0.0
-@export var gain_half := 2.5
+	set(v):
+		chunk_multiplier = v
+		raw_chunk_multiplier = v
 @export var ward_at: Array[float] = []
-@export var ward_time := 3.0
 
-var shared_meter: InfectionComponent  # A carried shrine is bitten through its bearers.
+var shared_meter: InfectionComponent:  # A carried shrine is bitten through its bearers.
+	set(v):
+		shared_meter = v
+		has_shared_meter = v != null
 
-## Real-time end of the hit accent on a boss bar.
-var struck_until := 0
 const HIT_MS := 167
 
 ## The white flash of a struck body (ink_titan's `flash`, the Crowd's INSTANCE_CUSTOM.w):
 ## two drawings at twelve a second from the hit, and never oftener than three times a
 ## second however fast the Bites come. Under Reduced motion (`calm`, kept by the Crowd
 ## each tick) it is a little longer and at most once a second.
-var flash_from := -100000
 static var calm := false
 const FLASH_MS := 167
 const FLASH_GAP_MS := 333
@@ -66,7 +61,6 @@ const CALM_GAP_MS := 1000
 ## (ink_titan's `flash` 2): with twenty rats on him it comes at most three times a
 ## second and is gone before the next drawing, so his own drawing is what is read.
 const STRUCK_MS := 83
-var flash_ms := FLASH_MS
 
 ## The overlay that prints Damage numbers, found once rather than on every
 ## hit of a crowded street.
@@ -104,18 +98,9 @@ func flashing(now: int) -> bool:
 static func lit(from: int, now: int, ms := FLASH_MS) -> bool:
 	return now - from < (CALM_FLASH_MS if calm else ms)
 
-var ward_left := 0.0
 var _phase := 0
 var _pending := 0.0
 var _raw := 0.0
-var value := 0.0                     # 0..100
-var bonus_rate := 0.0                # accumulated from Bites (only when bites_raise_rate)
-var slow_rate := 0.0                 # %/s of Contagion's slow plague, once caught
-
-var _was_infected := false
-var _dead := false
-## One verdict per life, before died listeners can retire or reuse the host.
-var killed_by := &""
 var _pending_source := &"colony"
 var _was_overwhelmed := false
 
@@ -296,7 +281,12 @@ func _death_events(source: StringName) -> void:
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	if is_inside_tree() and source != &"town":
 		var victim := get_parent()
-		if victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry"):
+		var killable := false
+		if victim is StreetWalker:
+			killable = victim.is_townsfolk or victim.is_in_group("indoors")
+		else:
+			killable = victim.is_in_group("townsfolk") or victim.is_in_group("indoors") or victim.is_in_group("prey") or victim.is_in_group("raid_quarry")
+		if killable:
 			if not is_instance_valid(_arms) or not _arms.is_inside_tree() or _arms.get_tree() != get_tree():
 				_arms = get_tree().get_first_node_in_group(&"street_arms")
 			if _arms:

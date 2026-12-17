@@ -40,6 +40,7 @@ var _flap := PackedFloat32Array()
 var _lock := PackedFloat32Array()        # s until rats can scare it again
 var _centre := PackedVector3Array()      # loop centre
 var _angle := PackedFloat32Array()       # loop angle, sign = direction
+var _drawn_perch := PackedByteArray()
 var _check_left := 0.0
 var _rats: Array[Node] = []
 var _hidden := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))
@@ -61,6 +62,8 @@ func setup(kit: Props, bounds: Rect2, seed_value: int) -> void:
 	_flap.resize(CAP)
 	_lock.resize(CAP)
 	_angle.resize(CAP)
+	_drawn_perch.resize(CAP)
+	_drawn_perch.fill(0)
 	_pos.resize(CAP)
 	_vel.resize(CAP)
 	_centre.resize(CAP)
@@ -155,9 +158,15 @@ func _process(delta: float) -> void:
 				_check_perch(i, _rats)
 			if _state[i] == PERCHED:
 				_update_perched(i, delta)
+				if _anim_kind[i] != 0 or _drawn_perch[i] == 0:
+					_draw(i)
+					if _anim_kind[i] == 0:
+						_drawn_perch[i] = 1
+			else:
+				_draw(i)
 		else:
 			_update_flying(i, delta)
-		_draw(i)
+			_draw(i)
 
 
 func _check_perch(i: int, rats: Array[Node]) -> void:
@@ -176,21 +185,28 @@ func _check_perch(i: int, rats: Array[Node]) -> void:
 
 
 func _update_perched(i: int, delta: float) -> void:
-	_pos[i] = _slot_pos(_slot[i])
+	# Follow the perch wherever its roof goes; redraw only when it moved.
+	var at := _slot_pos(_slot[i])
+	if at != _pos[i]:
+		_pos[i] = at
+		_drawn_perch[i] = 0
 	_timer[i] -= delta
 	if _anim_kind[i] != 0:
 		_anim[i] += delta / (0.35 if _anim_kind[i] == 1 else 0.6)
 		if _anim[i] >= 1.0:
 			_anim_kind[i] = 0
 			_anim[i] = 0.0
+			_drawn_perch[i] = 0
 	if _timer[i] <= 0.0:
 		_timer[i] = _rng.randf_range(1.0, 3.2)
 		var roll := _rng.randf()
 		if roll < 0.45:
 			_anim_kind[i] = 2
+			_drawn_perch[i] = 0
 		elif roll < 0.75:
 			_anim_kind[i] = 1
 			_yaw[i] += _rng.randf_range(-1.2, 1.2)
+			_drawn_perch[i] = 0
 		_anim[i] = 0.0
 
 
@@ -275,6 +291,7 @@ func _perch(i: int, s: int) -> void:
 	_yaw[i] = float(_slots[s]["yaw"]) + float(choices[_rng.randi() % 4]) + _rng.randf_range(-0.4, 0.4)
 	_timer[i] = _rng.randf_range(0.5, 2.5)
 	_anim_kind[i] = 0
+	_drawn_perch[i] = 0
 	_lock[i] = 0.6
 
 
@@ -284,6 +301,7 @@ func _scatter(i: int, threat: Vector3) -> void:
 	elif _slot[i] >= 0 and _state[i] == LAND:
 		_slots[_slot[i]]["taken"] = -1
 	_slot[i] = -1
+	_drawn_perch[i] = 0
 	var away := Vector3(_pos[i].x - threat.x, 0.0, _pos[i].z - threat.z)
 	if away.length() < 0.05:
 		away = Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1))

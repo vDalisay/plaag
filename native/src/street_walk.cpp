@@ -16,6 +16,34 @@ void StreetWalker::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_meter"), &StreetWalker::get_meter);
 	ClassDB::bind_method(D_METHOD("set_meter", "meter"), &StreetWalker::set_meter);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "meter"), "set_meter", "get_meter");
+	ClassDB::bind_method(D_METHOD("watch_hits", "walk", "shed"), &StreetWalker::watch_hits);
+	ClassDB::bind_method(D_METHOD("on_struck"), &StreetWalker::on_struck);
+	ClassDB::bind_method(D_METHOD("on_wounded", "value"), &StreetWalker::on_wounded);
+	ClassDB::bind_method(D_METHOD("clear_flash"), &StreetWalker::clear_flash);
+}
+
+void StreetWalker::watch_hits(const Ref<StreetWalk> &walk, const Callable &shed) {
+	hit_walk = walk;
+	shed_cb = shed;
+	crowd_watched = walk.is_valid();
+}
+
+void StreetWalker::on_struck() {
+	if (hit_walk.is_valid()) {
+		hit_walk->mark_flashed(this);
+		if (has_band && bitten_at < 0.0) {
+			bitten_at = hit_walk->clock_value();
+		}
+	}
+}
+
+void StreetWalker::on_wounded(double val) {
+	if (val > 0.0 && bitten_at < 0.0 && is_townsfolk && hit_walk.is_valid()) {
+		bitten_at = hit_walk->clock_value();
+	}
+	if (val >= 50.0 && plated && shed_cb.is_valid()) {
+		shed_cb.call(this, val);
+	}
 }
 
 void StreetWalk::_bind_methods() {
@@ -28,6 +56,9 @@ void StreetWalk::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("scare", "person", "minds"), &StreetWalk::scare);
 	ClassDB::bind_method(D_METHOD("step_flung", "flung", "delta", "redraw", "calm", "after", "crowd"), &StreetWalk::step_flung);
 	ClassDB::bind_method(D_METHOD("flash", "person", "offset", "pose", "clock", "calm", "work"), &StreetWalk::flash);
+	ClassDB::bind_method(D_METHOD("set_clock", "clock"), &StreetWalk::set_clock);
+	ClassDB::bind_method(D_METHOD("get_flashed"), &StreetWalk::get_flashed);
+	ClassDB::bind_method(D_METHOD("draw_flashed", "toward", "pose_clock", "clock", "calm", "now", "drawn_view", "work"), &StreetWalk::draw_flashed);
 	ClassDB::bind_static_method("StreetWalk", D_METHOD("street_distances", "solid", "origin", "size", "corner", "reach"), &StreetWalk::street_distances);
 	ClassDB::bind_method(D_METHOD("set_walls_from_native", "ops"), &StreetWalk::set_walls_from_native);
 	ClassDB::bind_method(D_METHOD("set_walls", "solid", "bounds", "dimensions", "cell"), &StreetWalk::set_walls);
@@ -329,6 +360,61 @@ void StreetWalk::flash(StreetWalker *p, Vector3 offset, int64_t pose, double clo
 	draw_person(p, beat, calls, offset);
 }
 
+void StreetWalk::mark_flashed(StreetWalker *p) {
+	if (!p) return;
+	p->flashed = true;
+	if (!p->in_flashed) {
+		p->in_flashed = true;
+		flashed_ids.push_back(p->get_instance_id());
+	}
+}
+
+Array StreetWalk::get_flashed() const {
+	Array out;
+	for (uint64_t id : flashed_ids) {
+		auto *p = static_cast<StreetWalker *>(ObjectDB::get_instance(id));
+		if (p && p->flashed && p->state != AWAY) {
+			out.append(p);
+		}
+	}
+	return out;
+}
+
+void StreetWalk::draw_flashed(Vector3 toward, int64_t pose_clock, double clock, bool calm, int64_t now,
+		const Rect2 &drawn_view, Callable work) {
+	if (flashed_ids.empty()) return;
+	static const StringName dead_prop("_dead"), flash_from_prop("flash_from");
+	const int64_t flash_window = calm ? 250 : 167;
+	Beat beat{};
+	beat.clock = clock;
+	beat.pose_clock = pose_clock;
+	beat.calm = calm;
+	Calls calls{};
+	calls.at_work = work;
+	size_t write = 0;
+	for (size_t read = 0; read < flashed_ids.size(); ++read) {
+		const uint64_t id = flashed_ids[read];
+		auto *p = static_cast<StreetWalker *>(ObjectDB::get_instance(id));
+		if (!p) continue;
+		const bool expired = !p->flashed || p->state == AWAY || !p->meter ||
+				(p->core ? (p->core->_dead || (now - p->core->flash_from) >= flash_window)
+						 : (bool(p->meter->get(dead_prop)) || (now - int64_t(p->meter->get(flash_from_prop))) >= flash_window));
+		if (expired) {
+			p->flashed = false;
+			p->in_flashed = false;
+			continue;
+		}
+		flashed_ids[write++] = id;
+		if (!p->held && p->role != archer && p->has_band && p->kind != elite) {
+			const Vector3 at = p->get_position();
+			if (drawn_view.has_point(Vector2(at.x, at.z))) {
+				draw_person(p, beat, calls, toward);
+			}
+		}
+	}
+	flashed_ids.resize(write);
+}
+
 void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &calls, Vector3 white) {
 	enum { WALK = 0, RUN = 6, ATTACK = 12, DEATH = 16, IDLE = 20 };
 	const bool copy = white != Vector3();
@@ -422,7 +508,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 			buboes->put(xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * std::ceil(sick / 34.0))), Color());
 		}
 	}
-	if (p->meter && p->meter->has_meta(plated)) {
+	if (p->plated || (p->meter && !p->crowd_watched && p->meter->has_meta(plated))) {
 		plates[sick >= 25.0].place(xf);
 	}
 	if (!p->prop.is_empty()) {
@@ -625,7 +711,7 @@ void StreetFalls::launch(StreetWalker *person, Vector3 at, Vector3 velocity, dou
 	f.throe = velocity == Vector3() ? roll : 0;
 	f.meal = meal->get_instance_id();
 	f.generation = meal->get(gen);
-	f.flash_from = person->meter->get(flash);
+	f.flash_from = person->core ? person->core->flash_from : int64_t(person->meter->get(flash));
 	f.swollen = swollen;
 }
 

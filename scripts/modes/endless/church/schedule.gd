@@ -2,7 +2,7 @@ extends Node3D
 ## The Church's hours: who comes when, what they share (their figures, the holy
 ## light, what flies off), and what the Archangel's death is worth.
 
-const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
+const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const Cast := preload("res://scripts/modes/endless/church/cast.gd")
 const Light := preload("res://scripts/modes/endless/church/light.gd")
 const Bits := preload("res://scripts/modes/endless/church/bits.gd")
@@ -74,7 +74,9 @@ var _task := -1
 var _blocks := {}
 var _angel := {}
 var _country := false
-var _angel_started := false
+var _angel_task := -1
+var _ward_ready := false
+var _printing := ""
 var _archangel_at := -1.0             # --archangel-at=<s> (elapsed seconds), for films
 var _archangel_forced := false
 var _archangel_kind := "archangel"
@@ -118,6 +120,9 @@ func _cut(country: bool) -> void:
 	for key: String in all:
 		all[key].prepare()
 	_blocks = all
+	# Published with _blocks when _task is joined. A street spawn can
+	# start uploading without waiting for the Seraph.
+	_angel_task = WorkerThreadPool.add_task(_cut_angel)
 
 
 func _cut_angel() -> void:
@@ -127,13 +132,20 @@ func _cut_angel() -> void:
 	_angel = angel
 
 
-## Upload a pose per frame before the Church arrives. A developer spawn can
-## still ask for the whole edition on the first frame of the Round.
+## A Ward and a forced encounter can arrive before the trickle has
+## reached them. Only the gallery needs the whole edition at once.
 func _print(all_now := true, kind := "gallery") -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if not all_now and not PrintBudget.available():
+	if not all_now and not Foundry.CutQueue.upload_slot():
 		return
+	var start := Time.get_ticks_usec()
+	_printing = kind if all_now else "street_cast"
+	_upload(all_now, kind)
+	Foundry.CutQueue.hitch("_print", _printing, start)
+
+
+func _upload(all_now: bool, kind: String) -> void:
 	if _task >= 0:
 		if not all_now and not Run.task_done(_task):
 			return
@@ -142,25 +154,68 @@ func _print(all_now := true, kind := "gallery") -> void:
 	# Forced fights and the gallery can request any cast, in any Area.
 	if all_now and not _country and kind in ["gallery", "cherub_end", "forsworn"]:
 		_country = true
+		var cut := Time.get_ticks_usec()
 		var extra := CherubCast.list()
 		extra.merge(ForswornCast.list())
 		for key: String in extra:
 			extra[key].prepare()
 		_blocks.merge(extra)
-	if all_now and not _angel_started and kind in ["gallery", "archangel"]:
-		_angel_started = true
-		_cut_angel()
+		Foundry.CutQueue.hitch("cut", "cherub+forsworn", cut)
+	if kind == "ward":
+		_ward_ready = true
 	for key: String in _blocks.keys():
+		if all_now and not _needed(kind, key):
+			continue
+		if not all_now:
+			_printing = key
+		var start := Time.get_ticks_usec()
 		cast.pool(key, _blocks[key].mesh(cast), ForswornCast.slots(key, CherubCast.slots(key, _street_slots(key))), _blocks[key].throws)
+		Foundry.CutQueue.hitch("commit", key, start)
 		_blocks.erase(key)
 		if not all_now:
 			return
+	if all_now and kind not in ["archangel", "gallery"]:
+		return
+	if _angel_task >= 0:
+		if not all_now and not Run.task_done(_angel_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_angel_task)
+		_angel_task = -1
 	for key: String in _angel.keys():
+		if not all_now:
+			_printing = key
 		var flat: bool = Seraph.FLAT.any(func(start_of: String) -> bool: return key.begins_with(start_of))
+		var start := Time.get_ticks_usec()
 		seraph.pool(key, _angel[key].mesh(seraph, 0.10 if flat else 0.12, 16.0, 1, flat), Seraph.SLOTS.get(key, 1))
+		Foundry.CutQueue.hitch("commit", key, start)
 		_angel.erase(key)
 		if not all_now:
 			return
+
+
+## Street cast only. Include the shared escorts, loose pieces, shades
+## and the fallen drawings kept by the feast.
+func _needed(kind: String, key: String) -> bool:
+	if kind == "gallery":
+		return true
+	if kind == "ward":
+		return key in ["kneel", "bear0", "candle0"]
+	if key in ["spear", "shard"] or key.begins_with("puff"):
+		return true
+	match kind.trim_suffix("_end"):
+		"archangel":
+			return key in KINDS.archangel.SHADE_KEYS or key in ["feather", "quill", "seal_pillar"]
+		"cherub", "forsworn":
+			return key.begins_with(kind.trim_suffix("_end") + "_")
+	if key.begins_with("fall_") or key.begins_with("tired_") or key.begins_with("pike") or key == "kneel":
+		return true
+	if kind.begins_with("inquisitor"):
+		return key.begins_with("inq_") or key in ["link", "staff", "rope", "pole"]
+	if key.begins_with("censer") or key.begins_with("whirl"):
+		return true
+	if kind.begins_with("bell"):
+		return key.begins_with("ring") or key.begins_with("pull") or key.begins_with("bell") or key in ["cart", "wheel", "rope", "link"]
+	return key.begins_with("shrine") or key.begins_with("bear") or key.begins_with("heave") or key.begins_with("candle") or key.begins_with("relic") or key == "pole"
 
 
 ## How many of a street foe's drawings can be on the page at once.
@@ -172,6 +227,9 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	if _angel_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_angel_task)
+		_angel_task = -1
 
 
 func holds_page() -> bool:
@@ -352,13 +410,9 @@ func _land_archangel() -> void:
 
 
 func _process(delta: float) -> void:
-	if _task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
+	if _task >= 0 or _angel_task >= 0 or not _blocks.is_empty() or not _angel.is_empty():
 		_print(false)
 	var final_kind: String = "archangel" if _archangel_at >= 0.0 else end_boss_kind()
-	if final_kind == "archangel" and not _angel_started and _task < 0 and DisplayServer.get_name() != "headless":
-		if (_archangel_at - game.director.elapsed if _archangel_at >= 0.0 else HOURS.back() - town_seconds()) <= 60.0:
-			_angel_started = true
-			_task = WorkerThreadPool.add_task(_cut_angel)
 	# The Church's hours wait while the Forsworn is fought under his tree.
 	if next < HOURS.size() and not _quiet() and not active.has(final_kind) and not active.has("forsworn"):
 		if _archangel_at >= 0.0 and next == HOURS.size() - 1:
@@ -395,7 +449,7 @@ func _process(delta: float) -> void:
 	if objectives.is_empty() and active.is_empty() and going.is_empty() and bits.all.is_empty() and cast.get_meta(&"bare", true):
 		return
 	# A Ward may precede the first scheduled encounter.
-	if not objectives.is_empty() and (_task >= 0 or not _blocks.is_empty()):
+	if not objectives.is_empty() and not _ward_ready:
 		_print(true, "ward")
 	# Crowded streets use two travel samples per authored pose. The attack
 	# clocks, lights and deaths still advance every physics tick.

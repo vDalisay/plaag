@@ -32,7 +32,7 @@ func setup(owner_scene: Node) -> void:
 
 
 func hold() -> float:
-	return maxf(HOLD_LEAST, HOLD - HOLD_TIER * tier) + float(scene.effects.amount("rosary"))
+	return maxf(HOLD_LEAST, HOLD - HOLD_TIER * tier) + scene.effects._rosary
 
 
 func power() -> float:
@@ -42,7 +42,8 @@ func power() -> float:
 func add() -> void:
 	length += 1
 	longest = maxi(longest, length)
-	left = minf(hold(), left + hold() / (1.0 + COST * tier))
+	var h := hold()
+	left = minf(h, left + h / (1.0 + COST * tier))
 	while tier < TIERS.size() and length >= TIERS[tier]:
 		tier += 1
 		left = hold()

@@ -23,6 +23,7 @@ class TownTargets : public RefCounted {
 	PackedInt32Array left, maximum;
 	bool send_meals = false;
 	void refresh_bodies(SceneTree *tree);
+	bool visit_pulse(const Vector3 &pos, double radius, double power, double rate, bool area);
 
 	// Arms samples in process order, with a reach, a cap and optional indoor
 	// targets. Never let a Colony physics snapshot replace this membership.

@@ -1,4 +1,7 @@
 #include "crowd_infection_sim.h"
+#include "infection_core.h"
+#include "street_walk.h"
+#include "street_strikes.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <algorithm>
@@ -6,6 +9,7 @@
 using namespace godot;
 
 void CrowdInfectionSim::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_strikes", "arms"), &CrowdInfectionSim::set_strikes);
 	ClassDB::bind_method(D_METHOD("schedule", "order", "meter", "rate"), &CrowdInfectionSim::schedule);
 	ClassDB::bind_method(D_METHOD("suspend", "order"), &CrowdInfectionSim::suspend);
 	ClassDB::bind_method(D_METHOD("advance", "delta"), &CrowdInfectionSim::advance);
@@ -28,6 +32,7 @@ void CrowdInfectionSim::suspend(int order) {
 int CrowdInfectionSim::advance(double delta) {
 	static const StringName value("value"), cap("gain_cap"), special("_step_special"), gain("_step_plague");
 	const auto frame = Engine::get_singleton()->get_physics_frames();
+	auto *arms = strikes_id ? dynamic_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id)) : nullptr;
 	int active = 0;
 	const int count = int(slots.size());
 	for (int i = 0; i < count; ++i) {
@@ -37,13 +42,24 @@ int CrowdInfectionSim::advance(double delta) {
 		// An external owner can explicitly restore a guard's own callback.
 		if (!meter || meter->is_physics_processing() || !meter->can_process()) continue;
 		++active;
-		if (slot.rate <= 0 || double(meter->get(cap)) > 0) {
+		auto *core = dynamic_cast<InfectionCore *>(meter);
+		const double gain_cap = core ? core->gain_cap : double(meter->get(cap));
+		if (slot.rate <= 0 || gain_cap > 0) {
 			meter->call(special, delta);
 			continue;
 		}
-		const double before = meter->get(value);
+		const double before = core ? core->value : double(meter->get(value));
 		if (before <= 0 || before >= 100) continue;
 		const double amount = slot.rate * delta;
+		if (core && arms) {
+			auto *walker = dynamic_cast<StreetWalker *>(core->get_parent());
+			if (walker && walker->crowd_watched && walker->kind != "elite" && core->is_ordinary()) {
+				if (!core->_dead) {
+					arms->dot_plague(walker, core, std::min(amount, 100.0 - before), before + amount);
+				}
+				continue;
+			}
+		}
 		// Damage numbers must see the old meter before a possible death.
 		meter->call(gain, std::min(amount, 100.0 - before), before + amount);
 	}

@@ -154,6 +154,7 @@ class Band extends RefCounted:
 	var swing_losses := 0
 	var strike_losses := 0
 	var rats_on := 0
+	var alive_count := 0
 	var weight_on := 0.0
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
@@ -276,7 +277,9 @@ var _free_zones: Array[DangerZone] = []
 var _strike_gap := 0.0
 var _touch_gap := 0.0
 var _near: Array[Person] = []   # those who might stand in the Lead Rat's way
-var _flashed: Dictionary[Person, bool] = {}   # struck lately: printed in paper while it lasts
+var _flashed: Array:            # struck lately: printed in paper while it lasts
+	get:
+		return minds.walk.get_flashed()
 var _look_left := 0.0
 var colony_weight := 0.0
 var surge_weight := 0.0
@@ -1056,6 +1059,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.dropped_prop = ""
 	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
+	p.plated = false
 	if p.infection.has_meta("plated"):
 		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
@@ -1065,6 +1069,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 		p.infection.swipe_multiplier = 7.5
 	p.fallen = false
 	p.add_to_group("townsfolk")
+	p.is_townsfolk = true
 	_enter_street(p)
 	peak = maxi(peak, people.size())
 	p.perch = Vector3.ZERO
@@ -1138,6 +1143,8 @@ var _plague: PlagueStep
 func _new_person() -> Person:
 	if not _plague:
 		_plague = PlagueStep.new()
+		if effects and effects.arms:
+			_plague.batch.set_strikes(effects.arms)
 		add_child(_plague)
 	var p := Person.new() if _reserve.is_empty() else _reserve.pop_back() as Person
 	p.order = _made
@@ -1146,22 +1153,14 @@ func _new_person() -> Person:
 	_made += 1
 	p.add_to_group("crowd")
 	p.add_to_group("townsfolk")  # the director registers whoever enters in this group
+	p.is_townsfolk = true
 	add_child(p)
 	p.infection.died.connect(_fall.bind(p))
-	p.infection.struck.connect(_band_struck.bind(p))
-	p.infection.value_changed.connect(_wounded.bind(p))
+	p.watch_hits(minds.walk, _shed_plate)
 	return p
 
 
-func _band_struck(_until: int, p: Person) -> void:
-	_flashed[p] = true
-	if p.band and p.bitten_at < 0.0:
-		p.bitten_at = _clock
-
-
-func _wounded(value: float, p: Person) -> void:
-	if value > 0.0 and p.bitten_at < 0.0 and p.is_in_group("townsfolk"):
-		p.bitten_at = _clock
+func _shed_plate(p: Person, value: float) -> void:
 	if Armour.shed(value, p, p.infection) and p.role != "abbey_guard":
 		p.role = "unplated"
 
@@ -1216,7 +1215,8 @@ func _send_off(p: Person) -> void:
 	p.band.living -= 1
 	_repay(p.band, 1)
 	p.remove_from_group("townsfolk")
-	_flashed.erase(p)
+	p.is_townsfolk = false
+	p.clear_flash()
 	p.infection.suspend()
 	_remove_person(p)
 	_idle.append(p)
@@ -1226,13 +1226,15 @@ func _send_off(p: Person) -> void:
 func tuck_away(p: Person) -> void:
 	p.velocity = Vector3.ZERO
 	p.remove_from_group("townsfolk")
-	_flashed.erase(p)
+	p.is_townsfolk = false
+	p.clear_flash()
 	p.infection.suspend()
 	_remove_person(p)
 
 
 func bring_back(p: Person) -> void:
 	p.add_to_group("townsfolk")
+	p.is_townsfolk = true
 	if p.infection.slow_rate > 0.0:
 		p.infection.resume()
 	_enter_street(p)
@@ -1271,6 +1273,7 @@ func _physics_process(delta: float) -> void:
 	if not held:
 		_tick += 1
 		_clock += delta
+		minds.walk.set_clock(_clock)
 	# Releasing Surge recalls even during the Hourglass. Its time doesn't run down.
 	_step_rout()
 	if not held:
@@ -1427,40 +1430,43 @@ func _look(delta: float) -> void:
 	colony_weight = effects.breeds.colony_weight()
 	var contacts := {}
 	bosses.clear()
-	if not get_tree().has_group("archangel"):
-		for node: Node in get_tree().get_nodes_in_group("exterminator"):
+	var tree := get_tree()
+	if not tree.has_group("archangel") and tree.has_group("exterminator"):
+		for node: Node in tree.get_nodes_in_group("exterminator"):
 			if node.get("is_beaten") != true:
 				bosses.append(node as Node3D)
 	for band in bands:
 		band.breakable = band.tier > 0 and colony_weight >= band.break_line
 		band.rats_on = 0
+		band.alive_count = 0
 		band.weight_on = 0.0
 		band.adults_on.clear()
 		band.middle = Vector3.ZERO
 		band.bitten = 0
-	var alive := {}
 	hostiles = 0
 	_near.clear()
+	var lead_pos := lead.position
 	for p in people:
-		alive[p.band] = int(alive.get(p.band, 0)) + 1
-		p.band.middle += p.position
+		var band: Band = p.band
+		band.alive_count += 1
+		band.middle += p.position
 		if p.infection.value > 0.0:
-			p.band.bitten += 1
-		if p.hostile():
+			band.bitten += 1
+		if p.may_fight and p.task != Person.NOTHING:
 			hostiles += 1
-			if p.band.tier > 0 and not p.held and p.state not in [Person.STEP, Person.REEL]:
+			if band.tier > 0 and not p.held and p.state != Person.STEP and p.state != Person.REEL:
 				_mark_contact(contacts, p)
-			if p.position.distance_squared_to(lead.position) < 20.0:
+			if p.position.distance_squared_to(lead_pos) < 20.0:
 				_near.append(p)
 	_weigh_contacts(contacts)
 	for band in bands:
-		if not alive.has(band):
+		if band.alive_count == 0:
 			band.rout_at = INF
 			continue
-		band.middle /= float(alive[band])
+		band.middle /= float(band.alive_count)
 		if band.ranked and band.tier >= ROUT_FIRST_TIER:
 			_check_rout(band)
-		var out: Vector3 = band.middle - lead.position
+		var out: Vector3 = band.middle - lead_pos
 		out.y = 0.0
 		var gap := out.length()
 		if not band.ranked or not band.roused or gap < 0.5:
@@ -2036,7 +2042,7 @@ func _step_flung(delta: float, redraw: bool) -> void:
 
 
 func _land(pos: Vector3, i: int) -> void:
-	if effects.amount("flung"):
+	if effects._flung != 0.0:
 		effects.flung(pos)
 	elif i % 3 == 0:
 		InkEffects.play(get_tree(), &"topple", pos)
@@ -2045,12 +2051,10 @@ func _land(pos: Vector3, i: int) -> void:
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	bodies.lay(role, xf, seed_value, meal)
-	if gnaw and bodies._middle.has(role):
+	if gnaw and bodies.has_last_middle:
 		# The spill and shake follow the body to its landing spot.
-		var halves: Array = bodies._middle[role]
-		var head: Vector3 = xf * (halves[0] as Vector3)
-		var feet: Vector3 = xf * (halves[1] as Vector3)
-		Gnaws.pile(get_tree(), (head + feet) * 0.5, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, feet - head)
+		var g: Node3D = colony._gnaws if colony._gnaws != null else colony.gnaws()
+		g.gnaw(bodies.last_middle, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, bodies.last_along)
 	if PerfCounters.on:
 		PerfCounters.add(&"rest_us", Time.get_ticks_usec() - started)
 		PerfCounters.add(&"rest_calls", 1000)
@@ -2091,13 +2095,6 @@ func _may_bear(p: Variant, band: Band) -> bool:
 ## native step has drawn them already and knows nothing of it. Archers and Elites flash
 ## in their own figures.
 func _flash_struck(pose_clock: int, drawn_view: Rect2) -> void:
-	if _flashed.is_empty():
-		return
-	var now := Run.now_ms()
 	var cam := get_viewport().get_camera_3d()
 	var toward := cam.global_basis.z * 0.12 if cam else Vector3.UP * 0.12
-	for p: Person in _flashed.keys():
-		if p.state == Person.AWAY or p.infection.is_dead() or not p.infection.flashing(now):
-			_flashed.erase(p)
-		elif not p.held and p.role != "archer" and p.band and p.band.kind != "elite" and drawn_view.has_point(Vector2(p.position.x, p.position.z)):
-			minds.walk.flash(p, toward, pose_clock, _clock, Settings.reduce_motion, siege.at_work)
+	minds.walk.draw_flashed(toward, pose_clock, _clock, Settings.reduce_motion, Run.now_ms(), drawn_view, siege.at_work)

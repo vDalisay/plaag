@@ -22,6 +22,9 @@
 #include "street_body.h"
 #include "street_heap.h"
 #include "blight_field.h"
+#include "impact_ring.h"
+#include "infection_core.h"
+#include "street_stains.h"
 
 using namespace godot;
 
@@ -47,6 +50,9 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(PreyWalker);
 	GDREGISTER_CLASS(StreetBody);
 	GDREGISTER_CLASS(BlightField);
+	GDREGISTER_CLASS(ImpactRing);
+	GDREGISTER_CLASS(InfectionCore);
+	GDREGISTER_CLASS(StreetStains);
 }
 
 void uninitialize_plaag_native(ModuleInitializationLevel p_level) {

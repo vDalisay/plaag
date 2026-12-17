@@ -76,18 +76,37 @@ func bring(at: Vector3, anointed := false) -> RefCounted:
 	return t
 
 
-## The next of the shuffled deck of eight kinds.
+## Peek without consuming a kind or advancing the deck, even on a
+## reshuffle or when a developer wears a specific kind before the deal.
+func warm_next(world_seed: int) -> void:
+	const Foundry := preload("res://scripts/modes/endless/elites/foundry.gd")
+	if elite_order.is_empty():
+		var preview := RandomNumberGenerator.new()
+		preview.state = deck.state
+		Foundry.warm(_shuffle(preview, world_seed).back())
+	else:
+		Foundry.warm(elite_order.back())
+
+
+func _shuffle(rng: RandomNumberGenerator, world_seed: int) -> Array:
+	if promoted == 0:
+		rng.seed = hash([world_seed, "elite"])
+	var order := Elite.KINDS.keys()
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: String = order[i]
+		order[i] = order[j]
+		order[j] = swap
+	return order
+
+
 func _next_kind() -> String:
 	if elite_order.is_empty():
-		if promoted == 0:
-			deck.seed = hash([rites.scene.world_seed, "elite"])
-		elite_order = Elite.KINDS.keys()
-		for i in range(elite_order.size() - 1, 0, -1):
-			var j: int = deck.randi_range(0, i)
-			var swap: String = elite_order[i]
-			elite_order[i] = elite_order[j]
-			elite_order[j] = swap
-	return elite_order.pop_back()
+		elite_order = _shuffle(deck, rites.scene.world_seed)
+	var kind: String = elite_order.pop_back()
+	if rites.crowd.elite_art:
+		warm_next(rites.scene.world_seed)
+	return kind
 
 
 ## The kind's own family's Perk when one is offered, else the first.

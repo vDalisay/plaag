@@ -196,10 +196,11 @@ func _update_cutaway(step: float) -> void:
 		r + Vector3(-0.3, 0.15, 0)]
 	# Nor may a roof hide an Exterminator who towers over the Crowd.
 	var towers: Array[Vector3] = []
-	for node: Node in get_tree().get_nodes_in_group("exterminator"):
-		if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
-			for side: float in [-1.8, 0.0, 1.8]:
-				towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
+	if get_tree().has_group("exterminator"):
+		for node: Node in get_tree().get_nodes_in_group("exterminator"):
+			if node.get("is_beaten") == false and node.get("crown") is float and node.crown > 4.0:
+				for side: float in [-1.8, 0.0, 1.8]:
+					towers.append((node as Node3D).global_position + Vector3(side, 1.2, 0.6))
 	var kept := _kept_in_view()
 	points.append_array(kept)
 	var protected := towers + kept

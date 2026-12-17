@@ -446,6 +446,16 @@ struct SimCore {
 	Trail trail;
 	FollowState follow;
 	StreamPlan plan;
+	// Slot parity follows the low bit of the four-way combat slice. On a
+	// swap or spawn the new occupant must take its own first decision.
+	struct Steering {
+		int32_t owner = 0;
+		float push_x = 0, push_z = 0;
+		float vx = 0, vz = 0;
+		enum Mode { NONE, TRAIL, SURGE } mode = NONE;
+	};
+	std::vector<Steering> steering;
+	float neighbour_delta = 0;
 	std::vector<float> sep_x, sep_z; // separation displacement this frame
 	std::vector<float> nb_vx, nb_vz; // mean neighbour velocity (alignment)
 	std::vector<float> crowding; // how packed the rat is: summed overlap with its neighbours, in personal spaces

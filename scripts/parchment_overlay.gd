@@ -29,6 +29,9 @@ var _last_cam := Vector3.INF
 var _pools := PackedVector4Array()
 var _pools_n := 0
 var _no_pools := false
+var _pool_count := -1
+var _lights: Array[FireLight] = []
+var _positions := PackedVector2Array()
 
 
 func _ready() -> void:
@@ -37,6 +40,13 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
+	_update_page()
+	if PerfCounters.on:
+		PerfCounters.add(&"page", Time.get_ticks_usec() - start)
+
+
+func _update_page() -> void:
 	# Whichever page the quad prints with now: a mode gives the Run its own copy.
 	var material := material_override as ShaderMaterial
 	if material == null:
@@ -56,7 +66,10 @@ func _process(_delta: float) -> void:
 		_scroll_y -= moved.dot(cam.global_basis.y) / view_h
 	_last_cam = at
 	material.set_shader_parameter("page_scroll", Vector2(_scroll_x, _scroll_y))
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
 	_feed_pools(material, cam)
+	if PerfCounters.on:
+		PerfCounters.add(&"torch_pools", Time.get_ticks_usec() - start)
 	if sun == null:
 		return
 	# Direction *towards* the light, expressed in the camera's view space,
@@ -65,6 +78,31 @@ func _process(_delta: float) -> void:
 	var to_light := sun.global_transform.basis.z
 	var view_dir := cam.global_transform.basis.inverse() * to_light
 	material.set_shader_parameter("light_dir_view", view_dir)
+
+
+# FireProps groups these stationary lights before they enter the tree.
+# Count finds additions. Exit also catches equal-count chunk swaps.
+func _invalidate_pools() -> void:
+	_pool_count = -1
+
+
+func _refresh_pools() -> void:
+	var group := get_tree().get_nodes_in_group(FireProps.POOL_GROUP)
+	_pool_count = group.size()
+	_lights.clear()
+	_positions.clear()
+	for node in group:
+		var light := node as FireLight
+		if light == null:
+			continue
+		if not light.tree_exiting.is_connected(_invalidate_pools):
+			light.tree_exiting.connect(_invalidate_pools, CONNECT_ONE_SHOT)
+		if not light.visibility_changed.is_connected(_invalidate_pools):
+			light.visibility_changed.connect(_invalidate_pools)
+		if light.is_visible_in_tree():
+			var p := light.global_position
+			_lights.append(light)
+			_positions.append(Vector2(p.x, p.z))
 
 
 ## The standing torches and braziers nearest the middle of the view, to the page.
@@ -78,21 +116,26 @@ func _feed_pools(material: ShaderMaterial, cam: Camera3D) -> void:
 		mid += fwd * (-mid.y / fwd.y)
 	var view := cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 60.0
 	var far := view + POOL_REACH * 2.0
-	var near: Array = []
-	for node: Node in get_tree().get_nodes_in_group(FireProps.POOL_GROUP):
-		var light := node as FireLight
-		if light == null or not light.is_visible_in_tree():
-			continue
-		var p := light.global_position
-		var d := Vector2(p.x - mid.x, p.z - mid.z).length_squared()
-		if d < far * far:
-			near.append(Vector4(p.x, p.z, light.light_energy / maxf(0.001, light.base_energy), d))
+	if get_tree().get_node_count_in_group(FireProps.POOL_GROUP) != _pool_count:
+		_refresh_pools()
+	var centre := Vector2(mid.x, mid.z)
+	var near: Array[Vector4] = []
+	var reach_sq := far * far
+	for i in _positions.size():
+		var p := _positions[i]
+		var d := p.distance_squared_to(centre)
+		if d < reach_sq:
+			near.append(Vector4(p.x, p.y, i, d))
 	if near.is_empty() and _pools_n == 0:
 		return
 	near.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w < b.w)
 	var n := mini(near.size(), POOLS)
 	for i in n:
 		var f: Vector4 = near[i]
+		# Read the current flicker only for the eight selected lights.
+		# Keep the original Vector4 rounding before scaling the radius.
+		var light := _lights[int(f.z)]
+		f.z = light.light_energy / maxf(0.001, light.base_energy)
 		_pools[i] = Vector4(f.x, f.y, POOL_REACH * (0.9 + 0.1 * f.z), 1.0)
 	material.set_shader_parameter("torches_at", _pools)
 	material.set_shader_parameter("torches_n", n)

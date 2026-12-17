@@ -84,6 +84,7 @@ static func seize(p: Person) -> void:
 	p.task = Person.NOTHING
 	p.door = null
 	p.remove_from_group("townsfolk")
+	p.is_townsfolk = false
 	p.set_meta("gain", p.infection.gain_multiplier)
 	p.infection.gain_multiplier = 0.0
 
@@ -105,6 +106,7 @@ static func free_person(p: Person) -> void:
 		p.position.y = 0.0
 		p.infection.gain_multiplier = float(p.get_meta("gain", 1.0))
 		p.add_to_group("townsfolk")
+		p.is_townsfolk = true
 
 
 func release() -> void:

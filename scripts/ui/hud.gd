@@ -86,6 +86,7 @@ var _card_box: VBoxContainer
 var _pause      # the gnawed half (menus/gnaw_menu.gd)
 var _results: ResultsPanel
 var _lead: Node
+var _colony: Node
 var _hitstop_on := false
 
 
@@ -109,11 +110,14 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	var start := Time.get_ticks_usec() if PerfCounters.on else 0
 	if _director == null or not is_instance_valid(_director):
 		_find_director()
 	_find_lead()
 	_refresh(delta)
 	_overlay.top_inset = _marks.bottom_of_top() * _root.scale.y
+	if PerfCounters.on:
+		PerfCounters.add(&"hud", Time.get_ticks_usec() - start)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -199,9 +203,15 @@ func _refresh_wallet(d: RoundDirector) -> void:
 		_shown_b = b
 
 
+func _colony_node() -> Node:
+	if _colony == null or not is_instance_valid(_colony):
+		_colony = get_tree().get_first_node_in_group("colony")
+	return _colony
+
+
 ## Followers with the birth pulse, and the Lead Rat's ribs, by property name.
 func _refresh_colony() -> void:
-	var colony := get_tree().get_first_node_in_group("colony")
+	var colony := _colony_node()
 	var cap: Variant = colony.get("follower_cap") if colony != null else null
 	var pups: Variant = colony.get("pup_count") if colony != null else null
 	var matured: Variant = colony.get("maturings") if colony != null else null
@@ -254,7 +264,7 @@ func _refresh_hint(delta: float) -> void:
 	if _hint_done:
 		_hint_panel.visible = false
 		return
-	var colony := get_tree().get_first_node_in_group("colony")
+	var colony := _colony_node()
 	var surging: Variant = colony.get("surging") if colony != null else null
 	if surging is bool and surging:
 		_hint_done = true
@@ -269,9 +279,13 @@ func _refresh_hint(delta: float) -> void:
 ## top-centre draining layered boss bars (Exterminators, Church foes, Area end
 ## bosses; Journeymen keep their head bars only).
 func _refresh_boss() -> void:
-	var hunters := get_tree().get_nodes_in_group("exterminator")
-	if hunters.is_empty() and not get_tree().has_group("raid_boss") and _marks.boss_bars.is_empty():
+	var tree := get_tree()
+	var has_ext := tree.has_group("exterminator")
+	if not has_ext and not tree.has_group("raid_boss") and _marks.boss_bars.is_empty():
 		return
+	var hunters: Array[Node] = []
+	if has_ext:
+		hunters = tree.get_nodes_in_group("exterminator")
 	for n: Node in hunters:
 		if not n is Node3D or n.has_meta("journeyman"):
 			continue
@@ -871,67 +885,44 @@ func _boss_film_sequence(scene: Node, boss: Node3D, kind: String) -> Dictionary:
 	await get_tree().create_timer(0.55, true, false, true).timeout
 	_boss_film_quiet(scene)
 
-	# Layer 1 (0..40% Infection): 16% -> 60% remaining, 2 layers below.
-	inf._phase = 0
-	inf.ward_left = 0.0
-	inf._set_value(16.0)
-	_refresh_boss()
-	await _boss_film_settle(4)
-	var st1 := HudMarks.layer_state(inf.value, inf.ward_at)
-	var ok1 := _marks.boss_bars.size() == 1 and int(st1["below"]) == 2 and String(_marks.boss_bars[0]["title"]) != ""
-	ok = ok and ok1
-	if not ok1:
-		notes.append("FAIL:%s_layer1" % kind)
-	await _debug_grab("%s_layer1" % kind, "bossbar")
-	frames += 1
+	# The Archangel has a fourth layer, with Wards at 25, 50 and 75.
+	var samples := [16.0, 38.0, 58.0, 88.0] if kind == "archangel" else [16.0, 58.0, 88.0]
+	for i in samples.size():
+		inf._phase = i
+		inf.ward_left = 0.0
+		inf._set_value(samples[i])
+		_refresh_boss()
+		await _boss_film_settle(4)
+		var state := HudMarks.layer_state(inf.value, inf.ward_at)
+		var layer_ok := int(state["below"]) == samples.size() - i - 1 and _marks.ward_caption == ""
+		if _marks.boss_bars.size() != 1 or String(_marks.boss_bars[0]["title"]) == "" or not layer_ok:
+			ok = false
+			notes.append("FAIL:%s_layer%d" % [kind, i + 1])
+		await _debug_grab("%s_layer%d" % [kind, i + 1], "bossbar")
+		frames += 1
+		if i != 0:
+			continue
 
-	# Ward 1 (40% Infection): next layer shown beneath, sealed with Ward caption.
-	ward.start_at(1)
-	_boss_film_quiet(scene)
-	if int(Ward.STEPS.get(kind, 1)) > 1:
-		ward.steps = 1
-	_refresh_boss()
-	await _boss_film_settle(4)
-	var okw := bool(ward.active) and _marks.ward_caption != ""
-	ok = ok and okw
-	if not okw:
-		notes.append("FAIL:%s_ward1" % kind)
-	await _debug_grab("%s_ward1" % kind, "bossbar")
-	frames += 1
+		# Film the first Ward between layers one and two.
+		ward.start_at(1)
+		_boss_film_quiet(scene)
+		if int(Ward.STEPS.get(kind, 1)) > 1:
+			ward.steps = 1
+		_refresh_boss()
+		await _boss_film_settle(4)
+		var okw := bool(ward.active) and _marks.ward_caption != ""
+		ok = ok and okw
+		if not okw:
+			notes.append("FAIL:%s_ward1" % kind)
+		await _debug_grab("%s_ward1" % kind, "bossbar")
+		frames += 1
 
-	# Layer 2 (40..75% Infection): 58% -> ~49% remaining, 1 layer below.
-	if ward.cast != null:
-		ward.cast.close()
-		ward.cast = null
-	if ward.active:
-		ward._break_ward()
-	ward.exhausted = 0.0
-	inf._phase = 1
-	inf.ward_left = 0.0
-	inf._set_value(58.0)
-	_refresh_boss()
-	await _boss_film_settle(4)
-	var st2 := HudMarks.layer_state(inf.value, inf.ward_at)
-	var ok2 := int(st2["below"]) == 1 and _marks.ward_caption == ""
-	ok = ok and ok2
-	if not ok2:
-		notes.append("FAIL:%s_layer2" % kind)
-	await _debug_grab("%s_layer2" % kind, "bossbar")
-	frames += 1
-
-	# Layer 3 (75..100% Infection): 88% -> 48% remaining, 0 layers below.
-	inf._phase = 2
-	inf.ward_left = 0.0
-	inf._set_value(88.0)
-	_refresh_boss()
-	await _boss_film_settle(4)
-	var st3 := HudMarks.layer_state(inf.value, inf.ward_at)
-	var ok3 := int(st3["below"]) == 0
-	ok = ok and ok3
-	if not ok3:
-		notes.append("FAIL:%s_layer3" % kind)
-	await _debug_grab("%s_layer3" % kind, "bossbar")
-	frames += 1
+		if ward.cast != null:
+			ward.cast.close()
+			ward.cast = null
+		if ward.active:
+			ward._break_ward()
+		ward.exhausted = 0.0
 
 	if ok:
 		notes.append(kind + ":ok")

@@ -11,6 +11,39 @@ const LAP_FRAMES := LAP_FPS * 10
 var _extras := {} # injected Crowd member -> seed_value of this recruitment
 
 
+# A frame begins with physics_frame, or process_frame when there's no tick.
+# Report the completed frame before any of the new frame's nodes run. A
+# threaded frame_post_draw can arrive in either frame's deferred work.
+class LapClock extends RefCounted:
+	signal completed
+	var ticks := 0
+	var _frame := Engine.get_process_frames()
+
+	func _init(tree: SceneTree) -> void:
+		tree.physics_frame.connect(_begin.bind(true))
+		tree.process_frame.connect(_begin.bind(false))
+
+	func _begin(physics: bool) -> void:
+		var frame := Engine.get_process_frames()
+		if frame == _frame:
+			return
+		_frame = frame
+		# Godot increments the tick counter just before physics_frame.
+		ticks = Engine.get_physics_frames() - int(physics)
+		completed.emit()
+
+
+# Read the viewport on its own thread behind the draw. Synchronous getters
+# from the lap driver would stall the next tick on the previous render.
+class LapRender extends RefCounted:
+	var cpu: Array[float] = []
+	var gpu: Array[float] = []
+
+	func sample(view: RID) -> void:
+		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+
+
 # One or zero ticks per fixed frame. Take wall timestamps at engine boundaries,
 # keeping the native call out of the enclosing callback time. A physics timer
 # runs after the first scene-tree flush. Its deferred call lands in the next
@@ -442,8 +475,10 @@ func street_laps() -> void:
 		print("LAP_DEVICE thread_model=", ProjectSettings.get_setting("rendering/driver/threads/thread_model"), " build_ms=", game.build_times.total_ms)
 		_pipeline_counts("start")
 	var warm := 0
+	var clock := LapClock.new(test.get_tree()) if fixed else null
+	var boundary := clock.completed if fixed else RenderingServer.frame_post_draw
 	while (warm < 20 * LAP_FPS if fixed else Time.get_ticks_msec() - began < 20000):
-		await RenderingServer.frame_post_draw
+		await boundary
 		if fixed:
 			if warm % (LAP_FPS / 2) == 0:
 				_stock_fixed(stock)
@@ -472,7 +507,8 @@ func street_laps() -> void:
 				game._colony.sim.set_rat_breed(id, game.effects.breeds.BLOATER)
 		test.check(game.forms.has("rat_wheel"), "Late build formed the Rat Wheel")
 		print("LAP_BUILD ", game.stacks, " forms=", game.forms, " pinned=", Run.pinned)
-		await frames(120)
+		# A physics boundary has already emitted the first of these signals.
+		await frames(120 - int(fixed and Engine.is_in_physics_frame()))
 	var tracing := fixed and "--lap-street-trace" in OS.get_cmdline_user_args()
 	var census := tracing or fixed and "--lap-census" in OS.get_cmdline_user_args()
 	var view := game.get_viewport().get_viewport_rid()
@@ -498,8 +534,8 @@ func street_laps() -> void:
 		phases = LapPhases.new()
 		game.add_child(phases)
 		colony.measure_native_step = true
-		# frames(120) resumes *inside* a tick. Start on a full draw boundary.
-		await RenderingServer.frame_post_draw
+		# frames(120) resumes inside a tick. Wait for its frame to finish.
+		await boundary
 		_pipeline_counts("ready")
 		phases.native = colony.native_step_total_us
 		PerfCounters.on = true
@@ -509,6 +545,7 @@ func street_laps() -> void:
 		print("LAP_FIXED fps=", LAP_FPS, " pinned=", Run.pinned, " warm=", warm,
 			" crowd_target=", game.crowd.CAP, " follower_target=", colony.follower_cap)
 	for lap in 2:
+		var render := LapRender.new()
 		var costs := {"render": [], "gpu": [], "crowd": [], "sim": [], "arms": [], "stream": [], "physics": [], "idle": []}
 		for key in timers:
 			costs[key] = []
@@ -519,7 +556,7 @@ func street_laps() -> void:
 			for key in ["callbacks", "native", "targets", "flush", "servers"]:
 				costs[key] = []
 		var last_snapshot := colony.target_snapshot_total_us
-		var last_tick := Engine.get_physics_frames()
+		var last_tick := clock.ticks if fixed else Engine.get_physics_frames()
 		var first_tick := last_tick
 		var signature := 0
 		var missed := 0
@@ -559,7 +596,8 @@ func street_laps() -> void:
 					Input.action_release("surge")
 			if census and lap == 1 and times.size() == LAP_FRAMES / 2:
 				_lap_census()
-			if filming and times.size() in [14, 100]:
+			var film_frame := filming and times.size() in [14, 100]
+			if film_frame and not fixed:
 				await test.capture_frame("stress_%d_%03d" % [lap, times.size()])
 			if elapsed >= next_topup - start:
 				if not fixed:
@@ -575,8 +613,11 @@ func street_laps() -> void:
 				RenderingServer.frame_pre_draw.connect(_street_only.bind(off), CONNECT_ONE_SHOT)
 			var arms_ticks: int = game.effects.arms.ticks if fixed else 0
 			var ready_at := Time.get_ticks_usec() if fixed else 0
-			await RenderingServer.frame_post_draw
+			await boundary
 			var now := Time.get_ticks_usec()
+			if film_frame and fixed:
+				var path := OS.get_environment("PLAAG_TEST_ROOT").path_join("stress_%d_%03d.jpg" % [lap, times.size()])
+				game.get_viewport().get_texture().get_image().save_jpg(path, 0.9)
 			if tracing:
 				_trace_street(trace)
 			if census and (street_only or times.size() in [0, 360, 720, 744, 780, 1190]):
@@ -592,23 +633,34 @@ func street_laps() -> void:
 				game.get_node("HUD").visible = hud_was_visible
 				print("LAP_TRACE ", lap + 1, " ", times.size(), " doors/pose/scrap/ambient/lamps ", trace, " jolts=", game._colony._gnaws.jolts if game._colony._gnaws else 0)
 			times.append((now - previous) / 1000.0)
-			var physics := Engine.get_physics_frames() != last_tick
-			last_tick = Engine.get_physics_frames()
+			var tick := clock.ticks if fixed else Engine.get_physics_frames()
+			var physics := tick != last_tick
+			last_tick = tick
 			if fixed:
 				# The arms owner's clock excludes indexing and early returns.
 				var body: int = game.effects.arms.last_us if game.effects.arms.ticks != arms_ticks else 0
 				PerfCounters.add(&"arms_body", body)
 				PerfCounters.add(&"arms_front", maxi(0, arms_timer.us - body))
+				PerfCounters.add(&"arms", arms_timer.us)
 				PerfCounters.add(&"bodies", timers.bodies.us)
 				PerfCounters.add(&"stream", game.stream_us)
+				# Physics-only samples still hold the previous tick on idle frames.
+				PerfCounters.add(&"crowd", game.crowd.last_us if physics else 0)
+				PerfCounters.add(&"sim", colony.step_us if physics else 0)
+				PerfCounters.add(&"effects", timers.effects.us if physics else 0)
+				PerfCounters.add(&"breeds", timers.breeds.us if physics else 0)
+				PerfCounters.add(&"prey", timers.prey.us if physics else 0)
+				PerfCounters.add(&"residents", Townsperson.lap_us + FearComponent.lap_us if physics else 0)
 				phases.record(previous, ready_at, now, physics, colony.native_step_total_us, costs)
 				# Hash before replenishment. Matching caps alone hide different fights.
 				signature = hash([signature, physics, lead.position, game.crowd.count(),
 					colony.sim.rat_count(), game.director.dead_count, game.crowd.dice.state])
 			if now - previous > 8333:
 				late += 1
-			costs.render.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
-			costs.gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			if fixed:
+				RenderingServer.call_on_render_thread(render.sample.bind(view))
+			else:
+				render.sample(view)
 			if physics:
 				if fixed:
 					costs.targets.append((colony.target_snapshot_total_us - last_snapshot) * 0.001)
@@ -627,6 +679,10 @@ func street_laps() -> void:
 				costs.stream.append(game.stream_us * 0.001)
 			costs["physics" if physics else "idle"].append(times.back())
 			previous = now
+		if fixed:
+			RenderingServer.force_sync()
+		costs.render = render.cpu
+		costs.gpu = render.gpu
 		times.sort()
 		var extra := ""
 		if fixed:

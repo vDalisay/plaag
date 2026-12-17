@@ -89,18 +89,25 @@ func drop(at: Vector3, amount: float) -> void:
 	if amount <= 0.0 or not at.is_finite():
 		return
 	var origin := _open_spot(Vector3(at.x, 0.0, at.z))
-	var pieces := _split_pieces(amount)
-	var n := pieces.size()
+	var n := 1
+	if amount > 6.5:
+		n = clampi(ceili(amount / MOTE_CAP_VALUE), 3, DROP_MAX_COUNT)
+	elif amount > 4.2:
+		n = 3
+	elif amount > 1.25:
+		n = 2
+	var share := amount / float(n)
 	var base_angle := _dice.randf() * TAU
+	var step := TAU / float(n)
 	for i in n:
-		var angle := base_angle + TAU * float(i) / float(maxi(1, n)) + _dice.randf_range(-0.35, 0.35)
+		var angle := base_angle + step * float(i) + _dice.randf_range(-0.35, 0.35)
 		var speed := _dice.randf_range(1.6, 3.2) if n > 1 else _dice.randf_range(0.7, 1.7)
 		# Advance the private scatter stream even when the field is full.
 		var phase := _dice.randf() * TAU
 		dropped_count += 1
-		dropped_value += pieces[i]
+		dropped_value += share
 		var velocity := Vector3(cos(angle) * speed, 0.0, sin(angle) * speed)
-		if _field.drop(Vector3(origin.x, REST_Y, origin.z), velocity, pieces[i], phase):
+		if _field.drop(Vector3(origin.x, REST_Y, origin.z), velocity, share, phase):
 			merged_count += 1
 
 
@@ -121,16 +128,15 @@ func _split_pieces(amount: float) -> Array[float]:
 
 
 func _open_spot(at: Vector3) -> Vector3:
-	if colony == null or colony.nav == null or not colony.nav.has_method("is_blocked_xy"):
-		return at
-	if not colony.nav.is_blocked_xy(at.x, at.z):
+	var nav: NavField = colony.nav if colony != null else null
+	if nav == null or not nav.is_blocked_xy(at.x, at.z):
 		return at
 	for r: float in [1.5, 3.0, 4.5, 6.0]:
 		for i in 8:
 			var a := TAU * float(i) / 8.0
 			var tx := at.x + cos(a) * r
 			var tz := at.z + sin(a) * r
-			if not colony.nav.is_blocked_xy(tx, tz):
+			if not nav.is_blocked_xy(tx, tz):
 				return Vector3(tx, 0.0, tz)
 	return at
 

@@ -127,12 +127,14 @@ var _inks := {}                 # lift (negative for flashes) -> [body, pale, ma
 var _task := -1
 var _flashes: Array[Flash] = []
 var _look := 0
+var _luck := 0.0
 
 
 func setup(owner_scene: Node) -> void:
 	game = owner_scene
 	colony = game._colony
 	lead = game._rat
+	_luck = luck()
 	_dice.seed = hash([int(game.world_seed), "finds"])
 	for kind in KINDS:
 		dropped[kind] = 0
@@ -184,7 +186,8 @@ func summary() -> Dictionary:
 func on_death(at: Vector3, deaths := 1) -> void:
 	if deaths <= 0 or not _open() or _finds.size() >= CAP or not at.is_finite() or _near(at, DEATH_SPACING):
 		return
-	var odds := death_odds()
+	var minutes := float(game.director.elapsed) / 60.0
+	var odds := minf(DEATH_MOST, DEATH_ODDS * (1.0 + DEATH_PER_MINUTE * minutes) * (1.0 + _luck))
 	for _i in deaths:
 		if _dice.randf() < odds:
 			drop(_pick(), at, "death")
@@ -228,17 +231,7 @@ func death_odds() -> float:
 ## the Nest has it (NEST STATS), else the same from the old Nest's Charms rank.
 ## Looked up by name, so this file parses with either Nest.
 static func luck() -> float:
-	var nest := load(NEST_PATH) as Script
-	if _nest_boost < 0:
-		_nest_boost = 0
-		for m: Dictionary in nest.get_script_method_list():
-			if m.name == "boost":
-				_nest_boost = 1
-				break
-	if _nest_boost == 1:
-		var v: Variant = nest.call("boost", "luck")
-		return float(v) if v is float or v is int else 0.0
-	return LUCK_PER_RANK * float(Nest.rank("luck")) if Nest.UPGRADES.has("luck") else 0.0
+	return Nest.boost("luck")
 
 
 ## Lays a Find of `kind` near `at` on open ground. `force` pushes the oldest

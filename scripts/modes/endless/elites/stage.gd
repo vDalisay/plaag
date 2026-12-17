@@ -68,6 +68,7 @@ var _clock := 0.0
 
 func setup(host: Node) -> void:
 	crowd = host
+	crowd.scene.rites.roster.warm_next(crowd.scene.world_seed)
 	_pools = crowd.volleys.archers.figures
 	Street.pools(_pools, crowd.abbey != null)
 	Play.KINDS.Manticore.pools(_pools)
@@ -215,7 +216,7 @@ func _of(fight: RefCounted) -> Figure:
 	Foundry.each(f.kind, "window_radius", 0.0)
 	Foundry.each(f.kind, "print_from", 0.0)
 	Foundry.pigment(f.kind)
-	Foundry.warm(f.kind)
+	Foundry.arriving(f.kind)
 	return f
 
 
@@ -394,13 +395,17 @@ func fall(p: Person, kind: String, meal: Node3D) -> void:
 	fallen.append(d)
 
 
+# PrintBudget only grants uploads outside physics.
+func _process(_delta: float) -> void:
+	Foundry.turn()
+
+
 func _physics_process(delta: float) -> void:
 	# The Hourglass stops the living where they stand; the dead and the iron go on.
 	if not Hourglass.held():
 		_clock += delta
 	if crowd == null:
 		return
-	Foundry.turn()
 	for i in range(_loose.size() - 1, -1, -1):
 		_loose[i].t += delta
 		if _loose[i].t > LITTER:

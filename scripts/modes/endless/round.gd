@@ -298,6 +298,34 @@ func configure_town() -> void:
 func allows_exterminators() -> bool:
 	return not hunters.pool().is_empty()
 
+
+# Godot 4.6 queues the font atlas Image itself for upload. Adding the next
+# glyph can replace its bytes while the render thread reads it. Fill the
+# Round's label sizes first. Toasts use the title card's body font and rim.
+func _add_hud() -> void:
+	super()
+	if ProjectSettings.get_setting("rendering/driver/threads/thread_model") != 2 or DisplayServer.get_name() == "headless":
+		return
+	var server := TextServerManager.get_primary_interface()
+	# The opening canvas can be oversampled (1.5 at 1080p). The lap then
+	# switches to a native-size viewport. TextServer caches each separately.
+	var sampling := get_viewport().get_oversampling()
+	for label: Label in $HUD/Root.find_children("*", "Label", true, false):
+		var style := label.label_settings
+		if style == null or style.font == null:
+			continue
+		for font: RID in style.font.get_rids():
+			for outline: int in [0, style.outline_size]:
+				var size := Vector2i(style.font_size, outline)
+				server.font_render_range(font, size, 32, 126)
+				if sampling > 0.0 and sampling != 1.0:
+					server.font_render_range(font, Vector2i(Vector2(size) * sampling), 32, 126)
+	# Damage numbers print one character at a time into their own viewport.
+	for font: RID in UiKit.body_font().get_rids():
+		for px: int in [UiKit.SIZE_BODY, WorldOverlay.SWIPE_SIZE]:
+			for rim: int in [0, 5]:
+				server.font_render_range(font, Vector2i(px, rim), 46, 60) # period through '<'
+
 func _ready() -> void:
 	var t_total := Time.get_ticks_msec()
 	second_stage_budget_us = 1600

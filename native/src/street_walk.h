@@ -17,8 +17,11 @@
 
 #include "street_pose_buffer.h"
 #include "nav_field_ops.h"
+#include "infection_core.h"
 
 namespace godot {
+class StreetWalk;
+
 class StreetWalker : public Node3D {
 	GDCLASS(StreetWalker, Node3D)
 
@@ -62,7 +65,12 @@ public:
 	F(bool, BOOL, fallen, false) \
 	F(String, STRING, role, String()) \
 	F(String, STRING, prop, String()) \
-	F(String, STRING, kind, String())
+	F(String, STRING, kind, String()) \
+	F(int64_t, INT, ticket, 0) \
+	F(bool, BOOL, is_townsfolk, false) \
+	F(bool, BOOL, has_band, false) \
+	F(bool, BOOL, plated, false) \
+	F(bool, BOOL, crowd_watched, false)
 
 #define WALKER_FIELD(type, variant, name, initial) \
 	type name = initial; \
@@ -72,13 +80,26 @@ public:
 #undef WALKER_FIELD
 
 	Object *meter = nullptr; // their Infection, a child of this node
+	InfectionCore *core = nullptr;
 	Object *get_meter() const { return meter; }
-	void set_meter(Object *v) { meter = v; }
+	void set_meter(Object *v) {
+		meter = v;
+		core = dynamic_cast<InfectionCore *>(v);
+	}
 	double sick() const {
+		if (core) return core->value;
 		static const StringName value("value");
 		return meter ? double(meter->get(value)) : 0.0;
 	}
 	bool fights() const { return may_fight && task != 0; }
+	bool flashed = false;
+	bool in_flashed = false;
+	Ref<StreetWalk> hit_walk;
+	Callable shed_cb;
+	void watch_hits(const Ref<StreetWalk> &walk, const Callable &shed);
+	void on_struck();
+	void on_wounded(double val);
+	void clear_flash() { flashed = false; }
 };
 
 // Shared by the Crowd and its reusable meals. Neither the living order nor
@@ -123,6 +144,8 @@ class StreetWalk : public RefCounted {
 	int width = 0;
 	std::vector<StreetWalker *> turns; // pooled nodes, valid until the end of advance()
 	std::unordered_map<uint64_t, std::vector<Vector3>> bosses_near;
+	std::vector<uint64_t> flashed_ids;
+	double crowd_clock = 0.0;
 	int alarms = 0;
 	enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, SHELTER, STEP, ESCORT, POST };
 	enum { NOTHING, RATS, LEAD, LINE, FLANK };
@@ -214,6 +237,11 @@ public:
 	void scare(StreetWalker *p, Object *minds);
 	void step_flung(const Ref<StreetFalls> &pool, double delta, bool redraw, bool calm, int64_t after, Object *crowd);
 	void flash(StreetWalker *p, Vector3 offset, int64_t pose, double clock, bool calm, Callable work);
+	void set_clock(double c) { crowd_clock = c; }
+	double clock_value() const { return crowd_clock; }
+	void mark_flashed(StreetWalker *p);
+	Array get_flashed() const;
+	void draw_flashed(Vector3 toward, int64_t pose_clock, double clock, bool calm, int64_t now, const Rect2 &drawn_view, Callable work);
 	void refresh_cells(const Array &people);
 	static PackedInt32Array street_distances(const PackedByteArray &solid, Vector2i origin, Vector2i size,
 			Vector2i corner, int reach);

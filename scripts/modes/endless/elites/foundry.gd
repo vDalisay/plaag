@@ -3,7 +3,7 @@ extends RefCounted
 ## put in the street and inked one a frame, as bosses/foundry.gd does for the
 ## Exterminators. One set of inks per kind, shared by all its drawings.
 
-const PrintBudget := preload("res://scripts/modes/endless/print_budget.gd")
+const Bosses := preload("res://scripts/modes/endless/bosses/foundry.gd")
 const Figures := preload("res://scripts/modes/endless/cut_figures.gd")
 const Knife := preload("res://scripts/modes/endless/bosses/knife.gd")
 const Play := preload("res://scripts/modes/endless/elites/play.gd")
@@ -42,77 +42,44 @@ static var meshes := PoseLookup.new(now)
 static var _meshes := {}             # "kind/pose" -> ArrayMesh
 static var inks := {}               # kind -> [body, pale, marks]
 static var _pigment := {}           # kind -> the ink it was last printed in
-static var _cut := {}               # "kind/pose" -> Knife, still to be inked
-static var _asked := {}
-static var _wanted: Array[String] = []
-static var _lock := Mutex.new()
-static var _task := -1
-static var _halt := false
+static var _queue := Bosses.CutQueue.new(_make)
 
 
-## Cut all of a kind, its walk first.
 static func warm(kind: String) -> void:
 	_ask(kind)
 
 
-## Cut an Anointed's drawings of a kind too (Play.anointed()), once its plain ones are.
+static func arriving(kind: String) -> void:
+	warm(kind)
+	_queue.first(kind)
+
+
 static func bless(kind: String) -> void:
 	_ask(kind + "+")
 
 
 static func _ask(what: String) -> void:
-	if _asked.has(what) or DisplayServer.get_name() == "headless":
+	if _queue.asked.has(what) or DisplayServer.get_name() == "headless":
 		return
-	_asked[what] = true
-	_lock.lock()
-	_wanted.append(what)
-	_lock.unlock()
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	if _task < 0:
-		_halt = false
-		_task = WorkerThreadPool.add_task(_cut_all, false, "Elites")
+	_queue.asked[what] = true
+	var kind := what.trim_suffix("+")
+	var poses: Array = Play.anointed(kind) if what.ends_with("+") else Play.KINDS[kind].POSES.keys() + ["dead"]
+	var keys: Array[String] = []
+	for first: bool in [true, false]:
+		for pose: String in poses:
+			if (pose.begins_with("walk") or pose.begins_with("idle")) == first and not _meshes.has(kind + "/" + pose):
+				keys.append(kind + "/" + pose)
+	_queue.enqueue(keys)
+	ink(kind)
 
 
 static func rest() -> void:
-	_halt = true
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	# Any pose, including the last, can have been demanded out of order.
-	# Ask afresh next Run. _make skips already committed poses.
-	_asked.clear()
-	_wanted.clear()
-	_cut.clear()
+	_queue.rest()
 
 
-static func _cut_all() -> void:
-	while not _halt:
-		_lock.lock()
-		var what: String = "" if _wanted.is_empty() else _wanted.pop_front()
-		_lock.unlock()
-		if what == "":
-			return
-		var kind := what.trim_suffix("+")
-		var poses: Array = Play.KINDS[kind].POSES.keys() + ["dead"]
-		if what.ends_with("+"):
-			poses = Play.anointed(kind)
-		poses.sort_custom(func(a: String, b: String) -> bool: return int(a.begins_with("walk")) > int(b.begins_with("walk")))
-		for pose: String in poses:
-			if _halt:
-				return
-			_make(kind, pose)
-
-
-## `pose` may end "+a" or "+r": the drawing with an Anointed's glory on it (anoint.gd).
-static func _make(kind: String, pose: String) -> void:
-	var key := kind + "/" + pose
-	_lock.lock()
-	var done := _cut.has(key) or _meshes.has(key)
-	_lock.unlock()
-	if done:
-		return
+static func _make(key: String) -> Knife:
+	var kind := key.get_slice("/", 0)
+	var pose := key.get_slice("/", 1)
 	var plain := pose.get_slice("+", 0)
 	var k: Knife = Play.KINDS[kind].cut("fall3" if plain == "dead" else plain)
 	if plain != pose:
@@ -123,31 +90,18 @@ static func _make(kind: String, pose: String) -> void:
 		for i in k.marks.colors.size():
 			k.marks.colors[i] = Knife.INK
 	k.prepare()
-	_lock.lock()
-	if not _meshes.has(key):
-		_cut[key] = k
-	_lock.unlock()
+	return k
 
 
-## Inks at most one of them.
 static func turn() -> void:
-	_lock.lock()
-	if _cut.is_empty() or not PrintBudget.available():
-		_lock.unlock()
-		return
-	var key := str(_cut.keys()[0])
-	var k: Knife = _cut.get(key)
-	_cut.erase(key)
-	_lock.unlock()
-	_commit(key, k)
+	_queue.turn(_commit)
 
 
 static func _commit(key: String, k: Knife) -> void:
+	var start := Time.get_ticks_usec()
 	var mesh := k.commit(_mats(key))
-	_lock.lock()
 	_meshes[key] = mesh
-	_cut.erase(key)
-	_lock.unlock()
+	Bosses.CutQueue.hitch("commit", key, start)
 
 
 static func _mats(key: String) -> Array:
@@ -159,13 +113,7 @@ static func _mats(key: String) -> Array:
 static func now(kind: String, pose: String) -> ArrayMesh:
 	var key := kind + "/" + pose
 	if not _meshes.has(key):
-		_make(kind, pose)
-		_lock.lock()
-		var k: Knife = _cut.get(key)
-		_cut.erase(key)
-		_lock.unlock()
-		if k:
-			_commit(key, k)
+		_commit(key, _queue.take(key))
 	return _meshes.get(key)
 
 

@@ -17,6 +17,26 @@ var base_energy := 1.0
 var flicker := 0.25
 var _phase := 0.0
 var _step := -1
+var _pool_idx := -1
+
+static var _all: Array[FireLight] = []
+static var _ticker: Node
+
+
+class _Ticker extends Node:
+	func _process(_delta: float) -> void:
+		if FireLight._all.is_empty():
+			return
+		var now := RunClock.now_ms() * 0.001 * FireLight.STEP_RATE
+		for l: FireLight in FireLight._all:
+			var step := int(floor(now + l._phase))
+			if step == l._step:
+				continue
+			l._step = step
+			var t := float(step) / FireLight.STEP_RATE
+			var wave := sin(t * 5.3 + l._phase) * 0.5 + sin(t * 2.1 + l._phase * 1.7) * 0.3
+			var spark := fposmod(sin(float(step) * 12.9898 + l._phase) * 43758.5453, 1.0) - 0.5
+			l.light_energy = l.base_energy * (1.0 - l.flicker * (0.5 + (wave + spark * 0.4) * 0.5))
 
 
 static func lantern() -> FireLight:
@@ -70,15 +90,35 @@ func _ready() -> void:
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null and bool(settings.get("reduce_motion")):
 		flicker *= 0.3
+	set_process(false)
+	_join()
 
 
-func _process(_delta: float) -> void:
-	var step := int(floor(RunClock.now_ms() * 0.001 * STEP_RATE + _phase))
-	if step == _step:
-		return
-	_step = step
-	# Two slow waves and a little hash noise: a flame that breathes, not strobes.
-	var t := float(step) / STEP_RATE
-	var wave := sin(t * 5.3 + _phase) * 0.5 + sin(t * 2.1 + _phase * 1.7) * 0.3
-	var spark := fposmod(sin(float(step) * 12.9898 + _phase) * 43758.5453, 1.0) - 0.5
-	light_energy = base_energy * (1.0 - flicker * (0.5 + (wave + spark * 0.4) * 0.5))
+# A light that leaves the tree (a chunk's scenery reparented, a holder pooled) and comes
+# back flickers again, as it did when each light kept its own _process.
+func _enter_tree() -> void:
+	if is_node_ready():
+		_join()
+
+
+func _join() -> void:
+	if _pool_idx < 0:
+		_pool_idx = _all.size()
+		_all.append(self)
+	if _ticker == null or not is_instance_valid(_ticker):
+		_ticker = _Ticker.new()
+		_ticker.name = "FireLightTicker"
+		var root := get_tree().root
+		if root != null:
+			root.add_child.call_deferred(_ticker)
+
+
+func _exit_tree() -> void:
+	if _pool_idx >= 0 and _pool_idx < _all.size() and _all[_pool_idx] == self:
+		var last := _all.size() - 1
+		if _pool_idx != last:
+			var moved := _all[last]
+			_all[_pool_idx] = moved
+			moved._pool_idx = _pool_idx
+		_all.resize(last)
+		_pool_idx = -1

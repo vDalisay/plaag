@@ -1,6 +1,7 @@
 #include "town_targets.h"
 #include "colony_sim.h"
 #include "street_walk.h"
+#include "infection_core.h"
 #include "street_strikes.h"
 #include <chrono>
 #include <godot_cpp/core/class_db.hpp>
@@ -52,7 +53,12 @@ void TownTargets::sample(const Array &people, const Callable &find_infection) {
 			infections[id] = infection->get_instance_id();
 		}
 		// The Crowd's own say so themselves; everyone else is asked.
-		if (walker ? walker->fallen : bool(infection->call(is_dead))) continue;
+		if (walker) {
+			if (walker->fallen) continue;
+		} else {
+			auto *core = dynamic_cast<InfectionCore *>(infection);
+			if (core ? core->_dead : bool(infection->call(is_dead))) continue;
+		}
 		ids[n] = id;
 		at[n++] = person->get_global_position();
 	}
@@ -167,7 +173,9 @@ void TownTargets::apply_bites(Object *colony, const Dictionary &ev, const Dictio
 	ERR_FAIL_COND(at.size() != folk.size() || dirs.size() != folk.size());
 	for (int i = 0; i < folk.size(); ++i) {
 		Object *inf = meters.get(folk[i], Variant()).get_validated_object();
-		if (!inf || bool(inf->call(is_dead))) continue;
+		if (!inf) continue;
+		auto *core = dynamic_cast<InfectionCore *>(inf);
+		if (core ? core->_dead : bool(inf->call(is_dead))) continue;
 		const int breed = i < breeds.size() ? breeds[i] : 0;
 		const int size = i < grown.size() ? grown[i] : 0;
 		const PackedFloat32Array power = colony->get("breed_bite");
@@ -283,9 +291,12 @@ Node3D *TownTargets::nearest(const Vector3 &pos, double radius, int64_t exclude,
 			const double gap = pos.distance_squared_to(p->get_global_position());
 			if (gap <= best) {
 				auto *meter = t.infection();
-				if (meter && !bool(meter->call(dead))) {
-					best = gap;
-					result = p;
+				if (meter) {
+					auto *core = dynamic_cast<InfectionCore *>(meter);
+					if (!(core ? core->_dead : bool(meter->call(dead)))) {
+						best = gap;
+						result = p;
+					}
 				}
 			}
 		}
@@ -295,17 +306,28 @@ Node3D *TownTargets::nearest(const Vector3 &pos, double radius, int64_t exclude,
 }
 
 bool TownTargets::pulse(const Vector3 &pos, double radius, double power, double rate) {
+	// Direct blows can own a live toss/chain counter (Swollen Dead).
+	return visit_pulse(pos, radius, power, rate, false);
+}
+
+bool TownTargets::visit_pulse(const Vector3 &pos, double radius, double power, double rate, bool area) {
 	static const StringName folk("townsfolk"), dead("_dead"), fallback("catch_plague");
 	auto *arms = dynamic_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id));
 	int reached = 0;
+	const double r2 = radius * radius;
 	// Each callback can change the next victim. Only snapshot membership.
 	query(pos, radius, [&](const Target &t) {
 		Node3D *p = t.person();
-		if (p && p->is_in_group(folk) && p->get_position().distance_squared_to(pos) <= radius * radius) {
-			auto *meter = t.infection();
-			if (meter && !bool(meter->get(dead))) {
+		if (!p) return true;
+		auto *walker = dynamic_cast<StreetWalker *>(p);
+		const bool is_folk = walker ? walker->is_townsfolk : p->is_in_group(folk);
+		if (is_folk && p->get_position().distance_squared_to(pos) <= r2) {
+			Object *meter = walker ? walker->meter : t.infection();
+			if (!meter) return true;
+			auto *core = walker ? walker->core : dynamic_cast<InfectionCore *>(meter);
+			if (!(core ? core->_dead : bool(meter->get(dead)))) {
 				++reached;
-				if (arms) arms->plague(p, meter, rate, power);
+				if (arms) arms->plague(p, meter, rate, power, area);
 				else meter->call(fallback, rate, power);
 			}
 		}
@@ -335,7 +357,7 @@ PackedInt64Array TownTargets::tick_areas(Object *effects, Object *lead, Array ar
 		arms->depth = area["depth"];
 		Clock::time_point start;
 		if (measure) start = Clock::now();
-		const bool reached = pulse(area["pos"], area["radius"], area["power"], 0);
+		const bool reached = visit_pulse(area["pos"], area["radius"], area["power"], 0, true);
 		if (measure) {
 			us += std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start).count();
 			++calls;
@@ -373,7 +395,7 @@ int TownTargets::sweep(const Vector3 &pos, double radius, const Vector3 &lead, d
 				// Siege and impact feedback count every geometric intersection,
 				// including stale/dead slots which consume no hit budget.
 				++struck;
-				live->land(p, power, kind, generation, hit_budget);
+				live->land(p, power, kind, generation, hit_budget, true);
 			}
 		}
 		return true;

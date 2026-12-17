@@ -45,79 +45,199 @@ const KINDS := {
 static var meshes := {}             # "kind/pose" -> ArrayMesh
 static var inks := {}               # kind -> [body, pale, marks, flag]
 static var _pigment := {}           # kind -> the ink it was last printed in
-static var _cut := {}               # "kind/pose" -> Knife, still to be inked
-static var _lock := Mutex.new()
-static var _task := -1
-static var _halt := false
 
 
-static func warm(kinds: Array = []) -> void:
-	if kinds.is_empty() or _task >= 0 or DisplayServer.get_name() == "headless":
+## One worker per foundry. Only the main thread asks, waits, commits and
+## touches meshes. Under the lock each outstanding key is in exactly one
+## of pending, cutting or ready. No thread holds the lock during a cut.
+class CutQueue:
+	## Main-thread timings for the Endless probe, including synchronous waits.
+	static var report_hitch: Callable
+	static var _printed := -1
+
+	# The two foundries and the Church share one background mesh upload
+	# per idle frame, inside the existing street budget. Never gate now().
+	static func upload_slot() -> bool:
+		var frame := Engine.get_process_frames()
+		if frame == _printed or not PrintBudget.available():
+			return false
+		_printed = frame
+		return true
+
+	static func hitch(operation: String, key: String, start: int) -> void:
+		var us := Time.get_ticks_usec() - start
+		if us > 4000 and report_hitch.is_valid():
+			report_hitch.call(operation, key, us)
+
+	var asked := {}
+	var _pending: Array[String] = []
+	var _priority := ""
+	var _cutting := ""
+	var _ready := {}
+	var _lock := Mutex.new()
+	var _delivered := Semaphore.new()
+	var _waiting := ""
+	var _task := -1
+	var _running := false
+	var _make: Callable
+
+	func _init(make: Callable) -> void:
+		_make = make
+
+	func enqueue(keys: Array[String]) -> void:
+		if keys.is_empty():
+			return
+		_lock.lock()
+		_pending.append_array(keys)
+		# The worker may have observed an empty queue but not returned
+		# yet. It retires under this same lock, so no request is lost.
+		var launch := not _running
+		_running = true
+		_lock.unlock()
+		if launch:
+			_join()
+			_task = WorkerThreadPool.add_task(_run, false, "Cut poses")
+
+	func _run() -> void:
+		_lock.lock()
+		while not _pending.is_empty():
+			_cutting = _pending.pop_front()
+			_lock.unlock()
+			var block: Knife = _make.call(_cutting)
+			_lock.lock()
+			_ready[_cutting] = block
+			if _waiting == _cutting:
+				_waiting = ""
+				_delivered.post()
+			_cutting = ""
+		_running = false
+		_lock.unlock()
+
+	func _join() -> void:
+		if _task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_task)
+			_task = -1
+
+	func rest() -> void:
+		_lock.lock()
+		_pending.clear()
+		_lock.unlock()
+		_join()
+		_ready.clear()
+		_priority = ""
+		asked.clear()
+
+	# Move an arriving kind ahead of the others in both queues, keeping
+	# its walk and first blows ahead of the later poses.
+	func first(kind: String) -> void:
+		_priority = kind + "/"
+		_lock.lock()
+		var early: Array[String] = []
+		var later: Array[String] = []
+		for key in _pending:
+			if key.begins_with(_priority):
+				early.append(key)
+			else:
+				later.append(key)
+		_pending = early + later
+		_lock.unlock()
+
+	func take(key: String) -> Knife:
+		_lock.lock()
+		if not _ready.has(key):
+			var queued := _pending.find(key)
+			if queued < 0 and _cutting != key and not _running:
+				_lock.unlock()
+				var cut_start := Time.get_ticks_usec()
+				var fresh: Knife = _make.call(key)
+				hitch("cut", key, cut_start)
+				return fresh
+			if _cutting != key and queued != 0:
+				if queued > 0:
+					_pending.remove_at(queued)
+				_pending.push_front(key)
+			_waiting = key
+			_lock.unlock()
+			var start := Time.get_ticks_usec()
+			_delivered.wait()
+			hitch("wait", key, start)
+			_lock.lock()
+		var block: Knife = _ready[key]
+		_ready.erase(key)
+		_lock.unlock()
+		return block
+
+	func turn(commit: Callable) -> bool:
+		if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+			_join()
+		_lock.lock()
+		if _ready.is_empty() or not upload_slot():
+			var pending := _running or not _ready.is_empty()
+			_lock.unlock()
+			return pending
+		# Include cuts delivered since first(), not just those ready then.
+		var key := ""
+		for candidate: String in _ready:
+			if key.is_empty():
+				key = candidate
+			if _priority.is_empty() or candidate.begins_with(_priority):
+				key = candidate
+				break
+		var block: Knife = _ready[key]
+		_ready.erase(key)
+		_lock.unlock()
+		commit.call(key, block)
+		return true
+
+
+static var _queue := CutQueue.new(_make)
+
+
+static func warm(kinds: Array) -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	_halt = false
-	_task = WorkerThreadPool.add_task(_cut_all.bind(kinds), false, "Exterminators")
+	var keys: Array[String] = []
+	for lesser: bool in [false, true]:
+		for id: String in kinds:
+			var kind := id + "_journeyman" if lesser else id
+			if not KINDS.has(kind) or _queue.asked.has(kind):
+				continue
+			_queue.asked[kind] = true
+			for walk: bool in [true, false]:
+				for pose: String in KINDS[kind].POSES:
+					if pose.begins_with("walk") == walk:
+						keys.append(kind + "/" + pose)
+			for pose: String in KINDS[kind].AIMED:
+				if KINDS[kind].AIMED[pose]:
+					for q in [1, 2, 3]:
+						keys.append("%s/%s@%d" % [kind, pose, q])
+	_queue.enqueue(keys.filter(func(key: String) -> bool: return not meshes.has(key)))
+	# Create the shared materials during setup, before the first upload.
+	for id: String in kinds:
+		if KINDS.has(id):
+			ink(id)
+
+
+static func arriving(kind: String) -> void:
+	warm([kind])
+	_queue.first(kind)
 
 
 static func rest() -> void:
-	_halt = true
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	_cut.clear()
+	_queue.rest()
 
 
-static func _cut_all(kinds: Array) -> void:
-	# The walk of each first: somebody may come early. A Journeyman comes late in
-	# a Run, so his drawings are cut after all of his master's.
-	for lesser: bool in [false, true]:
-		for first: bool in [true, false]:
-			for kind: String in KINDS:
-				if kind.trim_suffix("_journeyman") not in kinds or kind.ends_with("_journeyman") != lesser:
-					continue
-				for pose: String in KINDS[kind].POSES:
-					if _halt:
-						return
-					if pose.begins_with("walk") == first:
-						_make(kind, pose)
-				if not first:
-					for pose: String in KINDS[kind].AIMED:
-						if not KINDS[kind].AIMED[pose]:
-							continue
-						for q: int in [1, 2, 3]:
-							if _halt:
-								return
-							_make(kind, "%s@%d" % [pose, q])
-
-
-static func _make(kind: String, pose: String) -> void:
-	var key := kind + "/" + pose
-	_lock.lock()
-	var done := _cut.has(key) or meshes.has(key)
-	_lock.unlock()
-	if done:
-		return
+static func _make(key: String) -> Knife:
+	var kind := key.get_slice("/", 0)
+	var pose := key.get_slice("/", 1)
 	# "hit@2" is the same stroke cut for a page that sees it from behind.
 	var k: Knife = KINDS[kind].cut(pose.get_slice("@", 0), int(pose.get_slice("@", 1)) if "@" in pose else 0)
 	k.prepare()
-	_lock.lock()
-	if not meshes.has(key):
-		_cut[key] = k
-	_lock.unlock()
+	return k
 
 
-## Inks at most one of them; true while there are more.
 static func turn() -> bool:
-	_lock.lock()
-	if _cut.is_empty() or not PrintBudget.available():
-		var pending := not _cut.is_empty()
-		_lock.unlock()
-		return pending or (_task >= 0 and not WorkerThreadPool.is_task_completed(_task))
-	var key := str(_cut.keys()[0])
-	var k: Knife = _cut.get(key)
-	_cut.erase(key)
-	_lock.unlock()
-	_commit(key, k)
-	return true
+	return _queue.turn(_commit)
 
 
 ## These props need the thrower's visibility settings without changing every token; what
@@ -129,14 +249,13 @@ static func token_ink(pose: String) -> String:
 
 
 static func _commit(key: String, k: Knife) -> void:
+	var start := Time.get_ticks_usec()
 	var kind := key.get_slice("/", 0)
 	if kind == "token":
 		kind = token_ink(key.get_slice("/", 1))
 	var mesh := _keep(k, k.commit(ink(kind)))
-	_lock.lock()
 	meshes[key] = mesh
-	_cut.erase(key)  # a simultaneous first-use cut may have finished too
-	_lock.unlock()
+	CutQueue.hitch("commit", key, start)
 
 
 ## What the cutting marked (an eye's place) goes with the drawing.
@@ -154,13 +273,7 @@ static func drawing(kind: String, pose: String) -> ArrayMesh:
 static func now(kind: String, pose: String) -> ArrayMesh:
 	var key := kind + "/" + pose
 	if not meshes.has(key):
-		_make(kind, pose)
-		_lock.lock()
-		var k: Knife = _cut.get(key)
-		_cut.erase(key)
-		_lock.unlock()
-		if k:
-			_commit(key, k)
+		_commit(key, _queue.take(key))
 	return meshes.get(key)
 
 

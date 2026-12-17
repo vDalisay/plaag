@@ -161,6 +161,7 @@ void SimCore::grow(int new_cap) {
 	const int old_cap = rats.cap;
 	rats.grow(new_cap);
 	hash.next.resize(new_cap);
+	steering.resize(new_cap);
 	sep_x.resize(new_cap);
 	crowding.resize(new_cap);
 	sep_z.resize(new_cap);

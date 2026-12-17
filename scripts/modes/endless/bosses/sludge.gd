@@ -52,8 +52,14 @@ static func rest() -> void:
 
 
 static func _baked() -> Array:
+	const Foundry := preload("res://scripts/modes/endless/bosses/foundry.gd")
+	var start := Time.get_ticks_usec()
 	rest()
-	return Cut.bake(Cut.SLUDGE)
+	Foundry.CutQueue.hitch("wait", "sludge_bake13", start)
+	start = Time.get_ticks_usec()
+	var result := Cut.bake(Cut.SLUDGE)
+	Foundry.CutQueue.hitch("bake", "sludge_bake13", start)
+	return result
 
 
 func spawn(boss: Node3D, game: Node, lead: Node3D) -> void:

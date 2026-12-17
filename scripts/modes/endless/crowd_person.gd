@@ -28,11 +28,11 @@ enum { AWAY, MARCH, MILL, PANIC, CHARGE, STRIKE, SWING, JAB, REEL, ALARM, ARM, S
 ## What someone hostile is after.
 enum { NOTHING, RATS, LEAD, LINE, FLANK }
 
-var ticket := 0  # order of the current admission, including returns from indoors
 var infection := CrowdInfection.new()
 var band: RefCounted:
 	set(value):
 		band = value
+		has_band = value != null
 		kind = value.kind if value else ""
 var aim := Vector3.ZERO         # what they swing at
 var door: House                 # on their way in or out

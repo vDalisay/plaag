@@ -1,11 +1,14 @@
 #pragma once
 
+#include <vector>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/script.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include "impact_ring.h"
 
 namespace godot {
 class StreetWalker;
+class InfectionCore;
 
 // StreetArms and its nested callbacks see one set of live budgets. A Bite
 // can start another sweep, change its target's armour or retire its Band.
@@ -13,15 +16,37 @@ class StreetStrikes : public Node {
 	GDCLASS(StreetStrikes, Node)
 
 	uint64_t run_id = 0, overlay_id = 0;
+	Ref<ImpactRing> impact_ring;
 	Ref<Script> meter_type, bite_type;
 	double height = 0;
 	int64_t accent = 0, calm_gap = 0, gap = 0;
+	uint64_t cached_tick = 0;
+	int64_t cached_now = 0;
+	bool cached_calm = false, cached_pinned = false, pinned_checked = false;
+	static bool swiping;
 	bool measure = false, in_strike = false;
 	int64_t strike_us = 0, numbers = 0;
-	void mark(StreetWalker *person, Object *inf, double gained);
+	void refresh_tick_cache();
+	void mark(StreetWalker *person, InfectionCore *core, double gained);
 	void number(StreetWalker *person, double amount);
-	static void apply(Object *inf, double gained);
+	static void apply_core(StreetWalker *person, InfectionCore *core, double next_raw);
 	static bool ordinary(Object *inf);
+
+	// One admission window per live physics step, including every intervening
+	// process frame. See the Late 2 measurements in lane A10.
+	static constexpr int AREA_BUDGET = 352, SWEEP_BUDGET = 13;
+	struct Impact {
+		uint64_t person;
+		int64_t ticket, generation;
+		String kind;
+		Vector3 origin;
+		double force, power;
+		bool sweep;
+	};
+	std::vector<Impact> pending, due;
+	int contacts = 0, sweeps = 0, expired = 0;
+	bool carry(StreetWalker *person, double power, bool sweep);
+	void strike(Node3D *person, Object *inf, double power);
 
 protected:
 	static void _bind_methods();
@@ -52,8 +77,11 @@ public:
 	int64_t strike_numbers() const { return numbers; }
 	void setup_hits(Node *run, const Ref<Script> &meter, const Ref<Script> &bite, const Ref<Script> &hit,
 			double number_height, int64_t hit_ms, int64_t normal_gap, int64_t reduced_gap);
-	void land(Node3D *person, double power, const String &kind, int generation, int budget);
-	void plague(Node3D *person, Object *inf, double rate, double chunk);
+	int begin_hits();
+	int expired_hits() const { return expired; }
+	void land(Node3D *person, double power, const String &kind, int generation, int budget, bool sweep = false);
+	void plague(Node3D *person, Object *inf, double rate, double chunk, bool area = false);
+	void dot_plague(StreetWalker *walker, InfectionCore *core, double report_amount, double after);
 	void bite_host(Node3D *person, Object *inf, double chunk, double bonus);
 	static TypedArray<Node3D> swipe_targets(Node3D *owner, Vector3 direction, double length, double half_width);
 	static Node3D *swipe(Node3D *owner, const TypedArray<Node3D> &people, Vector3 origin);

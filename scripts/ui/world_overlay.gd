@@ -51,12 +51,37 @@ var _camera_transform := Transform3D()
 var _projection := Projection()
 var _had_camera := false
 var _empty := false
-var _numbers: Array[Hit] = []
-var _first := 0
-var _count := 0
+var ring := ImpactRing.new()
+var _count: int:
+	get:
+		return ring.get_count()
+var _first: int:
+	get:
+		return ring.get_first()
+var _numbers: Array[Hit]:
+	get:
+		var out: Array[Hit] = []
+		for d: Dictionary in ring.snapshot():
+			var hit := Hit.new()
+			hit.world = d["world"]
+			hit.amount = d["amount"]
+			hit.swipe = d["swipe"]
+			hit.started = d["started"]
+			hit.row = d["row"]
+			hit.lane = d["lane"]
+			out.append(hit)
+		return out
 var _batch: NumberBatch
-var _numbers_changed := false
+var _cam: Camera3D
+var _calm := false
+var _lead_rat: Node3D
+var _colony_node: Node
+var _crowd_host: Node
 var _flights: Array = []    # [kind: String, amount: int, from: Vector2, age: float, bend: float]
+var _emblems := Node2D.new()
+var _edges := Node2D.new()
+var _payouts := Node2D.new()
+var _shade := Node2D.new()
 var _vignette := 0.0
 var _font: Font
 @onready var _settings := UiKit.settings()
@@ -77,8 +102,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_priority = 1001  # sample the camera after the recorder zoom
 	_font = UiKit.body_font()
-	for i in NUMBER_MAX:
-		_numbers.append(Hit.new())
+	# Keep the former command order, with the numbers above all marks.
+	add_child(_emblems)
+	add_child(_edges)
+	add_child(_payouts)
+	add_child(_shade)
+	_edges.draw.connect(_draw_edges)
+	_shade.draw.connect(_draw_vignette)
+	ring.configure(_settings)
 	if DisplayServer.get_name() != "headless":
 		_batch = NumberBatch.new(self, _font)
 	add_to_group(&"infection_feedback")
@@ -89,7 +120,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _vignette > 0.0:
 		_vignette = maxf(0.0, _vignette - delta)
-	_step_numbers()
+	ring.advance(delta)
 	var i := 0
 	while i < _flights.size():
 		var f: Array = _flights[i]
@@ -101,6 +132,8 @@ func _process(delta: float) -> void:
 		else:
 			i += 1
 	var cam := get_viewport().get_camera_3d()
+	_cam = cam
+	_calm = UiKit.reduce_motion()
 	var drawing := floori(_time * 12.0)
 	# Keep the world anchors glued to the camera, including pans between poses.
 	var moved := _had_camera != (cam != null)
@@ -113,9 +146,8 @@ func _process(delta: float) -> void:
 		_projection = projection
 	# Redraw numbers once after physics, even if several impacts and
 	# payout redraws were requested before the camera finished moving.
-	if _batch and (_numbers_changed or (_count > 0 and (moved or drawing != _last_drawing))):
+	if _batch and (ring.consume_changed() or (ring.get_count() > 0 and (moved or drawing != _last_drawing))):
 		_batch.layer.queue_redraw()
-		_numbers_changed = false
 	if moved or drawing != _last_drawing:
 		if not _empty or not _nothing_to_draw(cam):
 			queue_redraw() # including the first empty frame, to clear the old commands
@@ -138,38 +170,12 @@ func add_hit(meter: InfectionComponent, amount: float, colony_hit := true) -> vo
 ## Ordinary Crowd hits come here directly from StreetStrikes. The ring
 ## responds even when Damage numbers are switched off.
 func add_impact(world: Vector3, amount: float, swipe: bool, resisted := false, colony_hit := true) -> bool:
-	if colony_hit and is_instance_valid(Vfx._instance):
-		Vfx._instance.areas.surge_hit(world)
-	if not _numbers_on():
-		return false
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
-	if _count == NUMBER_MAX:
-		_first = (_first + 1) % NUMBER_MAX
-		_count -= 1
-	var hit := _numbers[(_first + _count) % NUMBER_MAX]
-	hit.world = world
-	hit.started = _time
-	hit.amount = amount
-	hit.swipe = swipe
-	hit.row = 2 if swipe else (1 if resisted else 0)
-	# Format only after surviving the frame's other hits and view culling.
-	hit.text = ""
-	# Fan repeated hits on the same spot out from the first. Bound the
-	# search even when the entire street takes a hit at once.
-	hit.lane = 0
-	for i in mini(_count, 12):
-		var other := _numbers[(_first + _count - 1 - i) % NUMBER_MAX]
-		if _time - other.started > 0.4:
-			break
-		if other.world.distance_squared_to(world) < 0.64:
-			hit.lane = (other.lane + 1) % 12
-			break
-	_count += 1
-	_numbers_changed = true
-	if PerfCounters.on:
+	var recorded := ring.add_impact(world, amount, swipe, resisted, colony_hit)
+	if recorded and PerfCounters.on:
 		PerfCounters.add(&"number_spawn", Time.get_ticks_usec() - started)
 		PerfCounters.add(&"number_hits", 1000)
-	return true
+	return recorded
 
 
 func _number_anchor(target: Node3D) -> Vector3:
@@ -187,9 +193,9 @@ func _number_anchor(target: Node3D) -> Vector3:
 func add_payout(kind: String, amount: int, world_pos: Vector3) -> void:
 	if amount <= 0:
 		return
-	var cam := get_viewport().get_camera_3d()
+	var cam := _cam if is_instance_valid(_cam) else get_viewport().get_camera_3d()
 	var to := _target(kind)
-	if UiKit.reduce_motion() or cam == null or to == Vector2.INF:
+	if _calm or cam == null or to == Vector2.INF:
 		landed.emit(kind, amount)
 		return
 	var at := world_pos + Vector3.UP * FLY_HEIGHT
@@ -242,19 +248,7 @@ func blow_side(origin: Vector3, feet: Vector3) -> Vector2:
 
 
 func _numbers_on() -> bool:
-	return _settings == null or _settings.damage_numbers
-
-
-func _step_numbers() -> void:
-	if _count == 0:
-		return
-	if not _numbers_on():
-		_count = 0
-		_numbers_changed = true
-	while _count > 0 and _time - _numbers[_first].started >= NUMBER_TIME:
-		_first = (_first + 1) % NUMBER_MAX
-		_count -= 1
-		_numbers_changed = true
+	return ring.is_numbers_on()
 
 
 func _target(kind: String) -> Vector2:
@@ -274,33 +268,73 @@ func _nothing_to_draw(cam: Camera3D) -> bool:
 	var tree := get_tree()
 	if tree.has_group(&"piper_lanes") or tree.has_group(&"exterminator"):
 		return false
-	var host := tree.get_first_node_in_group(&"crowd_host")
-	if host and not host.call("edge_marks").is_empty():
+	if _crowd_host == null or not is_instance_valid(_crowd_host):
+		_crowd_host = tree.get_first_node_in_group(&"crowd_host")
+	if _crowd_host and not _crowd_host.call("edge_marks").is_empty():
 		return false
-	return not is_instance_valid(_prompt_house(tree.get_first_node_in_group(&"colony")))
+	if _colony_node == null or not is_instance_valid(_colony_node):
+		_colony_node = tree.get_first_node_in_group(&"colony")
+	return not is_instance_valid(_prompt_house(_colony_node))
 
 
 func _draw() -> void:
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
-	var cam := get_viewport().get_camera_3d()
+	var cam := _cam if is_instance_valid(_cam) else get_viewport().get_camera_3d()
 	# Only trust a blank canvas after actually clearing it. A payout or hit
 	# can also request a redraw between camera samples.
 	_empty = _nothing_to_draw(cam)
-	if _empty:
-		if PerfCounters.on:
-			PerfCounters.add(&"overlay_draw", Time.get_ticks_usec() - started)
-		return
-	if cam != null:
+	_emblems.visible = not _empty and cam != null
+	_edges.visible = _emblems.visible
+	_payouts.visible = not _flights.is_empty()
+	_shade.visible = _vignette > 0.0
+	if _emblems.visible:
 		_draw_music(cam)
 		_draw_hide_prompt(cam)
-		_draw_boss_emblem(cam)
-		_draw_boss_arrow(cam)
-		_draw_edge_marks(cam)
-	_draw_flights()
-	if _vignette > 0.0:
-		_draw_vignette(_vignette / VIGNETTE_TIME)
+		_move_emblems(cam)
+		_edges.queue_redraw()
+	if _payouts.visible:
+		_move_flights()
+	if _shade.visible:
+		_shade.queue_redraw()
 	if PerfCounters.on:
 		PerfCounters.add(&"overlay_draw", Time.get_ticks_usec() - started)
+
+
+func _draw_edges() -> void:
+	var cam := _cam if is_instance_valid(_cam) else get_viewport().get_camera_3d()
+	if cam:
+		_draw_boss_arrow(cam)
+		_draw_edge_marks(cam)
+
+
+# Reuse in draw order. Only changes to the mark itself require new commands.
+# Record at the actual subpixel centre on a new cut so line triangulation,
+# circle tessellation and font snapping see the same inputs as before.
+class OverlayMark extends Node2D:
+	var centre := Vector2.ZERO
+	var stamp: Array
+
+	func place(at: Vector2, values: Array, always := false) -> void:
+		show()
+		if always or stamp != values:
+			stamp = values
+			centre = at
+			queue_redraw()
+		position = at - centre
+
+
+func _anchor(layer: Node2D, index: int, paint: Callable) -> OverlayMark:
+	if index < layer.get_child_count():
+		return layer.get_child(index) as OverlayMark
+	var item := OverlayMark.new()
+	layer.add_child(item)
+	item.draw.connect(paint.bind(item))
+	return item
+
+
+func _hide_tail(layer: Node2D, used: int) -> void:
+	for i in range(used, layer.get_child_count()):
+		layer.get_child(i).hide()
 
 
 ## The Piper's tune, kept above even a packed Colony (the user's call of 2026-12-16): a
@@ -390,8 +424,13 @@ func _music_at(lane: Node, along: float, across: float) -> Vector2:
 
 
 ## Diegetic world-space Cleanse Shield & Swarm Pressure ring over living Exterminators.
-func _draw_boss_emblem(cam: Camera3D) -> void:
-	for n: Node in get_tree().get_nodes_in_group("exterminator"):
+func _move_emblems(cam: Camera3D) -> void:
+	var used := 0
+	var tree := get_tree()
+	if not tree.has_group("exterminator"):
+		_hide_tail(_emblems, 0)
+		return
+	for n: Node in tree.get_nodes_in_group("exterminator"):
 		var b := n as Node3D
 		if b == null or not is_instance_valid(b) or b.get("is_beaten") == true:
 			continue
@@ -414,28 +453,40 @@ func _draw_boss_emblem(cam: Camera3D) -> void:
 		var over := bool(inf.call("is_overwhelmed")) if inf.has_method("is_overwhelmed") else false
 		if b.has_method("is_exposed"):
 			over = b.is_exposed()
-		var r := 13.0
-		draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
-		draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
-		if pressure > 0.02:
-			var pcol := EnemyInk.bright() if over else UiKit.INK if towering else EnemyInk.mark()
-			draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 24, pcol, 3.0, true)
-		var sh := PackedVector2Array([
-			c + Vector2(-5, -6), c + Vector2(5, -6),
-			c + Vector2(5, 1), c + Vector2(0, 7), c + Vector2(-5, 1)
-		])
-		if over:
-			draw_colored_polygon(sh, Color(UiKit.RED, 0.9))
-			draw_polyline(PackedVector2Array([c + Vector2(-3, -5), c + Vector2(1, 0), c + Vector2(3, 5)]), UiKit.PARCHMENT_LIGHT, 1.8, true)
-		else:
-			draw_colored_polygon(sh, EnemyInk.mark() if towering else Color(0.24, 0.48, 0.26, 0.92))
-		draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
-		if b.has_method("dress_kind") and b.dress_kind() == "piper":
-			_draw_dancers(b, c, cam)
+		var piper := b if b.has_method("dress_kind") and b.dress_kind() == "piper" else null
+		_anchor(_emblems, used, _paint_emblem).place(c, [towering, pressure, over, EnemyInk.on, piper], piper != null)
+		used += 1
+	_hide_tail(_emblems, used)
+
+
+func _paint_emblem(item: OverlayMark) -> void:
+	var c := item.centre
+	var towering: bool = item.stamp[0]
+	var pressure: float = item.stamp[1]
+	var over: bool = item.stamp[2]
+	var piper: Node3D = item.stamp[4]
+	var r := 13.0
+	item.draw_circle(c, r, Color(UiKit.PANEL_FILL, 0.85))
+	item.draw_arc(c, r, 0.0, TAU, 24, Color(UiKit.INK, 0.5), 2.0, true)
+	if pressure > 0.02:
+		var pcol := EnemyInk.bright() if over else UiKit.INK if towering else EnemyInk.mark()
+		item.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(pressure, 0.0, 1.0), 24, pcol, 3.0, true)
+	var sh := PackedVector2Array([
+		c + Vector2(-5, -6), c + Vector2(5, -6),
+		c + Vector2(5, 1), c + Vector2(0, 7), c + Vector2(-5, 1)
+	])
+	if over:
+		item.draw_colored_polygon(sh, Color(UiKit.RED, 0.9))
+		item.draw_polyline(PackedVector2Array([c + Vector2(-3, -5), c + Vector2(1, 0), c + Vector2(3, 5)]), UiKit.PARCHMENT_LIGHT, 1.8, true)
+	else:
+		item.draw_colored_polygon(sh, EnemyInk.mark() if towering else Color(0.24, 0.48, 0.26, 0.92))
+	item.draw_polyline(sh + PackedVector2Array([sh[0]]), UiKit.INK, 1.2, true)
+	if is_instance_valid(piper):
+		_draw_dancers(item, piper, c, get_viewport().get_camera_3d())
 
 
 ## Keep the count on the side of the shield away from the Lead Rat's crown.
-func _draw_dancers(piper: Node3D, shield: Vector2, cam: Camera3D) -> void:
+func _draw_dancers(item: OverlayMark, piper: Node3D, shield: Vector2, cam: Camera3D) -> void:
 	var held: int = piper.dancers.size()
 	var free := held == 0
 	if free and (piper.returned == 0 or piper.age - piper.returned_at > 0.85):
@@ -445,14 +496,14 @@ func _draw_dancers(piper: Node3D, shield: Vector2, cam: Camera3D) -> void:
 	var at := shield + Vector2(-81.0 if left else 20.0, 0.0)
 	var text := "+%d" % piper.returned if free else str(held)
 	if free:
-		Woodcut.draw(self, "move_scurry", at + Vector2(0, -6), 0.63)
+		Woodcut.draw(item, "move_scurry", at + Vector2(0, -6), 0.63)
 		at.x += 26.0
 	else:
-		Woodcut.draw(self, "piper_note", at + Vector2(0, -10))
+		Woodcut.draw(item, "piper_note", at + Vector2(0, -10))
 		at.x += 18.0
 	at.y += 6.0
-	draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, UiKit.INK)
-	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiKit.PARCHMENT_LIGHT)
+	item.draw_string_outline(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, UiKit.INK)
+	item.draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiKit.PARCHMENT_LIGHT)
 
 
 ## Floating icon-driven "[E] [Door] • •" doorway prompt (Show, don't tell!).
@@ -504,31 +555,19 @@ func _draw_hide_prompt(cam: Camera3D) -> void:
 
 
 func _draw_numbers() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if _count == 0 or not cam:
+	var cam := _cam if is_instance_valid(_cam) else get_viewport().get_camera_3d()
+	var n := ring.get_count()
+	if n == 0 or not cam:
 		return
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
-	var lead := get_tree().get_first_node_in_group(&"lead_rat") as Node3D
-	var focus := cam.unproject_position(lead.global_position + Vector3.UP) if lead else Vector2.INF
+	if _lead_rat == null or not is_instance_valid(_lead_rat):
+		_lead_rat = get_tree().get_first_node_in_group(&"lead_rat") as Node3D
+	var focus := cam.unproject_position(_lead_rat.global_position + Vector3.UP) if _lead_rat else Vector2.INF
 	var rise := NUMBER_RISE * size.y / maxf(cam.size, 1.0)
-	var calm := UiKit.reduce_motion()
-	_batch.used = 0
-	for i in _count:
-		var hit := _numbers[(_first + i) % NUMBER_MAX]
-		var at := cam.unproject_position(hit.world)
-		if absf(at.x - focus.x) < 46.0 and absf(at.y - focus.y) < 60.0:
-			at.y = focus.y - 65.0
-		var age := floorf((_time - hit.started) * 12.0) / 12.0
-		var scale := 1.0 if calm else (1.22 if age == 0.0 else (1.08 if age < 0.16 else 1.0))
-		at.x += 32 * ((hit.lane + 1) % 3 - 1)
-		at.y -= 16 + 22 * floori(hit.lane / 3.0)
-		at.y -= rise * age / NUMBER_TIME
-		if at.x >= -60 and at.y >= -20 and at.x <= size.x + 60 and at.y <= size.y + 40:
-			_batch.append(hit, at.round(), scale)
-	_batch.submit()
+	ring.draw(cam, size, focus, rise, _calm, _batch.layer.get_canvas_item(), _batch.atlas.get_texture().get_rid())
 	if PerfCounters.on:
 		PerfCounters.add(&"numbers", Time.get_ticks_usec() - started)
-		PerfCounters.add(&"numbers_live", _count * 1000)
+		PerfCounters.add(&"numbers_live", n * 1000)
 
 
 ## Print the existing font and rims once. One textured triangle array
@@ -540,16 +579,8 @@ class NumberBatch:
 	const ATLAS_SIZE := Vector2(12 * CELL, ROWS * CELL)
 	var layer := Node2D.new()
 	var atlas: SubViewport
-	var points := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	var used := 0
-	var previous := 0
-	const CORNERS := [0, 1, 2, 0, 2, 3]
 
 	func _init(owner: WorldOverlay, font: Font) -> void:
-		# Grow in blocks and reuse the storage across changing hit counts.
-		_reserve(32)
 		layer.name = "DamageNumbers"
 		owner.add_child(layer)
 		layer.draw.connect(owner._draw_numbers)
@@ -576,59 +607,9 @@ class NumberBatch:
 				font.draw_string_outline(canvas, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, rim)
 				font.draw_string(canvas, pos, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
-	func _reserve(glyphs: int) -> void:
-		var first := points.size() / 4
-		points.resize(glyphs * 4)
-		uvs.resize(glyphs * 4)
-		indices.resize(glyphs * 6)
-		for i in range(first, glyphs):
-			for j in 6:
-				indices[i * 6 + j] = i * 4 + CORNERS[j]
 
-	func append(hit: Hit, at: Vector2, scale: float) -> void:
-		if hit.text.is_empty():
-			if hit.amount < 0.05:
-				hit.text = "<0.1"
-			elif hit.row == 1 or hit.amount < 1.0:
-				hit.text = "%.1f" % hit.amount
-			else:
-				hit.text = str(roundi(hit.amount))
-		var n := hit.text.length()
-		var pitch := (16.0 if hit.swipe else 13.0) * scale
-		var side := CELL * scale
-		var corner := at - Vector2((n - 1) * pitch + side, side) * 0.5
-		var du := Vector2(CELL / ATLAS_SIZE.x, 0)
-		var dv := Vector2(0, CELL / ATLAS_SIZE.y)
-		for j in n:
-			var code := hit.text.unicode_at(j)
-			var column := 10 if code == 46 else (11 if code == 60 else code - 48)
-			var uv := Vector2(column * du.x, hit.row * dv.y)
-			var v := used * 4
-			if v == points.size():
-				_reserve(used + 32)
-			points[v] = corner
-			points[v + 1] = corner + Vector2(side, 0)
-			points[v + 2] = corner + Vector2(side, side)
-			points[v + 3] = corner + Vector2(0, side)
-			uvs[v] = uv
-			uvs[v + 1] = uv + du
-			uvs[v + 2] = uv + du + dv
-			uvs[v + 3] = uv + dv
-			used += 1
-			corner.x += pitch
-
-	func submit() -> void:
-		if used == 0:
-			return
-		# Collapse the previous tail so idle slots never cover a pixel.
-		for i in range(used * 4, previous * 4):
-			points[i] = Vector2.ZERO
-		previous = used
-		RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), indices, points, PackedColorArray(), uvs,
-				PackedInt32Array(), PackedFloat32Array(), atlas.get_texture().get_rid())
-
-
-func _draw_flights() -> void:
+func _move_flights() -> void:
+	var used := 0
 	for f: Array in _flights:
 		var to := _target(f[0])
 		if to == Vector2.INF:
@@ -652,8 +633,15 @@ func _draw_flights() -> void:
 		var px := FLY_ICON * s * (1.0 + minf(0.6, 0.08 * float(big - 1)))
 		if px < 1.0:
 			continue
-		draw_circle(pos, px * 0.62, Color(UiKit.PARCHMENT_LIGHT, 0.85))
-		UiIcons.draw(self, f[0], pos, px)
+		_anchor(_payouts, used, _paint_flight).place(pos, [f[0], px])
+		used += 1
+	_hide_tail(_payouts, used)
+
+
+func _paint_flight(item: OverlayMark) -> void:
+	var px: float = item.stamp[1]
+	item.draw_circle(item.centre, px * 0.62, Color(UiKit.PARCHMENT_LIGHT, 0.85))
+	UiIcons.draw(item, item.stamp[0], item.centre, px)
 
 
 ## The ink arrow + skull at the screen edge pointing at an off-screen Exterminator.
@@ -669,22 +657,26 @@ func _draw_boss_arrow(cam: Camera3D) -> void:
 	if not UiKit.reduce_motion():
 		tip += dir * 3.0 * sin(floorf(_time * 12.0) * 0.5)
 	# The cut arrow, with his head riding behind it.
-	draw_set_transform(tip, dir.angle())
-	Woodcut.draw(self, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
-	draw_set_transform(Vector2.ZERO)
+	_edges.draw_set_transform(tip, dir.angle())
+	Woodcut.draw(_edges, "enemy_arrow" if EnemyInk.on else "arrow", Vector2(-13, -11) * 1.1, 1.1)
+	_edges.draw_set_transform(Vector2.ZERO)
 	var head: String = boss.dress_kind() if boss.has_method("dress_kind") else "catcher"
 	if not Woodcut.STAMPS.has(head):
 		head = str(boss.call("art_kind")) if boss.has_method("art_kind") else "catcher"
 		if not Woodcut.STAMPS.has(head):
 			head = "catcher"
-	Woodcut.draw(self, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
+	Woodcut.draw(_edges, head, tip - dir * 36.0 - Woodcut.size(head) * 0.5, 1.0)
 
 
 ## What shoots from beyond the picture: a smaller arrow and its stamp,
 ## hopping while it is about to.
 func _draw_edge_marks(cam: Camera3D) -> void:
-	var host := get_tree().get_first_node_in_group("crowd_host")
-	if host == null:
+	if _crowd_host == null or not is_instance_valid(_crowd_host):
+		_crowd_host = get_tree().get_first_node_in_group(&"crowd_host")
+	if _crowd_host == null:
+		return
+	var marks: Array = _crowd_host.call("edge_marks")
+	if marks.is_empty():
 		return
 	var taken: Array[Vector2] = []
 	var boss := _living_boss()
@@ -692,7 +684,7 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		var own := _edge(cam, boss.global_position + Vector3.UP * 1.0)
 		if own.size():
 			taken.append(_clear_of_corners(own[0]))
-	for mark: Array in host.call("edge_marks"):
+	for mark: Array in marks:
 		var found := _edge(cam, mark[0])
 		if found.is_empty():
 			continue
@@ -707,11 +699,11 @@ func _draw_edge_marks(cam: Camera3D) -> void:
 		var hop := 0.0
 		if mark[2] and not UiKit.reduce_motion():
 			hop = 6.0 if int(_time * 6.0) % 2 else 0.0
-		draw_set_transform(tip + dir * hop, dir.angle())
-		Woodcut.draw(self, "enemy_arrow", Vector2(-13, -11) * 0.8, 0.8)
-		draw_set_transform(Vector2.ZERO)
+		_edges.draw_set_transform(tip + dir * hop, dir.angle())
+		Woodcut.draw(_edges, "enemy_arrow", Vector2(-13, -11) * 0.8, 0.8)
+		_edges.draw_set_transform(Vector2.ZERO)
 		var kind: String = mark[1]
-		Woodcut.draw(self, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
+		Woodcut.draw(_edges, kind, tip - dir * 31.0 - Woodcut.size(kind) * 0.5, 1.0)
 
 
 ## Beside the health mark and the Death Toll in the corners, not on them.
@@ -757,6 +749,8 @@ func _edge(cam: Camera3D, at: Vector3) -> Array:
 
 
 func _living_boss() -> Node3D:
+	if not get_tree().has_group("exterminator"):
+		return null
 	for n: Node in get_tree().get_nodes_in_group("exterminator"):
 		var b := n as Node3D
 		if b == null or not is_instance_valid(b) or b.get("is_beaten") == true:
@@ -768,7 +762,8 @@ func _living_boss() -> Node3D:
 
 
 ## Ink darkening at the four screen edges, fading inwards.
-func _draw_vignette(k: float) -> void:
+func _draw_vignette() -> void:
+	var k := _vignette / VIGNETTE_TIME
 	var a := 0.55 * k
 	var d := VIGNETTE_DEPTH
 	var w := size.x
@@ -782,4 +777,4 @@ func _draw_vignette(k: float) -> void:
 		[Vector2(0, h), Vector2(0, 0), Vector2(d, d), Vector2(d, h - d)],
 	]
 	for q: Array in quads:
-		draw_polygon(PackedVector2Array(q), PackedColorArray([dark, dark, clear, clear]))
+		_shade.draw_polygon(PackedVector2Array(q), PackedColorArray([dark, dark, clear, clear]))

@@ -64,7 +64,12 @@ func _process(delta: float) -> void:
 		return
 	var to := _lead.global_position - global_position
 	to.y = 0.0
-	var d := to.length()
+	var d_sq := to.x * to.x + to.z * to.z
+	if not _drifting:
+		var max_reach := pickup_radius + 16.0
+		if d_sq > max_reach * max_reach:
+			return
+	var d := sqrt(d_sq)
 	if d <= TAKE_DIST:
 		_take()
 		return

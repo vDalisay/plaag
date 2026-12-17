@@ -113,6 +113,31 @@ var _free: Array[MeshInstance3D] = []
 var _clock := 0.0
 
 
+func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# Compile the holy-light shader and its Vulkan surface pipeline on the
+	# opening frame instead of stalling the first net, gallop or Church mark.
+	var warm := _make()
+	var ink := warm.material_override as ShaderMaterial
+	ink.render_priority = Layers.TELEGRAPH
+	ink.set_shader_parameter("mode", ASH)
+	ink.set_shader_parameter("fill", 2.0)
+	ink.set_shader_parameter("origin", Vector2(1e6, 1e6))
+	ink.set_shader_parameter("size", Vector2(0.01, 0.01))
+	warm.transform = Transform3D(Basis.from_scale(Vector3(0.001, 1.0, 0.001)), Vector3.ZERO)
+	warm.extra_cull_margin = 16384.0
+	RenderingServer.frame_post_draw.connect(_retire_warm.bind(warm), CONNECT_ONE_SHOT)
+
+
+func _retire_warm(warm: MeshInstance3D) -> void:
+	if not is_instance_valid(self) or not is_instance_valid(warm):
+		return
+	warm.extra_cull_margin = 0.0
+	warm.hide()
+	_free.append(warm)
+
+
 ## What stands over the street at `plane` hides the light behind it.
 func behind(plane: Node3D, reach: float) -> void:
 	var n := plane.global_basis.z.normalized()

@@ -924,6 +924,7 @@ void ColonySim::set_rat_position(int rat_id, const Vector3 &position) {
 	ERR_FAIL_COND_MSG(i < 0, "ColonySim: no rat with that id.");
 	core.rats.pos_x[i] = (float)position.x;
 	core.rats.pos_z[i] = (float)position.z;
+	core.steering[i].owner = 0;
 }
 
 float ColonySim::rat_hp(int rat_id) const {

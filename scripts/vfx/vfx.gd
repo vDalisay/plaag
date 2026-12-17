@@ -114,30 +114,30 @@ static func get_vfx(tree: SceneTree) -> Node:
 static func play(tree: SceneTree, kind: StringName, pos: Vector3, dir := Vector3.ZERO, scale := 1.0, extra := 0.0, half_arc := 0.0) -> void:
 	var v := get_vfx(tree)
 	if v != null:
-		v.call("burst", kind, pos, dir, scale, extra, half_arc)
+		v.burst(kind, pos, dir, scale, extra, half_arc)
 
 
 static func mark(tree: SceneTree, kind: StringName, pos: Vector3, rot: float, size: float, life: float) -> void:
 	var v := get_vfx(tree)
 	if v != null:
-		v.call("decal", kind, pos, rot, size, life)
+		v.decal(kind, pos, rot, size, life)
 
 
 static func attach_to(tree: SceneTree, kind: StringName, node: Node3D, offset := Vector3.ZERO) -> void:
 	var v := get_vfx(tree)
 	if v != null:
-		v.call("attach", kind, node, offset)
+		v.attach(kind, node, offset)
 
 
 static func detach_from(_tree: SceneTree, kind: StringName, node: Node3D) -> void:
 	if is_instance_valid(_instance):
-		_instance.call("detach", kind, node)
+		_instance.detach(kind, node)
 
 
 static func disturb_at(tree: SceneTree, point: Vector3, radius: float) -> void:
 	var v := get_vfx(tree)
 	if v != null:
-		v.call("disturb", point, radius)
+		v.disturb(point, radius)
 
 
 # ---------------------------------------------------------------------- setup

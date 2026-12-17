@@ -118,6 +118,7 @@ func _exit_tree() -> void:
 		pox.close()
 
 func setup(owner_effects: Node) -> void:
+	process_physics_priority = -1  # before movement, Colony sampling and new hits
 	add_to_group("street_arms")
 	effects = owner_effects
 	targets = effects.colony._targets
@@ -343,21 +344,23 @@ func on_bite(target: Node3D, chunk: float) -> void:
 	if not active or depth >= DEPTH:
 		return
 	bites += 1
-	sickness.on_bite(target)
-	var fork: float = effects.amount("chain")
-	if fork or (effects.amount("shard") and (bites % 4 == 0 or cause == "jump")):
-		var factor := 0.35 * fork if fork else 0.5
+	if effects._lancet != 0.0 and depth == 0:
+		sickness.on_bite(target)
+	var fork: float = effects._chain
+	if fork != 0.0 or (effects._shard != 0.0 and (bites % 4 == 0 or cause == "jump")):
+		var factor := 0.35 * fork if fork != 0.0 else 0.5
 		if depth > 0:
 			factor = minf(0.8, factor)
 		enqueue("jump", target.global_position, chunk * factor, depth + 1, target.get_instance_id())
-	if effects.amount("overbite") and bites % 4 == 0 and cause != "repeat":
-		enqueue("repeat", target.global_position, chunk * pow(2.0, effects.amount("overbite") - 1), depth + 1, target.get_instance_id())
+	if effects._overbite != 0.0 and bites % 4 == 0 and cause != "repeat":
+		enqueue("repeat", target.global_position, chunk * pow(2.0, effects._overbite - 1), depth + 1, target.get_instance_id())
 
 func on_death(pos: Vector3) -> void:
 	for key in forms:
 		forms[key].on_death(pos)
 	pox.on_death(pos)
-	sickness.on_death(pos)
+	if not sickness.carts.is_empty():
+		sickness.on_death(pos)
 	if forms.has("danse") and cause == "dancer":
 		effects.birth(2, pos)
 		burst(pos, 0.8, 3, false)
@@ -365,7 +368,7 @@ func on_death(pos: Vector3) -> void:
 		effects.birth(1, pos)
 	if depth >= DEPTH:
 		return
-	if cause == "pup" and effects.amount("runner_evolved"):
+	if cause == "pup" and effects._runner_evolved != 0.0:
 		for i in 2:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
 
@@ -698,6 +701,16 @@ func _draw_stitches() -> void:
 		for j in 3:
 			var at: Vector3 = stitch.start + offset * (j + 1.0) / 4.0
 			figures.draw_body("stitch", at + Vector3.UP * 0.8, yaw, 0, clampf(offset.length() * 0.20, 0.25, 1.2))
+
+
+func _physics_process(_delta: float) -> void:
+	profile_strikes(PerfCounters.on)
+	var started := Time.get_ticks_usec() if PerfCounters.on else 0
+	var carried := begin_hits()
+	if PerfCounters.on and carried:
+		PerfCounters.add(&"carry_us", Time.get_ticks_usec() - started)
+		PerfCounters.add(&"carry_hits", carried * 1000)
+		PerfCounters.add(&"carry_expired", expired_hits() * 1000)
 
 
 func _process(delta: float) -> void:

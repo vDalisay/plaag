@@ -488,7 +488,18 @@ void finish_colony(SimCore &c, float delta) {
 		float dvz = 0.0f;
 		float sep_w = 1.0f;
 		float agility = 1.0f;
-		if (r.escaping[i] == 1) {
+		// crowd_pass invalidates this slot on its turn, including every
+		// four-way navigation check. Never hold a choice across a change
+		// of intent. Contacts, acceleration and bites still run below.
+		using Steering = SimCore::Steering;
+		auto &plan = c.steering[i];
+		const auto intent = r.escaping[i] || eating ? Steering::NONE :
+				following ? Steering::TRAIL : hunting ? Steering::SURGE : Steering::NONE;
+		if (intent != Steering::NONE && plan.mode == intent) {
+			dvx = plan.vx;
+			dvz = plan.vz;
+			if (hunting) agility = 1.5f;
+		} else if (r.escaping[i] == 1) {
 			// Out of the danger zone, straight away.
 			const float dx = r.goal_x[i] - px;
 			const float dz = r.goal_z[i] - pz;
@@ -587,6 +598,9 @@ void finish_colony(SimCore &c, float delta) {
 		}
 		float vx = 0.0f;
 		float vz = 0.0f;
+		plan.mode = intent;
+		plan.vx = dvx;
+		plan.vz = dvz;
 		move_rat(c, f, i, dvx, dvz, sep_w, agility, step_dt, vx, vz);
 
 		if (r.is_pup[i] == 0 && r.bite_cd[i] <= 0.0f && is_slice && has_t) {

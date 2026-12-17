@@ -9,12 +9,17 @@ static func equip(infection: InfectionComponent, plated: bool) -> void:
 	infection.gain_multiplier /= 5.0 if plated else 2.0
 	if plated:
 		infection.set_meta("plated", true)
+		var host := infection.get_parent() as StreetWalker
+		if host:
+			host.plated = true
 
 
 static func shed(value: float, person: Node3D, infection: InfectionComponent) -> bool:
 	if value < 50.0 or not infection.has_meta("plated"):
 		return false
 	infection.remove_meta("plated")
+	if person is StreetWalker:
+		person.plated = false
 	infection.gain_multiplier *= 5.0 / 3.0
 	if person.is_in_group("plated_residents"):
 		person.remove_from_group("plated_residents")

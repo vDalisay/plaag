@@ -20,6 +20,11 @@ var _cloth: MultiMesh
 # Per cloth piece, attachment along the rope and rest dimensions.
 var _c_t := PackedFloat32Array()
 var _c_size := PackedVector2Array()
+var _min_x := INF
+var _max_x := -INF
+var _min_z := INF
+var _max_z := -INF
+var _settled := false
 
 
 ## `lines`: Array of [a: Vector3, b: Vector3] world end points (rope height
@@ -37,6 +42,10 @@ func _build_laundry(kit: Props, lines: Array) -> void:
 	for l: Array in lines:
 		var a: Vector3 = l[0]
 		var b: Vector3 = l[1]
+		_min_x = minf(_min_x, minf(a.x, b.x) - CLEAR_RADIUS)
+		_max_x = maxf(_max_x, maxf(a.x, b.x) + CLEAR_RADIUS)
+		_min_z = minf(_min_z, minf(a.z, b.z) - CLEAR_RADIUS)
+		_max_z = maxf(_max_z, maxf(a.z, b.z) + CLEAR_RADIUS)
 		var n := clampi(int(a.distance_to(b) / 0.75), 2, 5)
 		var line := {"dirty": true, "a": a, "b": b, "fold": 1.0, "first_cloth": _c_size.size(), "cloths": n}
 		var used := 0.1
@@ -105,12 +114,17 @@ func _update_laundry(delta: float) -> void:
 	if _lead == null or not is_instance_valid(_lead):
 		_lead = get_tree().get_first_node_in_group("lead_rat") as Node3D
 	var lp := _lead.global_position if _lead else Vector3.INF
+	if _settled and (not lp.is_finite() or lp.x < _min_x or lp.x > _max_x or lp.z < _min_z or lp.z > _max_z):
+		return
+	var all_open := true
 	for li in _lines.size():
 		var line := _lines[li]
 		var a: Vector3 = line["a"]
 		var b: Vector3 = line["b"]
 		var near := lp.is_finite() and _dist_to_segment_2d(lp, a, b) < CLEAR_RADIUS
 		var fold := move_toward(float(line["fold"]), 0.0 if near else 1.0, delta * 4.0)
+		if fold < 1.0:
+			all_open = false
 		if fold == float(line["fold"]) and not line["dirty"]:
 			continue
 		line["dirty"] = false
@@ -137,6 +151,7 @@ func _update_laundry(delta: float) -> void:
 			if fold <= .01:
 				p.y = -50
 			_cloth.set_instance_transform(i, Transform3D(base * Basis.from_scale(scale_factor), p))
+	_settled = all_open
 
 
 static func _dist_to_segment_2d(p: Vector3, a: Vector3, b: Vector3) -> float:

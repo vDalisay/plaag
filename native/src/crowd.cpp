@@ -34,6 +34,17 @@ void crowd_pass(SimCore &c, float delta) {
 		c.space[i] = std::fmin(sp, HASH_CELL);
 	}
 	for (int i = 0; i < r.count; i++) {
+		auto &plan = c.steering[i];
+		const bool outside = r.state[i] < FUNNEL_IN;
+		if (outside && ((i ^ c.slice) & 1) && plan.owner == r.id[i] && delta == c.neighbour_delta) {
+			// Alignment and crowding are still in their slots. Reapply only
+			// the ordinary push. Kings add fresh contact impulses below.
+			c.sep_x[i] = plan.push_x;
+			c.sep_z[i] = plan.push_z;
+			continue;
+		}
+		plan.owner = outside ? r.id[i] : 0;
+		plan.mode = SimCore::Steering::NONE;
 		c.sep_x[i] = 0.0f;
 		c.crowding[i] = 0.0f;
 		c.sep_z[i] = 0.0f;
@@ -107,14 +118,15 @@ void crowd_pass(SimCore &c, float delta) {
 			sx *= cap / sl;
 			sz *= cap / sl;
 		}
-		c.sep_x[i] = sx;
+		c.sep_x[i] = plan.push_x = sx;
 		c.crowding[i] = packed;
-		c.sep_z[i] = sz;
+		c.sep_z[i] = plan.push_z = sz;
 		if (an > 0) {
 			c.nb_vx[i] = avx / (float)an;
 			c.nb_vz[i] = avz / (float)an;
 		}
 	}
+	c.neighbour_delta = delta;
 }
 
 namespace {

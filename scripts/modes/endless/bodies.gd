@@ -33,6 +33,9 @@ var _next := {}
 var _end: Dictionary[String, int] = {}     # exclusive high-water slot in each ring
 var _uploads: Dictionary[String, StreetPoseBuffer] = {}
 var _middle := {}                   # role -> [Vector3, Vector3]: the two halves of the lying pose
+var last_middle := Vector3.ZERO
+var last_along := Vector3.ZERO
+var has_last_middle := false
 var _left := 0.0
 var _gore := 0.0
 
@@ -75,10 +78,12 @@ func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) 
 	body.place(xf, life, going, minf(deep, CROWDED) * STACK, seed_value,
 			Color(Figures.LYING, 0.12, seed_value, 0.0), meal, head, feet)
 	if colony.body_field:
-		colony.body_field.stamp(head, 1.0)
-		colony.body_field.stamp(feet, 1.0)
+		colony.body_field.stamp_pair(head, feet, 1.0)
 	lying += 1
 	var middle := (head + feet) * 0.5
+	last_middle = middle
+	last_along = feet - head
+	has_last_middle = true
 	if is_instance_valid(meal):
 		meal.position = Vector3(middle.x, 0.0, middle.z)
 	figures.total_bodies += 1
@@ -158,7 +163,9 @@ func _lift(body: Body) -> void:
 	body.lies = false
 	body.meal = null
 	lying -= 1
-	if colony.body_field:
+	if colony.body_field and body.halves.size() == 2:
+		colony.body_field.stamp_pair(body.halves[0], body.halves[1], -1.0)
+	elif colony.body_field:
 		for at in body.halves:
 			colony.body_field.stamp(at, -1.0)
 

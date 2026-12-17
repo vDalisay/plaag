@@ -13,7 +13,7 @@ class StreetHeap : public RefCounted {
 	PackedFloat32Array sum;
 	PackedByteArray pixels;
 	int cells = 0, reach = 0;
-	double width = 0, radius = 0;
+	double width = 0, inv_width = 0, radius = 0, radius_sq = 0, inv_radius = 0;
 	bool dirty = false;
 	int wrap(int p) const {
 		const int q = p % cells;
@@ -26,6 +26,7 @@ protected:
 public:
 	void setup_heap(int size, double cell, double stamp_radius);
 	void stamp(Vector3 at, double amount);
+	void stamp_pair(Vector3 a, Vector3 b, double amount);
 	double depth(Vector3 at) const;
 	double sample_height(int x, int z) const;
 	bool heap_dirty() const { return dirty; }

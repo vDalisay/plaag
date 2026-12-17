@@ -84,11 +84,11 @@ func setup(id: String, journeyman := false) -> void:
 	glint.visible = false
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glint)
+	Foundry.arriving(drawn)
 	Foundry.now(drawn, "walk1")
 	Foundry.each(drawn, "lift", OVER_RATS)
 	Foundry.each(drawn, "window_radius", 0.0)
 	Foundry.each(drawn, "print_from", 0.0)
-	Foundry.warm()
 
 
 func pose(at: Vector3, dir: Vector3, clock: float, action: String, phase: float, stride: float) -> void:
@@ -247,7 +247,9 @@ static func _star() -> ArrayMesh:
 			for v: Vector3 in [z, r + z, tip + z, z, tip + z, l + z]:
 				st.set_color(layer[2])
 				st.add_vertex(v)
+	var start := Time.get_ticks_usec()
 	var mesh := st.commit()
+	Foundry.CutQueue.hitch("commit", "hunter/glint", start)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
