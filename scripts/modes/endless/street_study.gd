@@ -159,6 +159,7 @@ func _times(spec: PackedStringArray) -> void:
 		# A kill may refill the pooled Crowd node before the next physics frame.
 		var death := [false]
 		var record_death := func(): death[0] = true
+		foe.custom_death = true
 		foe.infection.died.connect(record_death, CONNECT_ONE_SHOT)
 		var time := 0.0
 		while not death[0] and time < 150.0:

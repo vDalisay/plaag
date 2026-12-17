@@ -1,6 +1,7 @@
 #include "crowd_infection_sim.h"
 #include "infection_core.h"
 #include "street_walk.h"
+#include "street_death_queue.h"
 #include "street_strikes.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -62,6 +63,9 @@ int CrowdInfectionSim::advance(double delta) {
 		}
 		// Damage numbers must see the old meter before a possible death.
 		meter->call(gain, std::min(amount, 100.0 - before), before + amount);
+	}
+	if (arms && arms->death_queue.is_valid()) {
+		arms->death_queue->flush_all();
 	}
 	return active;
 }

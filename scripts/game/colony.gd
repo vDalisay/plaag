@@ -200,7 +200,16 @@ var _folk_infs := {}
 var _targets := TownTargets.new()
 ## Houses the sim knows (Hidden in or Raided), sent to it each frame.
 var _sim_houses: Array[House] = []
+var _house_handles := PackedInt64Array()
+var _house_doors := PackedVector3Array()
+var _house_normals := PackedVector3Array()
+var _house_living := PackedInt32Array()
+var _zone_data := PackedFloat32Array()
+var _empty_zones := PackedFloat32Array()
+var _surge_targets_buf := PackedVector3Array()
 var _zones_sent := false
+var _lead_cached: Node3D
+var _lead_rat: LeadRat
 ## Where the dead lie, for rats to climb over (null without a screen).
 var body_field: BodyField
 var _mouth: GorgeMouth
@@ -380,6 +389,46 @@ static func _rat_mesh() -> ArrayMesh:
 # their values before a step or birth, without rebuilding configure dictionaries.
 var _last_stats: Array = []
 var _last_follow: Array = []
+var _stats_init := false
+var _ls_pup_maturity := 0.0
+var _ls_feed_time := 0.0
+var _ls_breed_cooldown := 0.0
+var _ls_pup_feed_bonus := 0.0
+var _ls_extra_pups := 0
+var _ls_feed_seek := 0.0
+var _ls_colony_feed := false
+var _ls_feed_lead := 0.0
+var _ls_speed := 0.0
+var _ls_bite_range := 0.0
+var _ls_cooldown := 0.0
+var _ls_chunk := 0.0
+var _ls_rate_bonus := 0.0
+var _ls_rat_hp := 0.0
+var _ls_pup_hp := 0.0
+var _ls_surge_range := 0.0
+var _ls_surge_speed := 0.0
+var _ls_bell := false
+var _ls_bite_scale := 0.0
+var _ls_pup_shelter := false
+var _ls_feast := false
+var _ls_pups_alone := false
+var _follow_init := false
+var _lf_state: Array = []
+var _lf_tuning: FollowTuning
+var _lf_spacing := 0.0
+var _lf_sep := 0.0
+var _lf_align := 0.0
+var _lf_coh := 0.0
+var _lf_sw := 0.0
+var _lf_sl := 0.0
+var _lf_pack := 0.0
+var _lf_acc := 0.0
+var _lf_turn := 0.0
+var _lf_rip := 0.0
+var _lf_look := 0.0
+var _lf_ps := 0.0
+var _lf_pc := 0.0
+var _lf_ds := 0.0
 
 
 var _stats_run: Node
@@ -417,14 +466,46 @@ func _sync_params_now() -> void:
 	synced_speed = speed_factor * rage_mult("speed") * _pace()
 	synced_chunk = bite_chunk * rage_mult("bite")
 	synced_cooldown = bite_cooldown * rage_mult("cooldown")
-	var stats := [pup_maturity, feed_time, breed_cooldown, pup_feed_bonus, extra_pups_per_feed,
-		feed_seek_radius, colony_feed, feed_lead_radius, synced_speed, bite_range, synced_cooldown,
-		synced_chunk, bite_rate_bonus, rat_health, pup_health, surge_range(), surge_speed_mult,
-		bell_left > 0.0, bite_scale, pup_shelter, feast, _pups_feed_alone()]
+	var sr := surge_range()
+	var bell := bell_left > 0.0
+	var pups_alone := _pups_feed_alone()
 	_sync_follow()
-	if stats == _last_stats:
+	if _stats_init \
+			and pup_maturity == _ls_pup_maturity and feed_time == _ls_feed_time \
+			and breed_cooldown == _ls_breed_cooldown and pup_feed_bonus == _ls_pup_feed_bonus \
+			and extra_pups_per_feed == _ls_extra_pups and feed_seek_radius == _ls_feed_seek \
+			and colony_feed == _ls_colony_feed and feed_lead_radius == _ls_feed_lead \
+			and synced_speed == _ls_speed and bite_range == _ls_bite_range \
+			and synced_cooldown == _ls_cooldown and synced_chunk == _ls_chunk \
+			and bite_rate_bonus == _ls_rate_bonus and rat_health == _ls_rat_hp \
+			and pup_health == _ls_pup_hp and sr == _ls_surge_range \
+			and surge_speed_mult == _ls_surge_speed and bell == _ls_bell \
+			and bite_scale == _ls_bite_scale and pup_shelter == _ls_pup_shelter \
+			and feast == _ls_feast and pups_alone == _ls_pups_alone:
 		return
-	_last_stats = stats
+	_stats_init = true
+	_ls_pup_maturity = pup_maturity
+	_ls_feed_time = feed_time
+	_ls_breed_cooldown = breed_cooldown
+	_ls_pup_feed_bonus = pup_feed_bonus
+	_ls_extra_pups = extra_pups_per_feed
+	_ls_feed_seek = feed_seek_radius
+	_ls_colony_feed = colony_feed
+	_ls_feed_lead = feed_lead_radius
+	_ls_speed = synced_speed
+	_ls_bite_range = bite_range
+	_ls_cooldown = synced_cooldown
+	_ls_chunk = synced_chunk
+	_ls_rate_bonus = bite_rate_bonus
+	_ls_rat_hp = rat_health
+	_ls_pup_hp = pup_health
+	_ls_surge_range = sr
+	_ls_surge_speed = surge_speed_mult
+	_ls_bell = bell
+	_ls_bite_scale = bite_scale
+	_ls_pup_shelter = pup_shelter
+	_ls_feast = feast
+	_ls_pups_alone = pups_alone
 	var params := {
 		"pup_maturity": pup_maturity, "feed_time": feed_time * (FEAST_SLOW if feast and not colony_feed else 1.0), "breed_cooldown": breed_cooldown,
 		"pup_feed_bonus": pup_feed_bonus if colony_feed else 0.0, "extra_pups_per_feed": extra_pups_per_feed,
@@ -433,7 +514,7 @@ func _sync_params_now() -> void:
 		"speed_factor": synced_speed, "bite_range": bite_range, "bite_cooldown": synced_cooldown,
 		"bite_chunk": synced_chunk, "bite_rate_bonus": bite_rate_bonus,
 		"rat_health": rat_health, "pup_health": pup_health,
-		"surge_radius": surge_range(), "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell_left > 0.0 else 1.0),
+		"surge_radius": sr, "surge_speed_mult": surge_speed_mult * (BELL_SPEED if bell else 1.0),
 		"swarm_bite_scale": bite_scale, "pup_shelter": pup_shelter,
 	}
 	_adjust_feeding(params)
@@ -463,13 +544,33 @@ func _follow(_params: Dictionary) -> void:
 func _sync_follow() -> void:
 	var state := _follow_state()
 	var t := follow_tuning
-	if t:
-		state.append_array([t.spacing, t.separation, t.alignment, t.cohesion, t.stream_width,
-			t.stream_length, t.packing, t.acceleration, t.turn_rate, t.ripple, t.lookahead,
-			t.pool_spacing, t.pool_churn, t.drain_speed])
-	if state == _last_follow:
+	var same := _follow_init and state == _lf_state and t == _lf_tuning
+	if same and t != null:
+		same = t.spacing == _lf_spacing and t.separation == _lf_sep and t.alignment == _lf_align \
+			and t.cohesion == _lf_coh and t.stream_width == _lf_sw and t.stream_length == _lf_sl \
+			and t.packing == _lf_pack and t.acceleration == _lf_acc and t.turn_rate == _lf_turn \
+			and t.ripple == _lf_rip and t.lookahead == _lf_look and t.pool_spacing == _lf_ps \
+			and t.pool_churn == _lf_pc and t.drain_speed == _lf_ds
+	if same:
 		return
-	_last_follow = state
+	_follow_init = true
+	_lf_state = state
+	_lf_tuning = t
+	if t != null:
+		_lf_spacing = t.spacing
+		_lf_sep = t.separation
+		_lf_align = t.alignment
+		_lf_coh = t.cohesion
+		_lf_sw = t.stream_width
+		_lf_sl = t.stream_length
+		_lf_pack = t.packing
+		_lf_acc = t.acceleration
+		_lf_turn = t.turn_rate
+		_lf_rip = t.ripple
+		_lf_look = t.lookahead
+		_lf_ps = t.pool_spacing
+		_lf_pc = t.pool_churn
+		_lf_ds = t.drain_speed
 	var params := t.to_params() if t else {}
 	_follow(params)
 	sim.configure(params)
@@ -484,7 +585,14 @@ func rage_mult(key: String) -> float:
 
 ## The Lead Rat is at a body (or has only just swallowed one).
 func is_feasting() -> bool:
-	return lead != null and is_instance_valid(lead) and lead.has_method("gorging") and bool(lead.call("gorging"))
+	if lead == null or not is_instance_valid(lead):
+		return false
+	if lead != _lead_cached:
+		_lead_cached = lead
+		_lead_rat = lead as LeadRat
+	if _lead_rat != null:
+		return _lead_rat.gorging()
+	return lead.has_method("gorging") and bool(lead.call("gorging"))
 
 
 ## One sim frame: inputs in, step, events out. The Colony's _physics_process
@@ -498,10 +606,18 @@ func step_sim(delta: float) -> void:
 	var max_speed := 6.0
 	var lead_velocity := Vector3.ZERO
 	if _lead_ok():
-		max_speed = float(lead.get("max_speed"))
-		var v: Variant = lead.get("velocity")
-		if v is Vector3:
-			lead_velocity = Vector3(v.x, 0.0, v.z)
+		if lead != _lead_cached:
+			_lead_cached = lead
+			_lead_rat = lead as LeadRat
+		if _lead_rat != null:
+			max_speed = _lead_rat.max_speed
+			var lv3 := _lead_rat.velocity
+			lead_velocity = Vector3(lv3.x, 0.0, lv3.z)
+		else:
+			max_speed = float(lead.get("max_speed"))
+			var v: Variant = lead.get("velocity")
+			if v is Vector3:
+				lead_velocity = Vector3(v.x, 0.0, v.z)
 	sim.set_lead(lead_position(), lead_velocity, max_speed, frenzy_mult())
 	_send_surge()
 	if sim.rat_count() > 0:
@@ -512,7 +628,7 @@ func step_sim(delta: float) -> void:
 		var before := Time.get_ticks_usec() if measure_native_step else 0
 		sim.begin_step(delta, _targets, PerfCounters.on)
 		var launched := Time.get_ticks_usec() if measure_native_step else 0
-		_targets.sample(get_tree().get_nodes_in_group("townsfolk"), _find_infection)
+		_targets.sample_tree(get_tree(), _find_infection)
 		if measure_native_step:
 			target_snapshot_total_us += Time.get_ticks_usec() - launched
 		var corpses_at := Time.get_ticks_usec() if PerfCounters.on else 0
@@ -536,14 +652,16 @@ func step_sim(delta: float) -> void:
 
 
 func _send_surge() -> void:
-	var targets := PackedVector3Array()
 	if surging:
-		targets.resize(surge_targets.size())
-		for k in surge_targets.size():
+		var n := surge_targets.size()
+		_surge_targets_buf.resize(n)
+		for k in n:
 			var t := surge_targets[k]
 			var ok := t != null and is_instance_valid(t) and t.is_inside_tree()
-			targets[k] = t.global_position if ok else Vector3.INF
-	sim.set_surge(surging, targets)
+			_surge_targets_buf[k] = t.global_position if ok else Vector3.INF
+	elif not _surge_targets_buf.is_empty():
+		_surge_targets_buf.clear()
+	sim.set_surge(surging, _surge_targets_buf)
 
 
 func _find_infection(person: Node3D) -> InfectionComponent:
@@ -561,36 +679,44 @@ func _forget_infection(id: int) -> void:
 
 
 func _send_corpses() -> void:
-	var taken: Variant = lead.get("feeding_corpse") if _lead_ok() else null
+	var taken: Variant = null
+	if _lead_ok():
+		if lead != _lead_cached:
+			_lead_cached = lead
+			_lead_rat = lead as LeadRat
+		taken = _lead_rat.feeding_corpse if _lead_rat != null else lead.get("feeding_corpse")
 	var turn := Engine.get_physics_frames() % 3 if is_feasting() else -1
 	_targets.sample_corpses(get_tree(), taken if is_instance_valid(taken) else null, turn)
 
 
 func _send_houses() -> void:
-	var handles := PackedInt64Array()
-	var doors := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var living := PackedInt32Array()
 	for k in range(_sim_houses.size() - 1, -1, -1):
 		if not is_instance_valid(_sim_houses[k]):
 			_sim_houses.remove_at(k)
-	for h in _sim_houses:
-		handles.append(h.get_instance_id())
-		doors.append(h.door_position)
-		normals.append(h.door_normal)
-		living.append(h.living_occupants().size())
-	sim.set_houses(handles, doors, normals, living)
+	var count := _sim_houses.size()
+	_house_handles.resize(count)
+	_house_doors.resize(count)
+	_house_normals.resize(count)
+	_house_living.resize(count)
+	for i in count:
+		var h := _sim_houses[i]
+		_house_handles[i] = h.get_instance_id()
+		_house_doors[i] = h.door_position
+		_house_normals[i] = h.door_normal
+		_house_living[i] = h.living_occupant_count()
+	sim.set_houses(_house_handles, _house_doors, _house_normals, _house_living)
 
 
 ## Danger zones: the 10 Hz cull cache plus each zone's live shape, 13 floats each.
 func _send_zones() -> void:
-	if _zones.is_empty():
+	var count := _zones.size()
+	if count == 0:
 		if _zones_sent:
-			sim.set_danger_zones(PackedFloat32Array())
+			sim.set_danger_zones(_empty_zones)
 			_zones_sent = false
 		return
-	var data := PackedFloat32Array()
-	for i in _zones.size():
+	_zone_data.resize(count * 13)
+	for i in count:
 		var z := _zones[i]
 		var active := is_instance_valid(z) and z.is_in_group("danger_zones")
 		var c := _zone_center[i]
@@ -609,8 +735,21 @@ func _send_zones() -> void:
 			dir = dz.arc_dir
 			feet = dz.arc_feet
 			lane = dz.lane_half_width
-		data.append_array([c.x, c.z, r, 1.0 if active else 0.0, live_c.x, live_c.z, live_r, half, dir.x, dir.y, dir.z, feet, lane])
-	sim.set_danger_zones(data)
+		var base := i * 13
+		_zone_data[base] = c.x
+		_zone_data[base + 1] = c.z
+		_zone_data[base + 2] = r
+		_zone_data[base + 3] = 1.0 if active else 0.0
+		_zone_data[base + 4] = live_c.x
+		_zone_data[base + 5] = live_c.z
+		_zone_data[base + 6] = live_r
+		_zone_data[base + 7] = half
+		_zone_data[base + 8] = dir.x
+		_zone_data[base + 9] = dir.y
+		_zone_data[base + 10] = dir.z
+		_zone_data[base + 11] = feet
+		_zone_data[base + 12] = lane
+	sim.set_danger_zones(_zone_data)
 	_zones_sent = true
 
 
@@ -671,27 +810,28 @@ func _apply_sim_events() -> bool:
 		if maturings % 3 == 1 or sim.rat_count() < 80:
 			Vfx.play(tree, &"pup_mature", p)
 	var dead: PackedVector3Array = ev["deaths"]
-	losses += dead.size()
-	var dead_pup: PackedByteArray = ev["death_was_pup"]
-	var dead_breed: PackedByteArray = ev.get("death_breed", PackedByteArray())
-	var burst_node: Node = tree.get_first_node_in_group("rat_burst")
-	for k in dead.size():
-		deaths += 1
-		if k < dead_breed.size() and dead_breed[k] != 0:
-			breed_died.emit(int(dead_breed[k]), dead[k])
-		# Silent teleports (e.g. Glutton feeding at 1e5) do not burst in the street.
-		if absf(dead[k].x) < 50000.0 and absf(dead[k].z) < 50000.0:
-			if dead_pup[k] == 0:
-				adult_fell.emit(dead[k])
-			if burst_node != null:
-				burst_node.call("burst", dead[k], 0.72 if dead_pup[k] != 0 else 1.0)
-			elif _death_vfx_used < DEATH_VFX_CAP:
-				_death_vfx_used += 1
-				Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
-		if dead_pup[k] == 0 and _fell_left <= 0.0 and _lead_ok() and dead[k].distance_squared_to(lead_position()) < FELL_NEAR * FELL_NEAR:
-			_fell_left = lerpf(FELL_GAP.x, FELL_GAP.y, clampf(adult_count / 150.0, 0.0, 1.0))
-			GameFeel.hitstop(tree, 0.035, 0.12, 0)
-			Vfx.play(tree, &"fell", dead[k])
+	if not dead.is_empty():
+		losses += dead.size()
+		var dead_pup: PackedByteArray = ev["death_was_pup"]
+		var dead_breed: PackedByteArray = ev.get("death_breed", PackedByteArray())
+		var burst_node: Node = tree.get_first_node_in_group("rat_burst")
+		for k in dead.size():
+			deaths += 1
+			if k < dead_breed.size() and dead_breed[k] != 0:
+				breed_died.emit(int(dead_breed[k]), dead[k])
+			# Silent teleports (e.g. Glutton feeding at 1e5) do not burst in the street.
+			if absf(dead[k].x) < 50000.0 and absf(dead[k].z) < 50000.0:
+				if dead_pup[k] == 0:
+					adult_fell.emit(dead[k])
+				if burst_node != null:
+					burst_node.call("burst", dead[k], 0.72 if dead_pup[k] != 0 else 1.0)
+				elif _death_vfx_used < DEATH_VFX_CAP:
+					_death_vfx_used += 1
+					Vfx.play(tree, &"rat_splat", dead[k], Vector3.ZERO, 0.65 if dead_pup[k] != 0 else 0.95)
+			if dead_pup[k] == 0 and _fell_left <= 0.0 and _lead_ok() and dead[k].distance_squared_to(lead_position()) < FELL_NEAR * FELL_NEAR:
+				_fell_left = lerpf(FELL_GAP.x, FELL_GAP.y, clampf(adult_count / 150.0, 0.0, 1.0))
+				GameFeel.hitstop(tree, 0.035, 0.12, 0)
+				Vfx.play(tree, &"fell", dead[k])
 	if colony_feed:
 		for p: Vector3 in ev["births"]:
 			spawn_pup(p)
@@ -709,7 +849,10 @@ func _physics_process(delta: float) -> void:
 		_refresh_zones()
 	_update_surge(delta)
 	_update_run_dust(delta)
-	var lv: Vector3 = lead.get("velocity")
+	if lead != _lead_cached:
+		_lead_cached = lead
+		_lead_rat = lead as LeadRat
+	var lv: Vector3 = _lead_rat.velocity if _lead_rat != null else lead.get("velocity")
 	lv.y = 0.0
 	var speed := lv.length()
 	if speed > 0.6:
@@ -742,7 +885,7 @@ func _update_gorging(delta: float) -> void:
 	var feeders := sim.active_feeders() + (1 if lead_feed else 0)
 	# Only the Lead's current meal decides whether jaws and camera zoom
 	# belong here. A crowd eating nearby cannot promote ordinary prey.
-	var major: bool = lead_feed and lead.get("major_meal") == true
+	var major: bool = lead_feed and (_lead_rat.major_meal if _lead_rat != null else lead.get("major_meal") == true)
 	var want := 0.0
 	if major:
 		want = 1.0
@@ -1263,33 +1406,7 @@ func _update_surge(delta: float) -> void:
 ## Drops targets that died or fell out of reach, then fills free slots with
 ## the nearest townsfolk in reach (an Exterminator from SWARM_ENTER).
 func _refresh_surge_targets() -> void:
-	var p := surge_center()
-	for k in surge_targets.size():
-		var t := surge_targets[k]
-		if t == null:
-			continue
-		if not _swarm_alive(t) or p.distance_to(_flat(t.global_position)) > _surge_reach(t) * SURGE_KEEP:
-			surge_targets[k] = null
-	var cands: Array = []
-	for n in get_tree().get_nodes_in_group("townsfolk"):
-		var t := n as Node3D
-		if t == null or surge_targets.has(t) or not _swarm_alive(t):
-			continue
-		var d := p.distance_to(_flat(t.global_position))
-		if d <= _surge_reach(t):
-			cands.append([d, t])
-	cands.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-	for c: Array in cands:
-		var slot := surge_targets.find(null)
-		if slot >= 0:
-			surge_targets[slot] = c[1]
-		elif surge_targets.size() < SURGE_MAX_TARGETS:
-			surge_targets.append(c[1])
-		else:
-			break
-	var slots := PackedInt64Array()
-	for t in surge_targets:
-		slots.append(0 if t == null else t.get_instance_id())
+	var slots := _targets.select_surge_targets(get_tree(), surge_center(), surge_range(), SWARM_ENTER, SURGE_KEEP, SURGE_MAX_TARGETS, surge_targets)
 	sim.refresh_surge_targets(slots)
 
 
@@ -1492,15 +1609,16 @@ func raid(h: House) -> bool:
 
 func _update_raid(delta: float) -> void:
 	raid_cooldown_left = maxf(raid_cooldown_left - delta, 0.0)
-	var targeted := {}
-	for handle: int in sim.raid_house_handles():
-		var raided := instance_from_id(handle) as House
-		if raided != null:
-			targeted[raided] = true
 	raiders_inside = sim.raiders_inside()
-	for h: Variant in _rings.keys():
-		if not targeted.has(h):
-			_hide_ring(h)
+	if not _rings.is_empty():
+		var targeted := {}
+		for handle: int in sim.raid_house_handles():
+			var raided := instance_from_id(handle) as House
+			if raided != null:
+				targeted[raided] = true
+		for h: Variant in _rings.keys():
+			if not targeted.has(h):
+				_hide_ring(h)
 	if lead.get("bot_mode") and can_raid():
 		var h := nearest_house(lead_position(), BOT_RAID_RANGE, true)
 		if h:

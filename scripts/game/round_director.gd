@@ -92,6 +92,9 @@ var _bites_per_spawn := 0
 ## so a change of pace never makes it jump.
 var _v_from := 0.0
 var _t_from := 0.0
+var _crown_earned := false
+var _rope_earned := false
+var death_queue: StreetDeathQueue
 
 
 var config: ModeConfig = preload("res://data/endless/config.tres")
@@ -121,6 +124,8 @@ func _process(delta: float) -> void:
 	if _ended or get_tree().paused:
 		return
 	elapsed += delta
+	if death_queue:
+		death_queue.set_director_elapsed(elapsed)
 	vigilance = vigilance_at(elapsed)
 	if absf(vigilance - _vigilance_sent) >= 0.005:
 		_vigilance_sent = vigilance
@@ -220,6 +225,8 @@ func end_round(reason: String) -> void:
 		return
 	if _ended:
 		return
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	_ended = true
 	end_reason = reason
 	_track_colony()
@@ -290,6 +297,8 @@ func register_townsperson(t: Node3D) -> void:
 	if inf == null:
 		return
 	_registered[id] = true
+	if t is StreetWalker:
+		t.director_watched = true
 	t.tree_exiting.connect(_forget_person.bind(id), CONNECT_ONE_SHOT)
 	population += 1
 	# Someone registered late may already be sick or dead.
@@ -297,6 +306,8 @@ func register_townsperson(t: Node3D) -> void:
 		pestilence += 1
 		bones += PERSON_BONES
 		dead_count += 1
+		if death_queue:
+			death_queue.set_known_dead(dead_count)
 		_toll_marks()
 	elif inf.is_infected():
 		pestilence += 1
@@ -378,8 +389,12 @@ func _on_exterminator_beaten(n: Node = null) -> void:
 ## The Telling's beats met by the Death Toll (Run.TOLL_CROWN, Run.TOLL_ROPE), marked
 ## the moment the toll reaches them.
 func _toll_marks() -> void:
-	if dead_count == 100 or dead_count == 1000:
-		_earn("crown" if dead_count == 100 else "rope")
+	if not _crown_earned and dead_count >= 100:
+		_crown_earned = true
+		_earn("crown")
+	if not _rope_earned and dead_count >= 1000:
+		_rope_earned = true
+		_earn("rope")
 
 
 ## Marks a Telling beat as met in the Run (quietly; see Run.earn).
@@ -436,6 +451,8 @@ func _watch_lead_rat_id(id: int) -> void:
 
 
 func _on_infected(t: Node3D) -> void:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	var gain := 1
 	pestilence += gain
 	infected_count += 1
@@ -444,9 +461,13 @@ func _on_infected(t: Node3D) -> void:
 
 
 func _on_died(t: Node3D) -> void:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	var gain := PERSON_BONES
 	bones += gain
 	dead_count += 1
+	if death_queue:
+		death_queue.set_known_dead(dead_count)
 	_toll_marks()
 	infected_count = maxi(0, infected_count - 1)
 	stats_changed.emit()
@@ -472,6 +493,8 @@ func add_scrap(p: int, b: int, pos: Vector3) -> void:
 func _on_bitten(chunk: float, t: Node3D) -> void:
 	if _ended:
 		return
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	bites += 1
 	if _bites_per_spawn > 0:
 		_bites_for_spawn += 1

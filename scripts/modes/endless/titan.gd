@@ -102,6 +102,17 @@ func on_death(pos: Vector3) -> void:
 		body.on_death(pos)
 
 
+func _on_death_native(need_evolve: bool, need_wheel: bool) -> void:
+	if need_evolve:
+		stage += 1
+		scene.evolve_abomination(stage)
+	if need_wheel:
+		var hub := _wheel_hub(loose % _wheels())
+		loose += 1
+		var dir: Vector3 = scene._colony.heading.rotated(Vector3.UP, [0.0, 0.55, -0.55, 1.2, -1.2][loose % 5])
+		arms.roll(hub, dir, 30.0, _wheel_size() * 0.8, _wheel_power())
+
+
 ## How big it has become: 1 as it wakes, about 2 at a hundred deaths, 4 at a
 ## thousand. It swells into its first size rather than appearing at it.
 func girth() -> float:
@@ -129,8 +140,11 @@ func tick(delta: float, strike: bool) -> void:
 
 
 # ------------------------------------------------------------------ The Rat Wheel
+const WHEEL_COUNTS := [2, 2, 3, 3, 4, 5]
+
+
 func _wheels() -> int:
-	return [2, 2, 3, 3, 4, 5][stage]
+	return WHEEL_COUNTS[stage]
 
 
 func _wheel_size() -> float:
@@ -155,6 +169,7 @@ func _rat_wheel(delta: float) -> void:
 	if _wheel_age >= WHEEL_SPIN:
 		return
 	var size := _wheel_size()
+	var count := _wheels()
 	var orbit: float = (3.1 + size * 1.15) * arms.reach()
 	var phase := _wheel_age / WHEEL_SPIN
 	var travel := delta * TAU / WHEEL_SPIN
@@ -164,20 +179,32 @@ func _rat_wheel(delta: float) -> void:
 	var strike := beat > _wheel_beat
 	_wheel_beat = beat
 	var scale := smoothstep(0.0, 0.07, phase) * (1.0 - smoothstep(0.93, 1.0, phase))
+	var drawn_size := size * maxf(0.12, scale)
 	var power := 0.0
 	if strike:
 		power = _wheel_power() * WHEEL_PERIOD * 1.10 / (WHEEL_BEATS * maxf(0.09, 0.24 * arms.haste()))
-	for i in _wheels():
-		var a := angle + TAU * i / _wheels()
-		var hub := _wheel_hub(i)
+	var last_stage := stage
+	var last_tier: int = arms.tier()
+	var i := 0
+	while i < count:
+		var a := angle + TAU * i / count
+		var hub: Vector3 = arms.hand(a, orbit)
 		if arms.figures:
-			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), size * maxf(0.12, scale), roll)
+			draw_wheel(hub, Vector3(-sin(a), 0, cos(a)), drawn_size, roll)
 		if strike:
 			arms._sweep(hub, size + 0.7, power, "lash", 0, 9.0 + size)
+			if stage != last_stage or arms.tier() != last_tier:
+				last_stage = stage
+				last_tier = arms.tier()
+				size = _wheel_size()
+				count = _wheels()
+				orbit = (3.1 + size * 1.15) * arms.reach()
+				drawn_size = size * maxf(0.12, scale)
+		i += 1
 	if signature():
 		var tooth: Vector3 = arms.hand(-angle, orbit + 1.4 * size)
 		if arms.figures:
-			draw_wheel(tooth, Vector3(-sin(angle), 0, -cos(angle)), 0.72 * size * maxf(0.12, scale), -roll)
+			draw_wheel(tooth, Vector3(-sin(angle), 0, -cos(angle)), 0.72 * drawn_size, -roll)
 		if strike:
 			arms._sweep(tooth, 0.72 * size + 0.7, power * 0.68, "lash", 0, 7.0 + size)
 

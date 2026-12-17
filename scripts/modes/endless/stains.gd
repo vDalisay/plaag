@@ -39,6 +39,11 @@ func _ready() -> void:
 		add_child(node)
 		_pools.append(mm)
 	_ring.setup(_pools, SLOTS, CELL, MOST)
+	RenderingServer.frame_pre_draw.connect(_flush)
+
+
+func _flush() -> void:
+	_ring.flush()
 
 
 ## A pool and the drops thrown off it, as they were cut (stain_cuts.gd).

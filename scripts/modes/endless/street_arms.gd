@@ -96,14 +96,11 @@ var _lashes := 0
 var mortar_left := 0.0
 var runner_left := 0.0
 var thud_left := 0.0
-var bites := 0
 var winding := 0.0
 var fallen := 0.0
 ## Every tier the Chain has reached in this Round adds to the weapons for good.
 var fury := 0
-var intake := 0
 var launches := 0
-var peak_jobs := 0
 var peak_flights := 0
 var peak_tests := 0
 var peak_hits := 0
@@ -111,7 +108,52 @@ var last_us := 0
 var peak_us := 0
 var total_us := 0
 var ticks := 0
-var dropped := 0
+var _last_carts_active := false
+var _p_tithe := 0.0
+var _p_relic := 0.0
+var _p_runt := 0.0
+var _p_numbers := 0.0
+var _p_glass := 0.0
+var _p_rib := 0.0
+var _p_shoulder := 0.0
+var _p_lash := 0.0
+var _p_march := 0.0
+var _p_mortar := 0.0
+var _p_runner := 0.0
+var _p_deep := 0.0
+var _p_press := 0.0
+var _p_wyrm := 0.0
+var _p_rider := 0.0
+
+
+func sync_death_queue() -> void:
+	if effects != null:
+		_p_tithe = effects.amount("tithe")
+		_p_relic = effects.amount("relic")
+		_p_runt = effects.amount("runt")
+		_p_numbers = effects.amount("numbers")
+		_p_glass = effects.amount("glass")
+		_p_rib = effects.amount("rib")
+		_p_shoulder = effects.amount("shoulder")
+		_p_lash = effects.amount("lash")
+		_p_march = effects.amount("march")
+		_p_mortar = effects.amount("mortar")
+		_p_runner = effects.amount("runner")
+		_p_deep = effects.amount("deep")
+		_p_press = effects.amount("press")
+		_p_wyrm = effects.amount("wyrm")
+		_p_rider = effects.amount("rider")
+	var dq := get_death_queue()
+	if dq == null:
+		return
+	var carts_now := sickness != null and not sickness.carts.is_empty()
+	_last_carts_active = carts_now
+	var complex: bool = (pox != null and pox.stacks() > 0.0) \
+			or carts_now \
+			or forms.has("danse") or forms.has("tide") or forms.has("hellmouth") \
+			or (effects != null and effects._runner_evolved != 0.0)
+	dq.set_arms_state(complex, forms.values())
+	dq.set_arms_active(active)
 
 func _exit_tree() -> void:
 	if pox:
@@ -164,6 +206,7 @@ func colony_kill(victim: Node, source: StringName) -> void:
 
 
 func gain(key: String) -> void:
+	var was_active := active
 	if key == "wyrm":
 		active = true
 		wyrm.gain()
@@ -179,11 +222,16 @@ func gain(key: String) -> void:
 			"deep", "press", "star", "locusts", "vitus", "hunt", "crow_call", "crow_wings", "crow_peck", "crow_feast"]:
 		active = true
 	calamities.gain(key)
+	if active and not was_active:
+		sync_death_queue()
 
 func overflow(count := 1) -> void:
 	if not scene.sources.count.has("Rat King") or scene.sources.sleeping == "Rat King" or scene._restoring:
 		return
+	var was_active := active
 	active = true
+	if not was_active:
+		sync_death_queue()
 	giants.feed(count * (2 if effects.amount("knot") else 1))
 
 
@@ -200,6 +248,7 @@ func manifest(key: String) -> void:
 	forms[key] = prepare_form(key)
 	if key == "wyrm":
 		forms[key].stage = wyrm.stage
+	sync_death_queue()
 
 
 ## The Great Crow and Living Tide prepare their own figures asynchronously.
@@ -217,7 +266,7 @@ func prepare_form(key: String) -> Titan:
 
 
 func withdraw(key: String) -> void:
-	effects.areas = effects.areas.filter(func(a): return a.get("form") != key)
+	targets.withdraw_areas_form(key)
 	var body: Titan = forms.get(key)
 	if body:
 		absent[key] = body.snapshot()
@@ -231,7 +280,9 @@ func withdraw(key: String) -> void:
 			rider.leave()
 		"rat_wheel":
 			flights = flights.filter(func(f): return f.kind != "wheel")
-			jobs = jobs.filter(func(job): return job.kind != "repeat")
+			for i in range(jobs.size() - 1, -1, -1):
+				if jobs[i].kind == "repeat":
+					jobs.remove_at(i)
 		"great_crow":
 			if body:
 				body.god.rest()
@@ -253,6 +304,7 @@ func withdraw(key: String) -> void:
 		"rat_king":
 			giants.king = false
 			giants.beasts.clear()
+	sync_death_queue()
 
 
 func resume(key: String) -> void:
@@ -278,6 +330,7 @@ func reclaim(key: String) -> void:
 	elif key == "rat_king":
 		giants.feed(0)
 	absent.erase(key)
+	sync_death_queue()
 
 
 func forget(key: String) -> void:
@@ -309,7 +362,8 @@ func reach() -> float:
 
 ## Cooldowns of the street weapons: the Chain's tiers and the Nest's Cooldown.
 func haste() -> float:
-	return pow(0.93, tier()) / (1.0 + 0.0002 * effects.amount("shoulder") * scene._colony.sim.rat_count()) * effects.cool
+	var denom: float = 1.0 + 0.0002 * _p_shoulder * scene._colony.sim.rat_count() if _p_shoulder != 0.0 else 1.0
+	return pow(0.93, tier()) / denom * effects.cool
 
 ## One more of each counted thing a weapon throws (the Nest's Amount).
 func more() -> int:
@@ -321,11 +375,11 @@ func lasting() -> float:
 
 ## Damage of the street weapons; the Nest's Might is the last factor.
 func scale_damage() -> float:
-	var wealth: float = 1.0 + effects.amount("tithe") * scene.director.bones * 0.01
-	var pilgrim: float = 1.0 + effects.amount("relic") * scene.fallen.size() * 0.4
-	var wounded: float = 1.0 + effects.amount("runt") * (lead.max_health - lead.health) * 0.12
-	var many: float = 1.0 + 0.0005 * effects.amount("numbers") * scene._colony.sim.rat_count()
-	return wealth * pilgrim * wounded * many * (3.0 if effects.amount("glass") else 1.0) * (2.0 if effects.amount("rib") else 1.0) \
+	var wealth: float = 1.0 + _p_tithe * scene.director.bones * 0.01 if _p_tithe != 0.0 else 1.0
+	var pilgrim: float = 1.0 + _p_relic * scene.fallen.size() * 0.4 if _p_relic != 0.0 else 1.0
+	var wounded: float = 1.0 + _p_runt * (lead.max_health - lead.health) * 0.12 if _p_runt != 0.0 else 1.0
+	var many: float = 1.0 + 0.0005 * _p_numbers * scene._colony.sim.rat_count() if _p_numbers != 0.0 else 1.0
+	return wealth * pilgrim * wounded * many * (3.0 if _p_glass != 0.0 else 1.0) * (2.0 if _p_rib != 0.0 else 1.0) \
 			* scene.chain.power() * (1.0 + 0.04 * fury) * lerpf(0.4, 1.0, scene.ripeness()) * effects.might
 
 ## All descendants carry the depth of the impact that caused them, including
@@ -340,7 +394,13 @@ func enqueue(kind: String, at: Vector3, power: float, generation: int, victim :=
 	jobs.append({"kind": kind, "pos": at, "power": power, "depth": generation, "victim": victim})
 	peak_jobs = maxi(peak_jobs, jobs.size())
 
+func _lancet_bite_native(target: Node3D) -> void:
+	sickness.on_bite(target)
+
 func on_bite(target: Node3D, chunk: float) -> void:
+	var dq := get_death_queue()
+	if dq and dq.has_pending_counters():
+		dq.sync_counters()
 	if not active or depth >= DEPTH:
 		return
 	bites += 1
@@ -356,6 +416,9 @@ func on_bite(target: Node3D, chunk: float) -> void:
 		enqueue("repeat", target.global_position, chunk * pow(2.0, effects._overbite - 1), depth + 1, target.get_instance_id())
 
 func on_death(pos: Vector3) -> void:
+	var dq := get_death_queue()
+	if dq and dq.has_pending_counters():
+		dq.sync_counters()
 	for key in forms:
 		forms[key].on_death(pos)
 	pox.on_death(pos)
@@ -366,11 +429,11 @@ func on_death(pos: Vector3) -> void:
 		burst(pos, 0.8, 3, false)
 	elif forms.has("tide") and cause == "tide_break":
 		effects.birth(1, pos)
-	if depth >= DEPTH:
-		return
-	if cause == "pup" and effects._runner_evolved != 0.0:
+	if depth < DEPTH and cause == "pup" and effects._runner_evolved != 0.0:
 		for i in 2:
 			enqueue("pup", pos, 96.0 * scale_damage(), depth + 1)
+	if dq:
+		sync_death_queue()
 
 func _index() -> void:
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
@@ -704,6 +767,22 @@ func _draw_stitches() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	var dq := get_death_queue()
+	if dq:
+		var g: Node3D = effects.colony._gnaws
+		var v := InkEffects._instance
+		dq.update_frame_state(v.cam_up if v != null else Vector3.UP, v.full if v != null else true,
+			Settings.reduce_motion, g._clock if g != null else 0.0,
+			scene.director.elapsed, scene.director.has_ended(), scene.director.dead_count,
+			effects.clock, effects.colony.follower_cap, scene.crowd._meal_tick)
+		dq.set_colony_adult_count(effects.colony.adult_count)
+		if effects.colony.nav != null:
+			dq.set_nav(effects.colony.nav.ops)
+		scene.rites.sync_death_queue()
+		var carts_now := sickness != null and not sickness.carts.is_empty()
+		if carts_now != _last_carts_active:
+			_last_carts_active = carts_now
+			sync_death_queue()
 	profile_strikes(PerfCounters.on)
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
 	var carried := begin_hits()
@@ -747,6 +826,10 @@ func _process(delta: float) -> void:
 	var strike := beat_left <= 0
 	if strike:
 		beat_left = maxf(0.09, BEAT * haste())
+	var dq := get_death_queue()
+	if dq:
+		dq.set_defer_retires(true)
+	var use_deep: bool = figures != null and (_p_deep != 0.0 or forms.has("drowned") or scene.wrath_boss != null or not deep.is_idle())
 	if figures:
 		var drawing := floori(clock * 12.0)
 		_draw_now = drawing != _drawing
@@ -758,7 +841,8 @@ func _process(delta: float) -> void:
 		else:
 			# The hatch follows the Lead between drawings too.
 			RenderingServer.global_shader_parameter_set("endless_lead_at", lead_at)
-		deep.start(lead.position, clock)
+		if use_deep:
+			deep.start(lead.position, clock)
 	_drain()
 	_flight_tick(delta)
 	graves.tick(delta)
@@ -772,36 +856,37 @@ func _process(delta: float) -> void:
 	pox.tick(delta)
 	sickness.tick(delta)
 	if strike or _draw_now:
-		if effects.amount("lash") and not forms.has("rat_wheel") and not forms.has("foundry") and not forms.has("clock"):
+		if _p_lash != 0.0 and not forms.has("rat_wheel") and not forms.has("foundry") and not forms.has("clock"):
 			_flails(strike)
-		if effects.amount("march") and not forms.has("danse") and not forms.has("clock"):
+		if _p_march != 0.0 and not forms.has("danse") and not forms.has("clock"):
 			_procession(strike)
 		elif not roots.is_empty():
 			roots.clear()
 	if scene.sources.sleeping != "Rat King" and returning != "rat_king":
 		giants.tick(delta, strike)
 	cows.tick(delta)
-	if effects.amount("deep"):
+	if _p_deep != 0.0:
 		if not forms.has("drowned"):
 			well.tick(delta)
 		grabs.tick(delta)
-	if effects.amount("press") and not forms.has("tide"):
+	if _p_press != 0.0 and not forms.has("tide"):
 		press.tick(delta)
-	calamities.tick(delta)
+	if not calamities.held.is_empty():
+		calamities.tick(delta)
 	mortar_left -= delta
-	if effects.amount("mortar") and mortar_left <= 0 and not forms.has("hellmouth") and not forms.has("foundry"):
+	if _p_mortar != 0.0 and mortar_left <= 0 and not forms.has("hellmouth") and not forms.has("foundry"):
 		mortar_left = 2.4 * haste()
 		for i in 1 + tier() / 2 + more():
-			graves.dig(lead.position, 14.0, effects.amount("mortar") * 32 * scale_damage())
+			graves.dig(lead.position, 14.0, _p_mortar * 32 * scale_damage())
 	runner_left -= delta
-	if effects.amount("runner") and runner_left <= 0:
+	if _p_runner != 0.0 and runner_left <= 0:
 		runner_left = 2.0 * haste()
 		for i in 1 + tier() / 2 + more():
-			_launch("pup", lead.position, effects.amount("runner") * 36 * scale_damage(), 0)
+			_launch("pup", lead.position, _p_runner * 36 * scale_damage(), 0)
 	if _draw_now:
-		if effects.amount("wyrm"):
+		if _p_wyrm != 0.0:
 			wyrm.show_form()
-		if effects.amount("rider"):
+		if _p_rider != 0.0:
 			rider.show_form()
 	if figures:
 		# Wrath also places the Drowned in the separate deep batch, which
@@ -810,12 +895,16 @@ func _process(delta: float) -> void:
 			scene.wrath_boss.show_form(delta)
 		_draw_stitches()
 		_draw_spills(delta)
-		deep.stop(delta)
+		if use_deep:
+			deep.stop(delta)
 		if _draw_now:
 			figures.finish()
 		figures.holding = false
 	peak_tests = maxi(peak_tests, tests)
 	peak_hits = maxi(peak_hits, hits)
+	if dq:
+		dq.set_defer_retires(false)
+		dq.flush_all()
 	last_us = Time.get_ticks_usec() - started
 	if PerfCounters.on:
 		PerfCounters.add(&"arms_body_us", last_us)

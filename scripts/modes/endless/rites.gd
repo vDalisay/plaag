@@ -121,6 +121,28 @@ var _last_pose := -1
 
 
 var discoveries := preload("res://scripts/modes/endless/discoveries.gd").new()
+var death_queue: StreetDeathQueue
+var _had_death_sites := false
+
+
+func sync_death_queue() -> void:
+	if death_queue == null:
+		return
+	var pos := PackedVector3Array()
+	var r2 := PackedFloat32Array()
+	for s in sites:
+		if not s.sent or s.state != "stands":
+			continue
+		if s.kind == "gallows":
+			var rad := radius(s)
+			pos.append(s.at)
+			r2.append(rad * rad)
+		elif s.kind == "bonfire" and s.landed < PYRE_BODIES:
+			pos.append(s.at)
+			r2.append(PYRE_REACH * PYRE_REACH)
+	if not pos.is_empty() or _had_death_sites:
+		_had_death_sites = not pos.is_empty()
+		death_queue.set_rites_sites(pos, r2)
 
 
 func setup(owner_scene: Node) -> void:
@@ -644,9 +666,15 @@ func _collect(s: Site) -> void:
 
 
 func _died(_kind: String, _n: int, pos: Vector3) -> void:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	if scene.director.dead_count == _last_dead:
 		return
 	_last_dead = scene.director.dead_count
+	_died_at(pos)
+
+
+func _died_at(pos: Vector3) -> void:
 	for s in sites:
 		if s.kind == "gallows" and s.sent and s.state == "stands" and s.at.distance_squared_to(pos) <= radius(s) * radius(s):
 			s.shown += 1

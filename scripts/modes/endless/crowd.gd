@@ -143,10 +143,9 @@ var FEASTS := {"market": "The great fair", "pilgrims": "A holy procession", "fla
 var HOSTILE: Array[String] = ["mob", "guards", "ratters"]
 
 
-class Band extends RefCounted:
+class Band extends StreetBand:
 	var kind := ""
 	var patrol := false
-	var tier := 0
 	var break_line := 0.0
 	var breakable := false     # the Standard reads the whole Colony, even outside a Surge
 	var base_rate := 0.0
@@ -154,19 +153,16 @@ class Band extends RefCounted:
 	var swing_losses := 0
 	var strike_losses := 0
 	var rats_on := 0
-	var alive_count := 0
 	var weight_on := 0.0
 	var adults_on := PackedInt32Array()
 	var rout_at := INF
 	var rout_mark := Vector4.ZERO  # where its Adults stand to be routed: x, z, radius
-	var contact_reach := 0.0
 	var bearer: Node3D         # who carries its Standard, Tier 3 and up
 	var style := ""
 	var plated := false
 	var ranked := false
 	var body_scale := 1.0
 	var hue_and_cry := false
-	var cordon_active := false
 	var roles: Array = []
 	var prop := ""
 	var anchor := Vector3.ZERO
@@ -176,22 +172,17 @@ class Band extends RefCounted:
 	var columns := 2
 	var gain := 1.0
 	var total := 0              # came out so far
-	var bitten := 0             # of the living
-	var dead := 0
 	var held := 0.0             # seconds its line has stood before the Lead Rat
 	var front := Vector3.ZERO   # from the Lead Rat to it
-	var middle := Vector3.ZERO  # of the living
 	var boss: Node3D           # the Exterminator a retinue goes with
 	var late := 0.0
 	var waiting := 0            # still to come out of the street end
-	var living := 0
 	var rank := 0               # next place in the column
 	var roused := false
 	var gap := 0.0
 	var home := Vector3.ZERO    # where a Market Day stands
 	var host: Node              # that gives its people their places
 	var company: RefCounted     # and what it calls them
-	var price := 0.0            # credits a head the Vigilance director lent, paid back as each goes
 
 	func refill(delta: float) -> void:
 		var rate := base_rate * clampf(rats_on / RATS_PER_RATE, RATE_SCALE.x, RATE_SCALE.y)
@@ -270,6 +261,7 @@ var _rate_left := 0.5
 var _half_before := 0
 var _next_feast := 210.0
 var _flung := StreetFalls.new()
+var death_queue: StreetDeathQueue
 var _meals: Array[Corpse] = []
 var _meal_tick := 1
 var _strikes: Array[Dictionary] = []
@@ -289,6 +281,9 @@ var rout_losses := 0
 var _clock := 0.0
 var _draw_clock := 0.0          # runs on while the Hourglass stops _clock
 var _calls := {}                # what the native step leaves to the scripts
+var _tick_dict := {}
+var _breed_weights := PackedFloat32Array()
+var _empty_beasts := PackedVector3Array()
 
 
 func setup(owner_scene: Node) -> void:
@@ -362,6 +357,9 @@ func setup(owner_scene: Node) -> void:
 	_calls = {"leave": leave, "resolve": _resolve, "at_work": siege.at_work,
 		"archer": volleys.archers.draw_person if figures else Callable(),
 		"elite": elite_art.draw if figures else Callable(), "held_elite": elite_art.held if figures else Callable()}
+	minds.walk.setup_crowd(self, colony, minds, minds.doors, dice, HOSTILE,
+		abbey != null, harbour != null, fields != null, pits != null)
+	_tick_dict = {"crowd": self, "lead": lead}
 	_flung.setup(FLUNG, MEALS)
 	for i in MEALS:
 		var corpse := Corpse.new()
@@ -369,6 +367,7 @@ func setup(owner_scene: Node) -> void:
 		corpse.pool_slot = i
 		add_child(corpse)
 		_meals.append(corpse)
+	_flung.set_meals(_meals)
 
 
 func _read_folk_set() -> String:
@@ -515,6 +514,8 @@ func _minute() -> float:
 
 ## Everyone in the street, the Crowd first.
 func count() -> int:
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	return people.size()
 
 
@@ -1060,6 +1061,7 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.side = 1.0 if dice.randf() < 0.5 else -1.0
 	p.yaw = atan2(band.heading.x, band.heading.z)
 	p.plated = false
+	p.custom_death = false
 	if p.infection.has_meta("plated"):
 		p.infection.remove_meta("plated")
 	p.infection.renew(band.gain)
@@ -1161,7 +1163,15 @@ func _new_person() -> Person:
 
 
 func _shed_plate(p: Person, value: float) -> void:
-	if Armour.shed(value, p, p.infection) and p.role != "abbey_guard":
+	if value < 50.0 or not p.infection.has_meta("plated"):
+		return
+	p.plated = false
+	p.infection.remove_meta("plated")
+	p.infection.gain_multiplier *= 5.0 / 3.0
+	if figures:
+		elite_art.shatter(p.position, p.yaw, p.size)
+	InkEffects.play(get_tree(), &"club", p.position)
+	if p.role != "abbey_guard":
 		p.role = "unplated"
 
 
@@ -1184,6 +1194,8 @@ func _repay(band: RefCounted, n: int) -> void:
 # People are observed even mid-cascade. Locate a departure without scanning
 # 440 Variants, then slide the tail in place so every tie and turn is stable.
 func _enter_street(p: Person) -> void:
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	_next_ticket += 1
 	p.ticket = _next_ticket
 	_tickets.append(p.ticket)
@@ -1191,6 +1203,8 @@ func _enter_street(p: Person) -> void:
 
 
 func _remove_person(p: Person) -> void:
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	var i := _tickets.bsearch(p.ticket)
 	if i < people.size() and people[i] == p:
 		_tickets.remove_at(i)
@@ -1258,6 +1272,8 @@ func forget_hidden(p: Person) -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	if scene.director.has_ended():
 		_clock += delta
 		if figures:
@@ -1326,12 +1342,28 @@ func _physics_process(delta: float) -> void:
 	var kept := view.grow(KEEP_AHEAD)
 	var behind := view.grow(KEEP_BEHIND)
 	var drawn_view := view.grow(4.0)
-	var far := minds.walk.advance(people, {"measure": PerfCounters.on, "crowd": self, "room_delta": delta,
-		"delta": 0.0 if held else delta, "tick": 1 if held else _tick,
-		"period": HELD_PERIOD if held else THINK, "lead": lead,
-		"heading": colony.heading, "clock": _clock, "pose_clock": pose_clock, "touch_gap": _touch_gap,
-		"invulnerable": lead._invulnerable_left, "behind": behind, "kept": kept, "view": drawn_view, "redraw": redraw,
-		"calm": Settings.reduce_motion}, _calls)
+	_tick_dict["measure"] = PerfCounters.on
+	_tick_dict["room_delta"] = delta
+	_tick_dict["delta"] = 0.0 if held else delta
+	_tick_dict["tick"] = 1 if held else _tick
+	_tick_dict["period"] = HELD_PERIOD if held else THINK
+	_tick_dict["lead"] = lead
+	_tick_dict["heading"] = colony.heading
+	_tick_dict["clock"] = _clock
+	_tick_dict["pose_clock"] = pose_clock
+	_tick_dict["touch_gap"] = _touch_gap
+	_tick_dict["invulnerable"] = lead._invulnerable_left
+	_tick_dict["behind"] = behind
+	_tick_dict["kept"] = kept
+	_tick_dict["view"] = drawn_view
+	_tick_dict["redraw"] = redraw
+	_tick_dict["calm"] = Settings.reduce_motion
+	_tick_dict["threat"] = minds.threat
+	_tick_dict["incoming"] = minds._incoming
+	_tick_dict["exposed_for"] = minds.exposed_for
+	_tick_dict["late"] = late()
+	_tick_dict["bosses"] = bosses
+	var far := minds.walk.advance(people, _tick_dict, _calls)
 	if PerfCounters.on:
 		var split := minds.walk.last_split()
 		PerfCounters.add(&"act_calls", split[0] * 1000)
@@ -1348,13 +1380,10 @@ func _physics_process(delta: float) -> void:
 			continue
 		leave(p)
 	_step_flung(delta, redraw)
-	for corpse in _meals:
-		if corpse.meals_left > 0:
-			corpse.age += delta
-			if corpse.age > MEAL_TIME:
-				corpse.meals_left = 0
-				corpse.remove_from_group("corpses")
+	_flung.age_meals(delta, MEAL_TIME)
 	_meal_tick += 1
+	if death_queue:
+		death_queue.set_meal_tick(_meal_tick)
 	if redraw:
 		volleys.draw()
 		Armour.draw_resident_shields(self)
@@ -1428,7 +1457,6 @@ func _look(delta: float) -> void:
 		return
 	_look_left = 0.2
 	colony_weight = effects.breeds.colony_weight()
-	var contacts := {}
 	bosses.clear()
 	var tree := get_tree()
 	if not tree.has_group("archangel") and tree.has_group("exterminator"):
@@ -1438,27 +1466,21 @@ func _look(delta: float) -> void:
 	for band in bands:
 		band.breakable = band.tier > 0 and colony_weight >= band.break_line
 		band.rats_on = 0
-		band.alive_count = 0
 		band.weight_on = 0.0
 		band.adults_on.clear()
-		band.middle = Vector3.ZERO
-		band.bitten = 0
-	hostiles = 0
-	_near.clear()
+		if harbour:
+			if band.style == "sailors" or band.kind == "sailors" or band.kind == "press_gang":
+				band.contact_reach = HarbourFolk.BOATHOOK_HOOK_REACH
+			elif band.style == "harbour_watch" or band.kind == "harbour_watch" or band.kind == "harbour_pikemen" or band.kind == "harbour_wardens":
+				band.contact_reach = HarbourFolk.PIKE_SWING_REACH
+			else:
+				band.contact_reach = CONTACT
+		else:
+			band.contact_reach = CONTACT
 	var lead_pos := lead.position
-	for p in people:
-		var band: Band = p.band
-		band.alive_count += 1
-		band.middle += p.position
-		if p.infection.value > 0.0:
-			band.bitten += 1
-		if p.may_fight and p.task != Person.NOTHING:
-			hostiles += 1
-			if band.tier > 0 and not p.held and p.state != Person.STEP and p.state != Person.REEL:
-				_mark_contact(contacts, p)
-			if p.position.distance_squared_to(lead_pos) < 20.0:
-				_near.append(p)
-	_weigh_contacts(contacts)
+	var scan := minds.walk.scan_look(people, bands, lead_pos, effects.arms.giants.king, colony.sim, _near)
+	hostiles = int(scan[0])
+	_weigh_contacts_native(scan[1], scan[2], scan[3])
 	for band in bands:
 		if band.alive_count == 0:
 			band.rout_at = INF
@@ -1475,6 +1497,34 @@ func _look(delta: float) -> void:
 			band.front = out / gap
 		band.front = band.front.lerp(out / gap, 0.06).normalized()
 		band.held = band.held + 0.2 if gap < 13.0 else maxf(0.0, band.held - 0.1)
+
+
+func _weigh_contacts_native(ranks: Array, points: Array, reach: PackedFloat64Array) -> void:
+	surge_weight = 0.0
+	if ranks.is_empty() and not colony.surging:
+		return
+	var giants: Node = effects.arms.giants
+	var wc: int = giants.weight_count()
+	var beasts: PackedVector3Array
+	if wc > 0:
+		beasts = PackedVector3Array()
+		beasts.resize(wc)
+		for i in wc:
+			beasts[i] = giants.king_at if giants.king else giants.beasts[i].pos
+	else:
+		beasts = _empty_beasts
+	if _breed_weights.is_empty():
+		_breed_weights = PackedFloat32Array(effects.breeds.WEIGHT)
+	var result := colony.sim.weigh_contacts(points, reach, lead.position,
+		SURGE_RADIUS * SURGE_RADIUS if colony.surging else -1.0,
+		_breed_weights, scattered, beasts, effects.breeds.GIANT_WEIGHT)
+	surge_weight = result.surge
+	for i in ranks.size():
+		var band: Band = ranks[i]
+		band.weight_on = result.weights[i]
+		band.rats_on = result.counts[i]
+		if band.ranked and band.tier >= ROUT_FIRST_TIER:
+			band.adults_on = result.adults[i]
 
 
 func _contact_reach(p: Person) -> float:
@@ -1736,6 +1786,8 @@ func _stand_in_the_way(delta: float) -> void:
 
 ## Everyone near enough to have seen it runs.
 func rout(radius: float) -> void:
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	for p in people:
 		if p.position.distance_squared_to(lead.position) < radius * radius and not p.state in [Person.STRIKE, Person.STEP, Person.SHELTER]:
 			minds._run(p)
@@ -1912,6 +1964,8 @@ func new_zone(radius: float) -> DangerZone:
 ## Whoever stands round where something heavy came down goes head over heels, and
 ## gets up where they land.
 func fling(at: Vector3, radius: float, strength: float) -> void:
+	if death_queue and death_queue.has_pending_retires():
+		death_queue.flush_retires()
 	for p in people:
 		if p.state in [Person.AWAY, Person.STEP] or p.held or p.perch.y > 0.0:
 			continue
@@ -1954,8 +2008,9 @@ func _new_meal(at: Vector3, meals: int, gorge: bool) -> Corpse:
 	meal.eaten = false
 	meal.age = 0.0
 	meal.position = at
-	if not meal.is_in_group("corpses"):
+	if not meal.in_corpses_group:
 		meal.add_to_group("corpses")
+		meal.in_corpses_group = true
 	return meal
 
 
@@ -1978,6 +2033,11 @@ func _fall(p: Person) -> void:
 	# aimed from a stale list would put them in the pool twice and hand one person to two Bands.
 	if p.state == Person.AWAY:
 		return
+	if death_queue:
+		if death_queue.has_pending_retires():
+			death_queue.flush_retires()
+		if death_queue.has_pending_counters():
+			death_queue.sync_counters()
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
 	_fall_now(p)
 	if PerfCounters.on:
@@ -2050,11 +2110,15 @@ func _land(pos: Vector3, i: int) -> void:
 
 func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null, gnaw := false) -> void:
 	var started := Time.get_ticks_usec() if PerfCounters.on else 0
-	bodies.lay(role, xf, seed_value, meal)
-	if gnaw and bodies.has_last_middle:
-		# The spill and shake follow the body to its landing spot.
-		var g: Node3D = colony._gnaws if colony._gnaws != null else colony.gnaws()
-		g.gnaw(bodies.last_middle, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, bodies.last_along)
+	if death_queue and death_queue.can_rest_native():
+		death_queue.rest_script(role, xf, seed_value, meal, gnaw)
+		death_queue.sync_counters()
+	else:
+		bodies.lay(role, xf, seed_value, meal)
+		if gnaw and bodies.has_last_middle:
+			# The spill and shake follow the body to its landing spot.
+			var g: Node3D = colony._gnaws if colony._gnaws != null else colony.gnaws()
+			g.gnaw(bodies.last_middle, Gnaws.LEAST, 0.32 * xf.basis.get_scale().x, 0.0, -1, bodies.last_along)
 	if PerfCounters.on:
 		PerfCounters.add(&"rest_us", Time.get_ticks_usec() - started)
 		PerfCounters.add(&"rest_calls", 1000)
@@ -2065,17 +2129,20 @@ func _rest(role: String, xf: Transform3D, seed_value: float, meal: Corpse = null
 ## while the Colony weighs enough to break that Band's line.
 func _draw_standards(beat: int) -> void:
 	standards.begin()
-	var wanted := false
+	var need: Dictionary = {}
 	for band in bands:
 		if band.tier < StandardFigures.Meshes.FIRST_TIER:
 			continue
 		if not _may_bear(band.bearer, band):
 			band.bearer = null
-			wanted = true
-	if wanted:
+			need[band] = true
+	if not need.is_empty():
 		for p: Person in people:
-			if p.band != null and p.band.bearer == null and p.band.tier >= StandardFigures.Meshes.FIRST_TIER and _may_bear(p, p.band):
+			if p.band != null and need.has(p.band) and _may_bear(p, p.band):
 				p.band.bearer = p
+				need.erase(p.band)
+				if need.is_empty():
+					break
 	for band in bands:
 		var p := band.bearer as Person
 		if p == null or band.tier < StandardFigures.Meshes.FIRST_TIER:

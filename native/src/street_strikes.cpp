@@ -1,6 +1,7 @@
 #include "street_strikes.h"
 
 #include "street_walk.h"
+#include "street_death_queue.h"
 #include "infection_core.h"
 #include "crowd_infection_sim.h"
 #include <godot_cpp/classes/engine.hpp>
@@ -29,6 +30,8 @@ void StreetStrikes::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::variant, #name), "set_" #name, "get_" #name);
 	STRIKE_FIELDS(BIND_FIELD)
 #undef BIND_FIELD
+	ClassDB::bind_method(D_METHOD("set_death_queue", "dq"), &StreetStrikes::set_death_queue);
+	ClassDB::bind_method(D_METHOD("get_death_queue"), &StreetStrikes::get_death_queue);
 	ClassDB::bind_method(D_METHOD("profile_strikes", "enabled"), &StreetStrikes::profile_strikes);
 	ClassDB::bind_method(D_METHOD("strike_time"), &StreetStrikes::strike_time);
 	ClassDB::bind_method(D_METHOD("strike_numbers"), &StreetStrikes::strike_numbers);
@@ -36,16 +39,28 @@ void StreetStrikes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin_hits"), &StreetStrikes::begin_hits);
 	ClassDB::bind_method(D_METHOD("expired_hits"), &StreetStrikes::expired_hits);
 	ClassDB::bind_method(D_METHOD("land", "person", "power", "kind", "generation", "budget", "sweep"), &StreetStrikes::land, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("miasma_reset"), &StreetStrikes::miasma_reset);
+	ClassDB::bind_method(D_METHOD("miasma_step", "from", "r2", "amount"), &StreetStrikes::miasma_step);
 	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe_targets", "owner", "direction", "length", "half_width"), &StreetStrikes::swipe_targets);
 	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe", "owner", "people", "origin"), &StreetStrikes::swipe);
+}
+
+void StreetStrikes::set_death_queue(const Ref<StreetDeathQueue> &dq) {
+	death_queue = dq;
+}
+
+Ref<StreetDeathQueue> StreetStrikes::get_death_queue() const {
+	return death_queue;
 }
 
 void StreetStrikes::setup_hits(Node *run, const Ref<Script> &meter, const Ref<Script> &bite, const Ref<Script> &,
 		double number_height, int64_t hit_ms, int64_t normal_gap, int64_t reduced_gap) {
 	run_id = run->get_instance_id();
 	overlay_id = 0;
+	overlay_valid = false;
 	impact_ring.unref();
 	cached_tick = 0;
+	tick_cache_depth = 0;
 	pinned_checked = false;
 	meter_type = meter;
 	bite_type = bite;
@@ -56,7 +71,27 @@ void StreetStrikes::setup_hits(Node *run, const Ref<Script> &meter, const Ref<Sc
 	calm_gap = reduced_gap;
 }
 
+void StreetStrikes::lock_tick_cache() {
+	if (tick_cache_depth == 0) {
+		refresh_tick_cache();
+		if (overlay_id != 0 && impact_ring.is_valid()) {
+			auto *ov = static_cast<Node *>(ObjectDB::get_instance(overlay_id));
+			overlay_valid = (ov && ov->is_inside_tree());
+		} else {
+			overlay_valid = false;
+		}
+	}
+	++tick_cache_depth;
+}
+
+void StreetStrikes::unlock_tick_cache() {
+	if (tick_cache_depth > 0) {
+		--tick_cache_depth;
+	}
+}
+
 void StreetStrikes::refresh_tick_cache() {
+	if (tick_cache_depth > 0) return;
 	const uint64_t frame = Engine::get_singleton()->get_physics_frames();
 	if (cached_tick == frame) return;
 	cached_tick = frame;
@@ -76,23 +111,38 @@ void StreetStrikes::refresh_tick_cache() {
 void StreetStrikes::number(StreetWalker *p, double amount) {
 	static const StringName feedback("infection_feedback"), impact("add_impact"),
 			indoors("indoors"), crowd("crowd"), townsfolk("townsfolk"), ring_prop("ring");
-	if (!p->is_inside_tree() || p->state == 0) return;
-	if (!p->crowd_watched && (p->is_in_group(indoors) || (!p->is_in_group(crowd) && !p->is_in_group(townsfolk)))) return;
+	if (p->state == 0) return;
+	if (!p->crowd_watched) {
+		if (!p->is_inside_tree() || p->is_in_group(indoors) || (!p->is_in_group(crowd) && !p->is_in_group(townsfolk))) return;
+	}
+	bool recorded = false;
+	if (tick_cache_depth > 0 && overlay_valid && impact_ring.is_valid()) {
+		const Vector3 base_pos = p->crowd_watched ? p->get_position() : p->get_global_position();
+		const Vector3 feet = p->held && p->held_pose >= 0 ? p->held_xf.origin : base_pos + p->perch;
+		if (!feet.is_finite()) return;
+		recorded = impact_ring->add_impact(feet + Vector3(0, height, 0), amount, swiping, false, true);
+		if (recorded && measure) ++numbers;
+		return;
+	}
 	auto *overlay = static_cast<Node *>(ObjectDB::get_instance(overlay_id));
 	if (!overlay || !overlay->is_inside_tree()) {
+		if (!p->is_inside_tree()) return;
 		overlay = p->get_tree()->get_first_node_in_group(feedback);
 		if (!overlay) {
 			overlay_id = 0;
+			overlay_valid = false;
 			impact_ring.unref();
 			return;
 		}
 		overlay_id = overlay->get_instance_id();
 		impact_ring = overlay->get(ring_prop);
 	}
-	const Vector3 feet = p->held && p->held_pose >= 0 ? p->held_xf.origin : p->get_global_position() + p->perch;
+	overlay_valid = impact_ring.is_valid();
+	const Vector3 base_pos = p->crowd_watched ? p->get_position() : p->get_global_position();
+	const Vector3 feet = p->held && p->held_pose >= 0 ? p->held_xf.origin : base_pos + p->perch;
 	if (!feet.is_finite()) return;
 	const Vector3 pos = feet + Vector3(0, height, 0);
-	const bool recorded = impact_ring.is_valid()
+	recorded = impact_ring.is_valid()
 			? impact_ring->add_impact(pos, amount, swiping, false, true)
 			: bool(overlay->call(impact, pos, amount, swiping));
 	if (recorded && measure) ++numbers;
@@ -130,12 +180,16 @@ void StreetStrikes::apply_core(StreetWalker *person, InfectionCore *core, double
 	else core->emit_signal(changed, next);
 	if (core->value > 0.0 && !core->_was_infected) {
 		core->_was_infected = true;
-		core->emit_signal(infected);
+		if (!death_queue.is_valid() || !person || !death_queue->try_handle_infected(person)) {
+			core->emit_signal(infected);
+		}
 	}
 	if (core->value >= 100.0 && !core->_dead) {
 		core->_dead = true;
 		core->killed_by = source;
-		core->call(events, source);
+		if (!death_queue.is_valid() || !person || !death_queue->try_handle_death(person, core, source)) {
+			core->call(events, source);
+		}
 	}
 }
 
@@ -146,14 +200,8 @@ void StreetStrikes::dot_plague(StreetWalker *walker, InfectionCore *core, double
 
 // The pulse visits living targets in cell order. Mirror the ordinary
 // CrowdInfection catch, including resume *after* possible death/reuse.
-void StreetStrikes::plague(Node3D *person, Object *inf, double rate, double chunk, bool area) {
-	static const StringName resume("resume"), catch_plague("catch_plague");
-	auto *walker = dynamic_cast<StreetWalker *>(person);
-	auto *core = walker && walker->core ? walker->core : dynamic_cast<InfectionCore *>(inf);
-	if (!walker || !core || walker->kind == "elite" || !core->is_ordinary()) {
-		inf->call(catch_plague, rate, chunk);
-		return;
-	}
+void StreetStrikes::plague_walker(StreetWalker *walker, InfectionCore *core, double rate, double chunk, bool area) {
+	static const StringName resume("resume");
 	if (area && carry(walker, chunk, false)) return;
 	const double initial_scale = core->gain_multiplier;
 	mark(walker, core, chunk * initial_scale);
@@ -165,11 +213,24 @@ void StreetStrikes::plague(Node3D *person, Object *inf, double rate, double chun
 	else core->call(resume);
 }
 
-void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double bonus) {
-	static const StringName bite("bite"), bitten("bitten");
+void StreetStrikes::plague(Node3D *person, Object *inf, double rate, double chunk, bool area) {
+	static const StringName catch_plague("catch_plague");
+	static const String elite_s("elite");
 	auto *walker = dynamic_cast<StreetWalker *>(person);
 	auto *core = walker && walker->core ? walker->core : dynamic_cast<InfectionCore *>(inf);
-	if (!walker || !core || walker->kind == "elite" || !core->is_ordinary() || core->bites_raise_rate) {
+	if (!walker || !core || walker->kind == elite_s || !core->is_ordinary()) {
+		inf->call(catch_plague, rate, chunk);
+		return;
+	}
+	plague_walker(walker, core, rate, chunk, area);
+}
+
+void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double bonus) {
+	static const StringName bite("bite"), bitten("bitten");
+	static const String elite_s("elite");
+	auto *walker = dynamic_cast<StreetWalker *>(person);
+	auto *core = walker && walker->core ? walker->core : dynamic_cast<InfectionCore *>(inf);
+	if (!walker || !core || walker->kind == elite_s || !core->is_ordinary() || core->bites_raise_rate) {
 		inf->call(bite, chunk, bonus);
 		return;
 	}
@@ -180,7 +241,46 @@ void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double 
 	const double gained = chunk * core->gain_multiplier * mult;
 	mark(walker, core, gained);
 	apply_core(walker, core, core->value + gained);
-	core->emit_signal(bitten, gained);
+	if (swiping || !death_queue.is_valid() || !death_queue->try_handle_bitten(walker, core, gained)) {
+		if (death_queue.is_valid() && death_queue->has_pending_counters()) {
+			death_queue->sync_counters();
+		}
+		core->emit_signal(bitten, gained);
+	}
+}
+
+void StreetStrikes::miasma_reset() {
+	miasma_hit.clear();
+}
+
+int StreetStrikes::miasma_step(const Vector3 &from, double r2, double amount) {
+	SceneTree *tree = get_tree();
+	if (!tree) return 0;
+	static const StringName folk("townsfolk"), dead("_dead");
+	const TypedArray<Node> people = tree->get_nodes_in_group(folk);
+	int hits_landed = 0;
+	for (int i = 0; i < people.size(); ++i) {
+		auto *t = dynamic_cast<Node3D *>(static_cast<Object *>(people[i]));
+		if (!t) continue;
+		const uint64_t id = t->get_instance_id();
+		if (miasma_hit.find(id) != miasma_hit.end()) continue;
+		auto *walker = dynamic_cast<StreetWalker *>(t);
+		const Vector3 pos = (walker && walker->crowd_watched) ? walker->get_position() : t->get_global_position();
+		const double dx = double(pos.x) - double(from.x);
+		const double dz = double(pos.z) - double(from.z);
+		if (dx * dx + dz * dz > r2) continue;
+		miasma_hit.insert(id);
+		Object *inf = walker ? walker->meter : infection(t);
+		if (!inf) continue;
+		auto *core = walker ? walker->core : dynamic_cast<InfectionCore *>(inf);
+		if (core ? core->_dead : bool(inf->get(dead))) continue;
+		bite_host(t, inf, amount, 0.0);
+		++hits_landed;
+	}
+	if (death_queue.is_valid()) {
+		death_queue->flush_all();
+	}
+	return hits_landed;
 }
 
 bool StreetStrikes::carry(StreetWalker *p, double power, bool sweep) {
@@ -201,7 +301,9 @@ int StreetStrikes::begin_hits() {
 	// never to the list being visited. No targets or ranges are resampled.
 	pending.swap(due);
 	static const StringName dead("_dead");
+	static const String elite_s("elite");
 	const Vector3 origin = blast_at;
+	lock_tick_cache();
 	for (const Impact &hit : due) {
 		auto *p = dynamic_cast<StreetWalker *>(ObjectDB::get_instance(hit.person));
 		// An earlier blow can kill the target. A replacement in its slot
@@ -216,14 +318,19 @@ int StreetStrikes::begin_hits() {
 		blast_at = hit.origin;
 		blast_force = hit.force;
 		if (hit.sweep) strike(p, p->meter, hit.power);
+		else if (p->core && p->kind != elite_s && p->core->is_ordinary()) plague_walker(p, p->core, 0, hit.power);
 		else plague(p, p->meter, 0, hit.power);
 	}
+	unlock_tick_cache();
 	depth = 0;
 	cause = String();
 	blast_at = origin;
 	blast_force = 0;
 	const int count = int(due.size());
 	due.clear();
+	if (death_queue.is_valid()) {
+		death_queue->flush_all();
+	}
 	// Invalidate so priority-0 hits refresh Run._frames_s after Run._physics_process.
 	cached_tick = 0;
 	return count;
@@ -232,13 +339,14 @@ int StreetStrikes::begin_hits() {
 void StreetStrikes::land(Node3D *p, double power, const String &kind, int generation, int budget, bool sweep) {
 	if (!p || hits >= budget) return;
 	static const StringName deep("_deep_reach"), dead("_dead"), forms("forms"), twelfth("twelfth");
-	if (kind == "deep" && !bool(call(deep, p))) return;
+	static const String deep_s("deep"), dancer_s("dancer"), elite_s("elite");
+	if (kind == deep_s && !bool(call(deep, p))) return;
 	auto *walker = dynamic_cast<StreetWalker *>(p);
 	Object *inf = walker ? walker->meter : infection(p);
 	auto *core = walker ? walker->core : dynamic_cast<InfectionCore *>(inf);
 	if (!inf || (core ? core->_dead : bool(inf->get(dead)))) return;
 	++hits;
-	if (kind == "dancer") {
+	if (kind == dancer_s) {
 		const Dictionary active = get(forms);
 		Object *clock = active.get("clock", Variant());
 		if (clock) power *= double(clock->call(twelfth, p->get_global_position()));
@@ -247,12 +355,15 @@ void StreetStrikes::land(Node3D *p, double power, const String &kind, int genera
 	peak_depth = std::max(peak_depth, depth);
 	proc_hits += depth > 0;
 	cause = kind;
-	if (!sweep || !walker || !core || walker->kind == "elite" || !core->is_ordinary() || !carry(walker, power, true)) {
+	if (!sweep || !walker || !core || walker->kind == elite_s || !core->is_ordinary() || !carry(walker, power, true)) {
 		strike(p, inf, power);
 	}
 	// The original completion clears both, even inside another strike.
 	depth = 0;
 	cause = String();
+	if (!sweep && death_queue.is_valid()) {
+		death_queue->flush_all();
+	}
 }
 
 void StreetStrikes::strike(Node3D *p, Object *inf, double power) {
@@ -314,6 +425,9 @@ Node3D *StreetStrikes::swipe(Node3D *owner, const TypedArray<Node3D> &people, Ve
 		swiping = false;
 		type->set(lead, false);
 		owner->call(marks, at, origin);
+	}
+	if (arms && arms->death_queue.is_valid()) {
+		arms->death_queue->flush_all();
 	}
 	return static_cast<Node3D *>(ObjectDB::get_instance(primary));
 }

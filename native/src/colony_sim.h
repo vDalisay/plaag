@@ -52,6 +52,7 @@ private:
 		Ref<MultiMesh> mm;
 		PackedFloat32Array upload;
 		int room = 0;
+		int last_visible = -1;
 	};
 	// Own the packed storage behind core.nav's read-only views.
 	std::shared_ptr<const NavGridData> field;

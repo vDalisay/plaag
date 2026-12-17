@@ -61,6 +61,9 @@ void ColonySim::set_batch(int b, const Ref<MultiMesh> &mm) {
 	B.upload.resize((int64_t)B.room * STRIDE);
 	if (mm.is_valid()) {
 		mm->set_visible_instance_count(0);
+		B.last_visible = 0;
+	} else {
+		B.last_visible = -1;
 	}
 }
 
@@ -81,8 +84,12 @@ void ColonySim::upload() {
 			B.room = room;
 			B.mm->set_instance_count(room);
 			B.upload.resize((int64_t)room * STRIDE);
+			B.last_visible = -1;
 		}
-		B.mm->set_visible_instance_count(n);
+		if (n != B.last_visible) {
+			B.mm->set_visible_instance_count(n);
+			B.last_visible = n;
+		}
 		if (n > 0) {
 			std::memcpy(B.upload.ptrw(), core.buf[b].data(), (size_t)n * STRIDE * sizeof(float));
 			B.mm->set_buffer(B.upload);

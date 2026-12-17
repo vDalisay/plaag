@@ -17,9 +17,19 @@ double drawn_size(double amount) {
 void BlightField::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "mesh", "colors"), &BlightField::setup);
 	ClassDB::bind_method(D_METHOD("drop", "pos", "velocity", "amount", "phase"), &BlightField::drop);
+	ClassDB::bind_method(D_METHOD("drop_kill", "at", "amount", "nav", "dice"), &BlightField::drop_kill);
 	ClassDB::bind_method(D_METHOD("count"), &BlightField::count);
 	ClassDB::bind_method(D_METHOD("pull_all"), &BlightField::pull_all);
 	ClassDB::bind_method(D_METHOD("advance", "delta", "magnet", "lead", "sim", "nav", "tick", "calm", "collect"), &BlightField::advance);
+	ClassDB::bind_method(D_METHOD("get_dropped_count"), &BlightField::get_dropped_count);
+	ClassDB::bind_method(D_METHOD("set_dropped_count", "v"), &BlightField::set_dropped_count);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "dropped_count"), "set_dropped_count", "get_dropped_count");
+	ClassDB::bind_method(D_METHOD("get_dropped_value"), &BlightField::get_dropped_value);
+	ClassDB::bind_method(D_METHOD("set_dropped_value", "v"), &BlightField::set_dropped_value);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "dropped_value"), "set_dropped_value", "get_dropped_value");
+	ClassDB::bind_method(D_METHOD("get_merged_count"), &BlightField::get_merged_count);
+	ClassDB::bind_method(D_METHOD("set_merged_count", "v"), &BlightField::set_merged_count);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "merged_count"), "set_merged_count", "get_merged_count");
 }
 
 void BlightField::setup(const Ref<MultiMesh> &target, const PackedColorArray &colors) {
@@ -54,6 +64,61 @@ bool BlightField::drop(Vector3 pos, Vector3 vel, double amount, double phase) {
 	best->amount += amount;
 	best->age = 0;
 	return true;
+}
+
+void BlightField::drop_kill(Vector3 at, double amount, const Ref<NavFieldOps> &nav, const Ref<RandomNumberGenerator> &dice) {
+	if (amount <= 0.0 || !at.is_finite() || dice.is_null()) {
+		return;
+	}
+	Vector3 origin(at.x, 0.0f, at.z);
+	const auto grid = nav.is_valid() ? nav->snapshot() : nullptr;
+	if (grid && grid->cols > 0 && grid->rows > 0) {
+		auto blocked = [&](double wx, double wz) -> bool {
+			const int c = int(std::floor((wx - double(grid->bounds.position.x)) * 2.0));
+			const int r = int(std::floor((wz - double(grid->bounds.position.y)) * 2.0));
+			if (c < 0 || c >= grid->cols || r < 0 || r >= grid->rows) return true;
+			return grid->solid.ptr()[r * grid->cols + c] != 0;
+		};
+		if (blocked(origin.x, origin.z)) {
+			static constexpr double radii[4] = {1.5, 3.0, 4.5, 6.0};
+			bool found = false;
+			for (double r : radii) {
+				for (int i = 0; i < 8; ++i) {
+					const double a = Math_TAU * double(i) / 8.0;
+					const double tx = double(origin.x) + std::cos(a) * r;
+					const double tz = double(origin.z) + std::sin(a) * r;
+					if (!blocked(tx, tz)) {
+						origin = Vector3(float(tx), 0.0f, float(tz));
+						found = true;
+						break;
+					}
+				}
+				if (found) break;
+			}
+		}
+	}
+	int n = 1;
+	if (amount > 6.5) {
+		n = std::clamp(int(std::ceil(amount / 4.0)), 3, 6);
+	} else if (amount > 4.2) {
+		n = 3;
+	} else if (amount > 1.25) {
+		n = 2;
+	}
+	const double share = amount / double(n);
+	const double base_angle = double(dice->randf()) * Math_TAU;
+	const double step = Math_TAU / double(n);
+	for (int i = 0; i < n; ++i) {
+		const double angle = base_angle + step * double(i) + double(dice->randf_range(-0.35f, 0.35f));
+		const double speed = n > 1 ? double(dice->randf_range(1.6f, 3.2f)) : double(dice->randf_range(0.7f, 1.7f));
+		const double phase = double(dice->randf()) * Math_TAU;
+		++dropped_count;
+		dropped_value += share;
+		const Vector3 velocity(float(std::cos(angle) * speed), 0.0f, float(std::sin(angle) * speed));
+		if (drop(Vector3(origin.x, 0.24f, origin.z), velocity, share, phase)) {
+			++merged_count;
+		}
+	}
 }
 
 void BlightField::fly(const Mote &m, Vector3 mouth) {

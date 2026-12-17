@@ -46,7 +46,11 @@ static func resident(person: Node3D, inf: InfectionComponent) -> void:
 
 static func draw_resident_shields(crowd: Node) -> void:
 	crowd.elite_art.draw_loose()
-	for guard: Node3D in crowd.get_tree().get_nodes_in_group("plated_residents"):
+	var tree: SceneTree = crowd.get_tree()
+	if not tree.has_group("plated_residents"):
+		return
+	var figs: Node = crowd.volleys.archers.figures
+	for guard: Node3D in tree.get_nodes_in_group("plated_residents"):
 		if guard.is_indoors or guard.is_dead() or not crowd.in_sight(guard.global_position, 2.0):
 			continue
-		crowd.volleys.archers.figures.place("plate%d" % int(guard._infection.value >= CRACKS), Transform3D(guard.global_basis, guard.global_position))
+		figs.place("plate1" if guard._infection.value >= CRACKS else "plate0", Transform3D(guard.global_basis, guard.global_position))

@@ -17,6 +17,7 @@
 #include "crowd_infection_sim.h"
 #include "street_copies.h"
 #include "street_walk.h"
+#include "street_death_queue.h"
 #include "street_pose_buffer.h"
 #include "prey_walker.h"
 #include "street_body.h"
@@ -42,8 +43,11 @@ void initialize_plaag_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(TownTargets);
 	GDREGISTER_CLASS(CrowdInfectionSim);
 	GDREGISTER_CLASS(StreetCopies);
+	GDREGISTER_CLASS(StreetBand);
+	GDREGISTER_CLASS(StreetMeal);
 	GDREGISTER_CLASS(StreetWalker);
 	GDREGISTER_CLASS(StreetFalls);
+	GDREGISTER_CLASS(StreetDeathQueue);
 	GDREGISTER_CLASS(StreetHeap);
 	GDREGISTER_CLASS(StreetWalk);
 	GDREGISTER_CLASS(StreetPoseBuffer);

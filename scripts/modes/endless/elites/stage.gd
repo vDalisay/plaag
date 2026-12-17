@@ -58,16 +58,35 @@ class Fallen extends RefCounted:
 	var white := false
 
 
+const SHARD_KEYS := ["shard0", "shard1", "shard2", "shard3", "shard4"]
+
+
+class Shard extends RefCounted:
+	var n := 0
+	var at := Vector3.ZERO
+	var out := Vector3.ZERO
+	var from := 0.0
+	var a := 0.0
+	var size := 1.0
+	var t := 0.0
+	var active := false
+
+
 var crowd: Node
 var living: Array[Figure] = []
 var fallen: Array[Fallen] = []
-var _loose: Array[Dictionary] = []
+var _loose: Array[Shard] = []
+var _loose_next := 0
+var _loose_live := 0
 var _pools: Node3D
 var _clock := 0.0
 
 
 func setup(host: Node) -> void:
 	crowd = host
+	_loose.resize(LITTER_MOST)
+	for i in LITTER_MOST:
+		_loose[i] = Shard.new()
 	crowd.scene.rites.roster.warm_next(crowd.scene.world_seed)
 	_pools = crowd.volleys.archers.figures
 	Street.pools(_pools, crowd.abbey != null)
@@ -78,10 +97,19 @@ func setup(host: Node) -> void:
 ## The iron comes off: five pieces, thrown where he is not looking, then litter.
 func shatter(at: Vector3, yaw: float, size: float) -> void:
 	for n in Street.SHARDS:
-		while _loose.size() >= LITTER_MOST:
-			_loose.pop_front()
+		var s := _loose[_loose_next]
+		_loose_next = (_loose_next + 1) % LITTER_MOST
+		if not s.active:
+			_loose_live += 1
 		var a := yaw + 0.6 + TAU * n / Street.SHARDS + 0.35 * sin(n * 3.1 + at.x)
-		_loose.append({"n": n, "at": at, "out": Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, "from": 1.5 * size - 0.15 * n, "a": a * 2.3, "size": size * 1.15, "t": 0.0})
+		s.n = n
+		s.at = at
+		s.out = Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size
+		s.from = 1.5 * size - 0.15 * n
+		s.a = a * 2.3
+		s.size = size * 1.15
+		s.t = 0.0
+		s.active = true
 
 
 const CALTROPS := ["caltrops0", "caltrops1", "caltrops2"]
@@ -140,18 +168,21 @@ func _ground(roster: RefCounted) -> void:
 func draw_loose() -> void:
 	if crowd.scene.rites:
 		_ground(crowd.scene.rites.roster)
+	if _loose_live <= 0:
+		return
 	var calm := UiKit.reduce_motion()
+	var view: Rect2 = crowd.view.grow(3.0)
 	for s in _loose:
-		if not crowd.in_sight(s.at, 3.0):
+		if not s.active or not view.has_point(Vector2(s.at.x, s.at.z)):
 			continue
 		# Out and down in four drawings, one small bounce, then it lies.
-		var u := 1.0 if calm else clampf(floorf(float(s.t) * 12.0 + 1.0) / 4.0, 0.0, 1.0)
-		var high: float = float(s.from) * (1.0 - u * u)
-		if not calm and float(s.t) > 0.33 and float(s.t) < 0.42:
+		var u := 1.0 if calm else clampf(floorf(s.t * 12.0 + 1.0) / 4.0, 0.0, 1.0)
+		var high := s.from * (1.0 - u * u)
+		if not calm and s.t > 0.33 and s.t < 0.42:
 			high = 0.16
-		var turn := Basis(Vector3.UP, s.a) if u >= 1.0 else Basis.from_euler(Vector3(2.4 * (1.0 - u) + s.n, float(s.a) + u, 1.7 * (1.0 - u)))
-		var left := clampf(floorf((LITTER - float(s.t)) * 6.0) / 4.0, 0.1, 1.0)
-		_pools.place("shard%d" % int(s.n), Transform3D(turn.scaled(Vector3.ONE * float(s.size) * left), s.at + s.out * (0.25 + 0.75 * u) + Vector3.UP * high))
+		var turn := Basis(Vector3.UP, s.a) if u >= 1.0 else Basis.from_euler(Vector3(2.4 * (1.0 - u) + s.n, s.a + u, 1.7 * (1.0 - u)))
+		var left := clampf(floorf((LITTER - s.t) * 6.0) / 4.0, 0.1, 1.0)
+		_pools.place(SHARD_KEYS[s.n], Transform3D(turn.scaled(Vector3.ONE * s.size * left), s.at + s.out * (0.25 + 0.75 * u) + Vector3.UP * high))
 
 
 ## What a blow leaves on the stones while it lasts. `left` counts 2.5 s down.
@@ -406,10 +437,13 @@ func _physics_process(delta: float) -> void:
 		_clock += delta
 	if crowd == null:
 		return
-	for i in range(_loose.size() - 1, -1, -1):
-		_loose[i].t += delta
-		if _loose[i].t > LITTER:
-			_loose.remove_at(i)
+	if _loose_live > 0:
+		for s in _loose:
+			if s.active:
+				s.t += delta
+				if s.t > LITTER:
+					s.active = false
+					_loose_live -= 1
 	for i in range(living.size() - 1, -1, -1):
 		var f := living[i]
 		if not is_instance_valid(f.fight.person) or f.fight.person.band == null or f.fight.person.band.company == null or f.fight.person.band.company.get("fight") != f.fight or f.fight.person.state == Person.AWAY:

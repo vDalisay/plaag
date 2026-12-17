@@ -118,6 +118,21 @@ func living_occupants() -> Array[Node3D]:
 	return out
 
 
+func living_occupant_count() -> int:
+	var n := 0
+	for p in occupants:
+		if not is_instance_valid(p):
+			continue
+		if p is Townsperson:
+			if not p._dead:
+				n += 1
+		else:
+			var inf := p.get_node_or_null("Infection") as InfectionComponent
+			if inf and not inf.is_dead():
+				n += 1
+	return n
+
+
 ## Living occupants not yet infected.
 func healthy_occupants() -> Array[Node3D]:
 	var out: Array[Node3D] = []

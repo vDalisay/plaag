@@ -1,10 +1,84 @@
 #include "street_walk.h"
+#include "street_death_queue.h"
 
 #include <algorithm>
 #include <cmath>
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
+
+void StreetBand::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("get_dead"), &StreetBand::get_dead);
+	ClassDB::bind_method(D_METHOD("set_dead", "v"), &StreetBand::set_dead);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "dead"), "set_dead", "get_dead");
+	ClassDB::bind_method(D_METHOD("get_living"), &StreetBand::get_living);
+	ClassDB::bind_method(D_METHOD("set_living", "v"), &StreetBand::set_living);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "living"), "set_living", "get_living");
+	ClassDB::bind_method(D_METHOD("get_price"), &StreetBand::get_price);
+	ClassDB::bind_method(D_METHOD("set_price", "v"), &StreetBand::set_price);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "price"), "set_price", "get_price");
+	ClassDB::bind_method(D_METHOD("get_cordon_active"), &StreetBand::get_cordon_active);
+	ClassDB::bind_method(D_METHOD("set_cordon_active", "v"), &StreetBand::set_cordon_active);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "cordon_active"), "set_cordon_active", "get_cordon_active");
+	ClassDB::bind_method(D_METHOD("get_alive_count"), &StreetBand::get_alive_count);
+	ClassDB::bind_method(D_METHOD("set_alive_count", "v"), &StreetBand::set_alive_count);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "alive_count"), "set_alive_count", "get_alive_count");
+	ClassDB::bind_method(D_METHOD("get_tier"), &StreetBand::get_tier);
+	ClassDB::bind_method(D_METHOD("set_tier", "v"), &StreetBand::set_tier);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "tier"), "set_tier", "get_tier");
+	ClassDB::bind_method(D_METHOD("get_bitten"), &StreetBand::get_bitten);
+	ClassDB::bind_method(D_METHOD("set_bitten", "v"), &StreetBand::set_bitten);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "bitten"), "set_bitten", "get_bitten");
+	ClassDB::bind_method(D_METHOD("get_middle"), &StreetBand::get_middle);
+	ClassDB::bind_method(D_METHOD("set_middle", "v"), &StreetBand::set_middle);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "middle"), "set_middle", "get_middle");
+	ClassDB::bind_method(D_METHOD("get_contact_reach"), &StreetBand::get_contact_reach);
+	ClassDB::bind_method(D_METHOD("set_contact_reach", "v"), &StreetBand::set_contact_reach);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "contact_reach"), "set_contact_reach", "get_contact_reach");
+}
+
+void StreetMeal::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("get_max_meals"), &StreetMeal::get_max_meals);
+	ClassDB::bind_method(D_METHOD("set_max_meals", "v"), &StreetMeal::set_max_meals);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "max_meals"), "set_max_meals", "get_max_meals");
+	ClassDB::bind_method(D_METHOD("get_max_gorge"), &StreetMeal::get_max_gorge);
+	ClassDB::bind_method(D_METHOD("set_max_gorge", "v"), &StreetMeal::set_max_gorge);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "max_gorge"), "set_max_gorge", "get_max_gorge");
+	ClassDB::bind_method(D_METHOD("get_pool"), &StreetMeal::get_pool);
+	ClassDB::bind_method(D_METHOD("set_pool", "v"), &StreetMeal::set_pool);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "pool"), "set_pool", "get_pool");
+	ClassDB::bind_method(D_METHOD("get_pool_slot"), &StreetMeal::get_pool_slot);
+	ClassDB::bind_method(D_METHOD("set_pool_slot", "v"), &StreetMeal::set_pool_slot);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "pool_slot"), "set_pool_slot", "get_pool_slot");
+	ClassDB::bind_method(D_METHOD("get_meals_left"), &StreetMeal::get_meals_left);
+	ClassDB::bind_method(D_METHOD("set_meals_left", "v"), &StreetMeal::set_meals_left);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "meals_left"), "set_meals_left", "get_meals_left");
+	ClassDB::bind_method(D_METHOD("get_age"), &StreetMeal::get_age);
+	ClassDB::bind_method(D_METHOD("set_age", "v"), &StreetMeal::set_age);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "age"), "set_age", "get_age");
+	ClassDB::bind_method(D_METHOD("get_eaten"), &StreetMeal::get_eaten);
+	ClassDB::bind_method(D_METHOD("set_eaten", "v"), &StreetMeal::set_eaten);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "eaten"), "set_eaten", "get_eaten");
+	ClassDB::bind_method(D_METHOD("get_generation"), &StreetMeal::get_generation);
+	ClassDB::bind_method(D_METHOD("set_generation", "v"), &StreetMeal::set_generation);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "generation"), "set_generation", "get_generation");
+	ClassDB::bind_method(D_METHOD("get_in_corpses_group"), &StreetMeal::get_in_corpses_group);
+	ClassDB::bind_method(D_METHOD("set_in_corpses_group", "v"), &StreetMeal::set_in_corpses_group);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "in_corpses_group"), "set_in_corpses_group", "get_in_corpses_group");
+}
+
+void StreetMeal::set_meals_left(int64_t v) {
+	meals_left = v;
+	if (v == 0) {
+		static const StringName feast("boss_feast");
+		if (is_in_group(feast)) {
+			queue_free();
+		}
+		if (pool_slot >= 0 && pool.is_valid()) {
+			pool->release_meal(int(pool_slot));
+		}
+	}
+}
 
 void StreetWalker::_bind_methods() {
 #define BIND_FIELD(type, variant, name, initial) \
@@ -16,6 +90,9 @@ void StreetWalker::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_meter"), &StreetWalker::get_meter);
 	ClassDB::bind_method(D_METHOD("set_meter", "meter"), &StreetWalker::set_meter);
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "meter"), "set_meter", "get_meter");
+	ClassDB::bind_method(D_METHOD("get_band_ref"), &StreetWalker::get_band_ref);
+	ClassDB::bind_method(D_METHOD("set_band_ref", "band_ref"), &StreetWalker::set_band_ref);
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "band_ref"), "set_band_ref", "get_band_ref");
 	ClassDB::bind_method(D_METHOD("watch_hits", "walk", "shed"), &StreetWalker::watch_hits);
 	ClassDB::bind_method(D_METHOD("on_struck"), &StreetWalker::on_struck);
 	ClassDB::bind_method(D_METHOD("on_wounded", "value"), &StreetWalker::on_wounded);
@@ -55,6 +132,7 @@ void StreetWalk::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("flee", "person", "lead", "colony", "dice", "threat"), &StreetWalk::flee);
 	ClassDB::bind_method(D_METHOD("scare", "person", "minds"), &StreetWalk::scare);
 	ClassDB::bind_method(D_METHOD("step_flung", "flung", "delta", "redraw", "calm", "after", "crowd"), &StreetWalk::step_flung);
+	ClassDB::bind_method(D_METHOD("set_death_queue", "dq"), &StreetWalk::set_death_queue);
 	ClassDB::bind_method(D_METHOD("flash", "person", "offset", "pose", "clock", "calm", "work"), &StreetWalk::flash);
 	ClassDB::bind_method(D_METHOD("set_clock", "clock"), &StreetWalk::set_clock);
 	ClassDB::bind_method(D_METHOD("get_flashed"), &StreetWalk::get_flashed);
@@ -67,10 +145,13 @@ void StreetWalk::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("shelter", "person", "doors", "slow"), &StreetWalk::shelter);
 	ClassDB::bind_method(D_METHOD("steer", "person", "goal", "speed"), &StreetWalk::steer);
 	ClassDB::bind_method(D_METHOD("refresh_cells", "people"), &StreetWalk::refresh_cells);
+	ClassDB::bind_method(D_METHOD("scan_look", "people", "bands", "lead_pos", "king", "sim", "near_out"), &StreetWalk::scan_look);
+	ClassDB::bind_method(D_METHOD("count_pressed", "people", "lead_pos"), &StreetWalk::count_pressed);
 	ClassDB::bind_method(D_METHOD("elbow", "person", "radius"), &StreetWalk::elbow);
 	ClassDB::bind_method(D_METHOD("last_split"), &StreetWalk::last_split);
 	ClassDB::bind_method(D_METHOD("advance", "snapshot", "tick", "calls"), &StreetWalk::advance);
 	ClassDB::bind_method(D_METHOD("set_batches", "buffers", "meshes", "counts", "drawn"), &StreetWalk::set_batches);
+	ClassDB::bind_method(D_METHOD("setup_crowd", "crowd", "colony", "minds", "doors", "dice", "hostile", "abbey", "harbour", "fields", "pits"), &StreetWalk::setup_crowd);
 }
 
 static uint64_t cell_id(int32_t x, int32_t z) {
@@ -203,6 +284,95 @@ void StreetWalk::refresh_cells(const Array &people) {
 	}
 }
 
+Array StreetWalk::scan_look(const Array &people, const Array &bands, const Vector3 &lead_pos,
+		bool king, const Ref<ColonySim> &sim, Array near_out) const {
+	const int bcount = bands.size();
+	for (int i = 0; i < bcount; ++i) {
+		auto *b = Object::cast_to<StreetBand>(bands[i]);
+		if (b) {
+			b->alive_count = 0;
+			b->bitten = 0;
+			b->middle = Vector3();
+		}
+	}
+	near_out.clear();
+	int64_t hostiles = 0;
+	std::vector<StreetBand *> rank_bands;
+	std::vector<PackedVector3Array> rank_points;
+	std::unordered_map<StreetBand *, int> band_idx;
+	rank_bands.reserve(16);
+	rank_points.reserve(16);
+
+	const int pcount = people.size();
+	for (int i = 0; i < pcount; ++i) {
+		auto *p = Object::cast_to<StreetWalker>(people[i]);
+		if (!p) continue;
+		StreetBand *b = p->band_ref.ptr();
+		if (!b) continue;
+		const Vector3 pos = p->get_position();
+		b->alive_count += 1;
+		b->middle += pos;
+		if (p->sick() > 0.0) {
+			b->bitten += 1;
+		}
+		if (p->may_fight && p->task != NOTHING) {
+			++hostiles;
+			if (b->tier > 0 && !p->held && p->state != STEP && p->state != REEL) {
+				const double reach = b->contact_reach;
+				if (!king || (sim.is_valid() && sim->nearest_follower(pos, reach).is_finite())) {
+					auto it = band_idx.find(b);
+					int idx;
+					if (it == band_idx.end()) {
+						idx = int(rank_bands.size());
+						band_idx.emplace(b, idx);
+						rank_bands.push_back(b);
+						rank_points.emplace_back();
+					} else {
+						idx = it->second;
+					}
+					rank_points[idx].push_back(pos);
+				}
+			}
+			if (pos.distance_squared_to(lead_pos) < 20.0f) {
+				near_out.append(p);
+			}
+		}
+	}
+
+	const int rcount = int(rank_bands.size());
+	Array ranks;
+	Array points_arr;
+	PackedFloat64Array reaches;
+	ranks.resize(rcount);
+	points_arr.resize(rcount);
+	reaches.resize(rcount);
+	double *rptr = reaches.ptrw();
+	for (int i = 0; i < rcount; ++i) {
+		ranks[i] = Ref<StreetBand>(rank_bands[i]);
+		points_arr[i] = rank_points[i];
+		rptr[i] = rank_bands[i]->contact_reach;
+	}
+	Array out;
+	out.resize(4);
+	out[0] = hostiles;
+	out[1] = ranks;
+	out[2] = points_arr;
+	out[3] = reaches;
+	return out;
+}
+
+int64_t StreetWalk::count_pressed(const Array &people, const Vector3 &lead_pos) const {
+	int64_t pressed = 0;
+	const int pcount = people.size();
+	for (int i = 0; i < pcount; ++i) {
+		auto *p = Object::cast_to<StreetWalker>(people[i]);
+		if (p && p->may_fight && p->task != NOTHING && p->get_position().distance_squared_to(lead_pos) < 64.0f) {
+			++pressed;
+		}
+	}
+	return pressed;
+}
+
 Vector3 StreetWalk::elbow(StreetWalker *person, double radius) const {
 	ERR_FAIL_NULL_V(person, Vector3());
 	const Vector3 at = person->get_position();
@@ -321,6 +491,38 @@ StreetPoseBuffer *StreetWalk::batch(const String &key) const {
 	return found ? found->ptr() : nullptr;
 }
 
+StreetPoseBuffer *StreetWalk::role_batch(StreetWalker *p) const {
+	if (p->cached_walk_gen != batches_gen) {
+		p->cached_walk_gen = batches_gen;
+		p->cached_role_key = p->role;
+		p->cached_role_buf = batch(p->role);
+		p->cached_prop_key = String();
+		p->cached_prop_buf = nullptr;
+		return p->cached_role_buf;
+	}
+	if (p->cached_role_key != p->role) {
+		p->cached_role_key = p->role;
+		p->cached_role_buf = batch(p->role);
+	}
+	return p->cached_role_buf;
+}
+
+StreetPoseBuffer *StreetWalk::prop_batch(StreetWalker *p) const {
+	if (p->cached_walk_gen != batches_gen) {
+		p->cached_walk_gen = batches_gen;
+		p->cached_role_key = String();
+		p->cached_role_buf = nullptr;
+		p->cached_prop_key = p->prop;
+		p->cached_prop_buf = batch(p->prop);
+		return p->cached_prop_buf;
+	}
+	if (p->cached_prop_key != p->prop) {
+		p->cached_prop_key = p->prop;
+		p->cached_prop_buf = batch(p->prop);
+	}
+	return p->cached_prop_buf;
+}
+
 // Exact CutFigures.place slot cache. Residents append to these same arrays
 // after advance, so publish both the transforms and the new high-water mark.
 void StreetWalk::Plate::place(const Transform3D &xf) {
@@ -347,6 +549,24 @@ void StreetWalk::set_batches(const Dictionary &buffers, const Dictionary &meshes
 		const Ref<StreetPoseBuffer> buffer = buffers[keys[i]];
 		batches.insert(String(keys[i]), buffer);
 	}
+	++batches_gen;
+	buboes_buf = batch(sores);
+	shout_buf = batch(shout_mark);
+}
+
+void StreetWalk::setup_crowd(Object *crowd, Object *colony, Object *minds, Object *doors,
+		const Ref<RandomNumberGenerator> &dice, const Array &hostile,
+		bool abbey, bool harbour, bool fields, bool pits) {
+	cached_crowd = crowd;
+	cached_colony = colony;
+	cached_minds = minds;
+	cached_doors = doors;
+	cached_dice = dice;
+	cached_hostile = hostile;
+	cached_abbey = abbey;
+	cached_harbour = harbour;
+	cached_fields = fields;
+	cached_pits = pits;
 }
 
 void StreetWalk::flash(StreetWalker *p, Vector3 offset, int64_t pose, double clock, bool calm, Callable work) {
@@ -357,7 +577,7 @@ void StreetWalk::flash(StreetWalker *p, Vector3 offset, int64_t pose, double clo
 	beat.calm = calm;
 	Calls calls{};
 	calls.at_work = work;
-	draw_person(p, beat, calls, offset);
+	draw_person(p, beat, calls, p->get_position(), offset);
 }
 
 void StreetWalk::mark_flashed(StreetWalker *p) {
@@ -408,14 +628,14 @@ void StreetWalk::draw_flashed(Vector3 toward, int64_t pose_clock, double clock, 
 		if (!p->held && p->role != archer && p->has_band && p->kind != elite) {
 			const Vector3 at = p->get_position();
 			if (drawn_view.has_point(Vector2(at.x, at.z))) {
-				draw_person(p, beat, calls, toward);
+				draw_person(p, beat, calls, at, toward);
 			}
 		}
 	}
 	flashed_ids.resize(write);
 }
 
-void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &calls, Vector3 white) {
+void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &calls, const Vector3 &at, Vector3 white) {
 	enum { WALK = 0, RUN = 6, ATTACK = 12, DEATH = 16, IDLE = 20 };
 	const bool copy = white != Vector3();
 	const int64_t clock = beat.pose_clock;
@@ -494,32 +714,27 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 	if (lean != 0.0) {
 		basis = basis * Basis(Vector3(1, 0, 0), lean);
 	}
-	const Vector3 at = p->get_position();
 	Transform3D xf(basis.scaled(Vector3(1, 1, 1) * p->size), at + Vector3(0, 1, 0) * lift);
 	if (lift > 0.0) {
 		xf.origin += Vector3(0, 1.1, 0) - basis.get_column(1) * 1.1;
 	}
 	if (p->role != archer) {
-		if (auto *body = batch(p->role)) body->put(copy ? xf.translated(white) : xf, Color(pose, plague, p->seed_value, copy ? 1 : 0));
+		if (auto *body = role_batch(p)) body->put(copy ? xf.translated(white) : xf, Color(pose, plague, p->seed_value, copy ? 1 : 0));
 	}
 	if (copy) return;
-	if (sick > 0.0) {
-		if (StreetPoseBuffer *buboes = batch(sores)) {
-			buboes->put(xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * std::ceil(sick / 34.0))), Color());
-		}
+	if (sick > 0.0 && buboes_buf) {
+		buboes_buf->put(xf.scaled_local(Vector3(1, 1, 1) * (0.85 + 0.15 * std::ceil(sick / 34.0))), Color());
 	}
 	if (p->plated || (p->meter && !p->crowd_watched && p->meter->has_meta(plated))) {
 		plates[sick >= 25.0].place(xf);
 	}
 	if (!p->prop.is_empty()) {
-		if (StreetPoseBuffer *prop = batch(p->prop)) {
+		if (StreetPoseBuffer *prop = prop_batch(p)) {
 			prop->put(xf, Color());
 		}
 	}
-	if (p->warned > 0.0) {
-		if (StreetPoseBuffer *shout = batch(shout_mark)) {
-			shout->put(Transform3D(Basis::from_scale(Vector3(1, 1, 1) * (clock % 4 < 2 ? 1.25 : 1.0)), at), Color());
-		}
+	if (p->warned > 0.0 && shout_buf) {
+		shout_buf->put(Transform3D(Basis::from_scale(Vector3(1, 1, 1) * (clock % 4 < 2 ? 1.25 : 1.0)), at), Color());
 	}
 }
 
@@ -541,24 +756,52 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 	beat.view = tick["view"];
 	beat.redraw = tick["redraw"];
 	beat.crowd = tick["crowd"];
-	beat.colony = beat.crowd->get("colony");
-	beat.minds = beat.crowd->get("minds");
-	beat.doors = beat.minds->get("doors");
-	beat.dice = beat.crowd->get("dice");
-	beat.hostile = beat.crowd->get("HOSTILE");
 	beat.people = snapshot;
-	beat.threat = beat.minds->get("threat");
-	beat.incoming = beat.minds->get("_incoming");
-	beat.exposed_for = beat.minds->get("exposed_for");
-	beat.abbey = static_cast<Object *>(beat.crowd->get("abbey")) != nullptr;
-	beat.harbour = static_cast<Object *>(beat.crowd->get("harbour")) != nullptr;
-	beat.fields = static_cast<Object *>(beat.crowd->get("fields")) != nullptr;
-	beat.pits = static_cast<Object *>(beat.crowd->get("pits")) != nullptr;
-	beat.special = beat.abbey || beat.harbour || beat.fields || beat.pits;
-	beat.late = beat.crowd->call("late");
+	Array bosses_arr;
+	if (beat.crowd == cached_crowd && cached_crowd != nullptr) {
+		beat.colony = cached_colony;
+		beat.minds = cached_minds;
+		beat.doors = cached_doors;
+		beat.dice = cached_dice;
+		beat.hostile = cached_hostile;
+		beat.abbey = cached_abbey;
+		beat.harbour = cached_harbour;
+		beat.fields = cached_fields;
+		beat.pits = cached_pits;
+		beat.special = cached_abbey || cached_harbour || cached_fields || cached_pits;
+		if (tick.has("late")) {
+			beat.threat = tick["threat"];
+			beat.incoming = tick["incoming"];
+			beat.exposed_for = tick["exposed_for"];
+			beat.late = tick["late"];
+			bosses_arr = tick["bosses"];
+		} else {
+			beat.threat = beat.minds->get("threat");
+			beat.incoming = beat.minds->get("_incoming");
+			beat.exposed_for = beat.minds->get("exposed_for");
+			beat.late = beat.crowd->call("late");
+			bosses_arr = beat.crowd->get("bosses");
+		}
+	} else {
+		beat.colony = beat.crowd->get("colony");
+		beat.minds = beat.crowd->get("minds");
+		beat.doors = beat.minds->get("doors");
+		beat.dice = beat.crowd->get("dice");
+		beat.hostile = beat.crowd->get("HOSTILE");
+		beat.threat = beat.minds->get("threat");
+		beat.incoming = beat.minds->get("_incoming");
+		beat.exposed_for = beat.minds->get("exposed_for");
+		beat.abbey = static_cast<Object *>(beat.crowd->get("abbey")) != nullptr;
+		beat.harbour = static_cast<Object *>(beat.crowd->get("harbour")) != nullptr;
+		beat.fields = static_cast<Object *>(beat.crowd->get("fields")) != nullptr;
+		beat.pits = static_cast<Object *>(beat.crowd->get("pits")) != nullptr;
+		beat.special = beat.abbey || beat.harbour || beat.fields || beat.pits;
+		beat.late = beat.crowd->call("late");
+		bosses_arr = beat.crowd->get("bosses");
+	}
 	alarms = 0;
 	beat.calm = tick["calm"];
-	prepare_room(beat.crowd->get("bosses"), tick["room_delta"]);
+	prepare_room(bosses_arr, tick["room_delta"]);
 	const bool measure = tick.get("measure", false);
 	std::chrono::steady_clock::time_point start;
 	if (measure) {
@@ -583,6 +826,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 		turns.push_back(Object::cast_to<StreetWalker>(snapshot[i]));
 	}
 	if (measure) split.copy_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - copy_start).count();
+	const Vector3 lead_pos = beat.lead->get_position();
 	for (StreetWalker *person : turns) {
 		if (!person || person->state == AWAY) {
 			continue;
@@ -591,7 +835,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 			if (beat.redraw) {
 				if (person->kind == elite) call.invoke(call.held_elite, person);
 				else if (person->held_pose >= 0) {
-					if (auto *body = batch(person->role)) body->put(person->held_xf, Color(person->held_pose, 0.35, person->seed_value, 0));
+					if (auto *body = role_batch(person)) body->put(person->held_xf, Color(person->held_pose, 0.35, person->seed_value, 0));
 				}
 			}
 			continue;
@@ -625,7 +869,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 			const Vector3 at = person->get_position();
 			const Vector2 flat(at.x, at.z);
 			if (!beat.behind.has_point(flat) && person->state != STEP && person->state != ESCORT && person->state != POST) {
-				const Vector3 away = at - beat.lead->get_position();
+				const Vector3 away = at - lead_pos;
 				if (!beat.kept.has_point(flat) || away.dot(beat.heading) < -8.0) {
 					far.append(person);
 				}
@@ -638,7 +882,7 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 		if (beat.redraw) {
 			const Vector3 at = person->get_position();
 			if (beat.view.has_point(Vector2(at.x, at.z))) {
-				draw_person(person, beat, call);
+				draw_person(person, beat, call, at);
 			}
 		}
 	}
@@ -669,6 +913,8 @@ PackedInt64Array StreetWalk::last_split() const {
 // Script owns the meal generation check and the synchronous impact effects.
 void StreetFalls::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "capacity", "meals"), &StreetFalls::setup);
+	ClassDB::bind_method(D_METHOD("set_meals", "meals_array"), &StreetFalls::set_meals);
+	ClassDB::bind_method(D_METHOD("age_meals", "delta", "meal_time"), &StreetFalls::age_meals);
 	ClassDB::bind_method(D_METHOD("release_meal", "slot"), &StreetFalls::release_meal);
 	ClassDB::bind_method(D_METHOD("next_meal", "tick"), &StreetFalls::next_meal);
 	ClassDB::bind_method(D_METHOD("launch", "person", "at", "velocity", "roll", "swollen", "meal"), &StreetFalls::launch);
@@ -681,6 +927,31 @@ void StreetFalls::setup(int capacity, int meals) {
 	flights.clear();
 	flights.reserve(limit);
 	order.assign(meals, 0);
+	meal_ptrs.clear();
+}
+
+void StreetFalls::set_meals(const Array &meals_array) {
+	meal_ptrs.clear();
+	meal_ptrs.reserve(meals_array.size());
+	for (int i = 0; i < meals_array.size(); ++i) {
+		meal_ptrs.push_back(dynamic_cast<StreetMeal *>(static_cast<Object *>(meals_array[i])));
+	}
+}
+
+void StreetFalls::age_meals(double delta, double meal_time) {
+	static const StringName corpses("corpses");
+	for (StreetMeal *meal : meal_ptrs) {
+		if (meal && meal->meals_left > 0) {
+			meal->age += delta;
+			if (meal->age > meal_time) {
+				meal->set_meals_left(0);
+				if (meal->in_corpses_group) {
+					meal->remove_from_group(corpses);
+					meal->in_corpses_group = false;
+				}
+			}
+		}
+	}
 }
 
 void StreetFalls::release_meal(int slot) {
@@ -699,6 +970,10 @@ int StreetFalls::next_meal(int64_t tick) {
 
 void StreetFalls::launch(StreetWalker *person, Vector3 at, Vector3 velocity, double roll, bool swollen, Node3D *meal) {
 	ERR_FAIL_COND(size() >= limit || !person || !meal || !person->meter);
+	if (auto *sm = dynamic_cast<StreetMeal *>(meal)) {
+		launch_native(person, at, velocity, roll, swollen, sm);
+		return;
+	}
 	static const StringName gen("generation"), flash("flash_from");
 	auto &f = flights.emplace_back();
 	f.role = person->role;
@@ -715,6 +990,27 @@ void StreetFalls::launch(StreetWalker *person, Vector3 at, Vector3 velocity, dou
 	f.swollen = swollen;
 }
 
+void StreetFalls::launch_native(StreetWalker *person, const Vector3 &at, const Vector3 &velocity, double roll, bool swollen, StreetMeal *meal) {
+	if (size() >= limit || !person || !meal) return;
+	auto &f = flights.emplace_back();
+	f.role = person->role;
+	f.pos = at;
+	f.vel = velocity;
+	f.yaw = person->yaw;
+	f.size = person->size;
+	f.seed = person->seed_value;
+	f.spin = velocity == Vector3() ? 0 : roll;
+	f.throe = velocity == Vector3() ? roll : 0;
+	f.meal = meal->get_instance_id();
+	f.generation = meal->generation;
+	f.flash_from = person->core ? person->core->flash_from : -100000;
+	f.swollen = swollen;
+}
+
+void StreetWalk::set_death_queue(const Ref<StreetDeathQueue> &dq) {
+	death_queue = dq;
+}
+
 void StreetWalk::step_flung(const Ref<StreetFalls> &pool, double delta, bool redraw, bool calm, int64_t after, Object *crowd) {
 	ERR_FAIL_COND(!crowd || pool.is_null());
 	auto &flung = pool->flights;
@@ -729,8 +1025,8 @@ void StreetWalk::step_flung(const Ref<StreetFalls> &pool, double delta, bool red
 			if (auto *body = batch(f.role)) {
 				body->put(xf, Color(pose, sick, f.seed, f.flash_from > after ? 1 : 0));
 			}
-			if (swollen) {
-				if (auto *buboes = batch(sores)) buboes->put(xf.scaled_local(one * 1.3), Color());
+			if (swollen && buboes_buf) {
+				buboes_buf->put(xf.scaled_local(one * 1.3), Color());
 			}
 		};
 		if (throe > 0) {
@@ -773,9 +1069,25 @@ void StreetWalk::step_flung(const Ref<StreetFalls> &pool, double delta, bool red
 			static const StringName gen("generation"), rest("_rest");
 			const auto finished = f;
 			flung.erase(flung.begin() + i);
-			auto *meal = static_cast<Node3D *>(ObjectDB::get_instance(finished.meal));
-			if (meal && int64_t(meal->get(gen)) != finished.generation) meal = nullptr;
-			crowd->call(rest, finished.role, xf, finished.seed, meal, true);
+			auto *obj = ObjectDB::get_instance(finished.meal);
+			if (death_queue.is_valid() && death_queue->can_rest_native()) {
+				auto *sm = dynamic_cast<StreetMeal *>(obj);
+				if (sm && sm->generation != finished.generation) sm = nullptr;
+				death_queue->rest_native(finished.role, xf, finished.seed, sm, true);
+			} else {
+				auto *meal = static_cast<Node3D *>(obj);
+				if (meal) {
+					if (auto *sm = dynamic_cast<StreetMeal *>(meal)) {
+						if (sm->generation != finished.generation) meal = nullptr;
+					} else if (int64_t(meal->get(gen)) != finished.generation) {
+						meal = nullptr;
+					}
+				}
+				crowd->call(rest, finished.role, xf, finished.seed, meal, true);
+			}
 		}
+	}
+	if (death_queue.is_valid()) {
+		death_queue->sync_counters();
 	}
 }

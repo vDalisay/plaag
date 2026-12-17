@@ -58,10 +58,7 @@ func tick(delta: float) -> void:
 		return
 	_look_left = 0.2
 	var cover := int(_colony.query_crowd(lead.position, 4.5).count) - 1
-	var pressed := 0
-	for p: Person in crowd.people:
-		if p.hostile() and p.position.distance_squared_to(lead.position) < 64.0:
-			pressed += 1
+	var pressed: int = walk.count_pressed(crowd.people, lead.position)
 	exposed = cover < maxi(EXPOSED, pressed / 3) or bool(lead.get("is_feeding")) and cover < EXPOSED * 2
 	exposed_for = exposed_for + 0.2 if exposed else 0.0
 

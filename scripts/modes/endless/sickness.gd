@@ -142,6 +142,8 @@ func _carts(delta: float) -> void:
 		cart.goal = cart.at
 		cart.yaw = randf() * TAU
 		carts.append(cart)
+		if carts.size() == 1:
+			arms.sync_death_queue()
 	_lure_left -= delta
 	var lure := _lure_left <= 0.0
 	if lure:
@@ -154,6 +156,8 @@ func _carts(delta: float) -> void:
 			if cart.tip > 0.9:
 				carts.remove_at(i)
 				_cart_left = maxf(_cart_left, 2.5)
+				if carts.is_empty():
+					arms.sync_death_queue()
 				continue
 		else:
 			_drive(cart, delta)

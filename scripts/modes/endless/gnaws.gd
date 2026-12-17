@@ -12,6 +12,7 @@ var jolts := 0
 var _clock := 0.0
 var _jolt_at := -INF
 var _dice := RandomNumberGenerator.new()
+var death_queue: StreetDeathQueue
 
 
 static func of(tree: SceneTree) -> Node:
@@ -33,9 +34,29 @@ func _process(delta: float) -> void:
 
 
 func gnaw(at: Vector3, step: int, _reach: float, _delay := 0.0, _most := -1, _along := Vector3.ZERO, _rise := 0.0) -> int:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	started[step] += 1
 	_land(at, step)
 	return 0
+
+
+func _bind_vfx_to_queue(dq: StreetDeathQueue) -> void:
+	if not is_inside_tree():
+		return
+	var v := Vfx.get_vfx(get_tree())
+	if v != null and v.strokes != null and v.recipes != null:
+		dq.set_vfx(v.strokes, 4.2 / 16.0, v.recipes.ground, v.full)
+
+
+func _play_bite_fallback(pt: Vector3, way: Vector3, blood: float) -> void:
+	if is_inside_tree():
+		Vfx.play(get_tree(), &"bite", pt, way, blood)
+
+
+func _jolt(shake: float) -> void:
+	if is_inside_tree():
+		GameFeel.shake_camera(get_tree(), shake)
 
 
 func _land(at: Vector3, step: int) -> void:

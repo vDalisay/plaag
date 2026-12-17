@@ -362,6 +362,9 @@ func _died(breed: int, at: Vector3) -> void:
 func _tick_bursts() -> void:
 	while not _swell_sites.is_empty() and float(_swell_sites[0].until) < _clock:
 		_swell_sites.pop_front()
+	var dq: StreetDeathQueue = effects.death_queue
+	if dq:
+		dq.set_breeds_swell_active(not _swell_sites.is_empty())
 	var budget := BURST_STEP + mini(9, _paid_pending / 12)
 	var swollen := awake.has("swollen")
 	var arms: Node = effects.arms
@@ -394,6 +397,8 @@ func _tick_bursts() -> void:
 			_swell_threw = false
 			arms.blast_at = pos
 			arms.blast_force = SWELL_FORCE
+			if dq:
+				dq.set_breeds_swell_active(true)
 		if _strike(pos, BURST_RADIUS, SWELL_POWER if swollen else BURST_POWER):
 			burst_hits += 1
 		if _swell_gen > 0:
@@ -405,6 +410,8 @@ func _tick_bursts() -> void:
 				_swell_sites.append({"pos": pos, "until": _clock + SWELL_LINGER, "gen": _swell_gen, "left": _swell_left,
 					"chain": gen == 0 and not _swell_threw})
 			_swell_gen = -1
+			if dq:
+				dq.set_breeds_swell_active(not _swell_sites.is_empty())
 
 
 ## The Swollen Dead: a body the burst firing now killed is thrown from `at` with

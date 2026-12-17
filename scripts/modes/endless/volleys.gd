@@ -18,6 +18,13 @@ const PASSAGE := 0.7           # room between marks for the Lead Rat's feet
 const PIERCE := 0.5             # how near an arrow a rat must be
 const STUCK := 40               # patches of standing arrows
 
+
+class StandingArrow extends RefCounted:
+	var foot: Vector3
+	var lean: Vector3
+	var lean_dir: Vector3
+	var yaw_scale: Basis
+
 var crowd: Node
 var archers := Archers.new()
 var fired := 0
@@ -203,8 +210,9 @@ func draw() -> void:
 func _draw_standing(patch: Dictionary, landing := false) -> void:
 	if not crowd.in_sight(patch.at, RADIUS + 2.0):
 		return
+	var arrows: Array[StandingArrow]
 	if not patch.has("standing"):
-		var arrows: Array[Dictionary] = []
+		arrows = []
 		for k in ARROWS:
 			var foot := _foot(patch, k)
 			var way := foot - (patch.from[k] as Vector3)
@@ -213,20 +221,26 @@ func _draw_standing(patch: Dictionary, landing := false) -> void:
 			var lean := Vector3(way.x, 0, way.z).normalized() * -0.55 + stray
 			if absf(lean.x) < 0.38:
 				lean.x = 0.42 if lean.x >= 0 else -0.42
-			arrows.append({"foot": foot, "lean": lean, "yaw": a, "size": 1.05 + 0.2 * fmod(a * 7.0, 1.0)})
+			var arrow := StandingArrow.new()
+			arrow.foot = foot
+			arrow.lean = lean
+			arrow.lean_dir = lean.normalized()
+			arrow.yaw_scale = Basis(Vector3.UP, a) * Basis.from_scale(Vector3.ONE * (1.05 + 0.2 * fmod(a * 7.0, 1.0)))
+			arrows.append(arrow)
 		patch.standing = arrows
+	else:
+		arrows = patch.standing
 	var age := 0.0 if landing else LIE - float(patch.left)
 	var drawing := floorf(age * 12.0)
 	var shiver := 0.14 * (1.0 if int(drawing) % 2 else -1.0) * maxf(0.0, 1.0 - drawing / 4.0)
 	var high := 1.0
 	if not landing and patch.left < 0.25:
 		high = 1.0 - (floorf((0.25 - float(patch.left)) * 12.0) + 1.0) / 4.0
-	for arrow: Dictionary in patch.standing:
-		var lean: Vector3 = arrow.lean
-		var size: float = arrow.size
-		var tip := lean + lean.normalized() * shiver
+	var figs: Node = archers.figures
+	for arrow: StandingArrow in arrows:
+		var tip := arrow.lean + arrow.lean_dir * shiver
 		var shear := Basis(Vector3.RIGHT, Vector3(tip.x, 1.0, tip.z) * high, Vector3.BACK)
-		archers.figures.place("stuck_arrow", Transform3D(shear * Basis(Vector3.UP, arrow.yaw) * Basis.from_scale(Vector3.ONE * size), arrow.foot))
+		figs.place("stuck_arrow", Transform3D(shear * arrow.yaw_scale, arrow.foot))
 
 
 func _draw_patch(patch: Dictionary, t: float) -> void:

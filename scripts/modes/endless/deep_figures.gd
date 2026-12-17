@@ -63,7 +63,15 @@ func setup(ink: Node, tentacles: Tentacles) -> void:
 	add("eye", leaf, EYES, false, true)
 
 
+var _was_active := false
+
+
+func is_idle() -> bool:
+	return _gone.is_empty() and not _water.visible and not _was_active
+
+
 func start(lead: Vector3, clock: float) -> void:
+	_was_active = true
 	begin()
 	limbs.begin(lead)
 	var beat := floorf(clock * 12.0) / 12.0
@@ -86,6 +94,8 @@ func stop(delta: float) -> void:
 		place("collar%d" % (posmod(int(float(g.t) * 12.0) + int(g.k), 3)), Transform3D(Basis(Vector3.UP, float(g.k) * 1.7 + floorf(u * 4.0)) * Basis.from_scale(Vector3(wide, tall, wide)), g.at))
 	finish()
 	limbs.flush()
+	if _gone.is_empty() and not _water.visible and (limbs._mm == null or limbs._mm.visible_instance_count == 0):
+		_was_active = false
 
 
 ## Water thrown up once, and fallen back.

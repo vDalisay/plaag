@@ -42,6 +42,23 @@ class TownTargets : public RefCounted {
 	void append_targets(const Array &people, const Vector3 &origin, double range_sq, int cap, Array &prey);
 	template<class Visit> void query(const Vector3 &pos, double radius, Visit visit) const;
 
+public:
+	enum AreaFlags : uint8_t {
+		AREA_BURST = 1,
+		AREA_LITTER = 2,
+		AREA_RING = 4,
+		AREA_CLOUD = 8,
+		AREA_MEND = 16,
+	};
+	struct PlagueArea {
+		Vector3 pos;
+		double radius = 0.0, power = 0.0, due = 0.0, spread = 0.0;
+		int64_t depth = 0, life = 1;
+		uint8_t flags = 0;
+		String form;
+	};
+	std::vector<PlagueArea> native_areas;
+
 protected:
 	static void _bind_methods();
 
@@ -54,11 +71,20 @@ public:
 	int last_tests() const { return tested; }
 	bool pulse(const Vector3 &pos, double radius, double power, double rate);
 	int pulse_hits() const { return reached_count; }
+	void queue_area_native(Vector3 pos, double radius, double power, int64_t life, double spread,
+			uint8_t flags, const String &form, int64_t arms_depth, double clock, double might, double lasting);
+	void queue_area_dict(const Dictionary &area, int64_t arms_depth, double clock, double might, double lasting);
+	void withdraw_areas_form(const String &form);
+	int areas_count() const { return int(native_areas.size()); }
+	PackedInt64Array tick_areas_native(Object *effects, Object *lead, double now, int budget, bool measure);
 	PackedInt64Array tick_areas(Object *effects, Object *lead, Array areas, double now, int budget, bool measure);
 	int sweep(const Vector3 &pos, double radius, const Vector3 &lead, double limit, Object *arms,
 			int hit_budget, int test_budget, double power, const String &kind, int generation) const;
 	static int nearest_slot(const PackedVector3Array &points, const Vector3 &at);
 	void sample(const Array &people, const Callable &find_infection);
+	void sample_tree(SceneTree *tree, const Callable &find_infection);
+	PackedInt64Array select_surge_targets(SceneTree *tree, const Vector3 &center, double surge_range,
+			double swarm_enter, double surge_keep, int max_targets, Array surge_targets);
 	void sample_corpses(SceneTree *tree, Node3D *taken, int turn);
 	void clear_corpses();
 	Node3D *find_corpse(SceneTree *tree, Vector3 pos, double radius);
@@ -67,6 +93,6 @@ public:
 	bool matches(const PackedInt64Array &ids, const PackedVector3Array &at) const {
 		return handles == ids && positions == at;
 	}
-	void forget(int64_t id) { infections.erase(id); }
+	void forget(int64_t id);
 };
 } // namespace godot

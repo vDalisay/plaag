@@ -19,6 +19,7 @@ const REST_Y := 0.24
 const FLICKER_COOLDOWN := 0.06
 const FLIGHTS := 32
 var _field := BlightField.new()
+var death_queue: StreetDeathQueue
 
 
 ## The Nest's Magnet: scales RAT_PICKUP_RADIUS and LEAD_PULL_RADIUS; the round sets it.
@@ -26,13 +27,31 @@ var magnet := 1.0
 var round_node: Node
 var colony: Node
 var lead: Node3D
-var dropped_count := 0
-var dropped_value := 0.0
+var dropped_count: int:
+	get:
+		if death_queue and death_queue.has_pending_motes():
+			death_queue.flush_motes()
+		return _field.dropped_count
+	set(v):
+		_field.dropped_count = v
+var dropped_value: float:
+	get:
+		if death_queue and death_queue.has_pending_motes():
+			death_queue.flush_motes()
+		return _field.dropped_value
+	set(v):
+		_field.dropped_value = v
 var collected_count := 0
 var collected_by_lead := 0
 var collected_by_colony := 0
 var expired_count := 0
-var merged_count := 0
+var merged_count: int:
+	get:
+		if death_queue and death_queue.has_pending_motes():
+			death_queue.flush_motes()
+		return _field.merged_count
+	set(v):
+		_field.merged_count = v
 
 var _dice := RandomNumberGenerator.new()
 var _mmi: MultiMeshInstance3D
@@ -76,39 +95,24 @@ func _build_mesh() -> void:
 
 ## Active motes currently lying or flying in the street.
 func active_count() -> int:
+	if death_queue and death_queue.has_pending_motes():
+		death_queue.flush_motes()
 	return _field.count()
 
 
 ## Pull every active Blight mote toward the Lead Rat (Knell Find).
 func pull_all() -> void:
+	if death_queue and death_queue.has_pending_motes():
+		death_queue.flush_motes()
 	_field.pull_all()
 
 
 ## Spawn Blight motes carrying `amount` (pre-multiplier base Blight) at `at`.
 func drop(at: Vector3, amount: float) -> void:
-	if amount <= 0.0 or not at.is_finite():
-		return
-	var origin := _open_spot(Vector3(at.x, 0.0, at.z))
-	var n := 1
-	if amount > 6.5:
-		n = clampi(ceili(amount / MOTE_CAP_VALUE), 3, DROP_MAX_COUNT)
-	elif amount > 4.2:
-		n = 3
-	elif amount > 1.25:
-		n = 2
-	var share := amount / float(n)
-	var base_angle := _dice.randf() * TAU
-	var step := TAU / float(n)
-	for i in n:
-		var angle := base_angle + step * float(i) + _dice.randf_range(-0.35, 0.35)
-		var speed := _dice.randf_range(1.6, 3.2) if n > 1 else _dice.randf_range(0.7, 1.7)
-		# Advance the private scatter stream even when the field is full.
-		var phase := _dice.randf() * TAU
-		dropped_count += 1
-		dropped_value += share
-		var velocity := Vector3(cos(angle) * speed, 0.0, sin(angle) * speed)
-		if _field.drop(Vector3(origin.x, REST_Y, origin.z), velocity, share, phase):
-			merged_count += 1
+	if death_queue and death_queue.has_pending_motes():
+		death_queue.flush_motes()
+	var nav: NavField = colony.nav if colony != null else null
+	_field.drop_kill(at, amount, nav.ops if nav else null, _dice)
 
 
 func _split_pieces(amount: float) -> Array[float]:
@@ -144,6 +148,8 @@ func _open_spot(at: Vector3) -> Vector3:
 func _physics_process(delta: float) -> void:
 	if round_node == null or round_node.director == null or round_node.director.has_ended() or get_tree().paused:
 		return
+	if death_queue and death_queue.has_pending_motes():
+		death_queue.flush_motes()
 	_flicker_left = maxf(0.0, _flicker_left - delta)
 	_render_clock += delta
 	var live := is_instance_valid(lead) and not bool(lead.get("is_dead"))

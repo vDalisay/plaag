@@ -51,6 +51,12 @@ var _live: Dictionary:
 		return _batches
 var _bodies := {}               # role -> MultiMesh
 var _buffers: Dictionary[String, StreetPoseBuffer] = {}
+var _buf_list: Array[StreetPoseBuffer] = []
+var _mm_list: Array[MultiMesh] = []
+var _mmi_list: Array[MultiMeshInstance3D] = []
+var _key_list: Array[String] = []
+var _mesh_ready := PackedByteArray()
+var _key_index: Dictionary[String, int] = {}
 var _next := {}
 var lying_points := {}          # samples for the two halves of each trade's fallen pose
 var pose_lods := {}             # role -> index buffers, shared with the bled bodies
@@ -86,9 +92,16 @@ func _ready() -> void:
 		var prop_mesh: ArrayMesh = prop[1]
 		_batches[key] = _batch(prop_mesh, SICK if key == "buboes" else PROPS, key != "buboes", false)
 	for key: String in _batches:
+		var mm: MultiMesh = _batches[key]
 		var buffer := StreetPoseBuffer.new()
-		buffer.setup(_batches[key])
+		buffer.setup(mm)
 		_buffers[key] = buffer
+		_key_index[key] = _buf_list.size()
+		_buf_list.append(buffer)
+		_mm_list.append(mm)
+		_mmi_list.append(_instances[mm])
+		_key_list.append(key)
+		_mesh_ready.append(1 if mm.mesh != null else 0)
 
 
 func _props() -> Array:
@@ -335,6 +348,8 @@ func _bind_role(role: String) -> void:
 	else:
 		_batches[role] = _batch(mesh, LIVE, true, true)
 		_bodies[role] = _batch(mesh, BODIES, false, true)
+	if _key_index.has(role):
+		_mesh_ready[_key_index[role]] = 1
 	_next[role] = 0
 
 
@@ -550,8 +565,8 @@ func _flat(color: Color) -> StandardMaterial3D:
 
 
 func begin() -> void:
-	for key: String in _buffers:
-		_buffers[key].begin()
+	for i in _buf_list.size():
+		_buf_list[i].begin()
 
 
 ## `flash`: printed in paper this drawing, struck (ink_crowd's INSTANCE_CUSTOM.w).
@@ -564,11 +579,14 @@ func draw_prop(kind: String, xf: Transform3D) -> void:
 
 
 func finish() -> void:
-	for key: String in _buffers:
-		var count := _buffers[key].flush()
-		if count > 0 and _batches[key].mesh == null:
-			ensure_role(key)
-		show_count(_batches[key], count)
+	for i in _buf_list.size():
+		var count := _buf_list[i].flush()
+		if count > 0 and _mesh_ready[i] == 0:
+			ensure_role(_key_list[i])
+		var mm := _mm_list[i]
+		if mm.visible_instance_count != count:
+			mm.visible_instance_count = count
+			_mmi_list[i].visible = count > 0
 
 func show_count(mm: MultiMesh, count: int) -> void:
 	if mm.visible_instance_count != count:

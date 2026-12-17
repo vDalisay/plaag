@@ -65,6 +65,10 @@ var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var crows: Array[ArrayMesh] = []
 var _pools := {}
 var _counts := {}
+var _pose_keys := {}
+var _struck_keys := {}
+var _active_keys: Array[String] = []
+var _used_keys: Array[String] = []
 var _feathers: Array[Dictionary] = []
 var _squeals: Array[Dictionary] = []
 ## rim (metres) -> [the place kept, the edge], shared by every ink with that rim
@@ -151,16 +155,30 @@ func setup(ink: Node) -> void:
 	_edges = _cache["edges"] as Dictionary
 	_edge_pigment = ""
 	for kind: String in POSES:
+		var pk: Array[String] = []
+		var sk: Array[String] = []
 		for pose: int in POSES[kind]:
 			var key := kind + str(pose)
+			var skey := key + "!"
+			pk.append(key)
+			sk.append(skey)
 			var mesh: ArrayMesh = meshes[key] as ArrayMesh
 			_batch(key, mesh, SLOTS[kind])
-			_batch(key + "!", mesh, STRUCK, paper)
+			_batch(skey, mesh, STRUCK, paper)
+		_pose_keys[kind] = pk
+		_struck_keys[kind] = sk
+	var rpk: Array[String] = []
+	var rsk: Array[String] = []
 	for pose in RIVAL_POSES.size():
 		var key := "rat%d" % pose
+		var skey := key + "!"
+		rpk.append(key)
+		rsk.append(skey)
 		var mesh: ArrayMesh = meshes[key] as ArrayMesh
 		_batch(key, mesh, RATS)
-		_batch(key + "!", mesh, STRUCK, paper)
+		_batch(skey, mesh, STRUCK, paper)
+	_pose_keys["rat"] = rpk
+	_struck_keys["rat"] = rsk
 	_batch("feather", meshes["feather"] as ArrayMesh, FEATHERS)
 	_batch("squeal", meshes["squeal"] as ArrayMesh, SQUEALS)
 	crows.clear()
@@ -215,14 +233,17 @@ func _edge(mesh: Mesh, edges: Dictionary) -> void:
 
 
 func begin() -> void:
-	for key: String in _counts:
+	for key: String in _active_keys:
 		_counts[key] = 0
+	_used_keys.clear()
 
 
 func place(key: String, xf: Transform3D) -> void:
 	var n: int = _counts[key]
 	var mm: MultiMesh = _pools[key]
 	if n < mm.instance_count:
+		if n == 0:
+			_used_keys.append(key)
 		mm.set_instance_transform(n, xf)
 		_counts[key] = n + 1
 
@@ -235,7 +256,8 @@ func draw(kind: String, pose: int, pos: Vector3, yaw: float, size: float, tilt :
 	if kind == "rat":
 		# The model looks down -Z.
 		turn = turn * Basis(Vector3.UP, PI)
-	place(kind + str(pose) + ("!" if struck else ""), Transform3D(turn.scaled(squash * size), pos))
+	var keys: Array[String] = _struck_keys[kind] if struck else _pose_keys[kind]
+	place(keys[pose], Transform3D(turn.scaled(squash * size), pos))
 
 
 ## The cuts of a squeal over a head.
@@ -277,11 +299,21 @@ func finish(delta: float) -> void:
 		var drawing := int(float(q.t) * 12.0)
 		var grown: float = float(q.size) * [0.8, 1.15, 1.0][mini(drawing, 2)]
 		place("squeal", Transform3D((Basis(Vector3.RIGHT, -1.13) * Basis(Vector3.BACK, 0.12 * (drawing % 2))).scaled(Vector3.ONE * grown), q.pos))
-	for key: String in _counts:
+	for key: String in _active_keys:
+		if _counts[key] == 0:
+			var mm: MultiMesh = _pools[key]
+			if mm.visible_instance_count != 0:
+				mm.visible_instance_count = 0
+				_instances[key].visible = false
+	for key: String in _used_keys:
+		var n: int = _counts[key]
 		var mm: MultiMesh = _pools[key]
-		if mm.visible_instance_count != _counts[key]:
-			mm.visible_instance_count = _counts[key]
-			_instances[key].visible = mm.visible_instance_count > 0
+		if mm.visible_instance_count != n:
+			mm.visible_instance_count = n
+			_instances[key].visible = n > 0
+	var swap := _active_keys
+	_active_keys = _used_keys
+	_used_keys = swap
 	if _edge_pigment != EnemyInk.current:
 		_edge_pigment = EnemyInk.current
 		for pair: Array in _edges.values():

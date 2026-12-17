@@ -630,9 +630,11 @@ func _call_guard(gate: Vector3, call: int) -> void:
 ## hook comes off when he comes down.
 func _hook(inf: InfectionComponent, one: Node3D) -> void:
 	var cb := _litter.bind(one)
+	if one is StreetWalker:
+		one.custom_death = true
 	if not inf.died.is_connected(cb):
 		inf.died.connect(cb, CONNECT_ONE_SHOT)
-		_hooks.append([inf, cb])
+		_hooks.append([inf, cb, one])
 
 
 func _unhook() -> void:
@@ -640,6 +642,8 @@ func _unhook() -> void:
 		var inf: InfectionComponent = h[0]
 		if is_instance_valid(inf) and inf.died.is_connected(h[1]):
 			inf.died.disconnect(h[1])
+		if h.size() > 2 and is_instance_valid(h[2]) and h[2] is StreetWalker:
+			h[2].custom_death = false
 	_hooks.clear()
 
 

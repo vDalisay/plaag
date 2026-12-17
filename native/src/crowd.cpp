@@ -18,6 +18,7 @@ void crowd_pass(SimCore &c, float delta) {
 	const FollowTuning &t = c.params.follow;
 	const float inv_cell = 1.0f / HASH_CELL;
 	const float strength = std::max(0.0f, t.separation);
+	const float share = 1.0f - std::exp(-strength * delta);
 	// Resting in a pool, rats keep the pool's roomier spacing (within one
 	// hash cell, so the 3x3 cells round a rat still hold all it touches).
 	const StreamPlan &pl = c.plan;
@@ -108,7 +109,6 @@ void crowd_pass(SimCore &c, float delta) {
 			}
 		}
 		// Resolve a share of the overlap each frame (`separation` per second).
-		const float share = 1.0f - std::exp(-strength * delta);
 		float sx = push_x * share;
 		float sz = push_z * share;
 		// Never shove more than a fraction of the personal space in one frame.

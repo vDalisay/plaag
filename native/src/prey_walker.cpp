@@ -171,7 +171,9 @@ void PreyWalker::pack(Object *owner, const Array &creatures, Object *figures, Re
 	ERR_FAIL_COND(!owner || !figures || !run);
 	const Dictionary pools = figures->get("_pools");
 	Dictionary counts = figures->get("_counts");
+	Array used_keys = figures->get("_used_keys");
 	static const StringName infection("infection"), flashing("flashing"), clock("now_ms");
+	const int64_t now_ms = int64_t(run->call(clock));
 	for (int i = 0; i < creatures.size(); ++i) {
 		auto *c = dynamic_cast<PreyWalker *>(static_cast<Object *>(creatures[i]));
 		if (!c) continue;
@@ -270,7 +272,7 @@ void PreyWalker::pack(Object *owner, const Array &creatures, Object *figures, Re
 		}
 		if (wide && (kind == "chick" || kind == "pigeon" || kind == "hen") && (c->state == GRAZE || c->state == FLEE)
 				&& c->hurt <= 0 && c->peck <= 0) pose = 0;
-		const bool struck = meter->call(flashing, run->call(clock));
+		const bool struck = meter->call(flashing, now_ms);
 		if (c->hurt > 0 && !calm) {
 			static const Vector3 sizes[] = {{1.30, 0.62, 1.30}, {0.86, 1.22, 0.86}, {1.08, 0.94, 1.08}};
 			constexpr double roll[] = {0, 0.30, -0.18};
@@ -284,6 +286,7 @@ void PreyWalker::pack(Object *owner, const Array &creatures, Object *figures, Re
 		ERR_CONTINUE(mesh.is_null());
 		const int slot = counts[key];
 		if (slot >= mesh->get_instance_count()) continue;
+		if (slot == 0) used_keys.append(key);
 		const double lean = kind == "rat" ? 0 : -0.38 * std::clamp(1.4 - pos.y * 0.6, 0.0, 1.0);
 		Basis basis = Basis(RIGHT, lean) * Basis(UP, c->yaw) * Basis::from_euler(tilt);
 		if (kind == "rat") basis = basis * Basis(UP, Math_PI);

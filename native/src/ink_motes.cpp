@@ -14,6 +14,8 @@ void InkMotes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("emit", "pos", "vel", "shape", "life", "curve", "color", "grav", "drag",
 			"axis", "floor_y", "pre"), &InkMotes::emit, DEFVAL(0.0), DEFVAL(0.0), DEFVAL(Vector3()),
 			DEFVAL(-INFINITY), DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("emit_bite", "pos", "away", "scale", "is_lead", "cam_up",
+			"ground_y", "lift_alpha", "fleck_scale", "full"), &InkMotes::emit_bite);
 	ClassDB::bind_method(D_METHOD("update", "dt"), &InkMotes::update);
 	ClassDB::bind_method(D_METHOD("flush"), &InkMotes::flush);
 	ClassDB::bind_method(D_METHOD("clear"), &InkMotes::clear);
@@ -31,6 +33,7 @@ void InkMotes::setup(const Ref<MultiMesh> &target, bool is_oriented) {
 	oriented = is_oriented;
 	const int cap = mesh->get_instance_count();
 	motes.resize(cap);
+	frac.assign(cap, 0.0);
 	data.resize(int64_t(cap) * 16);
 	data.fill(0.0f);
 	limit = cap;
@@ -112,11 +115,11 @@ void InkMotes::emit(const Vector3 &pos, const Vector3 &vel, const Vector3 &shape
 	} else {
 		double most = -1.0;
 		i = 0;
+		const double *f = frac.data();
 		for (int k = 0; k < n; ++k) {
-			const double elapsed = double(motes[k].age) / motes[k].life;
-			if (elapsed > most) {
+			if (f[k] > most) {
 				i = k;
-				most = elapsed;
+				most = f[k];
 			}
 		}
 	}
@@ -148,7 +151,49 @@ void InkMotes::emit(const Vector3 &pos, const Vector3 &vel, const Vector3 &shape
 	if (pre > 0) {
 		step(m, pre);
 	}
+	frac[i] = double(m.age) / double(m.life);
 	write(i);
+}
+
+void InkMotes::emit_bite(const Vector3 &pos, const Vector3 &away, double scale, bool is_lead,
+		const Vector3 &cam_up, double ground_y, double lift_alpha, double fleck_scale, bool full) {
+	constexpr double STROKE_K = 1.6;
+	constexpr double STROKE_LEN_K = 1.5;
+	const Color red(0.72f, 0.12f, 0.10f, float(lift_alpha));
+	const Color sepia(0.42f, 0.36f, 0.29f, float(lift_alpha));
+	const Color ink(0.06f, 0.05f, 0.04f, float(lift_alpha));
+	const Color pale(0.93f, 0.88f, 0.76f, float(lift_alpha));
+	const double k = is_lead ? 1.20 : 0.90;
+	const Vector3 up(0, 1, 0);
+	const Vector3 side = away.cross(up);
+	const Vector3 contact = Vector3(pos.x, 0.52f, pos.z) - away * 0.14;
+	const int raw_n = std::clamp(int(std::round(scale)) + (is_lead ? 4 : 2), 3, 6);
+	const int count = full ? raw_n : std::max(1, (raw_n + 1) / 2);
+	const double sx_f = STROKE_K * fleck_scale;
+	const double sz_f = STROKE_LEN_K * fleck_scale;
+	for (int i = 0; i < count; ++i) {
+		const Vector3 jet = away.rotated(up, UtilityFunctions::randf_range(-0.48, 0.48));
+		const double spd = UtilityFunctions::randf_range(1.7, 3.8);
+		const double vy = UtilityFunctions::randf_range(0.7, 1.8);
+		const Vector3 vel = jet * spd + up * vy;
+		if (i == 0) {
+			emit(contact, vel, Vector3(0.085 * k * sx_f, 0.065 * k * sx_f, 0.31 * k * sz_f),
+					0.32 * fleck_scale, DROP, red, 8.0, 0.7, jet, -INFINITY, 0.0);
+		} else {
+			const Vector3 p = contact + side * UtilityFunctions::randf_range(-0.10, 0.10);
+			const double sz = UtilityFunctions::randf_range(0.065, 0.12) * k;
+			const double lf = UtilityFunctions::randf_range(0.27, 0.46);
+			emit(p, vel, Vector3(0.95 * sz * sx_f, 0.75 * sz * sx_f, 2.3 * sz * sz_f),
+					lf * fleck_scale, DROP, (i % 3 != 0) ? red : sepia, 9.0, 0.4, -vel, ground_y + 0.03, 0.0);
+		}
+	}
+	const Vector3 slash = (away + cam_up * 0.65).normalized();
+	emit(contact, away * 1.4, Vector3(0.082 * k * sx_f, 0.05 * k * sx_f, 0.77 * k * sz_f),
+			0.16 * fleck_scale, TICK, ink, 0.0, 3.0, slash, -INFINITY, 0.0);
+	if (is_lead) {
+		emit(contact + side * 0.15, away, Vector3(0.06 * sx_f, 0.045 * sx_f, 0.50 * sz_f),
+				0.13 * fleck_scale, TICK, pale, 0.0, 3.0, slash, -INFINITY, 0.0);
+	}
 }
 
 void InkMotes::update(double dt) {
@@ -158,10 +203,12 @@ void InkMotes::update(double dt) {
 			--n;
 			if (i < n) {
 				motes[i] = motes[n];
+				frac[i] = frac[n];
 			}
 			changed = true;
 			continue;
 		}
+		frac[i] = double(motes[i].age) / double(motes[i].life);
 		write(i);
 		++i;
 	}

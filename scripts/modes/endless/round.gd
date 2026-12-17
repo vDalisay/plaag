@@ -113,6 +113,7 @@ var meter := preload("res://scripts/modes/endless/meter.gd").new()
 const RageMark := preload("res://scripts/modes/endless/rage_mark.gd")
 var rage := preload("res://scripts/modes/endless/rage.gd").new()
 var director: RoundDirector
+var death_queue := StreetDeathQueue.new()
 ## Ordinary Band accounting and scheduled Elite placement.
 var vigil: Node
 var dice := RandomNumberGenerator.new()
@@ -405,6 +406,32 @@ func _ready() -> void:
 	add_child(rage)
 	rage.setup(self)
 	$HUD.news = false
+	var gnaws_node: Node3D = _colony.gnaws()
+	var simple_area := crowd.abbey == null and crowd.harbour == null and crowd.pits == null and crowd.fields == null
+	death_queue.setup_round(crowd, director, effects, crowd.bodies, crowd.figures, gnaws_node,
+		finds, chain, rites, sources, _rat, vigil, effects.breeds, _colony, effects.arms,
+		crowd._flung, _colony.body_field, crowd.stains._ring if crowd.stains else null,
+		motes._field, _colony.sim, _colony._targets, crowd.dice, motes._dice, finds._dice,
+		gnaws_node._dice, simple_area, crowd.figures != null)
+	death_queue.set_hud_news(false)
+	death_queue.set_pressure(crowd.pressure)
+	director.death_queue = death_queue
+	crowd.death_queue = death_queue
+	crowd.minds.walk.set_death_queue(death_queue)
+	if crowd.bodies:
+		crowd.bodies.bind_death_queue(death_queue)
+	gnaws_node.death_queue = death_queue
+	motes.death_queue = death_queue
+	finds.death_queue = death_queue
+	chain.death_queue = death_queue
+	effects.death_queue = death_queue
+	effects.arms.set_death_queue(death_queue)
+	rites.death_queue = death_queue
+	finds.sync_death_queue()
+	chain.sync_death_queue()
+	effects.sync_death_queue()
+	effects.arms.sync_death_queue()
+	rites.sync_death_queue()
 	$HUD.add_mode_control(meter, true)
 	var rage_mark := RageMark.new()
 	rage_mark.rage = rage

@@ -45,6 +45,8 @@ func egg(count := 0) -> void:
 		card.flavour = original.flavour
 		card.max_stacks = 1
 		card.effects = {}
+	if game.get("death_queue") != null:
+		game.death_queue.set_wyrm_egg_active(not hatched and active("wyrm"))
 
 
 func colony_kill() -> void:
@@ -59,6 +61,8 @@ func colony_kill() -> void:
 		game.get_node("HUD").toast("The Bone Wyrm hatches")
 	else:
 		game.perks.wyrm.title = "The Wyrm's Egg · %d/500" % egg_kills
+	if game.get("death_queue") != null:
+		game.death_queue.set_wyrm_egg_active(not hatched and active("wyrm"))
 
 
 static func mark(source: String) -> String:
@@ -280,6 +284,12 @@ func refresh() -> void:
 			if next[id] == "black_fog" and game.effects.breeds._fog_view:
 				game.effects.breeds._fog_view.show()
 	upgrades = next
+	if game.get("death_queue") != null:
+		game.death_queue.set_wyrm_egg_active(not hatched and active("wyrm"))
+	if game.effects:
+		game.effects.sync_death_queue()
+		if game.effects.arms:
+			game.effects.arms.sync_death_queue()
 
 
 ## A path through the Rings for a developer preview, even on an empty Nest.

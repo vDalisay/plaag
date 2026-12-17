@@ -10,6 +10,7 @@ void StreetHeap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup_heap", "size", "cell", "radius"), &StreetHeap::setup_heap);
 	ClassDB::bind_method(D_METHOD("stamp", "at", "amount"), &StreetHeap::stamp);
 	ClassDB::bind_method(D_METHOD("stamp_pair", "a", "b", "amount"), &StreetHeap::stamp_pair);
+	ClassDB::bind_method(D_METHOD("flush_pixels"), &StreetHeap::flush_pixels);
 	ClassDB::bind_method(D_METHOD("depth", "at"), &StreetHeap::depth);
 	ClassDB::bind_method(D_METHOD("sample_height", "x", "z"), &StreetHeap::sample_height);
 	ClassDB::bind_method(D_METHOD("heap_dirty"), &StreetHeap::heap_dirty);
@@ -29,6 +30,8 @@ void StreetHeap::setup_heap(int size, double cell, double stamp_radius) {
 	pixels.resize(cells * cells);
 	sum.fill(0);
 	pixels.fill(0);
+	dirty_mask.assign(size_t(cells) * size_t(cells), 0);
+	dirty_cells.clear();
 	dirty = false;
 }
 
@@ -38,7 +41,6 @@ void StreetHeap::stamp(Vector3 at, double amount) {
 	const float r_f = float(radius);
 	const float r2_f = r_f * r_f;
 	float *values = sum.ptrw();
-	uint8_t *bytes = pixels.ptrw();
 	for (int z = cz - reach; z <= cz + reach; ++z) {
 		const float dz = float((z + 0.5) * width - at.z);
 		const float dz2 = dz * dz;
@@ -52,11 +54,25 @@ void StreetHeap::stamp(Vector3 at, double amount) {
 			if (off >= radius) continue;
 			const int i = row + wrap(x);
 			values[i] = float(std::max(0.0, values[i] + amount * (1.0 - off / radius) * 1.5));
-			const double v = values[i];
-			bytes[i] = uint8_t(std::min(1.0, 0.38 * std::min(v, 1.0) + 0.15 * std::max(0.0, v - 1.0)) * 255.0);
+			if (!dirty_mask[i]) {
+				dirty_mask[i] = 1;
+				dirty_cells.push_back(i);
+			}
 		}
 	}
 	dirty = true;
+}
+
+void StreetHeap::flush_pixels() const {
+	if (dirty_cells.empty()) return;
+	const float *values = sum.ptr();
+	uint8_t *bytes = pixels.ptrw();
+	for (int i : dirty_cells) {
+		const double v = values[i];
+		bytes[i] = uint8_t(std::min(1.0, 0.38 * std::min(v, 1.0) + 0.15 * std::max(0.0, v - 1.0)) * 255.0);
+		dirty_mask[i] = 0;
+	}
+	dirty_cells.clear();
 }
 
 void StreetHeap::stamp_pair(Vector3 a, Vector3 b, double amount) {
@@ -71,5 +87,6 @@ double StreetHeap::depth(Vector3 at) const {
 
 double StreetHeap::sample_height(int x, int z) const {
 	ERR_FAIL_COND_V(!cells, 0);
+	if (!dirty_cells.empty()) flush_pixels();
 	return pixels.ptr()[wrap(z) * cells + wrap(x)] / 255.0;
 }

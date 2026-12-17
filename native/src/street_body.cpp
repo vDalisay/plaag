@@ -32,7 +32,31 @@ void StreetBody::place(Transform3D transform, double life, double sink, double h
 	custom = data;
 	lies = dirty = true;
 	set_meal(meal);
-	generation = meal ? int64_t(meal->get(gen)) : 0;
+	if (auto *sm = dynamic_cast<StreetMeal *>(meal)) {
+		generation = sm->generation;
+	} else {
+		generation = meal ? int64_t(meal->get(gen)) : 0;
+	}
+	head_v = head;
+	feet_v = feet;
+	halves[0] = head;
+	halves[1] = feet;
+}
+
+void StreetBody::place_native(const Transform3D &transform, double life, double sink, double height, double seed_value,
+		const Color &data, StreetMeal *meal, const Vector3 &head, const Vector3 &feet) {
+	xf = transform;
+	age = gone = wear = 0;
+	until = life;
+	going = sink;
+	lift = height;
+	seed = seed_value;
+	custom = data;
+	lies = dirty = true;
+	meal_id = meal ? meal->get_instance_id() : 0;
+	generation = meal ? meal->generation : 0;
+	head_v = head;
+	feet_v = feet;
 	halves[0] = head;
 	halves[1] = feet;
 }
@@ -40,20 +64,42 @@ void StreetBody::place(Transform3D transform, double life, double sink, double h
 void StreetBody::gnaw(Object *owner, Node3D *lead, Node3D *eaten, ColonySim *sim) {
 	static const StringName gen("generation"), consumed("eaten"), group("corpses");
 	auto *meal = get_meal();
-	if (!meal || int64_t(meal->get(gen)) != generation) {
+	if (!meal) {
 		meal_id = 0;
 		return;
 	}
-	if (bool(meal->get(consumed))) {
-		meal_id = 0;
-		until = age;
-		going = 0.5;
-		owner->call("_eaten", this);
-		return;
-	}
-	if (!meal->is_in_group(group)) {
-		meal_id = 0;
-		return;
+	if (auto *sm = dynamic_cast<StreetMeal *>(meal)) {
+		if (sm->generation != generation) {
+			meal_id = 0;
+			return;
+		}
+		if (sm->eaten) {
+			meal_id = 0;
+			until = age;
+			going = 0.5;
+			owner->call("_eaten", this);
+			return;
+		}
+		if (!sm->in_corpses_group && !sm->is_in_group(group)) {
+			meal_id = 0;
+			return;
+		}
+	} else {
+		if (int64_t(meal->get(gen)) != generation) {
+			meal_id = 0;
+			return;
+		}
+		if (bool(meal->get(consumed))) {
+			meal_id = 0;
+			until = age;
+			going = 0.5;
+			owner->call("_eaten", this);
+			return;
+		}
+		if (!meal->is_in_group(group)) {
+			meal_id = 0;
+			return;
+		}
 	}
 	double progress = sim ? sim->feed_progress(meal_id) : 0;
 	if (meal == eaten && lead) progress = std::max(progress, double(lead->call("meal_progress")));

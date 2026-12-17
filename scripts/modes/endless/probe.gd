@@ -173,6 +173,11 @@ func _record_kill(_kind: String, _n: int, _at: Vector3) -> void:
 			limb_deaths += game.director.dead_count - attributed_dead
 		attributed_dead = game.director.dead_count
 
+
+func _record_kill_native(n: int) -> void:
+	limb_deaths += n
+	attributed_dead = game.director.dead_count
+
 func _hitch(operation: String, key: String, us: int) -> void:
 	print("HITCH frame=%d t=%.3f op=%s key=%s us=%d" % [Engine.get_process_frames(), game.director.elapsed, operation, key, us])
 
@@ -236,6 +241,8 @@ func _ready() -> void:
 		if game.picker.visible:
 			choice_log.append([snappedf(game.director.elapsed, 0.1), game.current_offer, game.hand_picks]))
 	game.director.payout.connect(_record_kill)
+	if game.get("death_queue") != null:
+		game.death_queue.set_probe(self)
 	game._rat.died.connect(func():
 		for frame in get_stack():
 			death_trace.append(str(frame.source).get_file() + "." + str(frame.function)))

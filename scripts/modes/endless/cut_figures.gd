@@ -13,6 +13,10 @@ var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
 var _drawn := {}                # transforms last sent to each batch slot
+var _active_keys: Array[String] = []
+var _used_keys: Array[String] = []
+var _external_keys: Array[String] = []
+var _external_set := {}
 ## How a struck pool prints (ink_titan's `flash`): 1 in paper inside an ink line, 2 the
 ## same drawing the other way round, bone for ink (the Church, cast.gd).
 var struck_print := 1.0
@@ -66,11 +70,17 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	_slots[key] = slots
 	var poses: Array[Transform3D] = []
 	_drawn[key] = poses
+	if key == "plate0" or key == "plate1":
+		if not _external_set.has(key):
+			_external_set[key] = true
+			_external_keys.append(key)
 
 
 ## The one pool starts again before the next drawing of the page.
 func restart(key: String) -> void:
 	_counts[key] = 0
+	if not _external_set.has(key) and not _active_keys.has(key):
+		_active_keys.append(key)
 
 
 func holds(key: String) -> bool:
@@ -78,8 +88,11 @@ func holds(key: String) -> bool:
 
 
 func begin() -> void:
-	for key: String in _counts:
+	for key: String in _active_keys:
 		_counts[key] = 0
+	for key: String in _external_keys:
+		_counts[key] = 0
+	_used_keys.clear()
 
 
 ## `flash`: struck, printed in paper inside an ink line this drawing (ink_titan's
@@ -89,6 +102,8 @@ func place(key: String, xf: Transform3D, flash := false) -> void:
 		key = _white(key)
 	var n: int = _counts[key]
 	if n < int(_slots[key]):
+		if n == 0 and not _external_set.has(key):
+			_used_keys.append(key)
 		var last: Array[Transform3D] = _drawn[key]
 		if n >= last.size():
 			last.append(xf)
@@ -124,8 +139,27 @@ static func bar_pose(from: Vector3, to: Vector3, width: float) -> Transform3D:
 
 
 func finish() -> void:
-	for key: String in _pools:
+	for key: String in _external_keys:
 		var mm: MultiMesh = _pools[key]
-		if mm.visible_instance_count != _counts[key]:
-			mm.visible_instance_count = _counts[key]
-			_instances[key].visible = mm.visible_instance_count > 0
+		var c: int = _counts[key]
+		if mm.visible_instance_count != c:
+			mm.visible_instance_count = c
+			_instances[key].visible = c > 0
+	for key: String in _used_keys:
+		var mm: MultiMesh = _pools[key]
+		var c: int = _counts[key]
+		if mm.visible_instance_count != c:
+			mm.visible_instance_count = c
+			_instances[key].visible = c > 0
+	for key: String in _active_keys:
+		if _counts[key] == 0:
+			var mm: MultiMesh = _pools[key]
+			if mm.visible_instance_count != 0:
+				mm.visible_instance_count = 0
+				_instances[key].visible = false
+		elif not _used_keys.has(key):
+			_used_keys.append(key)
+	var swap := _active_keys
+	_active_keys = _used_keys
+	_used_keys = swap
+	_used_keys.clear()

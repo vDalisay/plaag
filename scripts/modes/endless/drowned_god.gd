@@ -216,6 +216,8 @@ func in_water(pos: Vector3, margin := 0.4) -> bool:
 
 ## The Crowd stands in it to the waist and cannot hurry. A third of it a frame.
 func _wading(delta: float) -> void:
+	if scene.crowd.death_queue and scene.crowd.death_queue.has_pending_retires():
+		scene.crowd.death_queue.flush_retires()
 	_turn = (_turn + 1) % 3
 	var all: Array = scene.crowd.people
 	for i in range(_turn, all.size(), 3):

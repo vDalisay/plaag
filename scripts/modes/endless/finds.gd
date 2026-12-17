@@ -103,7 +103,11 @@ var colony: Colony
 var lead: LeadRat
 
 var candle_left := 0.0
-var grace := GRACE              # no Find before this; --director-film opens it at once
+var grace := GRACE:              # no Find before this; --director-film opens it at once
+	set(v):
+		grace = v
+		if death_queue:
+			sync_death_queue()
 var dropped := {}               # kind -> count
 var taken := {}
 var sources := {}               # death / elite / exterminator / street / film -> count
@@ -128,6 +132,22 @@ var _task := -1
 var _flashes: Array[Flash] = []
 var _look := 0
 var _luck := 0.0
+var death_queue: StreetDeathQueue
+
+
+func sync_death_queue() -> void:
+	if death_queue == null:
+		return
+	var pts := PackedVector2Array()
+	pts.resize(_finds.size())
+	for i in _finds.size():
+		var p: Vector3 = _finds[i].pos
+		pts[i] = Vector2(p.x, p.z)
+	death_queue.set_finds_state(grace, _luck, pts)
+
+
+func _drop_death_hit(at: Vector3) -> void:
+	drop(_pick(), at, "death")
 
 
 func setup(owner_scene: Node) -> void:
@@ -252,11 +272,13 @@ func drop(kind: String, at: Vector3, source: String, force := false, cell := NOW
 	_finds.append(f)
 	dropped[kind] = int(dropped[kind]) + 1
 	sources[source] = int(sources.get(source, 0)) + 1
+	sync_death_queue()
 	return f
 
 
 func clear() -> void:
 	_finds.clear()
+	sync_death_queue()
 
 
 func _street(cell: Vector2i, chunk: Node3D) -> void:
@@ -271,9 +293,13 @@ func _street(cell: Vector2i, chunk: Node3D) -> void:
 
 
 func _street_gone(cell: Vector2i, _chunk: Node3D) -> void:
+	var changed := false
 	for i in range(_finds.size() - 1, -1, -1):
 		if _finds[i].cell == cell and not _finds[i].pulling:
 			_finds.remove_at(i)
+			changed = true
+	if changed:
+		sync_death_queue()
 
 
 func _physics_process(delta: float) -> void:
@@ -290,6 +316,7 @@ func _physics_process(delta: float) -> void:
 	var at := lead.global_position if can_take else Vector3.INF
 	var pull_reach := Nest.boost("fetch")
 	var got: Array[Find] = []
+	var moved := false
 	for i in range(_finds.size() - 1, -1, -1):
 		var f := _finds[i]
 		f.age += delta
@@ -306,6 +333,7 @@ func _physics_process(delta: float) -> void:
 				var dir := delta_xz / d
 				f.pos.x += dir.x * step
 				f.pos.z += dir.y * step
+				moved = true
 				d -= step
 				d2 = d * d
 			if d2 <= TAKE * TAKE:
@@ -315,6 +343,8 @@ func _physics_process(delta: float) -> void:
 			f.pulling = false
 			f.speed = 0.0
 	# What a Find does can kill, and a death can drop another: take them after.
+	if moved or not got.is_empty():
+		sync_death_queue()
 	for f in got:
 		_take(f)
 	if _drawn:

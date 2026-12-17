@@ -69,14 +69,18 @@ void AreaSheet::hold_surge(const Vector3 &at, double reach, double opening) {
 }
 
 void AreaSheet::surge_hit(const Vector3 &at) {
-	if (surge_clock - last_pop < 0.12 || surge_tick < int64_t(Engine::get_singleton()->get_physics_frames()) - 1) {
+	if (surge_reach <= 0.0 || surge_clock - last_pop < 0.12) {
 		return;
 	}
 	const double dx = double(at.x) - double(surge_at.x);
 	const double dz = double(at.z) - double(surge_at.z);
-	if (dx * dx + dz * dz <= surge_reach * surge_reach) {
-		last_pop = surge_clock;
+	if (dx * dx + dz * dz > surge_reach * surge_reach) {
+		return;
 	}
+	if (surge_tick < int64_t(Engine::get_singleton()->get_physics_frames()) - 1) {
+		return;
+	}
+	last_pop = surge_clock;
 }
 
 void AreaSheet::notify_surge_hit(const Vector3 &at) {

@@ -336,6 +336,7 @@ func _physics_process(delta: float) -> void:
 func _step_resident(delta: float) -> void:
 	if _dead:
 		if is_indoors or _dissolving:
+			set_physics_process(false)
 			return
 		_corpse_age += delta
 		_pose_corpse(delta)

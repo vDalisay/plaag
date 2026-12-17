@@ -32,12 +32,15 @@ var infection := CrowdInfection.new()
 var band: RefCounted:
 	set(value):
 		band = value
+		band_ref = value as StreetBand
 		has_band = value != null
 		kind = value.kind if value else ""
 var aim := Vector3.ZERO         # what they swing at
-var door: House                 # on their way in or out
+var door: House:                # on their way in or out
+	set(value):
+		door = value
+		door_active = value != null
 var hidden_left := 0.0          # indoors until
-var dropped_prop := ""          # weapon dropped while blinded
 
 
 func _init() -> void:

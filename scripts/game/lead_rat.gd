@@ -379,28 +379,37 @@ func _physics_process(delta: float) -> void:
 ## Lead Rat to `miasma_radius` over MIASMA_SWEEP s. Each person it passes takes
 ## `miasma_strength` Infection once per pulse; Exterminators take it at their
 ## reduced gain (InfectionComponent.gain_multiplier, chunk_multiplier).
+var _miasma_arms: StreetStrikes
+
 func _update_miasma(delta: float) -> void:
 	if not miasma_unlocked:
 		return
+	if _miasma_arms == null or not is_instance_valid(_miasma_arms):
+		_miasma_arms = get_tree().get_first_node_in_group("street_arms") as StreetStrikes
 	if _pulse_t >= 0.0:
 		_pulse_t += delta
 		var r := miasma_radius * miasma_widen * minf(1.0, _pulse_t / MIASMA_SWEEP)
 		var r2 := r * r
-		for n: Node in get_tree().get_nodes_in_group("townsfolk"):
-			var t := n as Node3D
-			if t == null or _pulse_hit.has(t.get_instance_id()):
-				continue
-			var d := t.global_position - _pulse_from
-			if d.x * d.x + d.z * d.z > r2:
-				continue
-			_pulse_hit[t.get_instance_id()] = true
-			var inf := t.get_node_or_null("Infection") as InfectionComponent
-			if inf != null and not inf.is_dead():
-				inf.bite(miasma_strength * miasma_might, 0.0)
-				miasma_hits += 1
+		if _miasma_arms != null:
+			miasma_hits += _miasma_arms.miasma_step(_pulse_from, r2, miasma_strength * miasma_might)
+		else:
+			for n: Node in get_tree().get_nodes_in_group("townsfolk"):
+				var t := n as Node3D
+				if t == null or _pulse_hit.has(t.get_instance_id()):
+					continue
+				var d := t.global_position - _pulse_from
+				if d.x * d.x + d.z * d.z > r2:
+					continue
+				_pulse_hit[t.get_instance_id()] = true
+				var inf := t.get_node_or_null("Infection") as InfectionComponent
+				if inf != null and not inf.is_dead():
+					inf.bite(miasma_strength * miasma_might, 0.0)
+					miasma_hits += 1
 		if _pulse_t >= MIASMA_SWEEP:
 			_pulse_t = -1.0
 			_pulse_hit.clear()
+			if _miasma_arms != null:
+				_miasma_arms.miasma_reset()
 	_miasma_left -= delta
 	if _miasma_left > 0.0 or is_hidden:
 		return
@@ -408,6 +417,8 @@ func _update_miasma(delta: float) -> void:
 	_pulse_t = 0.0
 	_pulse_from = global_position
 	_pulse_hit.clear()
+	if _miasma_arms != null:
+		_miasma_arms.miasma_reset()
 	miasma_pulses += 1
 	if not _bite:
 		_eye_flare = 0.28

@@ -38,6 +38,14 @@ var last_along := Vector3.ZERO
 var has_last_middle := false
 var _left := 0.0
 var _gore := 0.0
+var death_queue: StreetDeathQueue
+
+
+func bind_death_queue(dq: StreetDeathQueue) -> void:
+	death_queue = dq
+	for role: String in _batches:
+		var halves: Array = _middle[role]
+		death_queue.register_body_role(role, _batches[role], halves[0], halves[1])
 
 
 static func clear_cache() -> void:
@@ -55,6 +63,16 @@ func setup(of: Figures, stain: Node3D, rats: Colony) -> void:
 
 
 func lay(role: String, xf: Transform3D, seed_value: float, meal: Node3D = null) -> void:
+	if death_queue and death_queue.can_rest_native():
+		death_queue.rest_script(role, xf, seed_value, meal, false)
+		death_queue.sync_counters()
+		var halves: Array = _middle[role]
+		var head := xf * (halves[0] as Vector3)
+		var feet := xf * (halves[1] as Vector3)
+		last_middle = (head + feet) * 0.5
+		last_along = feet - head
+		has_last_middle = true
+		return
 	if not _batches.has(role):
 		_prepare(role)
 	var list: Array = _batches[role]
@@ -133,6 +151,8 @@ func _process(delta: float) -> void:
 		var upload := _uploads[role]
 		_end[role] = StreetBody.advance(list, end, upload, view, self, lead,
 			eaten if is_instance_valid(eaten) else null, colony.sim)
+		if death_queue:
+			death_queue.set_body_end(role, _end[role])
 		# StreetPoseBuffer compares rows and calls set_buffer only on change.
 		figures.show_count(mm, upload.flush())
 	if PerfCounters.on:
@@ -227,3 +247,6 @@ func _prepare(role: String) -> void:
 	_batches[role] = list
 	_next[role] = 0
 	_end[role] = 0
+	if death_queue:
+		var h: Array = _middle[role]
+		death_queue.register_body_role(role, list, h[0], h[1])

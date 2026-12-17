@@ -69,6 +69,20 @@ var more := 0
 ## Seconds between the wounds Recovery heals (0: none), and the time towards the next.
 var recovery := 0.0
 var recovered := 0.0
+var death_queue: StreetDeathQueue
+
+
+func sync_death_queue() -> void:
+	if death_queue == null:
+		return
+	death_queue.set_effects_state(_human_births, _death_pups, _carrion_tide, carrion_deaths,
+		_burst, _burst_power, _orchard, round_node.sources.active("bubo") if round_node and round_node.sources else false,
+		_rosary, _runner_evolved, might, lasting, lead.burst_bonus if lead else 0.0)
+	death_queue.set_effects_bite_simple(_crown == 0.0 and _king == 0.0 and _tide == 0.0
+		and _lancet == 0.0 and _chain == 0.0 and _shard == 0.0 and _overbite == 0.0)
+	death_queue.set_effects_bite_params(_crown, _king, _tide, _lancet, _chain, _shard, _overbite, bite_counter)
+	if colony:
+		death_queue.set_colony_adult_count(colony.adult_count)
 
 func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	round_node = scene
@@ -92,6 +106,7 @@ func setup(scene: Node, c: Colony, rat: Node3D, d: RoundDirector) -> void:
 	d.house_fallen.connect(_house)
 	colony.connect("corpse_finished", _meal)
 	colony.connect("fourth_pup_born", _litter)
+	colony.changed.connect(_on_colony_changed)
 	# The Lead Rat's body from the Nest: whole wounds, a share of its speed, Miasma.
 	apply({"lead_health": Nest.boost("max_health")})
 	lead.max_speed *= 1.0 + Nest.boost("move_speed")
@@ -201,6 +216,9 @@ func apply(changes: Dictionary) -> void:
 				for item in get_tree().get_nodes_in_group("scraps"):
 					item.pickup_radius += n
 	colony.set_bite_stats(1.6 + amount("bite_range"), maxf(0.25, 1.2 + amount("bite_cooldown")), (round_node.bite_chunk() + amount("bite_chunk")) * might, 0.5 + amount("breaker") * 0.6)
+	sync_death_queue()
+	if arms:
+		arms.sync_death_queue()
 
 func birth(count: int, pos := Vector3.INF) -> void:
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
@@ -209,6 +227,14 @@ func birth(count: int, pos := Vector3.INF) -> void:
 	if PerfCounters.on:
 		PerfCounters.add(&"birth_us", Time.get_ticks_usec() - measured_at)
 		PerfCounters.add(&"birth_calls", 1000)
+
+func _on_colony_changed() -> void:
+	if death_queue:
+		death_queue.set_colony_adult_count(colony.adult_count)
+
+func _on_tide_bite_native(pos: Vector3) -> void:
+	if colony.spawn_adult_at(pos) >= 0 and amount("jaw"):
+		_queue_area({"pos": pos, "radius": 7, "power": 80, "life": 1, "ring": true, "form": "rat_wheel"})
 
 func _bite(target: Node3D, chunk: float) -> void:
 	if arms.cause.is_empty():
@@ -226,20 +252,11 @@ func _bite(target: Node3D, chunk: float) -> void:
 			bite_counter = 0
 			if colony.spawn_adult_at(target.position) >= 0 and amount("jaw"):
 				_queue_area({"pos": target.position, "radius": 7, "power": 80, "life": 1, "ring": true, "form": "rat_wheel"})
+		if death_queue:
+			death_queue.set_effects_bite_counter(bite_counter)
 
 func _queue_area(area: Dictionary) -> void:
-	# Delayed death bursts inherit their source, even across a one-second tick.
-	var generation := int(arms.depth) + 1
-	if areas.size() < AREA_CAP and generation <= arms.DEPTH:
-		area.depth = generation
-		area.due = clock + randf_range(0.05, 0.35)
-		# The Nest's Might and Duration: harder, and a lasting area pulses longer
-		# (its share of a pulse won by chance, so short ones gain too).
-		area.power = float(area.power) * might
-		if lasting > 1.0 and int(area.get("life", 1)) > 1:
-			var stretched: float = float(area.life) * lasting
-			area.life = int(stretched) + int(randf() < stretched - floorf(stretched))
-		areas.append(area)
+	arms.targets.queue_area_dict(area, int(arms.depth), clock, might, lasting)
 
 func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 	var measured_at := Time.get_ticks_usec() if PerfCounters.on else 0
@@ -249,6 +266,8 @@ func _payout(_kind: String, _n: int, pos: Vector3) -> void:
 		PerfCounters.add(&"payout_calls", 1000)
 
 func _payout_now(_kind: String, _n: int, pos: Vector3) -> void:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	if director.dead_count == last_dead:
 		return
 	var delta_dead := director.dead_count - last_dead
@@ -275,6 +294,7 @@ func _payout_now(_kind: String, _n: int, pos: Vector3) -> void:
 		# Queue bursts so neighbouring deaths cannot recurse inside a Bite.
 		_queue_area({"pos": pos, "radius": 2.0 + _burst, "power": _burst_power,
 			"burst": true, "life": 3 if _orchard else 1, "spread": 1 if _orchard else 0, "cloud": _orchard, "form": "great_bubo"})
+	sync_death_queue()
 
 ## A Chain of deaths reached a tier: births, and the weapons keep a little of it.
 func chain_tier(tier: int, first: bool) -> void:
@@ -439,6 +459,8 @@ func _physics_process(delta: float) -> void:
 	wave_cooldown = maxf(0.0, wave_cooldown - delta)
 	flung_left -= delta
 	clock += delta
+	if death_queue:
+		death_queue.set_effects_clock(clock)
 	_tick_areas()
 	if lead.surging and amount("wave") and wave_cooldown <= 0.0:
 		if not surge or amount("drum"):
@@ -501,13 +523,24 @@ func _physics_process(delta: float) -> void:
 		_queue_area({"pos": lead.position, "radius": 2.0, "power": 10 * amount("wake"), "life": 4, "spread": 1.5})
 
 func _tick_areas() -> void:
-	if areas.is_empty():
+	if arms.targets.areas_count() == 0:
 		return
-	var totals := arms.targets.tick_areas(self, lead, areas, clock, AREA_STEP, PerfCounters.on)
+	var totals := arms.targets.tick_areas_native(self, lead, clock, AREA_STEP, PerfCounters.on)
 	if PerfCounters.on:
 		PerfCounters.add(&"pulse_us", totals[0])
 		PerfCounters.add(&"pulse_calls", totals[1] * 1000)
 		PerfCounters.add(&"pulse_hits", totals[2] * 1000)
+
+
+func _area_marks_native(pos: Vector3, radius: float, flags: int) -> void:
+	if flags & 1:
+		InkEffects.play(get_tree(), &"endless_rupture", pos, Vector3.ZERO, radius)
+	if flags & 2:
+		InkEffects.play(get_tree(), &"endless_litter", pos, Vector3.ZERO, radius)
+	if flags & 4:
+		InkEffects.play(get_tree(), &"endless_wave", pos, Vector3.ZERO, radius)
+	if flags & 8:
+		InkEffects.play(get_tree(), &"house_miasma", pos, Vector3.ZERO, radius)
 
 
 # Printed immediately before the pulse, including the first burst only once.

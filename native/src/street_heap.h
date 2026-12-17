@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
@@ -11,7 +12,9 @@ namespace godot {
 class StreetHeap : public RefCounted {
 	GDCLASS(StreetHeap, RefCounted)
 	PackedFloat32Array sum;
-	PackedByteArray pixels;
+	mutable PackedByteArray pixels;
+	mutable std::vector<int> dirty_cells;
+	mutable std::vector<uint8_t> dirty_mask;
 	int cells = 0, reach = 0;
 	double width = 0, inv_width = 0, radius = 0, radius_sq = 0, inv_radius = 0;
 	bool dirty = false;
@@ -27,10 +30,12 @@ public:
 	void setup_heap(int size, double cell, double stamp_radius);
 	void stamp(Vector3 at, double amount);
 	void stamp_pair(Vector3 a, Vector3 b, double amount);
+	void flush_pixels() const;
 	double depth(Vector3 at) const;
 	double sample_height(int x, int z) const;
 	bool heap_dirty() const { return dirty; }
 	PackedByteArray heap_bytes() {
+		flush_pixels();
 		dirty = false;
 		return pixels;
 	}

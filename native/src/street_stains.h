@@ -24,18 +24,29 @@ class StreetStains : public RefCounted {
 		double turn = 0.0;
 		Vector3 place;
 	};
+	struct PendingTransform {
+		int pool = 0;
+		int slot = 0;
+		Transform3D xf;
+	};
 
 	std::vector<Ref<MultiMesh>> pools;
 	std::vector<RID> rids;
 	std::vector<int> next_slot;
 	std::vector<int> vis_count;
+	std::vector<uint8_t> vis_dirty;
 	std::vector<int> pool_cap;
 	HashMap<Vector2i, Entry> lies;
 	std::vector<Vector2i> cell_of;
 	std::vector<uint8_t> has_cell;
+	std::vector<PendingTransform> pending_xfs;
+	std::vector<int> pending_idx;
+	bool any_vis_dirty = false;
 	int stride = 0;
 	double cell_size = 0.75;
 	double most_size = 1.7;
+
+	void queue_transform(int pool, int slot, const Transform3D &xf);
 
 protected:
 	static void _bind_methods();
@@ -43,6 +54,7 @@ protected:
 public:
 	void setup(const Array &meshes, int total_slots, double cell, double most);
 	void add(Vector3 at, double seed_value, double size = 1.0);
+	void flush();
 	void clear();
 };
 

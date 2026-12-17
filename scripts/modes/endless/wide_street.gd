@@ -66,13 +66,14 @@ func _note_resident(node: Node) -> void:
 ## Draw the original trade, pose and Infection in the crowd's existing batch.
 ## The rig still plays individual strikes, deaths and transitions at any zoom.
 func draw_residents(figures: Figures, beat: int) -> void:
-	if not _wide:
+	if not _wide or _residents.is_empty():
 		return
 	var view: Rect2 = _round.crowd.view.grow(2.0)
+	var now := Run.now_ms()
 	for person: Townsperson in _residents:
 		var model := person._model
-		var role := _residents[person]
-		if person.is_dead() or model.player.current_animation not in [&"walk", &"run", &"idle"]:
+		var anim := model.player.current_animation
+		if person._dead or (anim != &"walk" and anim != &"run" and anim != &"idle"):
 			_show_rig(model.root, true)
 			continue
 		var at := person.global_position
@@ -81,11 +82,12 @@ func draw_residents(figures: Figures, beat: int) -> void:
 			continue
 		var pose := Figures.IDLE
 		var phase := beat + floori(model._plague_seed * 6.0)
-		match model.player.current_animation:
-			&"walk": pose = Figures.WALK + (phase * 2 / 3) % 6
-			&"run": pose = Figures.RUN + phase % 6
-		var drawn := figures.draw(role, person._visual.global_transform, pose,
-			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(Run.now_ms()))
+		if anim == &"walk":
+			pose = Figures.WALK + (phase * 2 / 3) % 6
+		elif anim == &"run":
+			pose = Figures.RUN + phase % 6
+		var drawn := figures.draw(_residents[person], person._visual.global_transform, pose,
+			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(now))
 		_show_rig(model.root, not drawn)
 
 ## A batched walk already has its pose. The hidden skeleton and its attachments
@@ -94,7 +96,8 @@ func _show_rig(rig: Node3D, shown: bool) -> void:
 	var mode := Node.PROCESS_MODE_INHERIT if shown else Node.PROCESS_MODE_DISABLED
 	if rig.process_mode != mode:
 		rig.process_mode = mode
-	rig.visible = shown
+	if rig.visible != shown:
+		rig.visible = shown
 
 func _collect(chunk: Node) -> void:
 	# Rigged and wind-driven props keep their own animation. A house still owns

@@ -25,6 +25,23 @@ var best_tier := 0
 var broken_at := 0              # the length of the Chain that just broke
 var broken_tier := 0
 var broken := 0.0               # fades after it broke
+var death_queue: StreetDeathQueue
+
+
+func sync_death_queue() -> void:
+	if death_queue:
+		death_queue.set_chain_state(length, tier, left, longest, best_tier)
+
+
+func _on_tier_reached_native() -> void:
+	while tier < TIERS.size() and length >= TIERS[tier]:
+		tier += 1
+		left = hold()
+		sync_death_queue()
+		tier_reached.emit(tier)
+		scene.effects.chain_tier(tier, tier > best_tier)
+		best_tier = maxi(best_tier, tier)
+	sync_death_queue()
 
 
 func setup(owner_scene: Node) -> void:
@@ -40,6 +57,8 @@ func power() -> float:
 
 
 func add() -> void:
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	length += 1
 	longest = maxi(longest, length)
 	var h := hold()
@@ -50,10 +69,13 @@ func add() -> void:
 		tier_reached.emit(tier)
 		scene.effects.chain_tier(tier, tier > best_tier)
 		best_tier = maxi(best_tier, tier)
+	sync_death_queue()
 
 
 func _process(delta: float) -> void:
 	broken = maxf(0.0, broken - delta)
+	if death_queue and death_queue.has_pending_counters():
+		death_queue.sync_counters()
 	if length == 0 or scene.director.has_ended():
 		return
 	left -= delta
@@ -65,3 +87,4 @@ func _process(delta: float) -> void:
 		tier = maxi(0, tier - LOST)
 		length = TIERS[tier - 1] if tier > 0 else 0
 		left = hold()
+	sync_death_queue()
