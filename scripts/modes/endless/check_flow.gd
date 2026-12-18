@@ -3770,6 +3770,11 @@ func check_evolutions() -> void:
 			colony.breed_bit.emit(Breeds.BEARER, victim.get_instance_id(), victim.position + Vector3(0.3 * i, 0, 0), Vector3.FORWARD)
 		var grown: bool = breeds.fog().size() <= patches + 1 and breeds.fog().any(func(p: Dictionary) -> bool: return float(p.r) > Breeds.FOG_FIRST)
 		var people: int = breeds.fog_people
+		# The fog's second falls now, in this physics step, while the band stands in it.
+		# On its own clock it may fall most of a second later, and by then the street
+		# round the Lead Rat can have taken the whole band, held or not: in real time
+		# the Colony's blows here reach all of them at once (80 each, a few frames apart).
+		breeds._fog_due = breeds._clock
 		# Held standing (the swarm's own Bites would take them), so the fog finds them.
 		await _hold(folk, 1.3, minf(shot, 40.0))
 		ran += 1
