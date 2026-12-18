@@ -28,8 +28,9 @@ static func shed(value: float, person: Node3D, infection: InfectionComponent) ->
 	var crowd := person.get_tree().get_first_node_in_group("crowd_host")
 	var yaw: float = person.yaw if person.is_in_group("crowd") else person.global_rotation.y
 	var size: float = person.get("size") if person.is_in_group("crowd") else 1.0
-	# At 25 the hat, the shield and its pauldron fall once, as plate1 shows (crowd.gd
-	# _shed_plate does the same for the Crowd's Watch).
+	# At 25 the hat, the shield and its pauldron fall once, as plate1 shows; in the Abbey
+	# the shield's bitten corner (crowd.gd _shed_plate does the same for the Crowd's
+	# Watch). shatter() below takes `first` 3 as "already knocked" in the Abbey too.
 	if not knocked:
 		infection.set_meta(&"knocked", true)
 		if crowd and crowd.figures:

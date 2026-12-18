@@ -1157,10 +1157,11 @@ func _new_person() -> Person:
 
 func _shed_plate(p: Person, value: float) -> void:
 	if value < 50.0:
-		# Crossing 25 (StreetWalker calls once): hat, shield and its pauldron fall,
-		# as the damaged plate shows. The Abbey Guard's helm and gorget stay on, and an
-		# Elite wears no plate.
-		if p.role != "abbey_guard" and p.kind != "elite":
+		# Crossing 25 (StreetWalker calls once): what the damaged plate has lost falls
+		# (stage.gd knock): the Watch's hat, shield and its pauldron, or the corner
+		# bitten off the Abbey Guard's shield, whose helm and gorget stay on. An Elite
+		# wears no plate.
+		if p.kind != "elite":
 			p.infection.set_meta(&"knocked", true)
 			if figures:
 				elite_art.knock(p.position, p.yaw, p.size)

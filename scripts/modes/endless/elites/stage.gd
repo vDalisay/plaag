@@ -82,6 +82,7 @@ var _loose_next := 0
 var _loose_live := 0
 var _pools: Node3D
 var _clock := 0.0
+var _abbey := false              # the plate is the Abbey Guard's cross shield (street_meshes.gd)
 
 
 func setup(host: Node) -> void:
@@ -91,15 +92,26 @@ func setup(host: Node) -> void:
 		_loose[i] = Shard.new()
 	crowd.scene.rites.roster.warm_next(crowd.scene.world_seed)
 	_pools = crowd.volleys.archers.figures
-	Street.pools(_pools, crowd.abbey != null)
+	_abbey = crowd.abbey != null
+	Street.pools(_pools, _abbey)
 	Play.KINDS.Manticore.pools(_pools)
 	Play.KINDS.Torchbearer.pools(_pools)
 
 
 ## The iron comes off: the pieces from `first` on (all five, or the last two when
 ## `knock` has already taken the first three), thrown where he is not looking, then
-## litter.
+## litter. In the Abbey the rest of the shield drops face up at his left hand, and
+## the bitten corner with it if `knock` never threw it (`first` 0: he went past 50 at
+## one blow).
 func shatter(at: Vector3, yaw: float, size: float, first := 0) -> void:
+	if _abbey:
+		# Ahead of the corner knock() threw, so that the two lie apart.
+		var a := yaw + PI * 0.5 - 0.45 + 0.2 * sin(at.x * 1.3 + at.z)
+		_throw(1, at, Vector3(sin(a), 0, cos(a)) * 1.55 * size, 1.25 * size, a * 2.3, size)
+		if first == 0:
+			var b := a + 1.25
+			_throw(0, at, Vector3(sin(b), 0, cos(b)) * 1.6 * size, 1.5 * size, b * 2.3, size)
+		return
 	for n in range(first, Street.SHARDS):
 		var a := yaw + 0.6 + TAU * n / Street.SHARDS + 0.35 * sin(n * 3.1 + at.x)
 		_throw(n, at, Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, 1.5 * size - 0.15 * n, a * 2.3, size)
@@ -107,7 +119,13 @@ func shatter(at: Vector3, yaw: float, size: float, first := 0) -> void:
 
 ## The Watch's iron gives at 25 Infection, once: the hat is knocked off behind him and
 ## the shield and its arm's pauldron fall to his left (shards 0 to 2; street_meshes.gd).
+## The Abbey Guard's shield is bitten instead: its corner, with the cross's arm, falls
+## to his left and lies there (abbey_shard 0).
 func knock(at: Vector3, yaw: float, size: float) -> void:
+	if _abbey:
+		var a := yaw + PI * 0.5 + 0.6 + 0.2 * sin(at.x + at.z)
+		_throw(0, at, Vector3(sin(a), 0, cos(a)) * 1.25 * size, 1.2 * size, a * 2.3, size)
+		return
 	for n in 3:
 		var a: float = yaw + float([PI * 0.5 + 0.1, PI * 0.5 + 0.9, PI + 0.5][n]) + 0.25 * sin(n * 2.3 + at.x + at.z)
 		_throw(n, at, Vector3(sin(a), 0, cos(a)) * (1.0 + 0.2 * n) * size, (1.1 + 0.7 * n) * size, a * 2.3, size)

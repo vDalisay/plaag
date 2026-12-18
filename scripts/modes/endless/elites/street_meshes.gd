@@ -12,9 +12,24 @@ const LINEN := Knife.LINEN
 const INK := Knife.INK
 const TRIM := Knife.TRIM
 const SHARDS := 5
+## The pieces the Abbey's shield breaks into (abbey_shard): the corner, then the rest.
+const ABBEY_SHARDS := 2
 const WHOLE := [Vector2(-0.46, 0.62), Vector2(0.0, 0.72), Vector2(0.46, 0.62), Vector2(0.44, 0.05), Vector2(0.28, -0.40), Vector2(0.0, -0.78), Vector2(-0.28, -0.40), Vector2(-0.44, 0.05)]
-## One corner gone and a notch driven in from it.
-const BITTEN := [Vector2(-0.46, 0.62), Vector2(-0.10, 0.70), Vector2(0.02, 0.40), Vector2(0.16, 0.50), Vector2(0.28, 0.24), Vector2(0.45, 0.20), Vector2(0.43, 0.0), Vector2(0.28, -0.40), Vector2(0.0, -0.78), Vector2(-0.28, -0.40), Vector2(-0.44, 0.05)]
+## The Abbey's shield bitten: its outer top corner gone. The board split down the grain
+## beside the cross's upright, so that the outer arm went with the corner, and tore
+## across under that arm to the edge, a tooth standing in the tear.
+const BITTEN := [Vector2(-0.46, 0.62), Vector2(-0.10, 0.698), Vector2(-0.01, 0.585), Vector2(0.07, 0.565), Vector2(0.115, 0.47), Vector2(0.135, 0.40), Vector2(0.108, 0.33), Vector2(0.122, 0.24), Vector2(0.112, 0.14), Vector2(0.13, 0.07), Vector2(0.10, 0.02), Vector2(0.16, -0.04), Vector2(0.205, -0.06), Vector2(0.228, -0.012), Vector2(0.252, -0.075), Vector2(0.33, -0.03), Vector2(0.405, -0.05), Vector2(0.28, -0.40), Vector2(0.0, -0.78), Vector2(-0.28, -0.40), Vector2(-0.44, 0.05)]
+## The corner itself: WHOLE beyond BITTEN's break, the break walked back.
+const CHIP := [Vector2(-0.10, 0.698), Vector2(0.0, 0.72), Vector2(0.46, 0.62), Vector2(0.44, 0.05), Vector2(0.405, -0.05), Vector2(0.33, -0.03), Vector2(0.252, -0.075), Vector2(0.228, -0.012), Vector2(0.205, -0.06), Vector2(0.16, -0.04), Vector2(0.10, 0.02), Vector2(0.13, 0.07), Vector2(0.112, 0.14), Vector2(0.122, 0.24), Vector2(0.108, 0.33), Vector2(0.135, 0.40), Vector2(0.115, 0.47), Vector2(0.07, 0.565), Vector2(-0.01, 0.585)]
+## The middle of each, that a piece lying in the street turns about.
+const CHIP_MIDDLE := Vector2(0.255, 0.346)
+const BITTEN_MIDDLE := Vector2(-0.089, 0.01)
+## The Abbey's cross: the upright and the arm, in the enemy's ink, cut by hand off square.
+const CROSS := [[Vector2(-0.09, 0.53), Vector2(0.07, 0.42), Vector2(0.05, -0.56), Vector2(-0.10, -0.40)],
+		[Vector2(-0.34, 0.24), Vector2(0.35, 0.20), Vector2(0.35, 0.03), Vector2(-0.32, 0.07)]]
+## The light on it, [from, to, width]: the inner edge, the outer foot, and the outer top
+## corner, which the bite takes.
+const CROSS_LIGHT := [[Vector2(-0.39, 0.52), Vector2(-0.34, -0.16), 0.074], [Vector2(0.33, -0.10), Vector2(0.08, -0.56), 0.058], [Vector2(0.40, 0.56), Vector2(0.05, 0.635), 0.045]]
 
 
 static var _mesh_cache := {}
@@ -37,15 +52,21 @@ static func pools(into: Figures, abbey := false) -> void:
 			_mesh_cache[prefix + str(state)] = plate_.commit(mats)
 		for n in SHARDS:
 			_mesh_cache["shard%d" % n] = shard(n).commit(mats)
+		if abbey:
+			for n in ABBEY_SHARDS:
+				_mesh_cache["abbey_shard%d" % n] = abbey_shard(n).commit(mats)
 		for beat in 3:
 			_mesh_cache["blaze%d" % beat] = blaze(beat).commit(mats)
 			_mesh_cache["breath%d" % beat] = breath(beat).commit(mats)
 	for state in 2:
 		var key := "plate%d" % state
 		into.pool(key, _mesh_cache[prefix + str(state)] as ArrayMesh, 48, true)
+	# In the Abbey the first pieces are its own shield's (stage.gd knock, shatter); the
+	# Watch's iron behind them is never thrown there.
 	for n in SHARDS:
 		var key := "shard%d" % n
-		into.pool(key, _mesh_cache[key] as ArrayMesh, 24)
+		var cached := "abbey_" + key if abbey and n < ABBEY_SHARDS else key
+		into.pool(key, _mesh_cache[cached] as ArrayMesh, 24)
 	for beat in 3:
 		var bkey := "blaze%d" % beat
 		var rkey := "breath%d" % beat
@@ -89,24 +110,54 @@ static func plate(state: int) -> Knife:
 	return k
 
 
-## The Abbey Guard's plumed helm and gorget move with the figure. The
-## shield alone breaks, taking one arm of its cross and then the rest.
+## The Abbey Guard's plumed helm and gorget move with the figure. The shield alone
+## breaks: at 25 its outer top corner goes, the cross's arm with it, and lies in the
+## street (abbey_shard 0); at 50 the rest falls (abbey_shard 1).
 static func _abbey_shield(state: int) -> Knife:
 	var k := Knife.new()
-	var xf := Transform3D(Basis(Vector3.UP, 0.19) * Basis(Vector3.RIGHT, -0.56), Vector3(0.39, 1.17, 0.65))
-	var out := xf.basis.z
-	k.plate(k.dark, WHOLE if state == 0 else BITTEN, xf, 0.09, INK)
-	var flat := func(x: float, y: float) -> Vector3: return xf * Vector3(x, y, 0.10)
-	k.marks.quad(flat.call(-0.09, 0.53), flat.call(0.07, 0.42), flat.call(0.05, -0.56),
-			flat.call(-0.10, -0.40), TRIM, xf.origin - out)
-	var end := 0.35 if state == 0 else 0.13
-	k.marks.quad(flat.call(-0.34, 0.24), flat.call(end, 0.20), flat.call(end, 0.03),
-			flat.call(-0.32, 0.07), TRIM, xf.origin - out)
-	k.sliver(flat.call(-0.39, 0.52), flat.call(-0.34, -0.16), 0.074, out)
-	k.sliver(flat.call(0.34, -0.02), flat.call(0.08, -0.56), 0.058, out)
-	if state != 0:
-		k.sliver(flat.call(0.24, 0.21), flat.call(-0.14, -0.08), 0.086, out)
-		k.sliver(flat.call(-0.14, -0.08), flat.call(-0.01, -0.24), 0.060, out)
+	_abbey_face(k, _abbey_at(), WHOLE if state == 0 else BITTEN)
+	return k
+
+
+## Where the Abbey Guard carries it, on his left forearm (abbey_meshes.gd).
+static func _abbey_at() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.19) * Basis(Vector3.RIGHT, -0.56), Vector3(0.39, 1.17, 0.65))
+
+
+## The shield, or the piece of it inside `outline`, at `xf` (its face out along z):
+## black, the cross laid on clear of the edge so that a break cuts it with the board,
+## and what light falls inside the piece.
+static func _abbey_face(k: Knife, xf: Transform3D, outline: Array) -> void:
+	var out := xf.basis.z.normalized()
+	var shape := PackedVector2Array(outline)
+	k.plate(k.dark, outline, xf, 0.09, INK)
+	var inside := Geometry2D.offset_polygon(shape, -0.03, Geometry2D.JOIN_MITER)
+	for bar: Array in CROSS:
+		for room: PackedVector2Array in inside:
+			for piece: PackedVector2Array in Geometry2D.intersect_polygons(PackedVector2Array(bar), room):
+				var ids := Geometry2D.triangulate_polygon(piece)
+				for i in range(0, ids.size(), 3):
+					k.marks.tri(xf * Vector3(piece[ids[i]].x, piece[ids[i]].y, 0.10), xf * Vector3(piece[ids[i + 1]].x, piece[ids[i + 1]].y, 0.10),
+							xf * Vector3(piece[ids[i + 2]].x, piece[ids[i + 2]].y, 0.10), TRIM, xf.origin - out)
+	# The light, a hair over the cross so the two never fight for the page.
+	for light: Array in CROSS_LIGHT:
+		var from: Vector2 = light[0]
+		var to: Vector2 = light[1]
+		if Geometry2D.is_point_in_polygon(from, shape) and Geometry2D.is_point_in_polygon(to, shape):
+			k.sliver(xf * Vector3(from.x, from.y, 0.104), xf * Vector3(to.x, to.y, 0.104), float(light[2]), out)
+
+
+## What comes off the Abbey's shield, each lying face up about its own middle: the
+## corner bitten off at 25, its arm of the cross to the sky, tipped up on its torn
+## edge (0); the rest of the shield at 50, in its bitten state (1).
+static func abbey_shard(n: int) -> Knife:
+	var k := Knife.new()
+	if n == 0:
+		var b := Basis(Vector3.UP, -0.5) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.2)
+		_abbey_face(k, Transform3D(b, Vector3(0, 0.08, 0) - b * Vector3(CHIP_MIDDLE.x, CHIP_MIDDLE.y, 0.0)), CHIP)
+	else:
+		var b := Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, -PI * 0.5 + 0.12)
+		_abbey_face(k, Transform3D(b, Vector3(0, 0.09, 0) - b * Vector3(BITTEN_MIDDLE.x, BITTEN_MIDDLE.y, 0.0)), BITTEN)
 	return k
 
 
