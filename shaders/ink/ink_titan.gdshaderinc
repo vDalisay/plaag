@@ -32,6 +32,12 @@ varying flat float v_flash;
 uniform float rim_pixels = 3.4;
 #endif
 
+#ifdef BEDDED
+// A thing bedded in a pit painted on the street (the siege stone): the height of the pit's
+// face, just over it (the pit is laid at 0.05, its ledges at 0.07, the street at 0).
+uniform float bed_y = 0.1;
+#endif
+
 #ifdef PRINTED
 // Printed again over the finished page from this far off (metres the page is high),
 // where the page's own lines would have filled every cut with black.
@@ -75,6 +81,18 @@ void vertex() {
 #endif
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	at.z += lift * lift_scale;
+#ifdef BEDDED
+	// Seen from above, a rim lies on the far side of what it rims, so the stone bedded to its
+	// middle in its black pit had its rim under the street round its flanks and foot, and its
+	// black ran into the pit's. What lies under the pit's face is brought up just under it, in
+	// depth only (it keeps its place on the page), body and rim alike and in their order: the
+	// rim shows all round, broken where the stone's own facets and cracks cross it, and the
+	// sunk half is black on black, as it was.
+	float under = bed_y - (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+	if (under > 0.0) {
+		at.z += (under - 0.045 * under / (under + 0.25)) / max(0.35, VIEW_MATRIX[1].z);
+	}
+#endif
 	if (lift_scale <= 0.0) {
 		// Project the fallen drawing onto the street in depth only. Its
 		// shape stays intact, but a tall hat cannot cover the eating rat.

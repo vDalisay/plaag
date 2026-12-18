@@ -65,8 +65,10 @@ const POSES := {
 ## black back (17 December: in linen, lit like the ringer, four men ran together into one pale
 ## heap, and in the Church's teal cape each was a teal coat): the cone tells one man from the
 ## next however close they haul, the enemy's ink only in the points round its foot, and the
-## ringer, lit, is the one on the cart.
-const TEAM_BASE := {"hood": "cone", "cape_ink": People.INK}
+## ringer, lit, is the one on the cart. Each hauls in a bone strap across his back (people.gd
+## `_strap`), taut on the rope, slack when it is let go: where the black backs bend together
+## in the block, the band tells one man from the next.
+const TEAM_BASE := {"hood": "cone", "cape_ink": People.INK, "strap": 0.0}
 const TEAM := {
 	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
 	# along the ground, one leg and then the other driving.
@@ -77,7 +79,7 @@ const TEAM := {
 	"pull_run0": {"lean": 0.74, "bob": 0.08, "step": 1.0, "side": 0.08, "wide": 1.04, "left": Vector3(-0.04, 0.10, 0.22), "right": Vector3(0.18, -0.34, -0.46), "bend": Vector3(0.08, -0.12, 0.44)},
 	"pull_run1": {"lean": 0.70, "bob": 0.0, "step": -1.0, "side": -0.08, "wide": 1.04, "left": Vector3(-0.20, -0.34, -0.44), "right": Vector3(0.04, 0.12, 0.22), "bend": Vector3(-0.08, -0.12, 0.44)},
 	# Blown: down on their knees, hands on their thighs, the hood hanging, the rope let go.
-	"pull_spent": {"lean": 0.92, "kneel": 1.0, "bob": -0.04, "side": 0.08, "left": Vector3(0.18, -0.60, 0.40), "right": Vector3(-0.16, -0.56, 0.36), "bend": Vector3(0.14, -0.42, 0.62)},
+	"pull_spent": {"strap": 1.0, "lean": 0.92, "kneel": 1.0, "bob": -0.04, "side": 0.08, "left": Vector3(0.18, -0.60, 0.40), "right": Vector3(-0.16, -0.56, 0.36), "bend": Vector3(0.14, -0.42, 0.62)},
 }
 
 

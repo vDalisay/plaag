@@ -113,6 +113,9 @@ func setup(owner_crowd: Node) -> void:
 		["arm_short", func() -> ArrayMesh: return Meshes.arm(figures, false), 4, true],
 		["weight", func() -> ArrayMesh: return Meshes.weight(figures), 4, true],
 		["boulder", func() -> ArrayMesh: return Meshes.boulder(figures), 32, true],
+		# Lying in its pit (draw): the same stone, bedded, its rim shown all round; no shadow,
+		# which would fall in the black pit.
+		["boulder_bed", func() -> ArrayMesh: return Meshes.boulder(figures, true), 16, false],
 		["crater", func() -> ArrayMesh: return Meshes.crater(figures), 16, false],
 		["barrel", func() -> ArrayMesh: return Meshes.barrel(figures), 8, true],
 		["hive", func() -> ArrayMesh: return Meshes.hive(figures), 8, true],
@@ -769,7 +772,7 @@ func draw() -> void:
 		if stone.left < CRUMBLE:
 			keep = 1.0 - (floorf((1.0 - stone.left / CRUMBLE) * 3.0) + 1.0) / 4.0
 		var turn: Basis = stone.turn
-		figures.place("boulder", Transform3D(turn * Basis.from_scale(Vector3(1.0 + 0.25 * (1.0 - keep), keep, 1.0 + 0.25 * (1.0 - keep))), stone.at + Vector3.UP * 0.1 * keep))
+		figures.place("boulder_bed", Transform3D(turn * Basis.from_scale(Vector3(1.0 + 0.25 * (1.0 - keep), keep, 1.0 + 0.25 * (1.0 - keep))), stone.at + Vector3.UP * 0.1 * keep))
 	for e in engines:
 		if crowd.in_sight(e.at, 9.0):
 			_draw_engine(e)

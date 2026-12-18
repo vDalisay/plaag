@@ -25,7 +25,12 @@ const PAUSE_TIME := 0.70
 # Two unmodified opening Swipes (20 Infection each), even in the Countryside.
 const CAT_BASE_GAIN := 2.5
 var flank := Vector3.ZERO
-const CAT_SCALE := 0.96
+## The drawn size of the pack cat (cat_meshes.gd, shared with the town's cats): 1.1 m nose to
+## rump (18 December; it was 0.96, 1.34 m), many small hunters at the Mother's skirts. Drawing
+## only: its reach, speed and pounce stay as they are. `HELD` keeps the rat in its jaws and the
+## dead cat on the street, both placed for the old size.
+const CAT_SCALE := 0.79
+const HELD := CAT_SCALE / 0.96
 const DEAD_LINGER := 2.4
 
 enum Mode { HUNT, COIL, SPRING, CARRY, PAUSE, DEAD }
@@ -101,7 +106,7 @@ func _build_visual() -> void:
 		_carried_mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		_carried_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_carried_mesh.mesh = meshes["rat0"] as Mesh
-		_carried_mesh.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.62), Vector3(0.0, 0.50, 0.72))
+		_carried_mesh.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.62 * HELD), Vector3(0.0, 0.50, 0.72) * HELD)
 		_carried_mesh.visible = false
 		_visual.add_child(_carried_mesh)
 
@@ -433,7 +438,7 @@ func force_die(notify_master: bool) -> void:
 		var meshes: Dictionary = PreyFigures._cache.get("meshes", {}) as Dictionary
 		if meshes.has("cat22"):
 			_block.mesh = meshes["cat22"] as Mesh
-		_block.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3.ONE * CAT_SCALE), Vector3(0.0, 0.16, 0.0))
+		_block.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3.ONE * CAT_SCALE), Vector3(0.0, 0.16 * HELD, 0.0))
 	if notify_master and master != null and is_instance_valid(master) and master.has_method("on_cat_killed"):
 		master.call("on_cat_killed", self)
 

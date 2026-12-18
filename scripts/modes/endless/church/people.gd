@@ -85,7 +85,11 @@ static func person(pose: Dictionary) -> Set:
 	# them in a swarm from far off. The bearers have their yoke, and he has his hood.
 	var caped: bool = pose.get("hood", "cowl") in ["cowl", "cone"]
 	# Those who serve a lit thing wear it lit (`cape_ink`; the Bell's ringer and team).
-	_mantle(s, robe, pose.get("cape_ink", FOE if caped else DARK), pose.get("cape", 1.16) - (0.08 if caped else 0.0), 0.13 if caped else 0.10)
+	var hem: float = pose.get("cape", 1.16) - (0.08 if caped else 0.0)
+	_mantle(s, robe, pose.get("cape_ink", FOE if caped else DARK), hem, 0.13 if caped else 0.10)
+	# The Bell's team haul in a strap (`strap`, how slack it hangs).
+	if pose.has("strap"):
+		_strap(s, robe, pose.get("strap", 0.0), hem, 0.13 if caped else 0.10)
 	# Few cuts, in two families: up from the hem, and off the shoulders.
 	for c: Array in pose.get("folds", FOLDS):
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], BONE)
@@ -139,6 +143,45 @@ static func _yoke(s: Set, robe: Robe) -> void:
 	for c: Array in [[1.06, 2.6, 1.46, 2.2, 0.09], [1.10, 0.3, 1.42, 0.75, 0.08], [1.04, 5.3, 1.48, 4.9, 0.10], [1.10, 3.9, 1.44, 4.1, 0.07]]:
 		Knife.fold(s.trim, robe, c[0], c[1], c[2], c[3], c[4], INK, 0.25)
 
+
+## The hauling strap of the Bell's team: a broad bone band from the left shoulder, over the
+## cape and down across the back to where the rope is made fast at the right hip. Black
+## backs bent together in the two-by-two block run into one mass; each man's band parts him
+## from the next (18 December). Each band: [height, round the robe (PI/2 the front), width].
+const STRAP := [
+	[[1.52, 0.80, 0.24], [1.50, 0.30, 0.35], [1.40, -0.30, 0.34], [1.20, -0.95, 0.31], [0.98, -1.40, 0.28], [0.78, -1.80, 0.25], [0.62, -2.15, 0.10]],
+]
+
+## `slack`: 0 taut on the rope, 1 let go and hanging; `hem` and `grow` are the cape's (`_mantle`).
+static func _strap(s: Set, robe: Robe, slack: float, hem: float, grow: float) -> void:
+	var n := 24
+	for band: Array in STRAP:
+		var path := []
+		var outs := []
+		var widths := []
+		for i in n + 1:
+			var u := float(i) / n * (band.size() - 1)
+			var j := mini(int(u), band.size() - 2)
+			var f := u - j
+			var h: float = lerpf(band[j][0], band[j + 1][0], f) - slack * 0.22 * sin(PI * i / n)
+			var a: float = lerpf(band[j][1], band[j + 1][1], f)
+			# Laid close on the cape: lifted any further, the page inks its edges and eats it.
+			path.append(robe.skin(h, a, _over_cape(h, hem, grow) + 0.012))
+			outs.append(robe.out(h, a))
+			widths.append(lerpf(band[j][2], band[j + 1][2], f))
+		for i in n:
+			var along: Vector3 = (path[i + 1] - path[i]).normalized()
+			var x0: Vector3 = along.cross(outs[i]).normalized() * widths[i] * 0.5
+			var x1: Vector3 = along.cross(outs[i + 1]).normalized() * widths[i + 1] * 0.5
+			s.trim.quad(path[i] - x0, path[i + 1] - x1, path[i + 1] + x1, path[i] + x0, BONE, path[i] - outs[i])
+
+
+## How far out the cape lies at `h` (its four rings in `_mantle`), and below its hem the
+## strap bridging down onto the robe.
+static func _over_cape(h: float, hem: float, grow: float) -> float:
+	var t := clampf((1.60 - h) / (1.60 - hem), 0.0, 1.0)
+	var g := lerpf(0.15, 0.8, t / 0.3) if t < 0.3 else lerpf(0.8, 1.0, (t - 0.3) / 0.36) if t < 0.66 else lerpf(1.0, 1.25, (t - 0.66) / 0.34)
+	return grow * g * smoothstep(hem - 0.34, hem - 0.20, h)
 
 ## A narrow band from the neck down the front: the one badge, its end torn.
 static func _stole(s: Set, robe: Robe) -> void:
@@ -487,7 +530,7 @@ static func list() -> Dictionary:
 		all["censer%d" % k] = _with(w, {"hood": "cowl", "prop": "censer", "right": Vector3(-0.26, 0.14, 0.42), "swing": swing, "left": Vector3(-0.16, -0.3, 0.32), "side": [0.08, 0.0, -0.08, 0.0][k]})
 		all["candle%d" % k] = _with(w, {"hood": "cowl", "prop": "candle", "right": Vector3(0.20, -0.10, 0.46), "left": Vector3(-0.22, -0.20, 0.46), "flick": 1.0 if k % 2 else -1.0, "lean": 0.22, "nod": 0.3})
 		all["pike%d" % k] = _with(w, {"hood": "cone", "prop": "halberd", "right": Vector3(-0.10, -0.18, 0.38), "left": Vector3(-0.30, -0.02, 0.44), "aim": Vector3(-0.22, 1, 0.10)})
-		all["pull%d" % k] = _with(w, {"hood": "cone", "cape_ink": INK, "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
+		all["pull%d" % k] = _with(w, {"hood": "cone", "cape_ink": INK, "strap": 0.0, "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
 		# The censer thrown round the head: what the escort fights with.
 		var a := TAU * k / 4
 		all["whirl%d" % k] = {"hood": "cowl", "prop": "censer", "right": Vector3(0.1, 0.48, 0.1), "swing": Vector3(cos(a) * 1.35, 0.14, sin(a) * 1.35), "left": Vector3(0.38, 0.06, 0.2), "lean": -0.06 - 0.2 * sin(a), "side": cos(a) * -0.26, "step": 0.5 * cos(a)}

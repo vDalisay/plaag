@@ -15,6 +15,11 @@ const LONG := 6.4
 const SHORT := 1.75
 ## The radius of the pit a stone lies in.
 const PIT := 3.1
+const BEDDED := preload("res://shaders/ink/ink_titan_bedded.gdshader")
+const BEDDED_RIM := preload("res://shaders/ink/ink_titan_bedded_rim.gdshader")
+## The stone's bone rim at its thinnest, in pixels of a 1080-line page (ink_titan's
+## RIM_PIXELS), before the page's contour inks its outer edge.
+const STONE_RIM := 6.0
 
 
 ## A squared timber with its upper face cut paler and nicks along it.
@@ -169,8 +174,9 @@ static func _rock(b: Block, at: Vector3, r: float, ink: Color, seed: int, lit: B
 				lit.tri(up.call(at - Vector3(0, r, 0)), up.call(rings[0][k]), up.call(rings[0][(k + 1) % 6]), BONE, at)
 
 
-## What it throws, about a metre across.
-static func boulder(figures: Node) -> ArrayMesh:
+## What it throws, about a metre across (drawn 1.7 times over by siege_engine.gd);
+## `bedded` as it lies in its pit.
+static func boulder(figures: Node, bedded := false) -> ArrayMesh:
 	var dark := Block.new()
 	var pale := Block.new()
 	var trim := Block.new()
@@ -187,7 +193,22 @@ static func boulder(figures: Node) -> ArrayMesh:
 		var out := Vector3(cos(a), 0.5 * sin(k * 2.1), sin(a)).normalized() * 0.86
 		var side := out.cross(Vector3.UP).normalized() * 0.22
 		pale.tri(out * 1.02 - side, out * 1.02 + side, out * 1.05 + Vector3(0, 0.34, 0), BONE if k % 2 else INK, Vector3.ZERO)
-	return _bind(figures, dark, pale, trim, 0.12)
+	var mesh := _bind(figures, dark, pale, trim, 0.12)
+	if not bedded:
+		return mesh
+	# Its bone rim, all round it (18 December). Bedded to its middle in the black pit, the
+	# stone's rim lay under the street round its flanks and foot, and where it showed it
+	# was two pixels at the widest view, which the page's contour inked to grey: the black
+	# stone ran into the black pit. Now its body and rim are bedded (ink_titan's BEDDED):
+	# the sunk half is brought up under the pit's face in depth, so the rim shows all round,
+	# never thinner on the page than STONE_RIM, broken at the corners of its facets and
+	# where its cut bone facets' own ink lines cross it.
+	var body := mesh.surface_get_material(0) as ShaderMaterial
+	body.shader = BEDDED
+	var rim := body.next_pass as ShaderMaterial
+	rim.shader = BEDDED_RIM
+	rim.set_shader_parameter("rim_pixels", STONE_RIM)
+	return mesh
 
 
 ## Where a stone came down and lies (siege_engine.gd draw). The owner's point 23 of
