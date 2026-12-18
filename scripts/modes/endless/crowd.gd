@@ -149,7 +149,6 @@ class Band extends StreetBand:
 	var break_line := 0.0
 	var breakable := false     # the Standard reads the whole Colony, even outside a Surge
 	var base_rate := 0.0
-	var blows := 0.0
 	var swing_losses := 0
 	var strike_losses := 0
 	var rats_on := 0
@@ -162,23 +161,15 @@ class Band extends StreetBand:
 	var plated := false
 	var ranked := false
 	var body_scale := 1.0
-	var hue_and_cry := false
 	var roles: Array = []
 	var prop := ""
-	var anchor := Vector3.ZERO
-	var heading := Vector3.RIGHT
 	var route: Array[Vector3] = []
-	var speed := 2.0
-	var columns := 2
 	var gain := 1.0
 	var total := 0              # came out so far
-	var held := 0.0             # seconds its line has stood before the Lead Rat
-	var front := Vector3.ZERO   # from the Lead Rat to it
 	var boss: Node3D           # the Exterminator a retinue goes with
 	var late := 0.0
 	var waiting := 0            # still to come out of the street end
 	var rank := 0               # next place in the column
-	var roused := false
 	var gap := 0.0
 	var home := Vector3.ZERO    # where a Market Day stands
 	var host: Node              # that gives its people their places

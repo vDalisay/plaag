@@ -41,6 +41,15 @@ public:
 	int64_t bitten = 0;
 	Vector3 middle;
 	double contact_reach = 0.0;
+	double blows = 0.0;
+	bool hue_and_cry = false;
+	Vector3 anchor;
+	Vector3 heading = Vector3(1, 0, 0);
+	double speed = 2.0;
+	int64_t columns = 2;
+	double held = 0.0;
+	Vector3 front;
+	bool roused = false;
 
 	int64_t get_dead() const { return dead; }
 	void set_dead(int64_t v) { dead = v; }
@@ -60,6 +69,24 @@ public:
 	void set_middle(const Vector3 &v) { middle = v; }
 	double get_contact_reach() const { return contact_reach; }
 	void set_contact_reach(double v) { contact_reach = v; }
+	double get_blows() const { return blows; }
+	void set_blows(double v) { blows = v; }
+	bool get_hue_and_cry() const { return hue_and_cry; }
+	void set_hue_and_cry(bool v) { hue_and_cry = v; }
+	Vector3 get_anchor() const { return anchor; }
+	void set_anchor(const Vector3 &v) { anchor = v; }
+	Vector3 get_heading() const { return heading; }
+	void set_heading(const Vector3 &v) { heading = v; }
+	double get_speed() const { return speed; }
+	void set_speed(double v) { speed = v; }
+	int64_t get_columns() const { return columns; }
+	void set_columns(int64_t v) { columns = v; }
+	double get_held() const { return held; }
+	void set_held(double v) { held = v; }
+	Vector3 get_front() const { return front; }
+	void set_front(const Vector3 &v) { front = v; }
+	bool get_roused() const { return roused; }
+	void set_roused(bool v) { roused = v; }
 };
 
 class StreetWalker : public Node3D {
@@ -231,7 +258,16 @@ class StreetWalk : public RefCounted {
 
 	// Membership is sampled at the original 0.1 s beat. Read positions live:
 	// an earlier walker can move, leave, or re-enter before its neighbour thinks.
-	std::unordered_map<uint64_t, std::vector<uint64_t>> cells;
+	static constexpr int CELL_BUCKETS = 1024;
+	static constexpr int CELL_MASK = CELL_BUCKETS - 1;
+	struct CellNode {
+		uint64_t key;
+		uint64_t id;
+		int next;
+	};
+	std::vector<int> cell_head;
+	std::vector<int> cell_tail;
+	std::vector<CellNode> cell_nodes;
 	PackedByteArray walls;
 	PackedFloat32Array wall_x, wall_z;
 	Rect2 bounds;
@@ -304,7 +340,7 @@ class StreetWalk : public RefCounted {
 		double interval, clock, touch_gap, invulnerable;
 		int64_t pose_clock;
 		Rect2 behind, kept, view;
-		bool redraw, calm, special, abbey, harbour, fields, pits;
+		bool redraw, calm, special, abbey, harbour, fields, pits, has_persistent_zone;
 		Object *crowd, *colony, *minds, *doors;
 		Ref<RandomNumberGenerator> dice;
 		double late, exposed_for;
@@ -324,6 +360,7 @@ class StreetWalk : public RefCounted {
 	void mill(StreetWalker *p, const Beat &beat, double gap);
 	void charge(StreetWalker *p, const Beat &beat, Vector3 to, double gap, double slow);
 	void hold(StreetWalker *p, const Beat &beat, Vector3 to, double gap, double pace, bool watch);
+	bool clear_of_fire_fast(StreetWalker *p, double pace, const PackedVector3Array &incoming, Object *colony, bool has_persistent) const;
 	bool blocked(double x, double z) const;
 	void decide(StreetWalker *p, const Beat &beat, const Calls &calls);
 	void draw_person(StreetWalker *p, const Beat &beat, const Calls &calls, const Vector3 &at, Vector3 white = Vector3());

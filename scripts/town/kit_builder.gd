@@ -173,7 +173,7 @@ func _bind_wind(root: Node3D, kind: int) -> void:
 
 ## A kit prop (Assets/kit/props/<name>.glb) at `pos`, turned `rot_y` degrees.
 ## `solid` gives it a collider and a nav blocker from its footprint.
-func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, solid := true) -> Node3D:
+func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, solid := true, parent: Node3D = null) -> Node3D:
 	var path := KIT + "props/%s.glb" % prop
 	if not ResourceLoader.exists(path):
 		return null
@@ -182,7 +182,10 @@ func _kit_prop(prop: String, pos: Vector3, rot_y := 0.0, scl := PROP_SCALE, soli
 	n.position = pos
 	n.rotation_degrees.y = rot_y
 	n.scale = Vector3.ONE * scl
-	add_child(n)
+	if parent != null:
+		parent.add_child(n)
+	else:
+		add_child(n)
 	if solid and Trees.has(prop) and prop != "shrub":
 		# Only the trunk stands in the way; everyone passes under the crown.
 		_add_box(Transform3D(Basis.IDENTITY, pos), Vector3(Trees.TRUNK, 2.0, Trees.TRUNK) * scl)

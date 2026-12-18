@@ -26,10 +26,24 @@ class Ward:
 	var wide_applied := false
 	var seen := true
 
+class ResidentEntry:
+	var person: Townsperson
+	var root: Node3D
+	var player: AnimationPlayer
+	var visual: Node3D
+	var inf: InfectionComponent
+	var role: String
+	var seed_val: float
+	var phase_off: int
+	var buf: StreetPoseBuffer
+
+
 var _round: Node
 var _batches := {}
 var _wards := {}
 var _residents: Dictionary[Townsperson, String] = {}
+var _res_list: Array[ResidentEntry] = []
+var _res_idx: Dictionary[Townsperson, int] = {}
 var _pending: Array = []         # [root, ward]: houses and scenery yet to join a batch
 var _prune_pending := false
 var _wide := false
@@ -56,39 +70,78 @@ func _actor_entered(node: Node) -> void:
 
 func _note_resident(node: Node) -> void:
 	var person := node as Townsperson
-	if not is_instance_valid(person) or person._model == null:
+	if not is_instance_valid(person) or person._model == null or _res_idx.has(person):
 		return
 	var role := person._model.root.scene_file_path.get_file().get_basename()
 	if role in Figures.ROLES:
 		_residents[person] = role
-		person.tree_exiting.connect(func(): _residents.erase(person))
+		var entry := ResidentEntry.new()
+		entry.person = person
+		entry.root = person._model.root
+		entry.player = person._model.player
+		entry.visual = person._visual
+		entry.inf = person._infection
+		entry.role = role
+		entry.seed_val = person._model._plague_seed
+		entry.phase_off = floori(entry.seed_val * 6.0)
+		_res_idx[person] = _res_list.size()
+		_res_list.append(entry)
+		var drop := _drop_resident.bind(person)
+		if not person.tree_exiting.is_connected(drop):
+			person.tree_exiting.connect(drop)
+
+
+## Removed in place, so the rest keep the order they came in: the role batches
+## fill in that order, and a full batch must turn away the same residents.
+func _drop_resident(person: Townsperson) -> void:
+	_residents.erase(person)
+	var idx: int = _res_idx.get(person, -1)
+	if idx < 0:
+		return
+	_res_idx.erase(person)
+	_res_list.remove_at(idx)
+	for k in range(idx, _res_list.size()):
+		_res_idx[_res_list[k].person] = k
 
 ## Draw the original trade, pose and Infection in the crowd's existing batch.
 ## The rig still plays individual strikes, deaths and transitions at any zoom.
 func draw_residents(figures: Figures, beat: int) -> void:
-	if not _wide or _residents.is_empty():
+	if not _wide or _res_list.is_empty():
 		return
 	var view: Rect2 = _round.crowd.view.grow(2.0)
 	var now := Run.now_ms()
-	for person: Townsperson in _residents:
-		var model := person._model
-		var anim := model.player.current_animation
-		if person._dead or (anim != &"walk" and anim != &"run" and anim != &"idle"):
-			_show_rig(model.root, true)
+	var calm := InfectionComponent.calm
+	var calm_ms := InfectionComponent.CALM_FLASH_MS
+	var buffers: Dictionary = figures._buffers
+	for e: ResidentEntry in _res_list:
+		var person := e.person
+		if person._dead:
+			_show_rig(e.root, true)
+			continue
+		var anim := e.player.current_animation
+		if anim != &"walk" and anim != &"run" and anim != &"idle":
+			_show_rig(e.root, true)
 			continue
 		var at := person.global_position
-		if not person._visual.is_visible_in_tree() or not view.has_point(Vector2(at.x, at.z)):
-			_show_rig(model.root, false)
+		if not e.visual.is_visible_in_tree() or not view.has_point(Vector2(at.x, at.z)):
+			_show_rig(e.root, false)
 			continue
 		var pose := Figures.IDLE
-		var phase := beat + floori(model._plague_seed * 6.0)
+		var phase := beat + e.phase_off
 		if anim == &"walk":
 			pose = Figures.WALK + (phase * 2 / 3) % 6
 		elif anim == &"run":
 			pose = Figures.RUN + phase % 6
-		var drawn := figures.draw(_residents[person], person._visual.global_transform, pose,
-			Townsperson.plague_amount(person._infection.value), model._plague_seed, person._infection.flashing(now))
-		_show_rig(model.root, not drawn)
+		var buf := e.buf
+		if buf == null:
+			buf = buffers[e.role]
+			e.buf = buf
+		var inf := e.inf
+		var val := inf.value
+		var plague := 0.0 if val <= 0.0 else lerpf(0.18, 0.85, smoothstep(0.0, 100.0, val))
+		var flash := now - inf.flash_from < (calm_ms if calm else inf.flash_ms)
+		var drawn := buf.put(e.visual.global_transform, Color(pose, plague, e.seed_val, 1.0 if flash else 0.0))
+		_show_rig(e.root, not drawn)
 
 ## A batched walk already has its pose. The hidden skeleton and its attachments
 ## need to advance again as soon as the resident takes an individual action.

@@ -465,8 +465,9 @@ func _yard(model: String, x: float, z: float, yaw := 0.0, size := 1.0, height :=
 		_market_detail(model, _spot(x, z) + Vector3.UP * height,
 				yaw + (180 if facing < 0 else 0), size)
 	elif _yard_parts:
-		var piece := _market_detail(model, Vector3(x, height, z), yaw, size)
-		piece.reparent(_yard_parts, false)
+		var piece := _kit_prop(model, Vector3(x, height, z), yaw, size, false, _yard_parts)
+		if piece:
+			_share_kit_drawings(piece, true)
 
 
 func _place_yard_mesh() -> void:

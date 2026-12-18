@@ -31,6 +31,15 @@ const MOST := 0.11
 ## What joins a fresh one of its kind.
 const JOINS := [Kind.WAVE, Kind.CLOUD, Kind.RUPTURE, Kind.CRATER, Kind.TOLL, Kind.TICKS, Kind.SEEP, Kind.STAR, Kind.CROSSES, Kind.FISSURE]
 const LASTS := [Kind.CLOUD, Kind.SEEP]
+const _CUT_KINDS := {
+	Kind.SWIPE: true, Kind.BITE: true, Kind.STAR: true, Kind.SPLASH: true,
+	Kind.MAUL: true, Kind.CLEAVE: true, Kind.FANGS: true, Kind.TEETH: true,
+}
+const _JOIN_KINDS := {
+	Kind.WAVE: true, Kind.CLOUD: true, Kind.RUPTURE: true, Kind.CRATER: true, Kind.TOLL: true,
+	Kind.TICKS: true, Kind.SEEP: true, Kind.STAR: true, Kind.CROSSES: true, Kind.FISSURE: true,
+}
+const _LAST_KINDS := {Kind.CLOUD: true, Kind.SEEP: true}
 const FPS := 12.0
 ## A lasting zone (a set trap, a fire) only shows while the Colony is near it.
 const LASTING_REACH := 9.0
@@ -175,7 +184,7 @@ func count() -> int:
 ## throw up its particles), false when it joined another, is a thin outline or is
 ## out of view. `always` is for what must be seen: it is never thinned.
 func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir := Vector3.ZERO, half := 0.0, always := false) -> bool:
-	var s := _cuts if kind == Kind.SWIPE or kind == Kind.BITE or kind == Kind.STAR or kind == Kind.SPLASH or kind == Kind.MAUL or kind == Kind.CLEAVE or kind == Kind.FANGS or kind == Kind.TEETH else _marks
+	var s := _cuts if _CUT_KINDS.has(kind) else _marks
 	if radius <= 0.0 or life <= 0.0:
 		return false
 	var solid := AreaSheet.solid_ink(kind, radius, half)
@@ -184,8 +193,8 @@ func add(kind: Kind, pos: Vector3, radius: float, life: float, ink := RED, dir :
 	if not always:
 		if _view.has_area() and not _view.grow(radius).has_point(Vector2(pos.x, pos.z)):
 			return false
-		if kind in JOINS:
-			over = s.join(kind, pos, radius, life, kind in LASTS)
+		if _JOIN_KINDS.has(kind):
+			over = s.join(kind, pos, radius, life, _LAST_KINDS.has(kind))
 			if over < 0 or over >= 2:
 				return false
 			thin = over > 0

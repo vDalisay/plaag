@@ -8,6 +8,8 @@ using namespace godot;
 void StreetPoseBuffer::_bind_methods() {
 	ClassDB::bind_static_method("StreetPoseBuffer", D_METHOD("wheel", "pools", "counts", "running", "runs",
 			"drawing", "at", "direction", "size", "turned"), &StreetPoseBuffer::wheel);
+	ClassDB::bind_static_method("StreetPoseBuffer", D_METHOD("place_transforms", "mesh", "last", "count",
+			"limit", "xfs"), &StreetPoseBuffer::place_transforms);
 	ClassDB::bind_method(D_METHOD("setup", "mesh"), &StreetPoseBuffer::setup);
 	ClassDB::bind_method(D_METHOD("begin"), &StreetPoseBuffer::begin);
 	ClassDB::bind_method(D_METHOD("put", "transform", "pose"), &StreetPoseBuffer::put, DEFVAL(Color()));
@@ -18,7 +20,9 @@ void StreetPoseBuffer::setup(const Ref<MultiMesh> &target) {
 	ERR_FAIL_COND(target.is_null() || target->get_transform_format() != MultiMesh::TRANSFORM_3D || (target->is_using_colors() && target->is_using_custom_data()));
 	mesh = target;
 	stride = (mesh->is_using_custom_data() || mesh->is_using_colors()) ? 16 : 12;
-	data.resize(int64_t(stride) * mesh->get_instance_count());
+	capacity_floats = stride * mesh->get_instance_count();
+	shadow.assign(size_t(capacity_floats), 0.0f);
+	data.resize(int64_t(capacity_floats));
 	data.fill(0.0f);
 	count = 0;
 	changed = true;
@@ -26,7 +30,7 @@ void StreetPoseBuffer::setup(const Ref<MultiMesh> &target) {
 
 bool StreetPoseBuffer::put(const Transform3D &xf, const Color &pose) {
 	const int offset = count * stride;
-	if (stride == 0 || offset >= data.size()) {
+	if (stride == 0 || offset >= capacity_floats) {
 		return false;
 	}
 	const Basis &b = xf.basis;
@@ -36,9 +40,10 @@ bool StreetPoseBuffer::put(const Transform3D &xf, const Color &pose) {
 		b[2].x, b[2].y, b[2].z, xf.origin.z,
 		pose.r, pose.g, pose.b, pose.a,
 	};
-	const size_t bytes = stride * sizeof(float);
-	if (std::memcmp(data.ptr() + offset, row, bytes) != 0) {
-		std::memcpy(data.ptrw() + offset, row, bytes);
+	const size_t bytes = size_t(stride) * sizeof(float);
+	float *dst = shadow.data() + offset;
+	if (std::memcmp(dst, row, bytes) != 0) {
+		std::memcpy(dst, row, bytes);
 		changed = true;
 	}
 	++count;
@@ -47,8 +52,31 @@ bool StreetPoseBuffer::put(const Transform3D &xf, const Color &pose) {
 
 int StreetPoseBuffer::flush() {
 	if (count && changed) {
+		std::memcpy(data.ptrw(), shadow.data(), size_t(count * stride) * sizeof(float));
 		mesh->set_buffer(data);
 		changed = false;
+	}
+	return count;
+}
+
+int StreetPoseBuffer::place_transforms(const Ref<MultiMesh> &mm, Array last, int count, int limit, const Array &xfs) {
+	if (mm.is_null()) {
+		return count;
+	}
+	MultiMesh *m = mm.ptr();
+	const int n = xfs.size();
+	int last_size = last.size();
+	for (int i = 0; i < n && count < limit; ++i) {
+		const Transform3D xf = xfs[i];
+		if (count >= last_size) {
+			last.push_back(xf);
+			++last_size;
+			m->set_instance_transform(count, xf);
+		} else if (xf != Transform3D(last[count])) {
+			last[count] = xf;
+			m->set_instance_transform(count, xf);
+		}
+		++count;
 	}
 	return count;
 }

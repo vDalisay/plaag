@@ -48,7 +48,11 @@ static func _keep_inks(packed: PackedScene) -> void:
 			if building and _kit_draws.has(building):
 				continue
 			var shared := mesh
+			var is_kit_prop := mesh.resource_path.begins_with("res://Assets/kit/props/")
+			var prop_am := mesh as ArrayMesh if is_kit_prop else null
 			for surface in mesh.get_surface_count():
+				if is_kit_prop and (prop_am == null or prop_am.surface_get_primitive_type(surface) == Mesh.PRIMITIVE_TRIANGLES):
+					MeshBatcher.part_arrays(mesh, surface)
 				var source := mesh.surface_get_material(surface)
 				if not source is BaseMaterial3D or Ink.surface_of(source.resource_name) == &"Water":
 					continue

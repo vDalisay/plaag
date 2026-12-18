@@ -212,7 +212,7 @@ void StreetWalk::startle(StreetWalker *p, const Beat &b, bool warn) {
 	p->warned = 0.7;
 	const Vector3 pos = p->get_position();
 	for (int i = 0; i < b.people.size(); ++i) {
-		auto *other = Object::cast_to<StreetWalker>(b.people[i]);
+		auto *other = dynamic_cast<StreetWalker *>(static_cast<Object *>(b.people[i]));
 		if (!other || other->state != MILL || other == p) continue;
 		const double d = other->get_position().distance_to(pos);
 		if (d < 6.5) {
@@ -292,33 +292,43 @@ void StreetWalk::scare(StreetWalker *p, Object *minds) {
 }
 
 void StreetWalk::march(StreetWalker *p, const Beat &b, double gap, double slow) {
-	const auto infected = [&]() { return p->meter && bool(p->meter->call("is_infected")); };
+	const auto infected = [&]() {
+		if (p->core) return p->core->value > 0.0 && !p->core->_dead;
+		return p->meter && bool(p->meter->call("is_infected"));
+	};
 	if (!p->may_fight && b.hostile.has(p->kind) && (gap < 12.0 || infected())) {
 		startle(p, b, true);
 		return;
 	}
-	Object *band = band_of(p);
-	if (p->may_fight && bool(band->get("roused"))) {
+	StreetBand *sb = p->band_ref.ptr();
+	Object *band = sb ? nullptr : band_of(p);
+	const bool is_roused = sb ? sb->roused : bool(band->get("roused"));
+	if (p->may_fight && is_roused) {
 		p->state = CHARGE;
 		p->wait = 0;
 		return;
 	}
-	const Vector3 ahead = band->get("heading"), across(-ahead.z, 0, ahead.x);
-	const Vector3 line = Vector3(band->get("anchor")) - ahead * p->slot.y * 1.25;
+	const Vector3 ahead = sb ? sb->heading : Vector3(band->get("heading"));
+	const Vector3 across(-ahead.z, 0, ahead.x);
+	const Vector3 anchor = sb ? sb->anchor : Vector3(band->get("anchor"));
+	const double spd = sb ? sb->speed : double(band->get("speed"));
+	const Vector3 line = anchor - ahead * p->slot.y * 1.25;
 	Vector3 goal = line + across * p->slot.x * 1.15;
 	if (blocked(goal.x, goal.z)) goal = line + across * p->slot.x * 0.4;
-	p->velocity = steer(p, goal, double(band->get("speed")) * 1.45 * slow);
+	p->velocity = steer(p, goal, spd * 1.45 * slow);
 	if (b.pits && p->kind == flagellants) b.minds->call("_lash", p, goal, ahead, slow);
 	if (p->kind == "pilgrims") {
 		if (b.fields ? (gap < 12 || infected()) : (infected() && gap < 7)) startle(p, b, true);
 	} else if (p->kind == "fishwives" && (gap < 12 || infected())) startle(p, b, true);
 }
 
-bool StreetWalk::clear_of_fire(StreetWalker *p, double pace, const PackedVector3Array &incoming, Object *colony) const {
+bool StreetWalk::clear_of_fire_fast(StreetWalker *p, double pace, const PackedVector3Array &incoming, Object *colony, bool has_persistent) const {
 	ERR_FAIL_COND_V(!p || !colony, false);
 	const Vector3 pos = p->get_position();
-	for (int i = 0; i < incoming.size(); ++i) {
-		const Vector3 center = incoming.ptr()[i];
+	const int n = incoming.size();
+	const Vector3 *in_ptr = incoming.ptr();
+	for (int i = 0; i < n; ++i) {
+		const Vector3 center = in_ptr[i];
 		if (center.distance_squared_to(pos) > 2.9) continue;
 		Vector3 out = pos - center;
 		out.y = 0;
@@ -326,8 +336,7 @@ bool StreetWalk::clear_of_fire(StreetWalker *p, double pace, const PackedVector3
 		p->velocity = steer(p, pos + out * 2.0, pace * 1.15);
 		return true;
 	}
-	static const StringName persistent("_has_persistent_zone");
-	if (!bool(colony->get(persistent))) return false;
+	if (!has_persistent) return false;
 	const int i = colony->call("persistent_zone_at", pos + p->velocity * 0.4);
 	if (i < 0) return false;
 	Vector3 out = pos - Vector3(colony->call("zone_center", i));
@@ -337,6 +346,12 @@ bool StreetWalk::clear_of_fire(StreetWalker *p, double pace, const PackedVector3
 	return true;
 }
 
+bool StreetWalk::clear_of_fire(StreetWalker *p, double pace, const PackedVector3Array &incoming, Object *colony) const {
+	ERR_FAIL_COND_V(!p || !colony, false);
+	static const StringName persistent("_has_persistent_zone");
+	return clear_of_fire_fast(p, pace, incoming, colony, bool(colony->get(persistent)));
+}
+
 // The Watch holds two ranks until the Lead Rat is exposed or time runs out.
 void StreetWalk::hold(StreetWalker *p, const Beat &b, Vector3 to, double gap, double pace, bool watch) {
 	const Vector3 lead = b.lead->get_position();
@@ -344,15 +359,16 @@ void StreetWalk::hold(StreetWalker *p, const Beat &b, Vector3 to, double gap, do
 		p->velocity = approach(p, lead, gap, pace);
 		return;
 	}
-	Object *band = band_of(p);
-	const double held = band->get("held");
+	StreetBand *sb = p->band_ref.ptr();
+	Object *band = sb ? nullptr : band_of(p);
+	const double held = sb ? sb->held : double(band->get("held"));
 	const bool closing = b.exposed_for > 0.3 || held > (watch ? 10.0 : 8.0);
 	Vector3 goal;
 	if (closing) {
 		const double a = p->order * 2.399963;
 		goal = lead + Vector3(std::cos(a), 0, std::sin(a)) * (1.5 + (p->order % 3) * 0.75);
 	} else {
-		const Vector3 out = band->get("front");
+		const Vector3 out = sb ? sb->front : Vector3(band->get("front"));
 		const double far = Math::lerp(8.5, 4.6, Math::smoothstep(1.0, 5.0, held));
 		if (p->task == FLANK) {
 			const double side = p->slot.x + 0.01;
@@ -361,7 +377,8 @@ void StreetWalk::hold(StreetWalker *p, const Beat &b, Vector3 to, double gap, do
 		} else {
 			const int rank = int(p->slot.y) % 2;
 			const double row = p->slot.y / 2.0;
-			const double file = p->slot.x + std::floor(row) * (double(band->get("columns")) - 2.0) * (int(row) % 2 ? 1 : -1);
+			const double cols = sb ? double(sb->columns) : double(band->get("columns"));
+			const double file = p->slot.x + std::floor(row) * (cols - 2.0) * (int(row) % 2 ? 1 : -1);
 			goal = lead + out * (far + rank * 1.1) + Vector3(-out.z, 0, out.x) * file * 0.95;
 		}
 	}
@@ -379,16 +396,17 @@ void StreetWalk::charge(StreetWalker *p, const Beat &b, Vector3 to, double gap, 
 		scare(p, b.minds);
 		return;
 	}
-	Object *band = band_of(p);
+	StreetBand *sb = p->band_ref.ptr();
+	Object *band = sb ? nullptr : band_of(p);
 	static const StringName speed("speed"), cry("hue_and_cry"), blows("blows");
-	double base = band ? double(band->get(speed)) : 2.75;
-	if (band && bool(band->get(cry))) base *= 1.08;
+	double base = sb ? sb->speed : (band ? double(band->get(speed)) : 2.75);
+	if (sb ? sb->hue_and_cry : (band && bool(band->get(cry)))) base *= 1.08;
 	const double pace = (base + 0.14 * b.late) * slow;
-	if (clear_of_fire(p, pace, b.incoming, b.colony)) return;
+	if (clear_of_fire_fast(p, pace, b.incoming, b.colony, b.has_persistent_zone)) return;
 	int area = b.special ? int(b.minds->call("_area_charge", p, to, gap, pace)) : 0;
 	if (area == 1) return;
 	const bool watch = area == 2;
-	const bool swing = p->cooldown <= 0.0 && gap > 1.2 && band && double(band->get(blows)) >= 1.0;
+	const bool swing = p->cooldown <= 0.0 && gap > 1.2 && (sb ? sb->blows >= 1.0 : (band && double(band->get(blows)) >= 1.0));
 	const Vector3 pos = p->get_position();
 	Vector3 nearest(INFINITY, INFINITY, INFINITY);
 	if (swing || (p->task == RATS && gap > 2.0)) {

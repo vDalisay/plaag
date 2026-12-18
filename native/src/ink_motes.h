@@ -22,6 +22,7 @@ class InkMotes : public RefCounted {
 	Ref<MultiMesh> mesh;
 	std::vector<Mote> motes;
 	std::vector<double> frac;
+	std::vector<float> shadow;
 	PackedFloat32Array data;
 	int limit = 0;
 	int n = 0;
@@ -42,6 +43,8 @@ public:
 			double floor_y = -INFINITY, double pre = 0);
 	void emit_bite(const Vector3 &pos, const Vector3 &away, double scale, bool is_lead,
 			const Vector3 &cam_up, double ground_y, double lift_alpha, double fleck_scale, bool full);
+	void emit_dust_ring(const Vector3 &pos, int count, double r0, double speed, double size_y,
+			double life, double ground_y, double lift_alpha, double fleck_scale);
 	void update(double dt);
 	// Uploads what changed. Called once before each drawn frame.
 	void flush();

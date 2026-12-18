@@ -95,6 +95,13 @@ const TEST_SCALE := {
 	&"surge": 4.0, &"swipe": 2.0, &"house_miasma": 4.0, &"maul": 1.6, &"swollen_land": 3.0, &"cleave": 5.3, &"ward_swing": 17.0, &"groove": 2.0, &"sparks": 1.0, &"embers": 8.0, &"furrow": 2.4, &"hellfire": 1.48,
 }
 
+const _FRIENDLY_KINDS := {
+	&"endless_rupture": true, &"endless_litter": true, &"swollen_land": true, &"endless_wave": true,
+	&"endless_crater": true, &"endless_toll": true, &"endless_cow": true, &"giant_land": true,
+	&"gore": true, &"rat_splat": true, &"gnawed": true, &"endless_seep": true,
+	&"endless_cloud": true, &"miasma_pulse": true, &"bubo_burst": true, &"house_miasma": true,
+}
+
 var v: Node3D
 var puffs: Particles
 var strokes: Particles
@@ -102,6 +109,7 @@ var flames: Particles
 var enemy_flames: Particles
 var grit: Particles
 var areas: Areas
+var decals: Variant
 var full := true
 var ground := -1.0             # the same everywhere, or below zero: ask the Vfx node
 var _fleck_scale := 1.0
@@ -116,14 +124,13 @@ func _init(vfx: Node3D) -> void:
 	enemy_flames = vfx.get("enemy_flames")
 	grit = vfx.get("grit")
 	areas = vfx.get("areas")
+	decals = vfx.get("decals")
 
 
 func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: float, half_arc := 0.0) -> void:
 	_lift = float(LIFT.get(kind, Layers.OVER_BODIES))
 	_fleck_scale = 1.0
-	areas.friendly = kind in [&"endless_rupture", &"endless_litter", &"swollen_land", &"endless_wave", &"endless_crater",
-			&"endless_toll", &"endless_cow", &"giant_land", &"gore", &"rat_splat", &"gnawed",
-			&"endless_seep", &"endless_cloud", &"miasma_pulse", &"bubo_burst", &"house_miasma"]
+	areas.friendly = _FRIENDLY_KINDS.has(kind)
 	if areas.friendly and areas.repeat_at(pos):
 		_fleck_scale = 0.27
 	var flat := Vector3(dir.x, 0.0, dir.z)
@@ -318,7 +325,7 @@ func play(kind: StringName, pos: Vector3, dir: Vector3, scale: float, extra: flo
 
 ## Ground marks by kind name (decal()).
 func mark(kind: StringName, pos: Vector3, rot: float, size: float, life: float, spread := 0.15) -> void:
-	var d: Variant = v.get("decals")
+	var d: Variant = decals if decals != null else v.get("decals")
 	# Each kind on its own layer (no z-fighting where marks overlap).
 	var y := _ground(pos) + 0.02 + float(LAYER.get(kind, 0.006)) + randf() * 0.0015
 	var at := Vector3(pos.x, y, pos.z)
@@ -960,6 +967,9 @@ func _plaster(pos: Vector3, out: Vector3) -> void:
 ## Dust thrown out from a ring of `r0`: sand and grit along the ground
 ## (speed drops with drag), and a little of it hanging that settles.
 func _dust_ring(pos: Vector3, n: int, r0: float, speed: float, size: Vector2, life: float) -> void:
+	if ground >= 0.0:
+		grit.emit_dust_ring(pos, n, r0, speed, size.y, life, ground, _lift / Layers.LIFT_MOST, _fleck_scale)
+		return
 	var grain := clampf(size.y * 0.42, 0.045, 0.12)
 	for i in n:
 		var a := TAU * float(i) / float(n) + randf() * 0.4
@@ -1028,7 +1038,7 @@ func _star(c: Vector3, n: int, length: float, life: float) -> void:
 
 ## An irregular splat mark plus 4-6 satellite drops round it.
 func _splat_mark(at: Vector3, size: float, life: float, color: Color, spread: float) -> void:
-	var d: Variant = v.get("decals")
+	var d: Variant = decals if decals != null else v.get("decals")
 	d.call("add", &"blob", at, randf() * TAU, size, life, spread, color, randf_range(0.75, 1.0))
 	for i in _n(5):
 		var o := _rand_flat() * size * randf_range(1.25, 1.9)

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -16,6 +17,8 @@ void InkMotes::_bind_methods() {
 			DEFVAL(-INFINITY), DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("emit_bite", "pos", "away", "scale", "is_lead", "cam_up",
 			"ground_y", "lift_alpha", "fleck_scale", "full"), &InkMotes::emit_bite);
+	ClassDB::bind_method(D_METHOD("emit_dust_ring", "pos", "count", "r0", "speed", "size_y",
+			"life", "ground_y", "lift_alpha", "fleck_scale"), &InkMotes::emit_dust_ring);
 	ClassDB::bind_method(D_METHOD("update", "dt"), &InkMotes::update);
 	ClassDB::bind_method(D_METHOD("flush"), &InkMotes::flush);
 	ClassDB::bind_method(D_METHOD("clear"), &InkMotes::clear);
@@ -34,6 +37,7 @@ void InkMotes::setup(const Ref<MultiMesh> &target, bool is_oriented) {
 	const int cap = mesh->get_instance_count();
 	motes.resize(cap);
 	frac.assign(cap, 0.0);
+	shadow.assign(size_t(cap) * 16, 0.0f);
 	data.resize(int64_t(cap) * 16);
 	data.fill(0.0f);
 	limit = cap;
@@ -90,7 +94,7 @@ void InkMotes::write(int i) {
 	const Basis b = oriented
 			? Basis(m.basis.get_column(0) * sh.x, m.basis.get_column(1) * sh.y, m.basis.get_column(2) * sh.z)
 			: Basis::from_scale(sh);
-	float *row = data.ptrw() + i * 16;
+	float *row = shadow.data() + size_t(i) * 16;
 	for (int r = 0; r < 3; ++r) {
 		row[r * 4] = b[r].x;
 		row[r * 4 + 1] = b[r].y;
@@ -196,6 +200,73 @@ void InkMotes::emit_bite(const Vector3 &pos, const Vector3 &away, double scale, 
 	}
 }
 
+void InkMotes::emit_dust_ring(const Vector3 &pos, int count, double r0, double speed, double size_y,
+		double life, double ground_y, double lift_alpha, double fleck_scale) {
+	if (count <= 0) {
+		return;
+	}
+	constexpr double GRIT_K = 1.5;
+	const double grain = std::clamp(size_y * 0.42, 0.045, 0.12);
+	const double floor_y = ground_y + 0.02;
+	const Color ink(0.06f, 0.05f, 0.04f, float(lift_alpha));
+	const Color dust(0.44f, 0.41f, 0.37f, float(lift_alpha));
+	const Color pale(0.93f, 0.88f, 0.76f, float(lift_alpha));
+	const Vector3 up(0, 1, 0);
+	const double glife = life * 1.35;
+	const double slife = life * 1.6;
+	const double ssize = grain * 0.7;
+	for (int i = 0; i < count; ++i) {
+		const double a = Math_TAU * double(i) / double(count) + UtilityFunctions::randf() * 0.4;
+		const Vector3 o(std::cos(a), 0.0, std::sin(a));
+		// _grit(pos + o * r0, o, 0.3, speed, 3, grain, life * 1.35)
+		const Vector3 gpos = pos + o * r0;
+		for (int j = 0; j < 3; ++j) {
+			const double rot = UtilityFunctions::randf_range(-0.3, 0.3);
+			const Vector3 oj = o.rotated(up, rot);
+			const bool stone = (j % 5 == 4);
+			const Color &col = (stone || j % 3 == 2) ? ink : (j % 3 == 1 ? dust : pale);
+			const double b = grain * UtilityFunctions::randf_range(0.35, 1.0) * (stone ? 2.1 : 1.0);
+			const double sx = UtilityFunctions::randf_range(0.7, 1.3);
+			const double sy = UtilityFunctions::randf_range(0.45, 0.9);
+			const double sz = UtilityFunctions::randf_range(0.8, 1.7);
+			const double v_spd = UtilityFunctions::randf_range(0.4, 1.2);
+			const double v_up = UtilityFunctions::randf_range(0.5, 2.2);
+			const double p_off = UtilityFunctions::randf();
+			const double l_mul = UtilityFunctions::randf_range(0.65, 1.15);
+			// The same float32 steps as vfx_recipes.gd _grit and _ge, left to right.
+			const Vector3 vel = (oj * speed) * v_spd + (up * v_up) * (stone ? 1.7 : 1.0);
+			emit(Vector3(gpos.x, floor_y + 0.1, gpos.z) + (oj * p_off) * 0.3, vel,
+					((Vector3(sx, sy, sz) * b) * GRIT_K) * fleck_scale, glife * l_mul * fleck_scale, DROP, col,
+					stone ? 13.0 : 8.0, stone ? 0.5 : 1.5, Vector3(), floor_y, 0.0);
+		}
+		if (i % 3 == 0) {
+			// _settle(pos + o * (r0 + speed * 0.12), o * speed * 0.25, 4, grain * 0.7, life * 1.6)
+			const Vector3 spos = pos + o * (r0 + speed * 0.12);
+			const Vector3 svel = (o * speed) * 0.25;
+			const double at_y = floor_y + UtilityFunctions::randf_range(0.25, 0.7);
+			const Vector3 at(spos.x, at_y, spos.z);
+			for (int j = 0; j < 4; ++j) {
+				const double b = ssize * UtilityFunctions::randf_range(0.4, 1.0);
+				const double px = UtilityFunctions::randf_range(-0.3, 0.3);
+				const double py = UtilityFunctions::randf_range(-0.12, 0.2);
+				const double pz = UtilityFunctions::randf_range(-0.3, 0.3);
+				const double vm = UtilityFunctions::randf_range(0.7, 1.2);
+				const double vx = UtilityFunctions::randf_range(-0.25, 0.25);
+				const double vy = UtilityFunctions::randf_range(0.0, 0.35);
+				const double vz = UtilityFunctions::randf_range(-0.25, 0.25);
+				const double sx = UtilityFunctions::randf_range(0.8, 1.3);
+				const double sy = UtilityFunctions::randf_range(0.5, 0.9);
+				const double sz = UtilityFunctions::randf_range(0.8, 1.4);
+				const double lm = UtilityFunctions::randf_range(0.7, 1.1);
+				const Color &col = (j % 3 == 0) ? pale : (j % 5 == 4 ? ink : dust);
+				emit(at + Vector3(px, py, pz), svel * vm + Vector3(vx, vy, vz),
+						((Vector3(sx, sy, sz) * b) * GRIT_K) * fleck_scale, slife * lm * fleck_scale, PUFF, col,
+						0.45, 1.8, Vector3(), floor_y, 0.0);
+			}
+		}
+	}
+}
+
 void InkMotes::update(double dt) {
 	int i = 0;
 	while (i < n) {
@@ -219,6 +290,7 @@ void InkMotes::flush() {
 		return;
 	}
 	if (changed && n) {
+		std::memcpy(data.ptrw(), shadow.data(), size_t(n) * 16 * sizeof(float));
 		mesh->set_buffer(data);
 	}
 	changed = false;

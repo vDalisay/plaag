@@ -8,11 +8,20 @@ const RIM := preload("res://shaders/ink/ink_titan_rim.gdshader")
 const BONE := Color("f4e6c3")
 const INK := Color("191512")
 
+class PoolSlot:
+	var mm: MultiMesh
+	var node: MultiMeshInstance3D
+	var last: Array[Transform3D]
+	var slots: int
+	var external: bool
+
+
 var _instances: Dictionary[String, MultiMeshInstance3D] = {}
 var _pools := {}                # key -> MultiMesh
 var _counts := {}
 var _slots := {}
 var _drawn := {}                # transforms last sent to each batch slot
+var _by_key: Dictionary[String, PoolSlot] = {}
 var _active_keys: Array[String] = []
 var _used_keys: Array[String] = []
 var _external_keys: Array[String] = []
@@ -70,10 +79,18 @@ func pool(key: String, mesh: Mesh, slots: int, shadow := false) -> void:
 	_slots[key] = slots
 	var poses: Array[Transform3D] = []
 	_drawn[key] = poses
-	if key == "plate0" or key == "plate1":
+	var is_ext := key == "plate0" or key == "plate1"
+	if is_ext:
 		if not _external_set.has(key):
 			_external_set[key] = true
 			_external_keys.append(key)
+	var slot := PoolSlot.new()
+	slot.mm = mm
+	slot.node = node
+	slot.last = poses
+	slot.slots = slots
+	slot.external = is_ext
+	_by_key[key] = slot
 
 
 ## The one pool starts again before the next drawing of the page.
@@ -100,18 +117,30 @@ func begin() -> void:
 func place(key: String, xf: Transform3D, flash := false) -> void:
 	if flash:
 		key = _white(key)
+	var slot: PoolSlot = _by_key[key]
 	var n: int = _counts[key]
-	if n < int(_slots[key]):
-		if n == 0 and not _external_set.has(key):
+	if n < slot.slots:
+		if n == 0 and not slot.external:
 			_used_keys.append(key)
-		var last: Array[Transform3D] = _drawn[key]
+		var last := slot.last
 		if n >= last.size():
 			last.append(xf)
-			(_pools[key] as MultiMesh).set_instance_transform(n, xf)
+			slot.mm.set_instance_transform(n, xf)
 		elif xf != last[n]:
 			last[n] = xf
-			(_pools[key] as MultiMesh).set_instance_transform(n, xf)
+			slot.mm.set_instance_transform(n, xf)
 		_counts[key] = n + 1
+
+
+func place_batch(key: String, xfs: Array) -> void:
+	var slot: PoolSlot = _by_key[key]
+	var n: int = _counts[key]
+	if n >= slot.slots or xfs.is_empty():
+		return
+	var new_n := StreetPoseBuffer.place_transforms(slot.mm, slot.last, n, slot.slots, xfs)
+	if n == 0 and new_n > 0 and not slot.external:
+		_used_keys.append(key)
+	_counts[key] = new_n
 
 
 func _white(key: String) -> String:

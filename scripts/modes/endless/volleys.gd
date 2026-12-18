@@ -211,8 +211,10 @@ func _draw_standing(patch: Dictionary, landing := false) -> void:
 	if not crowd.in_sight(patch.at, RADIUS + 2.0):
 		return
 	var arrows: Array[StandingArrow]
+	var rest_xfs: Array
 	if not patch.has("standing"):
 		arrows = []
+		rest_xfs = []
 		for k in ARROWS:
 			var foot := _foot(patch, k)
 			var way := foot - (patch.from[k] as Vector3)
@@ -227,9 +229,13 @@ func _draw_standing(patch: Dictionary, landing := false) -> void:
 			arrow.lean_dir = lean.normalized()
 			arrow.yaw_scale = Basis(Vector3.UP, a) * Basis.from_scale(Vector3.ONE * (1.05 + 0.2 * fmod(a * 7.0, 1.0)))
 			arrows.append(arrow)
+			var shear := Basis(Vector3.RIGHT, Vector3(lean.x, 1.0, lean.z), Vector3.BACK)
+			rest_xfs.append(Transform3D(shear * arrow.yaw_scale, foot))
 		patch.standing = arrows
+		patch.rest_xfs = rest_xfs
 	else:
 		arrows = patch.standing
+		rest_xfs = patch.rest_xfs
 	var age := 0.0 if landing else LIE - float(patch.left)
 	var drawing := floorf(age * 12.0)
 	var shiver := 0.14 * (1.0 if int(drawing) % 2 else -1.0) * maxf(0.0, 1.0 - drawing / 4.0)
@@ -237,6 +243,9 @@ func _draw_standing(patch: Dictionary, landing := false) -> void:
 	if not landing and patch.left < 0.25:
 		high = 1.0 - (floorf((0.25 - float(patch.left)) * 12.0) + 1.0) / 4.0
 	var figs: Node = archers.figures
+	if shiver == 0.0 and high == 1.0:
+		figs.place_batch("stuck_arrow", rest_xfs)
+		return
 	for arrow: StandingArrow in arrows:
 		var tip := arrow.lean + arrow.lean_dir * shiver
 		var shear := Basis(Vector3.RIGHT, Vector3(tip.x, 1.0, tip.z) * high, Vector3.BACK)

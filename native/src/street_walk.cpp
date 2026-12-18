@@ -35,6 +35,33 @@ void StreetBand::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_contact_reach"), &StreetBand::get_contact_reach);
 	ClassDB::bind_method(D_METHOD("set_contact_reach", "v"), &StreetBand::set_contact_reach);
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "contact_reach"), "set_contact_reach", "get_contact_reach");
+	ClassDB::bind_method(D_METHOD("get_blows"), &StreetBand::get_blows);
+	ClassDB::bind_method(D_METHOD("set_blows", "v"), &StreetBand::set_blows);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "blows"), "set_blows", "get_blows");
+	ClassDB::bind_method(D_METHOD("get_hue_and_cry"), &StreetBand::get_hue_and_cry);
+	ClassDB::bind_method(D_METHOD("set_hue_and_cry", "v"), &StreetBand::set_hue_and_cry);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "hue_and_cry"), "set_hue_and_cry", "get_hue_and_cry");
+	ClassDB::bind_method(D_METHOD("get_anchor"), &StreetBand::get_anchor);
+	ClassDB::bind_method(D_METHOD("set_anchor", "v"), &StreetBand::set_anchor);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "anchor"), "set_anchor", "get_anchor");
+	ClassDB::bind_method(D_METHOD("get_heading"), &StreetBand::get_heading);
+	ClassDB::bind_method(D_METHOD("set_heading", "v"), &StreetBand::set_heading);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "heading"), "set_heading", "get_heading");
+	ClassDB::bind_method(D_METHOD("get_speed"), &StreetBand::get_speed);
+	ClassDB::bind_method(D_METHOD("set_speed", "v"), &StreetBand::set_speed);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed"), "set_speed", "get_speed");
+	ClassDB::bind_method(D_METHOD("get_columns"), &StreetBand::get_columns);
+	ClassDB::bind_method(D_METHOD("set_columns", "v"), &StreetBand::set_columns);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "columns"), "set_columns", "get_columns");
+	ClassDB::bind_method(D_METHOD("get_held"), &StreetBand::get_held);
+	ClassDB::bind_method(D_METHOD("set_held", "v"), &StreetBand::set_held);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "held"), "set_held", "get_held");
+	ClassDB::bind_method(D_METHOD("get_front"), &StreetBand::get_front);
+	ClassDB::bind_method(D_METHOD("set_front", "v"), &StreetBand::set_front);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "front"), "set_front", "get_front");
+	ClassDB::bind_method(D_METHOD("get_roused"), &StreetBand::get_roused);
+	ClassDB::bind_method(D_METHOD("set_roused", "v"), &StreetBand::set_roused);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "roused"), "set_roused", "get_roused");
 }
 
 void StreetMeal::_bind_methods() {
@@ -154,8 +181,14 @@ void StreetWalk::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup_crowd", "crowd", "colony", "minds", "doors", "dice", "hostile", "abbey", "harbour", "fields", "pits"), &StreetWalk::setup_crowd);
 }
 
-static uint64_t cell_id(int32_t x, int32_t z) {
+static inline uint64_t cell_id(int32_t x, int32_t z) {
 	return (uint64_t(uint32_t(x)) << 32) | uint32_t(z);
+}
+
+static inline int cell_bucket(uint64_t key) {
+	uint64_t h = key ^ (key >> 33);
+	h *= 0xff51afd7ed558ccdULL;
+	return int((h ^ (h >> 33)) & 1023);
 }
 
 PackedInt32Array StreetWalk::street_distances(const PackedByteArray &solid, Vector2i origin,
@@ -274,12 +307,27 @@ Vector3 StreetWalk::steer(StreetWalker *person, Vector3 goal, double speed) cons
 }
 
 void StreetWalk::refresh_cells(const Array &people) {
-	cells.clear();
-	for (int i = 0; i < people.size(); ++i) {
-		auto *person = Object::cast_to<StreetWalker>(people[i]);
+	cell_head.assign(CELL_BUCKETS, -1);
+	cell_tail.assign(CELL_BUCKETS, -1);
+	cell_nodes.clear();
+	const int n = people.size();
+	if (int(cell_nodes.capacity()) < n) {
+		cell_nodes.reserve(n);
+	}
+	for (int i = 0; i < n; ++i) {
+		auto *person = dynamic_cast<StreetWalker *>(static_cast<Object *>(people[i]));
 		if (person) {
 			const Vector3 at = person->get_position();
-			cells[cell_id(Math::floor(at.x), Math::floor(at.z))].push_back(person->get_instance_id());
+			const uint64_t key = cell_id(Math::floor(at.x), Math::floor(at.z));
+			const int b = cell_bucket(key);
+			const int idx = int(cell_nodes.size());
+			cell_nodes.push_back({key, person->get_instance_id(), -1});
+			if (cell_tail[b] >= 0) {
+				cell_nodes[cell_tail[b]].next = idx;
+			} else {
+				cell_head[b] = idx;
+			}
+			cell_tail[b] = idx;
 		}
 	}
 }
@@ -288,7 +336,7 @@ Array StreetWalk::scan_look(const Array &people, const Array &bands, const Vecto
 		bool king, const Ref<ColonySim> &sim, Array near_out) const {
 	const int bcount = bands.size();
 	for (int i = 0; i < bcount; ++i) {
-		auto *b = Object::cast_to<StreetBand>(bands[i]);
+		auto *b = dynamic_cast<StreetBand *>(static_cast<Object *>(bands[i]));
 		if (b) {
 			b->alive_count = 0;
 			b->bitten = 0;
@@ -305,7 +353,7 @@ Array StreetWalk::scan_look(const Array &people, const Array &bands, const Vecto
 
 	const int pcount = people.size();
 	for (int i = 0; i < pcount; ++i) {
-		auto *p = Object::cast_to<StreetWalker>(people[i]);
+		auto *p = dynamic_cast<StreetWalker *>(static_cast<Object *>(people[i]));
 		if (!p) continue;
 		StreetBand *b = p->band_ref.ptr();
 		if (!b) continue;
@@ -365,7 +413,7 @@ int64_t StreetWalk::count_pressed(const Array &people, const Vector3 &lead_pos) 
 	int64_t pressed = 0;
 	const int pcount = people.size();
 	for (int i = 0; i < pcount; ++i) {
-		auto *p = Object::cast_to<StreetWalker>(people[i]);
+		auto *p = dynamic_cast<StreetWalker *>(static_cast<Object *>(people[i]));
 		if (p && p->may_fight && p->task != NOTHING && p->get_position().distance_squared_to(lead_pos) < 64.0f) {
 			++pressed;
 		}
@@ -375,33 +423,39 @@ int64_t StreetWalk::count_pressed(const Array &people, const Vector3 &lead_pos) 
 
 Vector3 StreetWalk::elbow(StreetWalker *person, double radius) const {
 	ERR_FAIL_NULL_V(person, Vector3());
+	if (cell_head.empty()) {
+		return Vector3();
+	}
 	const Vector3 at = person->get_position();
 	const int cx = Math::floor(at.x);
 	const int cz = Math::floor(at.z);
 	const double r2 = radius * radius;
 	Vector3 push;
 	int met = 0;
+	const int *heads = cell_head.data();
+	const CellNode *nodes = cell_nodes.data();
 	for (int x = cx - 1; x <= cx + 1; ++x) {
 		for (int z = cz - 1; z <= cz + 1; ++z) {
-			const auto cell = cells.find(cell_id(x, z));
-			if (cell != cells.end()) {
-				for (uint64_t id : cell->second) {
-					auto *other = static_cast<StreetWalker *>(ObjectDB::get_instance(id));
-					if (!other || other == person) {
-						continue;
-					}
-					const Vector3 off = at - other->get_position();
-					const double d2 = double(off.x) * off.x + double(off.z) * off.z;
-					if (d2 > r2) {
-						continue;
-					}
-					++met;
-					if (d2 < 0.0004) {
-						push += Vector3(0.5, 0, 0).rotated(Vector3(0, 1, 0), person->order * 2.4);
-					} else {
-						const double d = std::sqrt(d2);
-						push += off * ((radius - d) / d);
-					}
+			const uint64_t key = cell_id(x, z);
+			for (int idx = heads[cell_bucket(key)]; idx >= 0; idx = nodes[idx].next) {
+				if (nodes[idx].key != key) {
+					continue;
+				}
+				auto *other = static_cast<StreetWalker *>(ObjectDB::get_instance(nodes[idx].id));
+				if (!other || other == person) {
+					continue;
+				}
+				const Vector3 off = at - other->get_position();
+				const double d2 = double(off.x) * off.x + double(off.z) * off.z;
+				if (d2 > r2) {
+					continue;
+				}
+				++met;
+				if (d2 < 0.0004) {
+					push += Vector3(0.5, 0, 0).rotated(Vector3(0, 1, 0), person->order * 2.4);
+				} else {
+					const double d = std::sqrt(d2);
+					push += off * ((radius - d) / d);
 				}
 			}
 			// A full cell is visited before observing the old row cutoff.
@@ -801,6 +855,8 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 	}
 	alarms = 0;
 	beat.calm = tick["calm"];
+	static const StringName persistent_sn("_has_persistent_zone");
+	beat.has_persistent_zone = beat.colony && bool(beat.colony->get(persistent_sn));
 	prepare_room(bosses_arr, tick["room_delta"]);
 	const bool measure = tick.get("measure", false);
 	std::chrono::steady_clock::time_point start;
@@ -822,8 +878,9 @@ Array StreetWalk::advance(const Array &snapshot, const Dictionary &tick, const D
 	std::chrono::steady_clock::time_point copy_start;
 	if (measure) copy_start = std::chrono::steady_clock::now();
 	turns.clear();
+	turns.reserve(snapshot.size());
 	for (int i = 0; i < snapshot.size(); ++i) {
-		turns.push_back(Object::cast_to<StreetWalker>(snapshot[i]));
+		turns.push_back(dynamic_cast<StreetWalker *>(static_cast<Object *>(snapshot[i])));
 	}
 	if (measure) split.copy_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - copy_start).count();
 	const Vector3 lead_pos = beat.lead->get_position();

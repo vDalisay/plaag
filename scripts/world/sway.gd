@@ -25,6 +25,8 @@ var _max_x := -INF
 var _min_z := INF
 var _max_z := -INF
 var _settled := false
+static var _cloth_mat: ShaderMaterial
+static var _cloth_sheet: QuadMesh
 
 
 ## `lines`: Array of [a: Vector3, b: Vector3] world end points (rope height
@@ -63,16 +65,20 @@ func _build_laundry(kit: Props, lines: Array) -> void:
 		_lines.append(line)
 	_ropes = WorldMesh.multimesh(self, kit.box(Vector3(1.0, 0.035, 0.035)), _lines.size() * ROPE_SEGMENTS,
 		kit.mat(Props.TIMBER), false, "LaundryRopes").multimesh
-	var cm := StandardMaterial3D.new()
-	cm.vertex_color_use_as_albedo = true
-	cm.vertex_color_is_srgb = true
-	cm.roughness = 1.0
-	cm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sheet := QuadMesh.new()
-	sheet.size = Vector2.ONE
-	sheet.subdivide_width = 8
-	sheet.subdivide_depth = 8
-	_cloth = WorldMesh.multimesh(self, sheet, _c_size.size(), Ink.wind_material(cm, 0, true), true, "Laundry").multimesh
+	if _cloth_mat == null:
+		var cm := StandardMaterial3D.new()
+		cm.vertex_color_use_as_albedo = true
+		cm.vertex_color_is_srgb = true
+		cm.roughness = 1.0
+		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cloth_mat = Ink.wind_material(cm, 0, true)
+	if _cloth_sheet == null:
+		var sheet := QuadMesh.new()
+		sheet.size = Vector2.ONE
+		sheet.subdivide_width = 8
+		sheet.subdivide_depth = 8
+		_cloth_sheet = sheet
+	_cloth = WorldMesh.multimesh(self, _cloth_sheet, _c_size.size(), _cloth_mat, true, "Laundry").multimesh
 	for i in _c_size.size():
 		_cloth.set_instance_color(i, cloth_colors[i])
 
