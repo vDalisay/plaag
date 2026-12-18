@@ -167,6 +167,8 @@ static func exercise(flow: Node, town: Node) -> void:
 	flow.check(bool(harbour.signet.carried) and not bool(harbour.signet.beaten),
 		"Areas: the King's signet rides through Walk on (carried=%s)" % str(harbour.signet.carried))
 	flow.check(harbour.arrivals.last == last_boss and not harbour.announce.first_arrival("reliquary"), "Walk on keeps the arrival time and the Reliquary intro")
+	# Read the restored Colony before the Harbour can breed or kill any rats.
+	var h_rats: int = harbour._colony.sim.rat_count()
 	harbour.signet.carried = false
 	harbour._rat.god_mode = true
 	harbour.next_hand = INF
@@ -180,7 +182,6 @@ static func exercise(flow: Node, town: Node) -> void:
 			and harbour.patrons == sworn and manifested.size() == 2 and sworn.size() == 2
 			and harbour.temptations.get("march") == 1 and harbour.wrath == angered,
 		"Walk on keeps both Patrons, both forms, Temptations, Wrath and Black Fog, leaves the tribute behind and resets purple prices")
-	var h_rats: int = harbour._colony.sim.rat_count()
 	var h_magnet: int = int(harbour.stacks.get("magnet", 0))
 	var h_gnaw: int = int(harbour.stacks.get("gnaw", 0))
 	var h_vigil: float = float(harbour.director.vigilance)
@@ -1116,5 +1117,5 @@ static func _wait_for_new_round(flow: Node, round_path: String, old_scene: Node,
 		var cur: Node = flow.get_tree().current_scene
 		if cur != null and cur != old_scene and cur.scene_file_path == round_path:
 			return cur
-		await flow.get_tree().process_frame
+		await flow.get_tree().physics_frame
 	return null

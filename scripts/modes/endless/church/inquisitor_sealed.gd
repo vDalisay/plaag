@@ -715,6 +715,14 @@ func _lattice() -> Blow:
 				break
 		if spread:
 			gaps.append(p)
+	# A central first gap can leave every other node inside the preferred
+	# spacing on a small grid. Keep a second escape and at least one cross.
+	if gaps.size() == 1 and mini(LATTICE_GAPS, nodes.size() - 1) >= 2:
+		var farthest := nodes[0]
+		for p in nodes:
+			if p.distance_squared_to(gaps[0]) > farthest.distance_squared_to(gaps[0]):
+				farthest = p
+		gaps.append(farthest)
 	var b := _new_blow("lattice", "lattice", w, LATTICE_BURN)
 	b.at = ring_at
 	b.angle = angle

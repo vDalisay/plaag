@@ -711,10 +711,23 @@ func run(flow: Node) -> void:
 		await town_tells()
 		await harbour_tells()
 		await pits_tells()
+		# These encounters are built directly, bypassing Schedule.spawn's
+		# on-demand cast preparation. The review uses every Church cast.
+		g.church._print()
 		church_tells()
 		holy_marks()
 		await country_tells()
 		await moving_blows()
+		# The review has finished with the street fights. Their spent marks
+		# still occupy the Light pool until it processes the fade.
+		var light: Node = g.church.light
+		light.clear()
+		# Use the fade's own clock, including hit-stop.
+		var fade := g.get_tree().create_timer(3.0, false) as SceneTreeTimer
+		while not light.patches.is_empty() and fade.time_left > 0.0:
+			await g.get_tree().process_frame
+		# A Follower born during the fade would shield the first strike.
+		clear_rats()
 		sealed_turns()
 		await gate_tells()
 		f.check(wrath_blows(), "Wrath blows on their drawings")
@@ -1278,6 +1291,12 @@ func gate_tells() -> void:
 			lead._invulnerable_left = 0.0
 		for j in 3:
 			sim.add_rat(false, at)
+		if b._knocks.size() <= i:
+			f.check(false, "Missing Knock band " + str(i))
+			b.queue_free()
+			clear_rats()
+			reset()
+			return
 		var z := b._knocks[i]
 		f.check(is_equal_approx(z.danger_time_left, 0.95 if i == 0 else 0.6) and z.danger_radius == radius + 1.0 and z.danger_contains(at)
 			and (i == 0 or not z.danger_contains(at - Vector3.RIGHT * 1.01)), "Knock band " + str(i))

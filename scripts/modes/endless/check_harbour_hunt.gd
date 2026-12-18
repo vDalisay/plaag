@@ -227,6 +227,9 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 		lead.velocity = Vector3.ZERO
 		boss.global_position = _resolve_open(colony.nav, shore_pos + Vector3(3.5, 0.0, 0.0))
 
+		# Keep Prey from wounding the staged rats during the boat tell.
+		var prey_active: bool = harbour_scene.prey.is_physics_processing()
+		harbour_scene.prey.set_physics_process(false)
 		var rat_aboard: int = sim.add_rat(false, deck_mid, 0)
 		var rat_shore: int = sim.add_rat(false, shore_pos, 0)
 		sim.set_rat_hp(rat_aboard, 2.0)
@@ -267,7 +270,7 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 			await flow.get_tree().physics_frame
 		var burned_map: Dictionary = boss.get("boat_burned_ids") as Dictionary
 		var aboard_killed: bool = burned_map.has(rat_aboard) and not sim.has_rat(rat_aboard) and int(boss.get("boat_burn_kills")) >= 1
-		var shore_untouched: bool = not burned_map.has(rat_shore)
+		var shore_untouched: bool = sim.has_rat(rat_shore) and not burned_map.has(rat_shore)
 		flow.check(aboard_killed and shore_untouched,
 			"Quarantine Master: burning boat kills rats staying aboard and spares shore rats (aboard_killed=%s, shore_safe=%s, kills=%d)" % [
 				str(aboard_killed), str(shore_untouched), int(boss.get("boat_burn_kills"))])
@@ -291,6 +294,7 @@ static func _check_quarantine_master(flow: Node, harbour_scene: Node) -> void:
 		flow.check(escaped_ok, "Quarantine Master: rat that leaves a burning boat escapes unburned")
 
 		await _check_boat_goes_down(flow, harbour_scene, boss, boat, open_before)
+		harbour_scene.prey.set_physics_process(prey_active)
 
 	# Ward I: breaking Ward posts ends his Ward.
 	var raid: Node = boss.get("raid") as Node

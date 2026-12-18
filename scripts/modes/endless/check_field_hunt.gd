@@ -255,7 +255,14 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 	var half_before: float = float(inf.gain_half)
 	var fed_before: int = int(boss.get("rats_fed"))
 
+	# The square can still have blocked ground beside its centre.
+	# Keep both the pounce and the four-metre return on open ground.
 	var edge_pos := Vector3(sq.x + 1.0, 0.0, sq.z)
+	for offset in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]:
+		var start := Vector2(edge_pos.x, sq.z + float(offset))
+		if colony.nav.clear_line_xy(start - Vector2.RIGHT, start + Vector2.RIGHT * 5.0):
+			edge_pos.z = start.y
+			break
 	var edge_rat: int = sim.add_rat(false, edge_pos, 0)
 	sim.set_rat_hp(edge_rat, 3.0)
 	var hunter_cat: Node3D = boss.call("spawn_feral_cat", PI, false) as Node3D
@@ -267,7 +274,7 @@ static func _check_mother_of_cats(flow: Node, field_scene: Node, sq: Vector3) ->
 	t0 = Run.now_ms()
 	while int(boss.get("rats_fed")) <= fed_before and Run.now_ms() - t0 < 6000:
 		boss.set("remaining", 99.0)
-		boss.global_position = sq + Vector3(5.0, 0.0, 0.0)
+		boss.global_position = edge_pos + Vector3.RIGHT * 4.0
 		if sim.has_rat(edge_rat):
 			sim.set_rat_position(edge_rat, edge_pos)
 		if int(boss.get("pounces_marked")) >= 1:

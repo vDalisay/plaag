@@ -518,9 +518,14 @@ func check_clock() -> void:
 	var saved_next: int = church.next
 	var saved_began: float = church.began
 	var saved_pilgrimages: int = church.pilgrimages
-	var announced_events: Array = []
-	var on_announced := func(at: Vector3, warn_s: float) -> void:
-		announced_events.append([at, warn_s])
+	var hud: Node = scene.get_node("HUD")
+	var announced_events: Array[Array] = []
+	var on_announced := func(_at: Vector3, _warn_s: float) -> void:
+		# Sample the toast when posted, before other street events can displace it.
+		var titles := []
+		for item in hud._toasts:
+			titles.append(item.label.text)
+		announced_events.append(titles)
 	church.archangel_announced.connect(on_announced)
 	var set_town_seconds := func(target_s: float) -> void:
 		d.area_started_at = d.elapsed - target_s
@@ -557,14 +562,10 @@ func check_clock() -> void:
 		await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var hud: Node = scene.get_node("HUD")
-	var has_toast := false
-	for item: Variant in hud._toasts:
-		if item is Dictionary:
-			var label: Label = (item as Dictionary).get("label") as Label
-			if label != null and label.text == end_title:
-				has_toast = true
-				break
+	var until := Run.now_ms() + 3000
+	while announced_events.is_empty() and church.town_seconds() < 900.0 and Run.now_ms() < until:
+		await get_tree().process_frame
+	var has_toast: bool = not announced_events.is_empty() and end_title in announced_events[0]
 	check(church.archangel_warning and church.archangel_announcements == count_before + 1 and announced_events.size() == 1 and has_toast and not church.active.has(end_kind),
 		"Area end boss announcement and toast fire before 900 s town-time")
 	# Right at 900 s town-time: the town's end boss (sealed Reliquary) lands and the warning clears.
@@ -3907,8 +3908,9 @@ func _hold(people: Array, seconds: float, value: float) -> void:
 		if is_instance_valid(p):
 			chunks[p] = p.infection.chunk_multiplier
 			p.infection.chunk_multiplier = 0.0
-	var until := Run.now_ms() + int(seconds * 1000.0)
-	while Run.now_ms() < until:
+	# Black Fog sickens once a second on the Breeds physics clock.
+	var hold := get_tree().create_timer(seconds, false, true)
+	while hold.time_left > 0.0:
 		await get_tree().physics_frame
 		for p: Variant in people:
 			if is_instance_valid(p) and not p.infection.is_dead():
@@ -4390,6 +4392,7 @@ func exercise() -> void:
 	# Last of the staged checks: it grants an Elite's Perk and takes a Find, which
 	# would change what the checks after it measure. Every Perk is granted next anyway.
 	await check_drop_cards()
+	scene._rat.god_mode = true
 	for id in scene.perks:
 		if id != "fleas" and not scene.stacks.has(id):
 			if id == "itch" or id == "foul":
@@ -4409,11 +4412,12 @@ func exercise() -> void:
 	# Bests this run will beat (time, the Colony) and two it will not (the Death Toll, Bones).
 	var unbeaten := 999999999
 	Run.bests = {"time": 1, "toll": unbeaten, "colony": 1, "bones": unbeaten}
-	rat.god_mode = false
+	# Only the staged Executioner gets the opening between Lard and revival.
 	while not rat.is_dead and blows < 12:
 		# A hand that every Perk taken has opened holds the street still: close it first.
 		if scene.picker.visible:
 			scene.picker.select("")
+		rat.god_mode = false
 		held_by = "god " if rat.god_mode else ""
 		held_by += "paused " if get_tree().paused else ""
 		held_by += "hidden " if rat.is_hidden else ""
@@ -4424,6 +4428,7 @@ func exercise() -> void:
 		blows += 1
 		if scene._rat.is_dead:
 			break
+		rat.god_mode = true
 		await wait_seconds(scene._rat.invulnerable_time + 0.3)
 	var panel: ResultsPanel
 	for child in scene.get_node("HUD").get_children():

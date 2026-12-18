@@ -122,7 +122,11 @@ func shake(strength: float) -> void:
 
 ## The view lunges `by` units in and comes back with the follow (a bite).
 func lunge(by: float) -> void:
-	_cur_distance -= by * UiKit.shake_scale() * _feel()
+	# Several impacts can land before the next follow step, and together they
+	# could push the view through zero. Stop them at half the closest view used
+	# while gorging: no single bite comes near that, so every one still lunges.
+	var closest := 0.5 * GORGE_LEAST / (2.0 * tan(deg_to_rad(fov_deg) * 0.5))
+	_cur_distance = maxf(closest, _cur_distance - by * UiKit.shake_scale() * _feel())
 
 
 ## Directional recoil kick (Lead Rat Bite, heavy strikes), decays quickly.

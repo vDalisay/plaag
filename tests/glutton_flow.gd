@@ -15,7 +15,10 @@ static func exercise(flow: Node) -> void:
 	var g: RefCounted = rat.glutton
 	while sim.rat_count() < 10:
 		colony.spawn_pup(rat.position)
-	await flow.wait_seconds(3.4)
+	# A slow first draw can spend an idle timer in just a few physics ticks.
+	var fed := flow.get_tree().create_timer(3.4, false, true) as SceneTreeTimer
+	while g.eaten == 0 and fed.time_left > 0.0:
+		await flow.get_tree().physics_frame
 	flow.check(g.eaten > 0 and rat.bulk > 1.0, "One Cannibal stack can grow from ten followers")
 	print("GLUTTON early eaten=", g.eaten, " bulk=", rat.bulk, " followers=", sim.rat_count())
 
@@ -30,7 +33,9 @@ static func exercise(flow: Node) -> void:
 	meal.add_to_group("corpses")
 	game._chosen("table")
 	var before: float = rat.swallowed
-	await flow.wait_seconds(colony.feed_time + 1.2)
+	var recovery := flow.get_tree().create_timer(colony.feed_time + 1.2, false, true) as SceneTreeTimer
+	while (not meal.eaten or sim.rat_count() == 0 or rat.swallowed <= before) and recovery.time_left > 0.0:
+		await flow.get_tree().physics_frame
 	flow.check(meal.eaten and sim.rat_count() > 0 and rat.swallowed > before, "Lone Lead Rat Feeds, births and gains Royal Table weight")
 	print("GLUTTON empty recovery followers=", sim.rat_count(), " meal=", meal.eaten)
 

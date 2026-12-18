@@ -377,10 +377,19 @@ func wrath() -> void:
 		var before: float = lead.health
 		lead.god_mode = false
 		lead._invulnerable_left = 0.0
+		# Prey can heal the Lead Rat before the end of the observation.
+		# Read health at contact, keeping the whole attack window.
+		var wounds: Array[float] = []
+		var on_hurt := func(hp: float) -> void:
+			if lead.last_hit.actor == boss.get_instance_id():
+				wounds.append(hp)
+		lead.hurt.connect(on_hurt)
 		await frames(125)
+		lead.hurt.disconnect(on_hurt)
 		lead.god_mode = true
-		test.check(lead.health < before, patron + " hits a stationary Lead Rat")
-		print("BLOW ", form, " wound=", lead.wound_cause, " loss=", before - lead.health, " Infection=", boss.infection.value)
+		var at_hit: float = wounds.min() if not wounds.is_empty() else before
+		test.check(at_hit < before, patron + " hits a stationary Lead Rat")
+		print("BLOW ", form, " wound=", lead.wound_cause, " loss=", before - at_hit, " Infection=", boss.infection.value)
 		if i == 0 and "--film-check" in OS.get_cmdline_user_args():
 			game.picker.present([game.perks.lash, game.perks.crow_call, game.perks.pox], game.stacks, "Blight", 0, 0, game.recipes, game.perks)
 			await test.wait_seconds(0.9)
@@ -1397,9 +1406,9 @@ func beasts_town() -> void:
 	game.locked_perk = "wyrm"
 	game.current_offer = "Blight 1"
 	game._offer()
-	await test.wait_seconds(0.9)
+	await test._wait_for_hand()
 	game.picker.select("wyrm")
-	await test.wait_seconds(0.7)
+	await test._wait_for_choice()
 	test.check(game.stacks.has("wyrm"), "Took the Egg from a Blight hand")
 	game.grant_perk("rider")
 	game.effects.apply({"adults_now": 90})
