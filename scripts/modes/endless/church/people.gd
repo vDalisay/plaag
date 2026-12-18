@@ -295,8 +295,11 @@ static func _penitent(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) ->
 	var kink := head + Vector3(0, tall * 0.62, 0) + bend * 0.45 + Vector3(-0.05, 0, 0.02)
 	var x := Vector3.RIGHT
 	var z := Vector3.BACK
-	Knife.loft(s.pale, [[neck + Vector3(0, -0.20, 0.06), x, z, 0.42, 0.41], [neck + Vector3(0, -0.02, 0.04), x, z, 0.36, 0.35], [head + Vector3(0, 0.04, 0), x, z, 0.33, 0.33],
-		[head + Vector3(0, 0.24, 0) + bend * 0.1, x, z, 0.27, 0.27], [kink, x, z, 0.16, 0.16], [tip, x, z, 0.03, 0.03]], LINEN, 10)
+	var rings := [[neck + Vector3(0, -0.20, 0.06), x, z, 0.42, 0.41], [neck + Vector3(0, -0.02, 0.04), x, z, 0.36, 0.35], [head + Vector3(0, 0.04, 0), x, z, 0.33, 0.33],
+		[head + Vector3(0, 0.24, 0) + bend * 0.1, x, z, 0.27, 0.27], [kink, x, z, 0.16, 0.16], [tip, x, z, 0.03, 0.03]]
+	Knife.loft(s.pale, rings, LINEN, 10)
+	if pose.get("dipped", false):
+		_dipped(s, rings)
 	for f: float in [-1.0, 1.0]:
 		var eye := head + Vector3(f * 0.13, 0.10 + 0.02 * f, 0.315)
 		s.trim.gem(eye, Vector3(f * 0.3, 0.3, 1.0).normalized(), 0.095, INK)
@@ -313,6 +316,60 @@ static func _penitent(s: Set, neck: Vector3, head: Vector3, pose: Dictionary) ->
 		var a := TAU * k / 8 + 0.2
 		var low := neck + Vector3(cos(a) * 0.44, -0.22, 0.06 + sin(a) * 0.43)
 		s.trim.tri(low + Vector3(-sin(a), 0, cos(a)) * 0.12, low - Vector3(-sin(a), 0, cos(a)) * 0.12, low + Vector3(0, 0.18, 0), FOE, neck)
+
+
+## The Bell team's points are dipped in the enemy's ink (18 December, the owner: some green on
+## the thing that points out): the last of the point all round, the dip's edge torn and run back
+## down the hood in three tongues, so that one shows whichever way the cart runs (his left when
+## it runs left on the page, his back when it runs up it, his right when it runs right). Each tongue:
+## [round the hood from his left (+X; PI/2 the front), how far back it runs in rings, half its width].
+const DIP := [[0.10, 1.30, 0.62], [-1.62, 0.95, 0.46], [3.70, 1.12, 0.46]]
+## Where the dip's edge lies (rings of the hood: 4 the kink, 5 the tip), and how it is torn.
+## From 55 m the page's contour eats the narrow point, so the dip comes down to the kink and
+## its tongues past it, where the hood is broad enough to keep its colour (18 December, filmed).
+const DIP_FROM := 3.88
+const DIP_TORN := [0.0, 0.07, -0.03, 0.10, 0.02, -0.05, 0.08, 0.0, -0.02, 0.06, 0.11, -0.04]
+
+
+## `rings`: the hood's (`_penitent`). The dip lies 0.016 over the cloth, its faces the cloth's own way.
+static func _dipped(s: Set, rings: Array) -> void:
+	var last := rings.size() - 1
+	# Closed past the cloth's own tip, so that no bone shows at the very point.
+	var apex: Vector3 = rings[last][0] + ((rings[last][0] as Vector3) - rings[last - 1][0]).normalized() * 0.04
+	var on := func(u: float, a: float, grow: float) -> Vector3:
+		var i := mini(int(u), last - 1)
+		var f := u - i
+		var lo: Array = rings[i]
+		var hi: Array = rings[i + 1]
+		var mid := (lo[0] as Vector3).lerp(hi[0], f)
+		if grow < 0.0:
+			return mid
+		if u >= last:
+			return apex
+		return mid + Vector3.RIGHT * cos(a) * (lerpf(lo[3], hi[3], f) + grow) + Vector3.BACK * sin(a) * (lerpf(lo[4], hi[4], f) + grow)
+	var n := 20
+	var rows := 6
+	var cols := []
+	for k in n + 1:
+		var a := TAU * k / n
+		var deepest := 0.0
+		for t: Array in DIP:
+			var off := absf(wrapf(a - float(t[0]), -PI, PI)) / float(t[2])
+			deepest = maxf(deepest, float(t[1]) * pow(maxf(0.0, 1.0 - off), 1.5))
+		var low: float = DIP_FROM + float(DIP_TORN[(k % n) % DIP_TORN.size()]) - deepest
+		var col := []
+		for j in rows + 1:
+			col.append(lerpf(low, last, float(j) / rows))
+		cols.append(col)
+	for k in n:
+		var a0 := TAU * k / n
+		var a1 := TAU * (k + 1) / n
+		for j in rows:
+			var heart: Vector3 = on.call((cols[k][j] + cols[k + 1][j + 1]) * 0.5, 0.0, -1.0)
+			if j == rows - 1:
+				s.trim.tri(on.call(cols[k][j], a0, 0.016), on.call(cols[k + 1][j], a1, 0.016), apex, FOE, heart)
+			else:
+				s.trim.quad(on.call(cols[k][j], a0, 0.016), on.call(cols[k + 1][j], a1, 0.016), on.call(cols[k + 1][j + 1], a1, 0.016), on.call(cols[k][j + 1], a0, 0.016), FOE, heart)
 
 
 ## The Inquisitor's: a steeple of black cloth that crooks over to one
@@ -530,7 +587,7 @@ static func list() -> Dictionary:
 		all["censer%d" % k] = _with(w, {"hood": "cowl", "prop": "censer", "right": Vector3(-0.26, 0.14, 0.42), "swing": swing, "left": Vector3(-0.16, -0.3, 0.32), "side": [0.08, 0.0, -0.08, 0.0][k]})
 		all["candle%d" % k] = _with(w, {"hood": "cowl", "prop": "candle", "right": Vector3(0.20, -0.10, 0.46), "left": Vector3(-0.22, -0.20, 0.46), "flick": 1.0 if k % 2 else -1.0, "lean": 0.22, "nod": 0.3})
 		all["pike%d" % k] = _with(w, {"hood": "cone", "prop": "halberd", "right": Vector3(-0.10, -0.18, 0.38), "left": Vector3(-0.30, -0.02, 0.44), "aim": Vector3(-0.22, 1, 0.10)})
-		all["pull%d" % k] = _with(w, {"hood": "cone", "cape_ink": INK, "strap": 0.0, "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
+		all["pull%d" % k] = _with(w, {"hood": "cone", "cape_ink": INK, "strap": 0.0, "dipped": true, "lean": 0.86, "bob": -0.14 + bob, "left": Vector3(-0.08, -0.42, 0.18), "right": Vector3(0.08, -0.42, 0.18), "prop": "rope", "bend": Vector3(0.08 if k < 2 else -0.08, -0.12, 0.42)})
 		# The censer thrown round the head: what the escort fights with.
 		var a := TAU * k / 4
 		all["whirl%d" % k] = {"hood": "cowl", "prop": "censer", "right": Vector3(0.1, 0.48, 0.1), "swing": Vector3(cos(a) * 1.35, 0.14, sin(a) * 1.35), "left": Vector3(0.38, 0.06, 0.2), "lean": -0.06 - 0.2 * sin(a), "side": cos(a) * -0.26, "step": 0.5 * cos(a)}

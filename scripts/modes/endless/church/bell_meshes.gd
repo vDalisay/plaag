@@ -64,11 +64,11 @@ const POSES := {
 ## of the Church's penitents. +Z is the cart's way, which they face. Each one a bone cone on a
 ## black back (17 December: in linen, lit like the ringer, four men ran together into one pale
 ## heap, and in the Church's teal cape each was a teal coat): the cone tells one man from the
-## next however close they haul, the enemy's ink only in the points round its foot, and the
-## ringer, lit, is the one on the cart. Each hauls in a bone strap across his back (people.gd
-## `_strap`), taut on the rope, slack when it is let go: where the black backs bend together
-## in the block, the band tells one man from the next.
-const TEAM_BASE := {"hood": "cone", "cape_ink": People.INK, "strap": 0.0}
+## next however close they haul, the enemy's ink in the points round its foot and on its point,
+## dipped (people.gd `_dipped`, 18 December), and the ringer, lit, is the one on the cart. Each
+## hauls in a bone strap across his back (people.gd `_strap`), taut on the rope, slack when it is
+## let go: where the black backs bend together in the block, the band tells one man from the next.
+const TEAM_BASE := {"hood": "cone", "cape_ink": People.INK, "strap": 0.0, "dipped": true}
 const TEAM := {
 	# The Cart Runs' tell: crouched to the ropes, a shoulder in; then heaving, backs bent flat
 	# along the ground, one leg and then the other driving.

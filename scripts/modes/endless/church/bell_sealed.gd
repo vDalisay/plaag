@@ -1122,7 +1122,8 @@ func _draw_boss() -> void:
 				_draw_ringer(s, frame_xf, shown)
 			"pull":
 				if state == WARD1_EXHAUSTED and not over:
-					put(s, "tired_cone")
+					# Spent on their knees in their own black and bone, not the Church's cape.
+					put(s, "pull_spent")
 				else:
 					put(s, "pull%d" % (frame(rolled + s.post.x * 0.2, 1.6) if state == WARD1_ROLL else 1) if not over else "pull0")
 			"seal_penitent":

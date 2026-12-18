@@ -831,7 +831,7 @@ func draw() -> void:
 			"ringer":
 				_draw_ringer(s, frame_xf, shown, ringer_shown)
 			"pull" when bearing() != "" and not over:
-				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "tired_" + s.hood)
+				put(s, "pull%d" % (frame(clock, 2.0, 2) * 2) if bearing() == "ward" else "pull_spent")
 			"pull":
 				put(s, pull_now(s))
 			"censer":
