@@ -689,28 +689,58 @@ static func _check_abbey(flow: Node, abbey: Node, fresh := false) -> void:
 	if fresh and nearest != null:
 		# The opening room is normally quiet. Give one Nun a handbell, walk
 		# close enough to startle her and rout the Band on its way to the altar.
+		# The Guard come by the Area clock alone (pressure.gd trigger_hue_and_cry):
+		# rung before their minute, her bell calls no one.
 		var start := nearest.position
 		var altar := nearest.spot
+		var folk: Node = abbey.crowd.abbey
+		var pressure: Node = abbey.crowd.pressure
+		var hues_was: int = pressure.hue_and_cries
 		nearest.prop = "chapel_bell"
 		abbey._rat.position = start + Vector3.BACK * 4.0
 		abbey._rat.velocity = Vector3.ZERO
 		var routed := false
-		var answered := false
 		for _frame in 10 * Engine.physics_ticks_per_second:
 			_clear_interrupts(abbey)
 			await flow.get_tree().physics_frame
 			if not routed and nearest.position.distance_to(start) > 2.0:
 				abbey.crowd.rout(12.0)
 				routed = true
-			if abbey.crowd.abbey.bells > 0:
-				for p: Person in abbey.crowd.people:
-					if p.role == "abbey_guard" and p.band.hue_and_cry:
-						answered = true
-						break
+			if nearest.prop == "":
+				break
+		var rang: bool = nearest.prop == "" and nearest.flee_wait <= 0.0
+		flow.check(routed and rang and nearest.position.distance_to(altar) < 0.7 and folk.bells == 0 and pressure.hue_and_cries == hues_was
+				and not _guard_called(abbey),
+			"Abbey: a routed Nun reaches her chapel and rings her handbell, and before their minute the Guard do not come")
+		# From the Guard's minute her bell calls them. The clock stands at that
+		# minute with the Church's first hour taken as passed (no hour within 25 s)
+		# and the Bands of the minutes passed announced; the Area's own timed calls
+		# are held as tests/town_flow.gd holds them, so the Guard who come are her bell's.
+		var guard_at: float = float(pressure.ladder.rung_of("abbey_guard").arrive) * 60.0
+		var next_was: int = church.next
+		var hue_was: float = pressure._next_hue
+		var cordon_was: float = pressure._next_cordon
+		church.next = 1
+		_set_town_seconds(abbey.director, guard_at)
+		for rung: Dictionary in pressure.ladder.rungs:
+			if float(rung.arrive) * 60.0 <= guard_at:
+				pressure.announced[str(rung.id)] = true
+		pressure._next_hue = INF
+		pressure._next_cordon = INF
+		nearest.prop = "chapel_bell"
+		folk.enlist(nearest)
+		var answered := false
+		for _frame in 8 * Engine.physics_ticks_per_second:
+			_clear_interrupts(abbey)
+			await flow.get_tree().physics_frame
+			answered = folk.bells > 0 and _guard_called(abbey)
 			if answered:
 				break
-		flow.check(routed and answered and nearest.position.distance_to(altar) < 0.7,
-			"Abbey: a routed Nun reaches her chapel and the Guard answer her handbell")
+		church.next = next_was
+		pressure._next_hue = hue_was
+		pressure._next_cordon = cordon_was
+		flow.check(answered and nearest.prop == "" and nearest.position.distance_to(altar) < 0.7,
+			"Abbey: from the Guard's minute on the Area clock, the Guard answer her handbell")
 	# Cross each hour with the live schedule and allow its Bands through the
 	# arches. Skip the fights themselves, already exercised by --church-check.
 	for kind: String in ["reliquary", "inquisitor", "bell", "reliquary", "inquisitor", "bell"]:
@@ -792,8 +822,11 @@ static func _check_pits_trenches(flow: Node, pits: Node, list: Array[Dictionary]
 	var spec: Dictionary = boss.call("choose_safe_trench", lead_pos, (b - a).normalized(), 9.2)
 	var sealed := false
 	if not spec.is_empty():
-		var extra: Array[Dictionary] = boss.call("_collect_blockers", boss.call("_make_blocker", spec["origin"], spec["axis"], spec["length"]))
-		var base: NavField = boss.call("_base_nav")
+		# His open graves and the one he chooses, over the field as it was baked.
+		var extra: Array[Dictionary] = boss.call("_collect_blockers")
+		var block_half: float = (boss.get_script() as Script).get_script_constant_map()["TRENCH_BLOCK_HALF"]
+		extra.append(boss.call("_make_blocker", spec["origin"], spec["axis"], spec["length"], block_half))
+		var base: NavField = pits._colony.get("_base_nav")
 		sealed = base.would_seal_pocket(Vector2(lead_pos.x, lead_pos.z), extra, 80, 12.0)
 	flow.check(not sealed,
 		"Gravedigger Captain beside a pit: the trench he chooses next never shuts the Lead Rat in (chosen=%s)" % str(not spec.is_empty()))
@@ -1100,6 +1133,14 @@ static func _defeat_bell_end(flow: Node, scene_node: Node, boss: Node3D) -> void
 		if bool(scene_node.church.page.get("won")):
 			break
 		await flow.get_tree().physics_frame
+
+
+## An Abbey Guard raised by a Hue and Cry walks in the Abbey.
+static func _guard_called(abbey: Node) -> bool:
+	for p: Person in abbey.crowd.people:
+		if p.role == "abbey_guard" and p.band.hue_and_cry:
+			return true
+	return false
 
 
 static func _clear_interrupts(scene_node: Node) -> void:

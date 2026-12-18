@@ -2395,18 +2395,22 @@ func check_forsworn() -> void:
 		and boss.state == boss.FIGHT and boss.ward == 1,
 		"Forsworn: after the plant he kneels, an oath seal lies on the street, and bitten out it gives its share of the bar (seals=%d, bar=%.1f)" % [
 			boss.seals_out, boss.heart.infection.value])
-	# Each round grows: the cut comes twice and the saltire follows the cross once it
-	# has burned out; from the third round the drag drags twice.
+	# Each round grows: the cut comes twice, the Champion's Round follows it and he
+	# kneels a moment where it ends, and the saltire follows the cross once it has
+	# burned out; from the third round the drag drags twice.
 	var cut_twice := false
+	var rounded := false
 	var saltire: SealedFightScript.Blow = null
 	var cross2: SealedFightScript.Blow = null
 	start = Run.now_ms()
-	while is_instance_valid(boss) and saltire == null and boss.state == boss.FIGHT and Run.now_ms() - start < 30000:
+	while (is_instance_valid(boss) and saltire == null and (boss.state == boss.FIGHT or (boss.state == boss.LOWERED and boss.act == "round"))
+			and Run.now_ms() - start < 30000):
 		_cherub_tend()
 		if not get_tree().paused:
 			_fsw_hurry(boss)
 			for b: SealedFightScript.Blow in boss.blows:
 				cut_twice = cut_twice or (b.kind == "cut" and b.count == 1)
+				rounded = rounded or b.kind == "round"
 				if b.kind == "cross":
 					if b.name == "saltire":
 						saltire = b
@@ -2414,8 +2418,8 @@ func check_forsworn() -> void:
 						cross2 = b
 		await get_tree().physics_frame
 	var after_out: bool = saltire != null and cross2 != null and saltire.warn > cross2.warn + cross2.burn + 0.1
-	check(cut_twice and after_out, "Forsworn: the second round of Ward I grows: the cut comes twice, and the saltire lights after the cross has burned out (cut twice=%s, saltire after=%s)" % [
-		str(cut_twice), str(after_out)])
+	check(cut_twice and rounded and after_out, "Forsworn: the second round of Ward I grows: the cut comes twice, the Champion's Round follows, and the saltire lights after the cross has burned out (cut twice=%s, round=%s, saltire after=%s)" % [
+		str(cut_twice), str(rounded), str(after_out)])
 	var seal2: Dictionary = await _fsw_task(boss, "seal", 30.0)
 	var drag3: SealedFightScript.Blow = await _fsw_blow(boss, "drag", 20.0)
 	var drags_twice: bool = drag3 != null and is_instance_valid(boss) and boss._drags_left == 2
@@ -2532,6 +2536,8 @@ func check_forsworn() -> void:
 			str(looked), str(beam), turned])
 	# The reach: three limbs one after another, each hauled back along its lane.
 	var reach: Array = await _fsw_blows(boss, "reach", 15.0)
+	# The Hooks before it are hauled back too: count the reach's own hauls.
+	var hauls_was: int = int(boss.rec["hauls"])
 	var apart := reach.size() == 3
 	if apart:
 		var warns: Array[float] = []
@@ -2543,8 +2549,9 @@ func check_forsworn() -> void:
 	while is_instance_valid(boss) and boss.state == boss.FIGHT and Run.now_ms() - start < 10000:
 		_cherub_tend()
 		await get_tree().physics_frame
-	check(apart and int(boss.rec["hauls"]) == 3,
-		"Forsworn: what is inside reaches down three lanes one after another, and each limb is hauled back (reaches=%d, hauls=%d)" % [reach.size(), int(boss.rec["hauls"])])
+	var hauls: int = int(boss.rec["hauls"]) - hauls_was
+	check(apart and hauls == 3,
+		"Forsworn: what is inside reaches down three lanes one after another, and each limb is hauled back (reaches=%d, hauls=%d)" % [reach.size(), hauls])
 	# He bows and the eye comes down; blinded, he falls, and his hooks come out.
 	var eye: Dictionary = await _fsw_task(boss, "eye", 20.0)
 	var fell: bool = is_instance_valid(boss) and boss.over and boss.state == boss.DIE
