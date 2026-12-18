@@ -109,8 +109,10 @@ func exercise(host: Node) -> void:
 	# Pursue the fleeing people, not the street corner they left.
 	var ratters := _band("ratters", 0.6, 10)
 	var mob := _band("mob", -0.6, 10)
+	# Rendered in real time a fleeing Band can outrun the Lead Rat for six
+	# seconds (18 December: mob=0 after a 13 s chase), so allow twelve.
 	for food in [ratters, mob]:
-		for i in 360:
+		for i in 720:
 			if food.dead > 0:
 				break
 			# Chase the nearest member of this Band. The first recruit in
