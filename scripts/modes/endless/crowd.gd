@@ -1055,6 +1055,8 @@ func recruit(band: Band, place: Vector3, slot: Vector2) -> Person:
 	p.custom_death = false
 	if p.infection.has_meta("plated"):
 		p.infection.remove_meta("plated")
+	if p.infection.has_meta(&"knocked"):
+		p.infection.remove_meta(&"knocked")
 	p.infection.renew(band.gain)
 	# A lone Lead Rat can cut through the opening Watch. At 20 per Swipe,
 	# three hits in plate (18 each) and two after it breaks (30 each).
@@ -1154,13 +1156,22 @@ func _new_person() -> Person:
 
 
 func _shed_plate(p: Person, value: float) -> void:
-	if value < 50.0 or not p.infection.has_meta("plated"):
+	if value < 50.0:
+		# Crossing 25 (StreetWalker calls once): hat, shield and its pauldron fall,
+		# as the damaged plate shows. The Abbey Guard's helm and gorget stay on, and an
+		# Elite wears no plate.
+		if p.role != "abbey_guard" and p.kind != "elite":
+			p.infection.set_meta(&"knocked", true)
+			if figures:
+				elite_art.knock(p.position, p.yaw, p.size)
+		return
+	if not p.infection.has_meta("plated"):
 		return
 	p.plated = false
 	p.infection.remove_meta("plated")
 	p.infection.gain_multiplier *= 5.0 / 3.0
 	if figures:
-		elite_art.shatter(p.position, p.yaw, p.size)
+		elite_art.shatter(p.position, p.yaw, p.size, 3 if p.infection.has_meta(&"knocked") else 0)
 	InkEffects.play(get_tree(), &"club", p.position)
 	if p.role != "abbey_guard":
 		p.role = "unplated"
@@ -1410,7 +1421,8 @@ func _cheer() -> void:
 		var up := (beat / 3 + p.order) % 4
 		var xf := Transform3D(Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * p.size), p.position + Vector3.UP * (0.35 if up == 1 and not Settings.reduce_motion else 0.0))
 		figures.draw(p.role, xf, Figures.ATTACK + mini(up, 1) if p.position.distance_squared_to(lead.position) < 900.0 else Figures.IDLE, 0.0, p.seed_value)
-		if p.prop != "":
+		# The Watch carries no pennant on a pole (StreetWalk draws none for it either).
+		if p.prop != "" and not (p.prop == "hunter" and p.role in Figures.ENEMIES):
 			figures.draw_prop(p.prop, xf)
 	if scene.wide_street:
 		scene.wide_street.draw_residents(figures, beat)

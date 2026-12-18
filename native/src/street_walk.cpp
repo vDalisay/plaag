@@ -145,7 +145,12 @@ void StreetWalker::on_wounded(double val) {
 	if (val > 0.0 && bitten_at < 0.0 && is_townsfolk && hit_walk.is_valid()) {
 		bitten_at = hit_walk->clock_value();
 	}
-	if (val >= 50.0 && plated && shed_cb.is_valid()) {
+	// The Watch's iron gives twice: once on crossing 25 (the hat, the shield and its
+	// pauldron), then at 50 and on every wound past it until GDScript lets go.
+	if (val < 25.0) {
+		knocked = false;
+	} else if (plated && shed_cb.is_valid() && (val >= 50.0 || !knocked)) {
+		knocked = true;
 		shed_cb.call(this, val);
 	}
 }
@@ -782,7 +787,7 @@ void StreetWalk::draw_person(StreetWalker *p, const Beat &beat, const Calls &cal
 	if (p->plated || (p->meter && !p->crowd_watched && p->meter->has_meta(plated))) {
 		plates[sick >= 25.0].place(xf);
 	}
-	if (!p->prop.is_empty()) {
+	if (!p->prop.is_empty() && !(p->prop == pennant && (p->role == town_guard || p->role == unplated || p->role == lantern_watchman))) {
 		if (StreetPoseBuffer *prop = prop_batch(p)) {
 			prop->put(xf, Color());
 		}

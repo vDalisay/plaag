@@ -166,6 +166,7 @@ public:
 	bool fights() const { return may_fight && task != 0; }
 	bool flashed = false;
 	bool in_flashed = false;
+	bool knocked = false; // the Watch's iron has given at 25 this life (on_wounded)
 	uint64_t targets_owner = 0;
 	StreetPoseBuffer *cached_role_buf = nullptr;
 	String cached_role_key;
@@ -300,6 +301,8 @@ class StreetWalk : public RefCounted {
 	bool cached_abbey = false, cached_harbour = false, cached_fields = false, cached_pits = false;
 	const String archer = "archer", elite = "elite", crew = "crew", flagellants = "flagellants";
 	const String sores = "buboes", shout_mark = "shout";
+	// The pennant on a pole that marks a hunter of the Lead Rat: never on the Watch.
+	const String pennant = "hunter", town_guard = "town_guard", unplated = "unplated", lantern_watchman = "lantern_watchman";
 	const StringName plated = "plated";
 	Dictionary plate_meshes, plate_counts, plate_drawn;
 	struct Plate {

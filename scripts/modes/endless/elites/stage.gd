@@ -96,22 +96,36 @@ func setup(host: Node) -> void:
 	Play.KINDS.Torchbearer.pools(_pools)
 
 
-## The iron comes off: five pieces, thrown where he is not looking, then litter.
-func shatter(at: Vector3, yaw: float, size: float) -> void:
-	for n in Street.SHARDS:
-		var s := _loose[_loose_next]
-		_loose_next = (_loose_next + 1) % LITTER_MOST
-		if not s.active:
-			_loose_live += 1
+## The iron comes off: the pieces from `first` on (all five, or the last two when
+## `knock` has already taken the first three), thrown where he is not looking, then
+## litter.
+func shatter(at: Vector3, yaw: float, size: float, first := 0) -> void:
+	for n in range(first, Street.SHARDS):
 		var a := yaw + 0.6 + TAU * n / Street.SHARDS + 0.35 * sin(n * 3.1 + at.x)
-		s.n = n
-		s.at = at
-		s.out = Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size
-		s.from = 1.5 * size - 0.15 * n
-		s.a = a * 2.3
-		s.size = size * 1.15
-		s.t = 0.0
-		s.active = true
+		_throw(n, at, Vector3(sin(a), 0, cos(a)) * (0.75 + 0.28 * ((n * 2) % 3)) * size, 1.5 * size - 0.15 * n, a * 2.3, size)
+
+
+## The Watch's iron gives at 25 Infection, once: the hat is knocked off behind him and
+## the shield and its arm's pauldron fall to his left (shards 0 to 2; street_meshes.gd).
+func knock(at: Vector3, yaw: float, size: float) -> void:
+	for n in 3:
+		var a: float = yaw + float([PI * 0.5 + 0.1, PI * 0.5 + 0.9, PI + 0.5][n]) + 0.25 * sin(n * 2.3 + at.x + at.z)
+		_throw(n, at, Vector3(sin(a), 0, cos(a)) * (1.0 + 0.2 * n) * size, (1.1 + 0.7 * n) * size, a * 2.3, size)
+
+
+func _throw(n: int, at: Vector3, out: Vector3, from: float, a: float, size: float) -> void:
+	var s := _loose[_loose_next]
+	_loose_next = (_loose_next + 1) % LITTER_MOST
+	if not s.active:
+		_loose_live += 1
+	s.n = n
+	s.at = at
+	s.out = out
+	s.from = from
+	s.a = a
+	s.size = size * 1.15
+	s.t = 0.0
+	s.active = true
 
 
 const CALTROPS := ["caltrops0", "caltrops1", "caltrops2"]

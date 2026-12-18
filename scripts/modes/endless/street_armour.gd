@@ -15,18 +15,35 @@ static func equip(infection: InfectionComponent, plated: bool) -> void:
 
 
 static func shed(value: float, person: Node3D, infection: InfectionComponent) -> bool:
-	if value < 50.0 or not infection.has_meta("plated"):
+	if not infection.has_meta("plated"):
 		return false
+	if value < CRACKS:
+		# Healed under 25, the whole plate shows again, and can be knocked off again.
+		if infection.has_meta(&"knocked"):
+			infection.remove_meta(&"knocked")
+		return false
+	var knocked := infection.has_meta(&"knocked")
+	if knocked and value < 50.0:
+		return false
+	var crowd := person.get_tree().get_first_node_in_group("crowd_host")
+	var yaw: float = person.yaw if person.is_in_group("crowd") else person.global_rotation.y
+	var size: float = person.get("size") if person.is_in_group("crowd") else 1.0
+	# At 25 the hat, the shield and its pauldron fall once, as plate1 shows (crowd.gd
+	# _shed_plate does the same for the Crowd's Watch).
+	if not knocked:
+		infection.set_meta(&"knocked", true)
+		if crowd and crowd.figures:
+			crowd.elite_art.knock(person.global_position, yaw, size)
+		if value < 50.0:
+			return false
 	infection.remove_meta("plated")
 	if person is StreetWalker:
 		person.plated = false
 	infection.gain_multiplier *= 5.0 / 3.0
 	if person.is_in_group("plated_residents"):
 		person.remove_from_group("plated_residents")
-	var crowd := person.get_tree().get_first_node_in_group("crowd_host")
 	if crowd and crowd.figures:
-		var yaw: float = person.yaw if person.is_in_group("crowd") else person.global_rotation.y
-		crowd.elite_art.shatter(person.global_position, yaw, person.get("size") if person.is_in_group("crowd") else 1.0)
+		crowd.elite_art.shatter(person.global_position, yaw, size, 3)
 	Vfx.play(person.get_tree(), &"club", person.global_position)
 	return true
 
