@@ -469,10 +469,12 @@ func _ready() -> void:
 		_carry = {}
 	var total_ms := Time.get_ticks_msec() - t_total
 	var rest_ms := maxi(0, total_ms - _glbs_ms - _chunks_ms - furnish_ms - arms_ms - lead_ms - crowd_ms - prey_ms)
-	var arms_cached: bool = effects.arms != null and effects.arms.figures != null and bool(effects.arms.figures.get("cache_hit"))
-	var lead_cached: bool = figure != null and bool(figure.get("cache_hit"))
-	var crowd_cached: bool = crowd.figures != null and bool(crowd.figures.get("cache_hit"))
-	var prey_cached: bool = prey.figures != null and bool(prey.figures.get("cache_hit"))
+	# Timings only. Entering the Harbour in real time the Lead Rat's figure sometimes reads no
+	# cache_hit at all (valid and in the tree, 18 December); bool(null) ended this _ready here.
+	var arms_cached: bool = effects.arms != null and is_instance_valid(effects.arms.figures) and effects.arms.figures.get("cache_hit") == true
+	var lead_cached: bool = is_instance_valid(figure) and figure.get("cache_hit") == true
+	var crowd_cached: bool = is_instance_valid(crowd.figures) and crowd.figures.get("cache_hit") == true
+	var prey_cached: bool = is_instance_valid(prey.figures) and prey.figures.get("cache_hit") == true
 	build_times = {
 		"total_ms": total_ms,
 		"glbs_ms": _glbs_ms, "glbs_cached": _glbs_cached,
