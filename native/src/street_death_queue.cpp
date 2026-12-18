@@ -467,17 +467,19 @@ bool StreetDeathQueue::try_handle_death(StreetWalker *p, InfectionCore *core, co
 	if (!active || !p || !core || !simple_area || director_ended || hud_news || director_has_stats_listeners) {
 		return false;
 	}
-	static const StringName colony_sn("colony"), townsfolk_sn("townsfolk"), corpses_sn("corpses");
+	static const StringName colony_sn("colony"), town_sn("town"), townsfolk_sn("townsfolk"), corpses_sn("corpses");
 	static const String elite_s("elite"), deep_s("deep"), great_bubo_s("great_bubo");
-	if (source != colony_sn) return false;
+	// The town's own deaths (StreetStrikes::crush) differ only where _death_events does.
+	const bool from_colony = source == colony_sn;
+	if (!from_colony && source != town_sn) return false;
 	if (!p->crowd_watched || !p->director_watched || p->held || p->state == 0 || p->custom_death) return false;
 	if (p->kind == elite_s || !p->band_ref.is_valid()) return false;
 	if (p->band_ref->cordon_active && pressure_id == 0) return false;
 
 	auto *arms = static_cast<StreetStrikes *>(ObjectDB::get_instance(strikes_id));
 
-	// 1. Egg kill counter (only when Wyrm's Egg is active & unhatched).
-	if (wyrm_egg_active) {
+	// 1. Egg kill counter (only when Wyrm's Egg is active & unhatched, for the Colony's kills).
+	if (from_colony && wyrm_egg_active) {
 		sync_counters();
 		if (Object *s = ObjectDB::get_instance(sources_id)) {
 			static const StringName ck_sn("colony_kill");
@@ -498,9 +500,17 @@ bool StreetDeathQueue::try_handle_death(StreetWalker *p, InfectionCore *core, co
 		} else {
 			out = Vector3(1.0f, 0.0f, 0.0f).rotated(Vector3(0.0f, 1.0f, 0.0f), float(double(crowd_dice->randf()) * Math_TAU));
 		}
-		const double h = double(crowd_dice->randf_range(0.6f, 1.25f));
-		const double v = double(crowd_dice->randf_range(0.7f, 1.15f));
-		toss = out * float(arms->blast_force * h) + Vector3(0.0f, float(arms->blast_force * v), 0.0f);
+		if (from_colony) {
+			const double h = double(crowd_dice->randf_range(0.6f, 1.25f));
+			const double v = double(crowd_dice->randf_range(0.7f, 1.15f));
+			toss = out * float(arms->blast_force * h) + Vector3(0.0f, float(arms->blast_force * v), 0.0f);
+		} else {
+			// crowd.gd _fall_now in its own order: each Vector3 * float in turn, left to right.
+			const float force = float(arms->blast_force);
+			const float h = float(crowd_dice->randf_range(0.6f, 1.25f));
+			const float v = float(crowd_dice->randf_range(0.7f, 1.15f));
+			toss = out * force * h + Vector3(0.0f, 1.0f, 0.0f) * force * v;
+		}
 	}
 	bool swollen = false;
 	if (breeds_swell_active) {
@@ -729,26 +739,22 @@ void StreetDeathQueue::flush_retires() {
 	}
 	static const StringName tickets_sn("_tickets");
 	PackedInt64Array tickets = crowd->get(tickets_sn);
-
-	const int n = crowd_people.size();
-	int write = 0;
-	int64_t *tptr = tickets.size() == n ? tickets.ptrw() : nullptr;
-	for (int read = 0; read < n; ++read) {
-		Object *obj = crowd_people[read];
-		auto *w = Object::cast_to<StreetWalker>(obj);
-		if (w && w->pending_retire) continue;
-		if (write != read) {
-			crowd_people[write] = obj;
-			if (tptr) tptr[write] = tptr[read];
+	// Only the queued walkers carry pending_retire. Take each one out where it
+	// stands (the engine finds it), so the rest keep their order and tickets,
+	// as the one-pass compaction did, without reading every person back.
+	const bool parallel = tickets.size() == crowd_people.size();
+	bool removed = false;
+	for (StreetWalker *p : retire_queue) {
+		if (!p || !p->pending_retire) continue;
+		const Variant who(p);
+		for (int64_t i = crowd_people.find(who); i >= 0; i = crowd_people.find(who, i)) {
+			crowd_people.remove_at(i);
+			if (parallel) tickets.remove_at(i);
+			removed = true;
 		}
-		++write;
 	}
-	if (write != n) {
-		crowd_people.resize(write);
-		if (tptr) {
-			tickets.resize(write);
-			crowd->set(tickets_sn, tickets);
-		}
+	if (removed && parallel) {
+		crowd->set(tickets_sn, tickets);
 	}
 	for (StreetWalker *p : retire_queue) {
 		if (!p) continue;

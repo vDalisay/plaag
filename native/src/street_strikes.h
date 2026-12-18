@@ -31,9 +31,10 @@ class StreetStrikes : public Node {
 	bool measure = false, in_strike = false;
 	int64_t strike_us = 0, numbers = 0;
 	void refresh_tick_cache();
-	void mark(StreetWalker *person, InfectionCore *core, double gained);
-	void number(StreetWalker *person, double amount);
-	void apply_core(StreetWalker *person, InfectionCore *core, double next_raw);
+	// colony_hit false: a hit that is not the Colony's (InfectionComponent._mark_hit).
+	void mark(StreetWalker *person, InfectionCore *core, double gained, bool colony_hit = true);
+	void number(StreetWalker *person, double amount, bool colony_hit = true);
+	void apply_core(StreetWalker *person, InfectionCore *core, double next_raw, const StringName &source = StringName());
 	static bool ordinary(Object *inf);
 
 	// One admission window per live physics step, including every intervening
@@ -97,7 +98,8 @@ public:
 	void plague(Node3D *person, Object *inf, double rate, double chunk, bool area = false);
 	void plague_walker(StreetWalker *walker, InfectionCore *core, double rate, double chunk, bool area = false);
 	void dot_plague(StreetWalker *walker, InfectionCore *core, double report_amount, double after);
-	void bite_host(Node3D *person, Object *inf, double chunk, double bonus);
+	void bite_host(Node3D *person, Object *inf, double chunk, double bonus, const StringName &source = StringName());
+	int crush(const Array &people, const Vector3 &at, double radius);
 	void miasma_reset();
 	int miasma_step(const Vector3 &from, double r2, double amount);
 	static TypedArray<Node3D> swipe_targets(Node3D *owner, Vector3 direction, double length, double half_width);

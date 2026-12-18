@@ -39,6 +39,7 @@ void StreetStrikes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin_hits"), &StreetStrikes::begin_hits);
 	ClassDB::bind_method(D_METHOD("expired_hits"), &StreetStrikes::expired_hits);
 	ClassDB::bind_method(D_METHOD("land", "person", "power", "kind", "generation", "budget", "sweep"), &StreetStrikes::land, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("crush", "people", "at", "radius"), &StreetStrikes::crush);
 	ClassDB::bind_method(D_METHOD("miasma_reset"), &StreetStrikes::miasma_reset);
 	ClassDB::bind_method(D_METHOD("miasma_step", "from", "r2", "amount"), &StreetStrikes::miasma_step);
 	ClassDB::bind_static_method("StreetStrikes", D_METHOD("swipe_targets", "owner", "direction", "length", "half_width"), &StreetStrikes::swipe_targets);
@@ -108,7 +109,7 @@ void StreetStrikes::refresh_tick_cache() {
 
 // Keep the fast walker's anchor (including roofs and held poses), but
 // submit the same individual impact as InfectionComponent, before reuse.
-void StreetStrikes::number(StreetWalker *p, double amount) {
+void StreetStrikes::number(StreetWalker *p, double amount, bool colony_hit) {
 	static const StringName feedback("infection_feedback"), impact("add_impact"),
 			indoors("indoors"), crowd("crowd"), townsfolk("townsfolk"), ring_prop("ring");
 	if (p->state == 0) return;
@@ -120,7 +121,7 @@ void StreetStrikes::number(StreetWalker *p, double amount) {
 		const Vector3 base_pos = p->crowd_watched ? p->get_position() : p->get_global_position();
 		const Vector3 feet = p->held && p->held_pose >= 0 ? p->held_xf.origin : base_pos + p->perch;
 		if (!feet.is_finite()) return;
-		recorded = impact_ring->add_impact(feet + Vector3(0, height, 0), amount, swiping, false, true);
+		recorded = impact_ring->add_impact(feet + Vector3(0, height, 0), amount, swiping, false, colony_hit);
 		if (recorded && measure) ++numbers;
 		return;
 	}
@@ -143,8 +144,8 @@ void StreetStrikes::number(StreetWalker *p, double amount) {
 	if (!feet.is_finite()) return;
 	const Vector3 pos = feet + Vector3(0, height, 0);
 	recorded = impact_ring.is_valid()
-			? impact_ring->add_impact(pos, amount, swiping, false, true)
-			: bool(overlay->call(impact, pos, amount, swiping));
+			? impact_ring->add_impact(pos, amount, swiping, false, colony_hit)
+			: bool(overlay->call(impact, pos, amount, swiping, false, colony_hit));
 	if (recorded && measure) ++numbers;
 }
 
@@ -155,10 +156,10 @@ bool StreetStrikes::ordinary(Object *inf) {
 			double(inf->get(cap)) <= 0 && double(inf->get(cleanse)) <= 0;
 }
 
-void StreetStrikes::mark(StreetWalker *person, InfectionCore *core, double gained) {
+void StreetStrikes::mark(StreetWalker *person, InfectionCore *core, double gained, bool colony_hit) {
 	if (gained <= 0) return;
 	static const StringName struck("struck");
-	number(person, gained);
+	number(person, gained, colony_hit);
 	refresh_tick_cache();
 	const int64_t now = cached_now;
 	core->struck_until = now + accent;
@@ -169,8 +170,9 @@ void StreetStrikes::mark(StreetWalker *person, InfectionCore *core, double gaine
 
 // Match InfectionComponent._set_value. Read again after emitting: the
 // listener can break armour, cause a second hit or even end this life.
-void StreetStrikes::apply_core(StreetWalker *person, InfectionCore *core, double next_raw) {
-	static const StringName changed("value_changed"), infected("infected"), events("_death_events"), source("colony");
+void StreetStrikes::apply_core(StreetWalker *person, InfectionCore *core, double next_raw, const StringName &from) {
+	static const StringName changed("value_changed"), infected("infected"), events("_death_events"), colony("colony");
+	const StringName &source = from.is_empty() ? colony : from;
 	const double old = core->value;
 	const double next = std::clamp(next_raw, 0.0, 100.0);
 	if (old == next) return;
@@ -225,13 +227,14 @@ void StreetStrikes::plague(Node3D *person, Object *inf, double rate, double chun
 	plague_walker(walker, core, rate, chunk, area);
 }
 
-void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double bonus) {
-	static const StringName bite("bite"), bitten("bitten");
+void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double bonus, const StringName &source) {
+	static const StringName bite("bite"), bitten("bitten"), colony("colony");
 	static const String elite_s("elite");
 	auto *walker = dynamic_cast<StreetWalker *>(person);
 	auto *core = walker && walker->core ? walker->core : dynamic_cast<InfectionCore *>(inf);
 	if (!walker || !core || walker->kind == elite_s || !core->is_ordinary() || core->bites_raise_rate) {
-		inf->call(bite, chunk, bonus);
+		if (source.is_empty()) inf->call(bite, chunk, bonus);
+		else inf->call(bite, chunk, bonus, source);
 		return;
 	}
 	if (core->_dead) return;
@@ -239,14 +242,42 @@ void StreetStrikes::bite_host(Node3D *person, Object *inf, double chunk, double 
 			? core->raw_chunk_multiplier * core->swipe_multiplier
 			: core->raw_chunk_multiplier;
 	const double gained = chunk * core->gain_multiplier * mult;
-	mark(walker, core, gained);
-	apply_core(walker, core, core->value + gained);
+	// InfectionComponent.bite marks only the Colony's own bites as its hits.
+	mark(walker, core, gained, source.is_empty() || source == colony);
+	apply_core(walker, core, core->value + gained, source);
 	if (swiping || !death_queue.is_valid() || !death_queue->try_handle_bitten(walker, core, gained)) {
 		if (death_queue.is_valid() && death_queue->has_pending_counters()) {
 			death_queue->sync_counters();
 		}
 		core->emit_signal(bitten, gained);
 	}
+}
+
+// Siege._crush: whoever stands under the stone, whichever side they are on, in the
+// order of a copy of the street, each bitten for 4000 by the town. Each death is
+// settled before the next bite, as its script listeners did.
+int StreetStrikes::crush(const Array &people, const Vector3 &at, double radius) {
+	static const StringName town("town");
+	std::vector<uint64_t> snap;
+	snap.reserve(people.size());
+	for (int i = 0; i < people.size(); ++i) {
+		Object *o = people[i];
+		snap.push_back(o ? o->get_instance_id() : 0);
+	}
+	const double r2 = radius * radius;
+	int crushed = 0;
+	for (const uint64_t id : snap) {
+		auto *p = dynamic_cast<StreetWalker *>(ObjectDB::get_instance(id));
+		if (!p || p->state == 0) continue;
+		if (!(double(p->get_position().distance_squared_to(at)) < r2)) continue;
+		++crushed;
+		if (!p->meter) continue;
+		bite_host(p, p->meter, 4000.0, 0.0, town);
+		if (death_queue.is_valid()) {
+			death_queue->flush_all();
+		}
+	}
+	return crushed;
 }
 
 void StreetStrikes::miasma_reset() {

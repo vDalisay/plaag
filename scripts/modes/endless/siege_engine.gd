@@ -569,10 +569,10 @@ func _crush(at: Vector3, radius: float, force: float) -> void:
 	var arms: Node = crowd.effects.arms
 	arms.blast_at = at
 	arms.blast_force = force
-	for p: Person in crowd.people.duplicate():
-		if p.state != Person.AWAY and p.position.distance_squared_to(at) < radius * radius:
-			own += 1
-			p.infection.bite(4000.0, 0.0, &"town")
+	# For each person of a copy of the street not AWAY and closer than `radius`, in
+	# order: infection.bite(4000.0, 0.0, &"town"), each death settled before the next
+	# (StreetStrikes.crush in native/src/street_strikes.cpp).
+	own += arms.crush(crowd.people, at, radius)
 	arms.blast_force = 0.0
 
 
